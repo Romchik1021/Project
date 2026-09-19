@@ -1,0 +1,737 @@
+import {
+  Car,
+  CarTier,
+  Contract,
+  EndgameGoal,
+  EndgameGoalProgress,
+  FreelanceOrder,
+  MarkupAnalysis,
+  PlayerRank,
+  ModItem
+} from '../types/game';
+import {
+  CITIES_DB,
+  OBD_ERRORS_DB,
+  PLAYER_RANKS,
+  SELLER_ARCHETYPES,
+  BODY_ZONE_LABELS,
+  DEFECT_TITLES,
+  CLIENT_POOLS,
+  FREELANCE_CLIENT_NAMES,
+  FREELANCE_CAR_MODELS
+} from '../constants/database';
+import { CAR_TEMPLATES, MOD_POOLS } from '../constants/cars';
+
+export function getRequiredXP(lvl: number): number {
+  return Math.round(200 * Math.pow(lvl, 1.5));
+}
+
+export function formatCompactNumber(value: number | string): string {
+  return new Intl.NumberFormat('ru-RU', {
+    notation: 'compact',
+    maximumFractionDigits: 1
+  }).format(Number(value) || 0);
+}
+
+export function getDistance(c1: string, c2: string): number {
+  if (c1 === c2) return 0;
+  const city1 = CITIES_DB.find(c => c.name === c1) || CITIES_DB[0];
+  const city2 = CITIES_DB.find(c => c.name === c2) || CITIES_DB[0];
+  return Math.abs(city1.dist - city2.dist);
+}
+
+export function getMaxTravelDistByLevel(lvl: number): number {
+  if (lvl <= 1) return 850;
+  if (lvl === 2) return 1700;
+  if (lvl === 3) return 2600;
+  if (lvl === 4) return 3500;
+  if (lvl === 5) return 4200;
+  return 99999;
+}
+
+export function getRankByLevel(lvl: number): PlayerRank {
+  let rank = PLAYER_RANKS[0];
+  for (const r of PLAYER_RANKS) {
+    if (lvl >= r.minLvl) rank = r;
+  }
+  return rank;
+}
+
+export function getCareerCapital(
+  player: { cash?: number },
+  garage: Array<{ currentValue?: number }>
+): number {
+  return (player.cash || 0) + garage.reduce((total, car) => total + (car.currentValue || 0), 0);
+}
+
+export function getEndgameGoalProgress(
+  goal: EndgameGoal,
+  player: any,
+  garage: any[]
+): EndgameGoalProgress {
+  if (goal.id === 'monopoly') {
+    const capital = getCareerCapital(player, garage);
+    const values = [
+      { label: 'Капитал', current: capital, target: goal.targetCapital || 500000000, format: 'money' },
+      { label: 'Города', current: (player.boughtCities || []).length, target: goal.targetCities || 8, format: 'number' },
+      { label: 'Подписчики', current: player.subscribers || 0, target: goal.targetSubs || 3000, format: 'number' },
+      { label: 'Уровень', current: player.level || 1, target: goal.targetLevel || 16, format: 'number' }
+    ];
+    return {
+      values,
+      percent: Math.min(100, Math.round(Math.min(...values.map(v => (v.current / v.target) * 100))))
+    };
+  }
+
+  if (goal.id === 'museum') {
+    const owned = new Set(garage.map(car => `${car.make} ${car.model}`));
+    const reqCars = goal.requiredCars || [];
+    const collected = reqCars.filter(car => owned.has(`${car.make} ${car.model}`)).length;
+    return {
+      values: [{ label: 'Редкие автомобили', current: collected, target: reqCars.length, format: 'number' }],
+      percent: reqCars.length > 0 ? Math.round((collected / reqCars.length) * 100) : 0
+    };
+  }
+
+  if (goal.id === 'prestige') {
+    const capital = getCareerCapital(player, garage);
+    const values = [
+      { label: 'Капитал', current: capital, target: goal.targetCapital || 100000000, format: 'money' },
+      { label: 'Уровень', current: player.level || 1, target: goal.targetLevel || 12, format: 'number' },
+      { label: 'Контракты', current: player.contractsCompleted || 0, target: goal.targetContracts || 10, format: 'number' }
+    ];
+    return {
+      values,
+      percent: Math.min(100, Math.round(Math.min(...values.map(v => (v.current / v.target) * 100))))
+    };
+  }
+
+  const values = [
+    { label: 'Уровень', current: player.level || 1, target: goal.targetLevel || 14, format: 'number' },
+    { label: 'Репутация', current: player.rep || 0, target: goal.targetRep || 5, format: 'decimal' },
+    { label: 'Цех', current: player.equipment?.garageTier || 0, target: goal.targetGarageTier || 3, format: 'number' },
+    { label: 'Сканер', current: player.equipment?.obdTier || 0, target: goal.targetObdTier || 3, format: 'number' },
+    { label: 'Дефектоскоп', current: player.equipment?.gaugeTier || 0, target: goal.targetGaugeTier || 2, format: 'number' }
+  ];
+  return {
+    values,
+    percent: Math.min(100, Math.round(Math.min(...values.map(v => (v.current / v.target) * 100))))
+  };
+}
+
+export function formatGoalValue(value: number, format: string): string {
+  if (format === 'money') return `${formatCompactNumber(value)} ₽`;
+  if (format === 'decimal') return Number(value).toFixed(1);
+  return Math.floor(value).toLocaleString('ru-RU');
+}
+
+export function formatDefectName(defectKey: string, car?: any): string {
+  // 1. Проверка дефектов кузовных деталей по толщиномеру
+  if (BODY_ZONE_LABELS[defectKey] && car?.paint?.[defectKey] !== undefined) {
+    const val = car.paint[defectKey];
+    const name = BODY_ZONE_LABELS[defectKey];
+    if (val > 1000) return `${name}: Распил / Врезка (>1000 мкм)`;
+    if (val > 400) return `${name}: Слой шпатлёвки (${val} мкм)`;
+    if (val > 180) return `${name}: Вторичный окрас (${val} мкм)`;
+    return `${name}: Заводской окрас (${val} мкм)`;
+  }
+
+  // 2. Ошибки ЭБУ со специфичным кодом
+  if (defectKey === 'obd') {
+    return car?.obdErrors?.length > 0
+      ? `ЭБУ [${car.obdErrors[0].code}]: ${car.obdErrors[0].name}`
+      : 'ЭБУ: Ошибка двигателя Check Engine';
+  }
+
+  // 3. Технические, криминалистические и юридические дефекты
+  if (DEFECT_TITLES[defectKey]) {
+    return DEFECT_TITLES[defectKey];
+  }
+
+  // 4. Запасной вариант для зон кузова без замера
+  return BODY_ZONE_LABELS[defectKey] || defectKey;
+}
+
+export function getDefectUserPrompt(defectKey: string, car?: any): string {
+  const name = formatDefectName(defectKey, car);
+
+  if (defectKey === 'vin_mismatch' || defectKey === 'antifraud_vin') {
+    return `⚠️ Экспертиза выявила [${name}]! Машина криминальная, скидывайте за огромный риск!`;
+  }
+  if (defectKey === 'engine_swap') {
+    return `⚠️ Под капотом [${name}]! Мотор не родной, в ГИБДД не зарегистрируют. Скидывайте!`;
+  }
+  if (defectKey === 'fake_seller') {
+    return `⚠️ По документам [${name}]! Вы не вписаны в ПТС. Скидывайте за перекупскую схему!`;
+  }
+  if (defectKey === 'duplicate_title') {
+    return `⚠️ Обратите внимание: [${name}]! С дубликатом цена на вторичке ниже, уступайте.`;
+  }
+  if (defectKey === 'legal' || defectKey === 'pledge') {
+    return `⚠️ В отчёте реестров: [${name}]! Скидывайте на закрытие ограничений и юристов.`;
+  }
+  if (defectKey === 'cylinder_scoring') {
+    return `⚠️ Эндоскопия показала [${name}]! Мотор задирает, светит гильзовка. Скидывайте на капиталку!`;
+  }
+  if (defectKey === 'engine_audio') {
+    return `⚠️ Стетоскопом зафиксирован [${name}]! В агрегате явный стук, скидывайте на переборку.`;
+  }
+  if (defectKey === 'twisted_odo') {
+    return `⚠️ Сканер вскрыл блоки: [${name}]! Пробег смотан, требую соразмерную скидку!`;
+  }
+  if (defectKey === 'erased_errors') {
+    return `⚠️ В теневой памяти ЭБУ зафиксировано: [${name}]! Скидывайте на поиск скрытых неисправностей.`;
+  }
+  if (defectKey === 'masked_srs') {
+    return `⚠️ Безопасность вскрыта: [${name}]! Скидывайте на установку оригинальных подушек Airbag.`;
+  }
+  if (defectKey === 'hidden_foam') {
+    return `⚠️ Дефектоскоп выявил: [${name}]! Пороги сгнили в труху и залиты пеной, скидывайте на переварку!`;
+  }
+  if (defectKey === 'smoke' || defectKey === 'obd') {
+    return `⚠️ По технической части проблема: [${name}]! Скидывайте на ремонт в автосервисе.`;
+  }
+
+  if (car?.paint?.[defectKey] > 400) {
+    return `⚠️ На детали [${BODY_ZONE_LABELS[defectKey] || defectKey}] толстый слой шпатлёвки! Скидывайте на малярку.`;
+  }
+  if (car?.paint?.[defectKey] > 180) {
+    return `⚠️ Деталь [${BODY_ZONE_LABELS[defectKey] || defectKey}] вторично перекрашена. Скидывайте на косметику!`;
+  }
+
+  return `⚠️ Обнаружен дефект: [${name}]! Требую скидку.`;
+}
+
+export function getZoneBadgeClass(val: any): string {
+  if (!val) return 'bg-slate-800 border-slate-700 text-slate-300';
+  if (typeof val === 'string') {
+    if (val.includes('Врезка') || val.includes('Распил')) return 'bg-purple-950 border-purple-500 text-purple-200 shadow-[0_0_8px_rgba(168,85,247,0.4)]';
+    if (val.includes('Шпакля')) return 'bg-rose-950 border-rose-500 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.4)]';
+    if (val.includes('Окрас')) return 'bg-amber-950 border-amber-500 text-amber-300';
+    if (val.includes('Fe')) return 'bg-emerald-950 border-emerald-500 text-emerald-300';
+
+    const num = parseInt(val.replace(/\D/g, ''), 10);
+    if (!isNaN(num)) {
+      if (num > 1000) return 'bg-purple-950 border-purple-500 text-purple-200';
+      if (num > 400) return 'bg-rose-950 border-rose-500 text-rose-300';
+      if (num > 180) return 'bg-amber-950 border-amber-500 text-amber-300';
+      return 'bg-emerald-950 border-emerald-500 text-emerald-300';
+    }
+  }
+  return 'bg-slate-800 border-slate-700 text-slate-300';
+}
+
+export function getZoneSvgColors(val: any, isActive = false): { fill: string; stroke: string; strokeWidth: number } {
+  const value = String(val || '');
+  const numericValue = parseInt(value.replace(/\D/g, ''), 10);
+  let fill = '#0f2622';
+  let stroke = '#22c55e';
+
+  if (value.includes('Врезка') || value.includes('Распил') || numericValue > 1000) {
+    fill = '#581c87';
+    stroke = '#c084fc';
+  } else if (value.includes('Шпакля') || numericValue > 400) {
+    fill = '#881337';
+    stroke = '#f43f5e';
+  } else if (value.includes('Окрас') || numericValue > 180) {
+    fill = '#78350f';
+    stroke = '#f59e0b';
+  } else if (value.includes('Fe') || numericValue > 0) {
+    fill = '#064e3b';
+  }
+
+  return { fill, stroke: isActive ? '#38bdf8' : stroke, strokeWidth: isActive ? 2.5 : 1.8 };
+}
+
+export function getMaxMarkupForTier(tier: string, playerLevel = 1): number {
+  const levelLimit = playerLevel <= 1 ? 18 :
+    (playerLevel === 2 ? 21 :
+      (playerLevel === 3 ? 24 :
+        (playerLevel === 4 ? 28 :
+          (playerLevel === 5 ? 32 :
+            (playerLevel <= 8 ? 38 :
+              (playerLevel <= 11 ? 44 : (playerLevel <= 15 ? 52 : 60)))))));
+  const tierBonus: Record<string, number> = {
+    budget: 0,
+    comfort: 2,
+    business: 4,
+    premium: 6,
+    sport: 8,
+    luxury: 10
+  };
+  return Math.min(levelLimit + (tierBonus[tier] || 0), 75);
+}
+
+export function getMarkupAnalysis(
+  car: any,
+  sellingPrice: number,
+  baseCost: number,
+  playerLevel = 1
+): MarkupAnalysis {
+  const govPrice = car?.govPrice || car?.marketValue || car?.currentValue || Math.round((baseCost || 50000) * 1.2);
+  const minSellFloor = Math.round((govPrice * 0.40) / 1000) * 1000;
+  const maxAllowedPct = getMaxMarkupForTier(car?.tier || 'budget', playerLevel);
+  const marketVal = car?.currentValue || car?.marketValue || govPrice || baseCost;
+  const markupBase = Math.max(baseCost > 0 ? baseCost : 0, marketVal);
+  const maxByMarkup = Math.round((markupBase * (1 + maxAllowedPct / 100)) / 1000) * 1000;
+  const maxAllowedRub = Math.max(minSellFloor, maxByMarkup);
+
+  if (!sellingPrice || sellingPrice <= 0) {
+    return { pct: 0, status: 'empty', label: 'Укажите цену', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
+  }
+  if (!baseCost || baseCost <= 0) {
+    return { pct: 0, status: 'normal', label: 'Обычная цена', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
+  }
+
+  const pct = Math.round(((sellingPrice - baseCost) / baseCost) * 100);
+
+  if (sellingPrice < minSellFloor) {
+    return { pct, status: 'below_floor', label: 'Ниже гос. минимума (40%)', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
+  }
+  if (sellingPrice > maxAllowedRub) {
+    return { pct, status: 'overpriced', label: `⚠️ Сверх лимита навара (>+${maxAllowedPct}%)`, maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
+  }
+  if (pct < 0) {
+    return { pct, status: 'loss', label: 'В минус / Слив', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
+  }
+  if (sellingPrice <= govPrice * 0.95) {
+    return { pct, status: 'fast', label: 'Ниже гос. оценки (Быстрый сброс)', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
+  }
+  if (sellingPrice <= govPrice * 1.05) {
+    return { pct, status: 'market', label: 'По гос. оценке', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
+  }
+  return { pct, status: 'great', label: `Хороший навар (+${pct}%)`, maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
+}
+
+export function getSearchKeyword(make: string, model: string): string {
+  const cleanModel = (model || '').replace(/«.*?»/g, '').trim();
+  const words = cleanModel.split(/\s+/);
+  if (words[0] === 'Grand' && words[1] === 'Cruiser') return `${make} Grand Cruiser`;
+  if (words[0] === 'E-series') return `${make} E-series`;
+  if (words[0] === 'S-series') return `${make} S-series`;
+  if (words[0] === '5-line') return `${make} 5-line`;
+  if (words[0] === '3-line') return `${make} 3-line`;
+  return `${make} ${words[0]}`;
+}
+
+export function generateContractData(id: string | number, slotIndex = 0): Contract {
+  let pool = CAR_TEMPLATES;
+  if (slotIndex === 0) {
+    pool = CAR_TEMPLATES.filter(t => t.category === 'budget' || t.category === 'comfort');
+  } else if (slotIndex === 1) {
+    pool = CAR_TEMPLATES.filter(t => t.category === 'comfort' || t.category === 'business' || t.category === 'sport');
+  } else {
+    pool = CAR_TEMPLATES;
+  }
+
+  const randClient = CLIENT_POOLS[Math.floor(Math.random() * CLIENT_POOLS.length)];
+  const matchedTmpl = pool[Math.floor(Math.random() * pool.length)] || CAR_TEMPLATES[Math.floor(Math.random() * CAR_TEMPLATES.length)];
+
+  const targetFullName = `${matchedTmpl.make} ${matchedTmpl.model}`;
+  const targetSearch = getSearchKeyword(matchedTmpl.make, matchedTmpl.model);
+
+  const budget = Math.round((matchedTmpl.maxPrice * (1.08 + Math.random() * 0.12)) / 5000) * 5000;
+  const reward = Math.round((budget * 0.08) / 1000) * 1000;
+  const clientStyle = ['urgent', 'careful', 'bargain', 'premium'][Math.floor(Math.random() * 4)];
+
+  return {
+    id,
+    client: randClient,
+    target: targetFullName,
+    targetMake: matchedTmpl.make,
+    targetModel: matchedTmpl.model,
+    targetSearch,
+    budget,
+    reward,
+    clientStyle,
+    done: false
+  };
+}
+
+export function generateCarLot(
+  index = 1,
+  forceCity: string | null = null,
+  forceCategory: CarTier | string | null = null
+): Car {
+  let pool = CAR_TEMPLATES;
+  if (forceCategory) {
+    const matched = CAR_TEMPLATES.filter(t => t.category === forceCategory);
+    if (matched.length > 0) pool = matched;
+  }
+  const tmpl = pool[Math.floor(Math.random() * pool.length)];
+  const arch = SELLER_ARCHETYPES[Math.floor(Math.random() * SELLER_ARCHETYPES.length)];
+  const year = tmpl.years[Math.floor(Math.random() * tmpl.years.length)];
+  const city = forceCity || CITIES_DB[Math.floor(Math.random() * CITIES_DB.length)].name;
+  const govPrice = tmpl.govPrice || tmpl.maxPrice;
+
+  const paint = {
+    hood: Math.random() < 0.15 ? 580 : (Math.random() < 0.20 ? 220 : 115),
+    roof: Math.random() < 0.05 ? 420 : 105,
+    trunk: Math.random() < 0.12 ? 510 : (Math.random() < 0.18 ? 240 : 110),
+    fender_fl: Math.random() < 0.18 ? 620 : (Math.random() < 0.25 ? 210 : 115),
+    fender_fr: Math.random() < 0.18 ? 480 : (Math.random() < 0.25 ? 230 : 120),
+    fender_rl: Math.random() < 0.20 ? 750 : (Math.random() < 0.30 ? 260 : 110),
+    fender_rr: Math.random() < 0.20 ? 540 : (Math.random() < 0.30 ? 245 : 115),
+    door_fl: Math.random() < 0.15 ? 440 : (Math.random() < 0.22 ? 215 : 125),
+    door_fr: Math.random() < 0.15 ? 610 : (Math.random() < 0.22 ? 225 : 110),
+    door_rl: Math.random() < 0.15 ? 490 : (Math.random() < 0.22 ? 240 : 115),
+    door_rr: Math.random() < 0.15 ? 520 : (Math.random() < 0.22 ? 235 : 120),
+    pillar_l: Math.random() < 0.03 ? 1200 : 100,
+    pillar_r: Math.random() < 0.03 ? 1150 : 105,
+  };
+
+  const hidden = {
+    hasLegalBan: Math.random() < 0.15,
+    hasPledge: !!arch.tricks?.hasPledge || Math.random() < 0.18,
+    hasAntifraudVin: arch.type === 'Опытный перекуп' && Math.random() < 0.25,
+    hasVinMismatch: Math.random() < 0.08,
+    hasEngineMismatch: Math.random() < 0.10,
+    hasFakeSeller: Math.random() < 0.14,
+    isDuplicateTitle: Math.random() < 0.18,
+    towerVinAltered: Math.random() < 0.07,
+    engineNumberAltered: Math.random() < 0.08,
+    ownerMatches: Math.random() >= 0.14,
+    engineSmoke: Math.random() < 0.22,
+    engineFault: Math.random() < 0.22 ? ['lifters', 'chain', 'bearing', 'rod_knock'][Math.floor(Math.random() * 4)] : 'normal',
+    cylinderScoring: Array.from({ length: 4 }, () => Math.random() < 0.16),
+    valveDefects: Array.from({ length: 4 }, () => (Math.random() < 0.20 ? (Math.random() < 0.5 ? 'burnt_valve' : 'carbon_deposit') : null)),
+    pistonCarbon: Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 4)),
+    hasFoamSill: !!arch.tricks?.hiddenFoam,
+    hasTwistedOdo: !!arch.tricks?.twistedOdo,
+    hasErasedErrors: !!arch.tricks?.erasedErrors,
+    hasMaskedSRS: !!arch.tricks?.maskedSRS,
+    realMileageDelta: arch.tricks?.twistedOdo ? Math.floor(40000 + Math.random() * 80000) : 0,
+    obdModuleDelta: arch.tricks?.twistedOdo ? Math.floor(40000 + Math.random() * 80000) : (Math.random() < 0.08 ? Math.floor(5000 + Math.random() * 25000) : 0)
+  };
+
+  const hasObd = Math.random() < 0.40;
+  const obdErrors = hasObd ? [OBD_ERRORS_DB[Math.floor(Math.random() * OBD_ERRORS_DB.length)]] : [];
+  const displayedMileage = Math.floor(45000 + Math.random() * 195000);
+  let baseAsking = Math.round((tmpl.basePrice * (0.97 + Math.random() * 0.13)) / 5000) * 5000;
+
+  const isBudget = tmpl.category === 'budget';
+  const poolType = (isBudget || tmpl.category === 'comfort') ? MOD_POOLS.budget : MOD_POOLS.premium;
+
+  // Для бюджетного класса убираем дорогие ништяки: 85% машин строго в заводском стоке
+  let audio: ModItem, radio: ModItem, wheels: ModItem;
+  if (isBudget) {
+    const isStock = Math.random() < 0.85;
+    audio = isStock ? poolType.audio[0] : poolType.audio[Math.floor(Math.random() * poolType.audio.length)];
+    radio = isStock ? poolType.radio[0] : poolType.radio[Math.floor(Math.random() * poolType.radio.length)];
+    wheels = isStock ? poolType.wheels[0] : poolType.wheels[Math.floor(Math.random() * poolType.wheels.length)];
+  } else {
+    audio = poolType.audio[Math.floor(Math.random() * poolType.audio.length)];
+    radio = poolType.radio[Math.floor(Math.random() * poolType.radio.length)];
+    wheels = poolType.wheels[Math.floor(Math.random() * poolType.wheels.length)];
+  }
+
+  const isPlateTierEligible = (tmpl.category === 'luxury' || tmpl.category === 'premium' || tmpl.category === 'sport') && tmpl.basePrice >= 1200000;
+  const plateChance = tmpl.category === 'luxury' ? 0.12 : 0.05;
+  const hasCoolPlate = isPlateTierEligible && Math.random() < plateChance;
+  let coolPlateObj: ModItem | null = null;
+  if (hasCoolPlate) {
+    const eligiblePlates = MOD_POOLS.premium.plates.filter(p => p.plate && (p.minPrice || 0) <= tmpl.basePrice);
+    if (eligiblePlates.length > 0) {
+      const totalWeight = eligiblePlates.reduce((acc, p) => acc + (p.weight || 1), 0);
+      let rnd = Math.random() * totalWeight;
+      for (const p of eligiblePlates) {
+        rnd -= (p.weight || 1);
+        if (rnd <= 0) {
+          coolPlateObj = p;
+          break;
+        }
+      }
+      if (!coolPlateObj) coolPlateObj = eligiblePlates[0];
+    }
+  }
+
+  const plateExtra = coolPlateObj ? Math.round(coolPlateObj.value * 0.75) : 0;
+  baseAsking += plateExtra;
+
+  const govBuyFloor = Math.round(govPrice * 0.55);
+  const sellerFlexibility = 0.94 + Math.random() * 0.12;
+  const initialSellerFloor = Math.max(govBuyFloor, Math.round(baseAsking * arch.minFloorPct * sellerFlexibility));
+  const plateNumber = (coolPlateObj && coolPlateObj.plate) ? coolPlateObj.plate : `А${Math.floor(100 + Math.random() * 899)}УК154`;
+
+  return {
+    id: 'car_' + Math.random().toString(36).substring(2, 9),
+    adNumber: index || Math.floor(10 + Math.random() * 900),
+    viewsCount: Math.floor(150 + Math.random() * 2400),
+    make: tmpl.make,
+    model: tmpl.model,
+    fullName: `${tmpl.make} ${tmpl.model}`,
+    year,
+    tier: tmpl.category,
+    drive: tmpl.drive,
+    speed: tmpl.speed,
+    mileage: displayedMileage,
+    realMileage: displayedMileage + hidden.realMileageDelta,
+    askingPrice: baseAsking,
+    agreedPrice: baseAsking,
+    marketValue: tmpl.maxPrice,
+    govPrice: govPrice,
+    city,
+    color: tmpl.color,
+    body: tmpl.body,
+    svg: tmpl.svg,
+    seller: arch,
+    sellerFlexibility,
+    negotiationLuck: Math.random(),
+    patience: arch.maxPatience,
+    isBlocked: false,
+    usedDefectArgs: [],
+    minFloorPrice: initialSellerFloor,
+    currentFloor: initialSellerFloor,
+    paint,
+    hidden,
+    obdErrors,
+    obdModules: [
+      { id: 'ecu', name: 'ЭБУ двигателя (ECU)', value: displayedMileage + hidden.obdModuleDelta - 3000 },
+      { id: 'tcu', name: 'Блок АКПП / вариатора (TCU)', value: displayedMileage + hidden.obdModuleDelta },
+      { id: 'srs', name: 'Блок подушек (SRS)', value: displayedMileage + hidden.obdModuleDelta + 2500 },
+      { id: 'abs', name: 'ABS / ESP', value: displayedMileage + hidden.obdModuleDelta + 5000 }
+    ],
+    probedParts: {},
+    knownDefects: [],
+    legalCheckedTier: 0,
+    engineChecked: false,
+    endoscopeChecked: false,
+    obdChecked: false,
+    inspectedAtHood: false,
+    appointment: null,
+    hasProCertificate: false,
+    isCodedExtra: false,
+    isOriginalServiced: false,
+    chatMessages: [
+      { sender: 'seller', text: `Здравствуйте! Продаю ${tmpl.make} ${tmpl.model}. Цена ${baseAsking.toLocaleString()} ₽. Звоните, смотрите!` }
+    ],
+    mods: {
+      audio,
+      radio,
+      wheels,
+      hasCoolPlate: !isBudget && !!(coolPlateObj && coolPlateObj.plate),
+      coolPlateObj: isBudget ? null : coolPlateObj,
+      plateNumber,
+      hasSub: !isBudget && audio.value > 10000,
+      hasWheels: !isBudget && wheels.value > 15000,
+      checkTaped: false
+    }
+  };
+}
+
+export function generateInitialMarket(count = 180): Car[] {
+  const cars: Car[] = [];
+  for (let i = 1; i <= count; i++) {
+    cars.push(generateCarLot(i));
+  }
+  return cars;
+}
+
+export function generateFreelanceOrders(city?: string): FreelanceOrder[] {
+  const currentCity = city || 'Новосибирск';
+  const templates = [
+    {
+      type: 'paint' as const,
+      title: 'Замер ЛКП толщиномером',
+      desc: 'Хозяин клянётся, что кузов в родной краске. Проверьте толщиномером крылья, двери и капот на вторичный окрас и шпатлёвку.',
+      toolReq: 'Толщиномер или дефектоскопия',
+      price: 2400 + Math.floor(Math.random() * 9) * 100,
+      icon: 'fa-ruler-combined',
+      badgeColor: 'text-amber-400 border-amber-500/40 bg-amber-500/10',
+      zones: [
+        { name: 'Капот', val: 120, status: 'ok' as const, label: '120 мкм (Заводской окрас)' },
+        { name: 'Крыша', val: 105, status: 'ok' as const, label: '105 мкм (Заводской окрас)' },
+        { name: 'Водительская дверь', val: 320, status: 'warn' as const, label: '320 мкм (Вторичный окрас)' },
+        { name: 'Заднее левое крыло', val: 890, status: 'bad' as const, label: '890 мкм (Слой шпатлёвки!)' }
+      ]
+    },
+    {
+      type: 'scanner' as const,
+      title: 'Компьютерная диагностика ЭБУ',
+      desc: 'На приборке периодически моргает Check Engine. Считайте ошибки ДВС сканером и сверьте реальный пробег по блокам.',
+      toolReq: 'OBD-II сканер (ELM или Launch)',
+      price: 3400 + Math.floor(Math.random() * 11) * 100,
+      icon: 'fa-microchip',
+      badgeColor: 'text-sky-400 border-sky-500/40 bg-sky-500/10',
+      ecuData: [
+        { unit: 'Двигатель (ECM)', code: 'P0420', desc: 'Низкая эффективность катализатора', status: 'warn' as const },
+        { unit: 'Тормозная система (ABS)', code: 'C0035', desc: 'Датчик скорости левого колеса', status: 'warn' as const },
+        { unit: 'Подушки безопасности (SRS)', code: 'B0001', desc: 'Цепи пиропатронов исправны', status: 'ok' as const },
+        { unit: 'Сверка пробега', code: 'ECU 148 200 км', desc: 'Пробег в блоке ЭБУ совпадает с щитком', status: 'ok' as const }
+      ]
+    },
+    {
+      type: 'legal' as const,
+      title: 'Проверка баз и залогов',
+      desc: 'Цена на 25% ниже рынка. Срочно пробейте VIN по базам ГИБДД, ФССП и реестру залогов нотариата перед задатком!',
+      toolReq: 'Базы данных / Смартфон',
+      price: 2100 + Math.floor(Math.random() * 7) * 100,
+      icon: 'fa-file-shield',
+      badgeColor: 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10',
+      legalData: [
+        { title: 'Реестр залогов Нотариата', val: 'В залоге у банка не состоит ✓', status: 'ok' as const },
+        { title: 'Ограничения рег. действий (ФССП)', val: 'Исполнительных производств нет ✓', status: 'ok' as const },
+        { title: 'История регистраций', val: '2 владельца (физ. лица)', status: 'ok' as const },
+        { title: 'История ДТП', val: '1 мелкое ДТП по заднему бамперу', status: 'warn' as const }
+      ]
+    },
+    {
+      type: 'complex' as const,
+      title: 'Комплексный осмотр под ключ',
+      desc: 'Я из другого города, не успеваю сам. Нужен полный выездной осмотр: проверить кузов, прочитать ошибки и пробить документы.',
+      toolReq: 'Толщиномер + Сканер + Базы',
+      price: 4600 + Math.floor(Math.random() * 6) * 100,
+      icon: 'fa-clipboard-check',
+      badgeColor: 'text-purple-400 border-purple-500/40 bg-purple-500/10',
+      zones: [
+        { name: 'Капот', val: 115, status: 'ok' as const, label: '115 мкм (Заводской окрас)' },
+        { name: 'Крыша', val: 110, status: 'ok' as const, label: '110 мкм (Заводской окрас)' },
+        { name: 'Переднее правое крыло', val: 410, status: 'warn' as const, label: '410 мкм (Вторичный окрас)' },
+        { name: 'Крышка багажника', val: 125, status: 'ok' as const, label: '125 мкм (Заводской окрас)' }
+      ],
+      ecuData: [
+        { unit: 'Двигатель (ECM)', code: 'Ошибок нет', desc: 'Блок управления чист', status: 'ok' as const },
+        { unit: 'Коробка передач (TCM)', code: 'Ошибок нет', desc: 'Давление муфт в норме', status: 'ok' as const },
+        { unit: 'Сверка пробега', code: 'ECU 112 000 км', desc: 'Подтверждён в блоках', status: 'ok' as const }
+      ],
+      legalData: [
+        { title: 'Реестр залогов', val: 'Без обременений ✓', status: 'ok' as const },
+        { title: 'Штрафы и запреты', val: 'Ограничений нет ✓', status: 'ok' as const }
+      ]
+    }
+  ];
+
+  const shuffled = [...templates].sort(() => 0.5 - Math.random());
+  return shuffled.slice(0, 2 + (Math.random() < 0.5 ? 1 : 0)).map((task, idx) => {
+    const client = FREELANCE_CLIENT_NAMES[Math.floor(Math.random() * FREELANCE_CLIENT_NAMES.length)];
+    const car = FREELANCE_CAR_MODELS[Math.floor(Math.random() * FREELANCE_CAR_MODELS.length)];
+    return {
+      id: `freelance_${Date.now()}_${idx}`,
+      client,
+      phone: `+7 (9${Math.floor(10 + Math.random() * 89)}) ${Math.floor(100 + Math.random() * 899)}-**-**`,
+      car,
+      city: currentCity,
+      ...task,
+      status: 'pending'
+    };
+  });
+}
+
+export function generateTimeCapsuleCar(cityName: string): Car {
+  const retroModels = [
+    { make: 'ВАЗ', model: '2106', year: 1988, ask: 120000, val: 290000, color: 'Коррида (Красный)', engine: '1.5 МТ (72 л.с.)' },
+    { make: 'ГАЗ', model: '24 «Волга»', year: 1985, ask: 180000, val: 420000, color: 'Белая ночь', engine: '2.4 МТ (90 л.с.)' },
+    { make: 'ВАЗ', model: '2101 «Копейка»', year: 1979, ask: 95000, val: 260000, color: 'Палевый', engine: '1.2 МТ (64 л.с.)' },
+    { make: 'Audi', model: '80 (B3)', year: 1989, ask: 190000, val: 380000, color: 'Тёмно-синий металлик', engine: '1.8 МТ (90 л.с.)' }
+  ];
+  const choice = retroModels[Math.floor(Math.random() * retroModels.length)];
+  const carId = `capsule_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+
+  return {
+    id: carId,
+    make: choice.make,
+    model: choice.model,
+    fullName: `${choice.make} ${choice.model} (Дедова капсула времени)`,
+    year: choice.year,
+    mileage: 12000 + Math.floor(Math.random() * 6000),
+    tier: 'budget',
+    color: choice.color,
+    engine: choice.engine,
+    askingPrice: choice.ask,
+    agreedPrice: choice.ask,
+    marketValue: choice.val,
+    govPrice: choice.val,
+    city: cityName,
+    owners: 1,
+    condition: 98,
+    fuel: 'Бензин',
+    transmission: 'Механика',
+    bodyType: 'Седан',
+    drive: 'Задний',
+    seller: {
+      name: 'Виталий (попутчик)',
+      type: 'Дедушка-гаражник',
+      maxPatience: 5,
+      patience: 5,
+      stubbornness: 30,
+      minFloorPct: 0.88,
+      tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false }
+    },
+    patience: 5,
+    description: 'Дедушкина ласточка! Всю жизнь простояла в сухом гараже на колодках. Заводской окрас, родной хром, запах советского дерматина в салоне. Ни грамма шпаклёвки!',
+    specialTag: 'Капсула времени',
+    paint: {
+      hood: 110, roof: 105, trunk: 110,
+      fender_fl: 112, fender_fr: 115, fender_rl: 110, fender_rr: 112,
+      door_fl: 115, door_fr: 114, door_rl: 112, door_rr: 115,
+      pillar_l: 105, pillar_r: 105
+    },
+    hidden: {
+      hasLegalBan: false, hasPledge: false, hasAntifraudVin: false,
+      hasVinMismatch: false, hasEngineMismatch: false, isCut: false
+    },
+    probedParts: {},
+    knownDefects: [],
+    obdErrors: [],
+    mods: { hasSub: false, hasWheels: false, hasCoolPlate: false }
+  };
+}
+
+export function generateAviationLuxuryCar(cityName: string): Car {
+  const vipModels = [
+    { make: 'Porsche', model: '911 Carrera S', year: 2018, ask: 6800000, val: 9200000, color: 'Miami Blue', engine: '3.0 PDK (420 л.с.)' },
+    { make: 'BMW', model: 'M5 Competition', year: 2019, ask: 5400000, val: 7800000, color: 'Marina Bay Blue', engine: '4.4 AT (625 л.с.)' },
+    { make: 'Mercedes-Benz', model: 'AMG GT', year: 2018, ask: 6200000, val: 8600000, color: 'Selenite Grey Magno', engine: '4.0 AMG SPEEDSHIFT (476 л.с.)' }
+  ];
+  const choice = vipModels[Math.floor(Math.random() * vipModels.length)];
+  const carId = `vip_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+
+  return {
+    id: carId,
+    make: choice.make,
+    model: choice.model,
+    fullName: `${choice.make} ${choice.model} (Бортовой VIP-аукцион)`,
+    year: choice.year,
+    mileage: 38000 + Math.floor(Math.random() * 20000),
+    tier: 'luxury',
+    color: choice.color,
+    engine: choice.engine,
+    askingPrice: choice.ask,
+    agreedPrice: choice.ask,
+    marketValue: choice.val,
+    govPrice: choice.val,
+    city: cityName,
+    owners: 1,
+    condition: 96,
+    fuel: 'Бензин',
+    transmission: 'Робот',
+    bodyType: 'Купе',
+    drive: 'Полный',
+    seller: {
+      name: 'SkyPriority Auction',
+      type: 'Простак',
+      maxPatience: 6,
+      patience: 6,
+      stubbornness: 40,
+      minFloorPct: 0.90,
+      tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false }
+    },
+    patience: 6,
+    description: 'Лот закрытого авиационного аукциона бизнес-авиации. Полностью дилерская история, керамика, 1 владелец, идеальное техническое состояние. Срочная ликвидация лизингового парка.',
+    specialTag: 'VIP-Аукцион',
+    paint: {
+      hood: 125, roof: 115, trunk: 120,
+      fender_fl: 120, fender_fr: 122, fender_rl: 125, fender_rr: 122,
+      door_fl: 124, door_fr: 120, door_rl: 122, door_rr: 125,
+      pillar_l: 110, pillar_r: 110
+    },
+    hidden: {
+      hasLegalBan: false, hasPledge: false, hasAntifraudVin: false,
+      hasVinMismatch: false, hasEngineMismatch: false, isCut: false
+    },
+    probedParts: {},
+    knownDefects: [],
+    obdErrors: [],
+    mods: { hasSub: true, hasWheels: true, hasCoolPlate: true, plateNumber: 'Х777АА777' }
+  };
+}

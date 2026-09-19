@@ -1,0 +1,756 @@
+/**
+ * App.tsx — Корневой оркестратор «Барыга: Автоимперия»
+ *
+ * Отвечает за:
+ *  - Стек экранов (currentScreen state + onNavigate/onClose)
+ *  - Инициализацию рынка и фриланс-заказов при старте
+ *  - Глобальный оверлей входящего звонка покупателя (BuyerCallModal)
+ *  - Глобальную toast-систему с автозакрытием
+ *  - Модал первой регистрации (TutorialModal, 5 актов Михалыча)
+ *  - Верхний статус-бар: игровое время и баланс
+ */
+import './global.css';
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+} from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StatusBar,
+  SafeAreaView,
+  Animated,
+} from 'react-native';
+
+import { HomeScreen } from './src/screens/HomeScreen';
+import { MarketScreen } from './src/screens/MarketScreen';
+import { TransportScreen } from './src/screens/TransportScreen';
+import { ChatScreen } from './src/screens/ChatScreen';
+import { GarageScreen } from './src/screens/GarageScreen';
+import { EquipmentScreen } from './src/screens/EquipmentScreen';
+import { FreelanceScreen } from './src/screens/FreelanceScreen';
+import { BankScreen } from './src/screens/BankScreen';
+import { BlogScreen } from './src/screens/BlogScreen';
+import { ContractsScreen } from './src/screens/ContractsScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
+
+// Компоненты
+import { TutorialModal } from './src/components/TutorialModal';
+import {
+  BuyerCallModal,
+  IncomingCallData,
+  BuyerProfile,
+} from './src/components/BuyerCallModal';
+
+// Сторы
+import { useShallow } from 'zustand/react/shallow';
+import { usePlayerStore, PlayerState } from './src/store/usePlayerStore';
+import { useMarketStore, MarketState } from './src/store/useMarketStore';
+import { useGarageStore, GarageState } from './src/store/useGarageStore';
+import { useFreelanceStore, FreelanceState } from './src/store/useFreelanceStore';
+import { useBankStore, BankState } from './src/store/useBankStore';
+import { useScandalStore, ResolvedScandalResult } from './src/store/useScandalStore';
+
+// Сервис звука и шрифтов
+import { soundService } from './src/services/sound';
+import { useAppFonts } from './src/services/fonts';
+
+// Утилиты
+import { getRankByLevel, getMarkupAnalysis } from './src/utils/engine';
+
+// Типы
+import { Car } from './src/types/game';
+import { TravelBuff } from './src/screens/TransportScreen';
+
+// ─── Типы ────────────────────────────────────────────────────────────────────
+
+export type ScreenId =
+  | 'home'
+  | 'market'
+  | 'chat'
+  | 'transport'
+  | 'garage'
+  | 'freelance'
+  | 'bank'
+  | 'blog'
+  | 'contracts'
+  | 'equipment'
+  | 'settings';
+
+export interface ToastMessage {
+  id: string;
+  text: string;
+  icon: string;
+  color: 'emerald' | 'sky' | 'amber' | 'rose' | 'indigo';
+}
+
+// ─── Генерация звонка покупателя ─────────────────────────────────────────────
+
+function generateBuyerCall(car: Car): IncomingCallData {
+  const asking = car.customSellingPrice || car.currentValue || car.askingPrice;
+  const baseCost = (car.buyPrice || Math.round(asking * 0.85)) + (car.repairSpent || 0);
+  const analysis = getMarkupAnalysis(car, asking, baseCost, usePlayerStore.getState().level);
+  const safeAskingBase = Math.min(asking, analysis.maxAllowedRub || asking);
+
+  const buyerArchetypes: BuyerProfile[] = [
+    {
+      name: 'Игорь (Бизнесмен / Занятой)',
+      type: 'busy',
+      offer: Math.round(safeAskingBase * 1.0),
+      patience: 3,
+      motive: 'Нужна машина сегодня, без долгих осмотров',
+      preference: 'Скорость сделки и чистые документы',
+      risk: 'Поторопится, если увидит сомнения',
+      greeting: '«День добрый. Если с документами порядок и готовы к быстрому расчёту у капота без лишней болтовни — готов забрать.»',
+    },
+    {
+      name: 'Павел (Автоподборщик)',
+      type: 'pro',
+      offer: Math.round(safeAskingBase * (analysis.pct > 25 ? 0.90 : 1.01)),
+      patience: 4,
+      motive: 'Покупает для клиента и проверит каждую деталь',
+      preference: 'Диагностика, замеры ЛКП и история обслуживания',
+      risk: 'Сразу заметит неподтверждённые обещания',
+      greeting: `«Здравствуйте! Подбираю ${car.fullName} клиенту под ключ. Машина ещё в продаже? Интересует прозрачная история.»`,
+    },
+    {
+      name: 'Максим (Срочник за наличку)',
+      type: 'bargain',
+      offer: Math.round(safeAskingBase * 0.87),
+      patience: 4,
+      motive: 'Ищет минимальную цену за быстрый расчёт',
+      preference: 'Скидка и готовность забрать без гарантии',
+      risk: 'Уйдёт, если не увидит выгоды',
+      greeting: `«Добрый день! Готов выехать за вашей ${car.fullName} с котлетой налички прямо сейчас. Скинете на дорогу?»`,
+    },
+    {
+      name: 'Валерий (Ценитель / Идеал)',
+      type: 'clean',
+      offer: Math.round(safeAskingBase * 0.98),
+      patience: 5,
+      motive: 'Ищет ухоженный автомобиль для себя',
+      preference: 'Честность, оригинальные чеки и спокойный осмотр',
+      risk: 'Попросит скидку за каждую найденную мелочь',
+      greeting: `«Здравствуйте! Очень понравился ваш ${car.fullName} по фото. Всё ли по кузову и мотору действительно соответствует описанию?»`,
+    },
+    {
+      name: 'Артём (Студент / Пацан)',
+      type: 'young',
+      offer: Math.round(safeAskingBase * 0.92),
+      patience: 5,
+      motive: 'Хочет эмоции и заметную комплектацию',
+      preference: 'Музыка, диски, динамика и внешний вид',
+      risk: 'Передумает, если автомобиль окажется слишком обычным',
+      greeting: '«Здорово! Тачка просто пушка! Диски и музыка в комплекте идут? Заберу, если договоримся!»',
+    },
+    {
+      name: 'Сергей Михалыч (Отец дочке)',
+      type: 'family',
+      offer: Math.round(safeAskingBase * 0.94),
+      patience: 4,
+      motive: 'Покупает безопасную машину для семьи',
+      preference: 'Надёжность, безопасность и понятные расходы',
+      risk: 'Откажется от машины с непрозрачным ремонтом',
+      greeting: '«Добрый день! Ищу надёжный автомобиль дочке. Главное — чтобы сел и поехал без сюрпризов в сервисе.»',
+    },
+    {
+      name: 'Мария (Первая машина)',
+      type: 'girl',
+      offer: Math.round(safeAskingBase * 0.96),
+      patience: 4,
+      motive: 'Хочет первую машину без юридических сюрпризов',
+      preference: 'Чистая история и помощь с оформлением',
+      risk: 'Сильно реагирует на скрытые дефекты',
+      greeting: '«Здравствуйте! Выбираю себе первую машинку. Очень боюсь скрытых долгов и поломок. Она юридически чистая?»',
+    },
+    {
+      name: 'Марат (Региональный перекуп)',
+      type: 'reseller',
+      offer: Math.round(safeAskingBase * 0.88),
+      patience: 3,
+      motive: 'Перепродаст автомобиль в другом регионе',
+      preference: 'Большой запас маржи и быстрый выкуп',
+      risk: 'Будет давить на цену и проверять вашу срочность',
+      greeting: `«Салам алейкум! Заберу сегодня твою ${car.fullName} на автовоз в регион. Давай по-братски край по цене!»`,
+    },
+  ];
+
+  const template = buyerArchetypes[Math.floor(Math.random() * buyerArchetypes.length)];
+  const selected: BuyerProfile = { ...template };
+  const buyerMoodFactor = 0.88 + Math.random() * 0.18;
+  selected.offer = Math.round(selected.offer * buyerMoodFactor);
+  selected.patience = Math.max(2, selected.patience + (Math.random() < 0.35 ? -1 : (Math.random() < 0.3 ? 1 : 0)));
+
+  // Реакция покупателей «Пацан» (young), «Ценитель» (clean) и «Подборщик» (pro) на снятые ништяки
+  const hasStripped = car.strippedMods && car.strippedMods.length > 0;
+  if (hasStripped && (selected.type === 'young' || selected.type === 'clean' || selected.type === 'pro')) {
+    const cutPct = 0.08 + Math.random() * 0.07; // Срез ставки на 8–15%
+    selected.offer = Math.round(selected.offer * (1 - cutPct));
+    selected.patience = Math.max(1, selected.patience - (Math.random() < 0.5 ? 2 : 1)); // Потеря 1–2 терпения
+
+    const strippedNames = (car.strippedMods || []).map((m: string) => m === 'sub' ? 'сабвуфер' : (m === 'wheels' ? 'литые диски' : 'красивый номер')).join(', ');
+    if (selected.type === 'young') {
+      selected.greeting = `«Слышь, а куда ${strippedNames} делись?! В объявлении тачка заряженная висела, а тут ободрыш на штампах! Срезаю ценник до ${selected.offer.toLocaleString()} ₽ или я пас!»`;
+    } else if (selected.type === 'clean') {
+      selected.greeting = `«Здравствуйте... Смотрю, с машины скрутили ${strippedNames} и заменили на дешёвку. За разукомплектованный автомобиль платить полную цену не буду. Моё предложение: ${selected.offer.toLocaleString()} ₽.»`;
+    } else if (selected.type === 'pro') {
+      selected.greeting = `«Добрый день. При сопоставлении истории и комплектации обнаружена пропажа доп. оборудования (${strippedNames}). Снижаю ставку до ${selected.offer.toLocaleString()} ₽ в счёт разукомплектации.»`;
+    }
+  }
+
+  const offersDeposit = Math.random() < 0.35 && !car.reservedDeposit;
+
+  return {
+    car,
+    buyer: selected,
+    currentOffer: selected.offer,
+    offersDeposit,
+    depositAmount: 10000,
+    logs: [],
+  };
+}
+
+// ─── Toast компонент ─────────────────────────────────────────────────────────
+
+interface ToastItemProps {
+  key?: React.Key;
+  toast: ToastMessage;
+}
+
+const colorMap: Record<ToastMessage['color'], string> = {
+  emerald: 'bg-emerald-950 border-emerald-500/60',
+  sky: 'bg-sky-950 border-sky-500/60',
+  amber: 'bg-amber-950 border-amber-500/60',
+  rose: 'bg-rose-950 border-rose-500/60',
+  indigo: 'bg-indigo-950 border-indigo-500/60',
+};
+
+const textColorMap: Record<ToastMessage['color'], string> = {
+  emerald: 'text-emerald-300',
+  sky: 'text-sky-300',
+  amber: 'text-amber-300',
+  rose: 'text-rose-300',
+  indigo: 'text-indigo-300',
+};
+
+const ToastItem: React.FC<ToastItemProps> = ({ toast }: ToastItemProps) => {
+  const opacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.sequence([
+      Animated.timing(opacity, { toValue: 1, duration: 200, useNativeDriver: true }),
+      Animated.delay(2600),
+      Animated.timing(opacity, { toValue: 0, duration: 300, useNativeDriver: true }),
+    ]).start();
+  }, [opacity]);
+
+  return (
+    <Animated.View
+      style={{ opacity }}
+      className={`flex-row items-center space-x-2 px-3.5 py-2.5 rounded-2xl border shadow-xl mb-2 ${colorMap[toast.color]}`}
+    >
+      <Text className="text-base">{toast.icon}</Text>
+      <Text className={`text-xs font-bold flex-1 ml-1.5 ${textColorMap[toast.color]}`}>
+        {toast.text}
+      </Text>
+    </Animated.View>
+  );
+};
+
+// ─── Главный компонент App ────────────────────────────────────────────────────
+
+const App: React.FC = () => {
+  // ── Загрузка кастомных шрифтов ─────────────────────────────────────────────
+  const { fontsLoaded } = useAppFonts();
+
+  // ── Навигация ──────────────────────────────────────────────────────────────
+  const [currentScreen, setCurrentScreen] = useState<ScreenId>('home');
+  const [chatCar, setChatCar] = useState<Car | null>(null);
+
+  // ── Активный транзит (для баннера в HomeScreen) ────────────────────────────
+  const [inTransitCity, setInTransitCity] = useState<string | null>(null);
+  const [travelBuff, setTravelBuff] = useState<TravelBuff | null>(null);
+
+  // ── Toast система ──────────────────────────────────────────────────────────
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  // ── Входящий звонок покупателя ────────────────────────────────────────────
+  const [buyerCallData, setBuyerCallData] = useState<IncomingCallData | null>(null);
+  const [buyerCallVisible, setBuyerCallVisible] = useState<boolean>(false);
+  const buyerCallTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // ── Zustand сторы ─────────────────────────────────────────────────────────
+  const {
+    name,
+    hasCompletedIntro,
+    cash,
+    level,
+    day,
+    hour,
+    minute,
+    setCompletedIntro,
+  } = usePlayerStore(
+    useShallow((state: PlayerState) => ({
+      name: state.name,
+      hasCompletedIntro: state.hasCompletedIntro,
+      cash: state.cash,
+      level: state.level,
+      day: state.day,
+      hour: state.hour,
+      minute: state.minute,
+      setCompletedIntro: state.setCompletedIntro,
+    }))
+  );
+
+  const initMarketIfNeeded = useMarketStore((state: MarketState) => state.initMarketIfNeeded);
+  const garage = useGarageStore((state: GarageState) => state.garage);
+  const initOrdersIfNeeded = useFreelanceStore((state: FreelanceState) => state.initOrdersIfNeeded);
+  const addRecord = useBankStore((state: BankState) => state.addRecord);
+
+  // ── Инициализация при старте ───────────────────────────────────────────────
+  useEffect(() => {
+    initMarketIfNeeded();
+    initOrdersIfNeeded();
+  }, [initMarketIfNeeded, initOrdersIfNeeded]);
+
+  // ── Toast хелпер ──────────────────────────────────────────────────────────
+  const pushToast = useCallback(
+    (text: string, icon: string = '💬', color: ToastMessage['color'] = 'sky'): void => {
+      const id = `toast_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const msg: ToastMessage = { id, text, icon, color };
+      setToasts((prev: ToastMessage[]) => [...prev.slice(-2), msg]);
+
+      setTimeout(() => {
+        setToasts((prev: ToastMessage[]) => prev.filter((t: ToastMessage) => t.id !== id));
+      }, 3200);
+    },
+    []
+  );
+
+  // ── Система входящих звонков покупателей ──────────────────────────────────
+  useEffect(() => {
+    const listedCars = garage.filter(
+      (car: Car) => Boolean(car.isListed) && !buyerCallVisible
+    );
+
+    if (listedCars.length === 0) {
+      if (buyerCallTimerRef.current) {
+        clearInterval(buyerCallTimerRef.current);
+        buyerCallTimerRef.current = null;
+      }
+      return;
+    }
+
+    if (buyerCallTimerRef.current) return; // Уже запущен
+
+    // Первый звонок через 45–90 секунд после выставления, затем каждые 2–5 минут
+    const delayMs = 45000 + Math.floor(Math.random() * 45000);
+
+    const fireCall = (): void => {
+      const current = useGarageStore.getState().garage.filter(
+        (car: Car) => Boolean(car.isListed)
+      );
+      if (current.length === 0) return;
+
+      const randomCar = current[Math.floor(Math.random() * current.length)];
+      const callData = generateBuyerCall(randomCar);
+
+      soundService.playPhoneRing();
+      setBuyerCallData(callData);
+      setBuyerCallVisible(true);
+    };
+
+    const initialTimer = setTimeout(() => {
+      fireCall();
+      buyerCallTimerRef.current = setInterval(() => {
+        fireCall();
+      }, 120000 + Math.floor(Math.random() * 180000));
+    }, delayMs);
+
+    return () => {
+      clearTimeout(initialTimer);
+      if (buyerCallTimerRef.current) {
+        clearInterval(buyerCallTimerRef.current);
+        buyerCallTimerRef.current = null;
+      }
+    };
+  }, [garage, buyerCallVisible]);
+
+  // ── Навигация ──────────────────────────────────────────────────────────────
+  const handleNavigate = useCallback((screen: string): void => {
+    soundService.playTap();
+    setCurrentScreen(screen as ScreenId);
+  }, []);
+
+  const handleBack = useCallback((): void => {
+    soundService.playTap();
+    setCurrentScreen('home');
+  }, []);
+
+  const handleOpenChat = useCallback((car: Car): void => {
+    setChatCar(car);
+    setCurrentScreen('chat');
+  }, []);
+
+  // ── Завершение туториала ───────────────────────────────────────────────────
+  const handleTutorialComplete = useCallback(
+    (playerName: string, startingCity: string, bonusType: string): void => {
+      soundService.playCash();
+      setCompletedIntro(playerName, startingCity, bonusType);
+      initOrdersIfNeeded(startingCity);
+      pushToast(`Добро пожаловать в гильдию, ${playerName}!`, '🏆', 'emerald');
+    },
+    [setCompletedIntro, initOrdersIfNeeded, pushToast]
+  );
+
+  // ── Прибытие из рейса ─────────────────────────────────────────────────────
+  const handleTravelArrival = useCallback(
+    (targetCity: string, buff?: TravelBuff): void => {
+      setInTransitCity(null);
+      setTravelBuff(buff ?? null);
+      pushToast(`Прибыли в ${targetCity}!`, '🛬', 'sky');
+      if (buff?.type === 'fresh_look') {
+        pushToast('Эффект «Свежий вид» активен', '💼', 'indigo');
+      } else if (buff?.type === 'hand_shaking') {
+        pushToast('Дорожная тряска: точность ±15 мкм', '⚠️', 'amber');
+      }
+    },
+    [pushToast]
+  );
+
+  // ── BuyerCallModal callbacks ───────────────────────────────────────────────
+  const handleBuyerCallDismiss = useCallback((): void => {
+    soundService.stopPhoneRing();
+    setBuyerCallVisible(false);
+    setBuyerCallData(null);
+  }, []);
+
+  const handleCarSold = useCallback(
+    (car: Car, profit: number): void => {
+      soundService.stopPhoneRing();
+      setBuyerCallVisible(false);
+      setBuyerCallData(null);
+
+      const rank = getRankByLevel(level);
+      const time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+      addRecord('income', `Продажа: ${car.fullName}`, car.customSellingPrice ?? car.askingPrice, 'car_sale', day, time);
+
+      pushToast(`🤝 Продажа: ${car.fullName} +${profit.toLocaleString()} ₽`, '💰', 'emerald');
+      if (profit >= 25000) {
+        pushToast(`${rank.title}: Отличный навар!`, '🏆', 'amber');
+      }
+    },
+    [addRecord, day, hour, minute, level, pushToast]
+  );
+
+  const handleDepositAccepted = useCallback(
+    (car: Car, depositAmount: number): void => {
+      soundService.stopPhoneRing();
+      setBuyerCallVisible(false);
+      setBuyerCallData(null);
+      pushToast(`🛡️ Задаток ${depositAmount.toLocaleString()} ₽ за ${car.fullName}`, '🤝', 'sky');
+    },
+    [pushToast]
+  );
+
+  // ── Переход на следующий игровой день (полный 5-шаговый цикл 1:1 с index.html) ─────────
+  const handleNextDay = useCallback((): void => {
+    soundService.playCash();
+
+    // Очистка активных таймеров звонков и сброс окна вызова
+    if (buyerCallTimerRef.current) {
+      clearInterval(buyerCallTimerRef.current);
+      buyerCallTimerRef.current = null;
+    }
+    setBuyerCallVisible(false);
+    setBuyerCallData(null);
+
+    // Шаг 1: nextDay() в сторе игрока (смена дня, инкремент дня, смена сезона каждые 7 дней, антикризис)
+    const currentGarage = useGarageStore.getState().garage;
+    const { emergencyGrant, newDay } = usePlayerStore.getState().nextDay(currentGarage.length);
+    if (emergencyGrant > 0) {
+      addRecord(
+        'income',
+        'Подработка на СТО (Антикризис)',
+        emergencyGrant,
+        'other',
+        newDay,
+        '09:00'
+      );
+    }
+
+    // Шаг 2: Разрешение броней
+    const closedDeposits = useGarageStore.getState().resolveReservedDeposits(newDay);
+    closedDeposits.forEach(({ car, finalPayment }: { car: Car; finalPayment: number }) => {
+      usePlayerStore.getState().addCash(finalPayment);
+      usePlayerStore.getState().incrementSoldCount();
+      usePlayerStore.getState().updateRep(0.1);
+      const buyerName = car.reservedBuyer || 'Покупатель';
+      addRecord(
+        'income',
+        `Выкуп забронированного авто: ${car.fullName} (${buyerName})`,
+        finalPayment,
+        'car_sale',
+        newDay,
+        '09:00'
+      );
+      pushToast(
+        `🎉 БРОНЬ ЗАКРЫТА! ${buyerName} забрал «${car.fullName}», доплатив остаток ${finalPayment.toLocaleString()} ₽!`,
+        '🤝',
+        'emerald'
+      );
+    });
+
+    // Шаг 3: Разрешение скандалов
+    const resolvedScandals = useScandalStore.getState().resolveScandals(newDay);
+    resolvedScandals.forEach(({ scandal, fine, repDrop, message }: ResolvedScandalResult) => {
+      soundService.playBuzzer?.();
+      usePlayerStore.getState().spendCash(fine);
+      usePlayerStore.getState().updateRep(-repDrop);
+      addRecord(
+        'expense',
+        `Штраф / претензия: ${scandal.carName}`,
+        fine,
+        'other',
+        newDay,
+        '10:00'
+      );
+      pushToast(message, '⚠️', 'rose');
+    });
+
+    // Шаг 4: Ротация рынка
+    const currentCity = usePlayerStore.getState().currentCity;
+    useMarketStore.getState().rotateMarket(currentCity);
+
+    // Шаг 5: Обновление выездных заказов фриланса
+    useFreelanceStore.getState().refreshOrders(currentCity);
+
+    if (emergencyGrant > 0) {
+      pushToast(
+        `Новый день + Подработка! +${emergencyGrant.toLocaleString()} ₽. Рынок обновлён!`,
+        '☀️',
+        'sky'
+      );
+    } else {
+      pushToast(
+        `Наступил День ${newDay}. Рынок автомобилей обновлён!`,
+        '☀️',
+        'sky'
+      );
+    }
+  }, [addRecord, pushToast]);
+
+  // ── Рендер текущего экрана ────────────────────────────────────────────────
+  const renderScreen = (): React.ReactNode => {
+    switch (currentScreen) {
+      case 'home':
+        return (
+          <HomeScreen
+            onNavigate={handleNavigate}
+            inTransitCity={inTransitCity}
+            onNextDay={handleNextDay}
+          />
+        );
+
+      case 'market':
+        return (
+          <MarketScreen
+            onInspectCar={handleOpenChat}
+          />
+        );
+
+      case 'chat':
+        return chatCar ? (
+          <ChatScreen
+            car={chatCar}
+            travelBuff={travelBuff}
+            onClose={handleBack}
+            onBuySuccess={() => {
+              handleBack();
+            }}
+          />
+        ) : (
+          <HomeScreen
+            onNavigate={handleNavigate}
+            inTransitCity={inTransitCity}
+            onNextDay={handleNextDay}
+          />
+        );
+
+      case 'transport':
+        return (
+          <TransportScreen
+            onArrivalComplete={handleTravelArrival}
+            onClose={handleBack}
+          />
+        );
+
+      case 'garage':
+        return (
+          <GarageScreen
+            onBack={handleBack}
+            onNavigate={handleNavigate}
+          />
+        );
+
+      case 'freelance':
+        return (
+          <FreelanceScreen
+            onBack={handleBack}
+          />
+        );
+
+      case 'bank':
+        return (
+          <BankScreen
+            onBack={handleBack}
+            onPushToast={pushToast}
+          />
+        );
+
+      case 'blog':
+        return (
+          <BlogScreen
+            onBack={handleBack}
+            onPushToast={pushToast}
+          />
+        );
+
+      case 'contracts':
+        return (
+          <ContractsScreen
+            onBack={handleBack}
+            onNavigate={handleNavigate}
+            onPushToast={pushToast}
+          />
+        );
+
+      case 'equipment':
+        return (
+          <EquipmentScreen
+            onBack={handleBack}
+          />
+        );
+
+      case 'settings':
+        return (
+          <SettingsScreen
+            onBack={handleBack}
+            onPushToast={pushToast}
+          />
+        );
+
+      default:
+        return (
+          <HomeScreen
+            onNavigate={handleNavigate}
+            inTransitCity={inTransitCity}
+            onNextDay={handleNextDay}
+          />
+        );
+    }
+  };
+
+  // ── Форматирование игрового времени ───────────────────────────────────────
+  const timeStr = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+
+  // ── JSX ────────────────────────────────────────────────────────────────────
+  return (
+    <SafeAreaView className="flex-1 bg-slate-950">
+      <StatusBar barStyle="light-content" backgroundColor="#020617" />
+
+      {/* Верхний нативный статус-бар: время и баланс */}
+      {hasCompletedIntro && (
+        <View className="flex-row items-center justify-between px-4 py-2 bg-slate-900 border-b border-slate-800/80">
+          <View className="flex-row items-center space-x-2">
+            {/* Кнопка возврата (если не на главном экране) */}
+            {currentScreen !== 'home' && (
+              <TouchableOpacity
+                onPress={handleBack}
+                className="mr-2 px-2 py-1 rounded-lg bg-slate-800 active:scale-95"
+              >
+                <Text className="text-sky-400 font-bold text-xs">← Назад</Text>
+              </TouchableOpacity>
+            )}
+            <Text className="text-slate-400 text-[10px]">
+              День {day} • {timeStr}
+            </Text>
+          </View>
+
+          <View className="flex-row items-center space-x-3">
+            {/* Имя и уровень */}
+            <Text className="text-[10px] text-slate-500">
+              {name || 'Перекуп'} · Ур.{level}
+            </Text>
+            {/* Баланс */}
+            <View className="bg-emerald-950/80 border border-emerald-500/40 px-2 py-0.5 rounded-lg">
+              <Text className="text-emerald-400 font-mono font-black text-[11px]">
+                {cash.toLocaleString()} ₽
+              </Text>
+            </View>
+          </View>
+        </View>
+      )}
+
+      {/* Активный дорожный эффект-индикатор */}
+      {travelBuff && hasCompletedIntro && (
+        <View
+          className={`px-4 py-1.5 flex-row items-center justify-between ${
+            travelBuff.type === 'fresh_look'
+              ? 'bg-indigo-950/80 border-b border-indigo-500/40'
+              : 'bg-amber-950/80 border-b border-amber-500/40'
+          }`}
+        >
+          <Text
+            className={`text-[9px] font-bold ${
+              travelBuff.type === 'fresh_look' ? 'text-indigo-300' : 'text-amber-300'
+            }`}
+          >
+            {travelBuff.type === 'fresh_look' ? '💼' : '🤚'} {travelBuff.label}
+          </Text>
+          <TouchableOpacity
+            onPress={() => setTravelBuff(null)}
+            className="px-1.5 py-0.5 rounded"
+          >
+            <Text className="text-slate-500 text-[9px]">✕</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Основной контент */}
+      <View className="flex-1">
+        {renderScreen()}
+      </View>
+
+      {/* ── Глобальный оверлей: туториал Михалыча (первая регистрация) ──────── */}
+      <TutorialModal
+        visible={!hasCompletedIntro}
+        onComplete={handleTutorialComplete}
+        onSkip={() => handleTutorialComplete('Перекуп', 'Новосибирск', 'capital')}
+      />
+
+      {/* ── Глобальный оверлей: входящий звонок покупателя ───────────────────── */}
+      <BuyerCallModal
+        visible={buyerCallVisible}
+        callData={buyerCallData}
+        onDismiss={handleBuyerCallDismiss}
+        onSold={handleCarSold}
+        onDepositAccepted={handleDepositAccepted}
+      />
+
+      {/* ── Глобальная toast-система ─────────────────────────────────────────── */}
+      {toasts.length > 0 && (
+        <View className="absolute bottom-6 left-4 right-4 z-50 pointer-events-none">
+          {toasts.map((toast: ToastMessage) => (
+            <ToastItem key={toast.id} toast={toast} />
+          ))}
+        </View>
+      )}
+    </SafeAreaView>
+  );
+};
+
+export default App;
