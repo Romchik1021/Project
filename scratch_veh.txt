@@ -1,0 +1,1 @@
+VEHICLE_DATABASE = [')) {\n    const data = JSON.parse(line);\n    const content = data.content || (data.tool_calls && JSON.stringify(data.tool_calls));\n    if (content) {\n      const idx = content.indexOf('VEHICLE_DATABASE = [');\n      const end = content.indexOf('];

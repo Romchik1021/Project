@@ -8,6 +8,8 @@ export interface CarCardProps {
   car: Car;
   currentCity: string;
   isTargeted?: boolean;
+  isSelected?: boolean;
+  onSelect?: (car: Car) => void;
   onInspect: (car: Car) => void;
   onBargain?: (car: Car) => void;
   onDeposit?: (car: Car) => void;
@@ -18,6 +20,8 @@ export const CarCard = memo(function CarCard({
   car,
   currentCity,
   isTargeted = false,
+  isSelected = false,
+  onSelect,
   onInspect,
   onBargain,
   onDeposit,
@@ -27,11 +31,25 @@ export const CarCard = memo(function CarCard({
   const askingPrice = car.agreedPrice || car.askingPrice;
   const hasCoolMods = !!(car.mods?.hasWheels || car.mods?.hasSub || car.mods?.hasCoolPlate);
   const isDepositPaid = Boolean((car as any).isDepositPaid);
+  const isInspected = Boolean(
+    car.isInspected ||
+    car.inspectedAtHood ||
+    (car.probedParts && Object.keys(car.probedParts).length > 0) ||
+    car.engineChecked ||
+    car.obdChecked ||
+    car.endoscopeChecked ||
+    car.trunkInspected ||
+    (car.knownDefects && car.knownDefects.length > 0)
+  );
 
   return (
-    <View
+    <TouchableOpacity
+      activeOpacity={onSelect ? 0.85 : 1}
+      onPress={() => onSelect?.(car)}
       className={`bg-slate-900 border rounded-2xl p-3.5 mb-3 relative shadow-md ${
-        isTargeted
+        isSelected
+          ? 'border-amber-400 bg-slate-900/95 ring-2 ring-amber-400/40 shadow-amber-400/20'
+          : isTargeted
           ? 'border-amber-400 bg-slate-900/95 shadow-amber-400/20'
           : 'border-slate-800'
       }`}
@@ -102,11 +120,12 @@ export const CarCard = memo(function CarCard({
       {/* Векторный рендер автомобиля */}
       <View className="h-28 w-full bg-slate-950 rounded-xl items-center justify-center p-2 border border-slate-800/80 relative overflow-hidden mb-2">
         <CarVector
+          car={car}
           svg={car.svg}
           color={car.color}
           height={100}
         />
-        {hasCoolMods && (
+        {isInspected && hasCoolMods && (
           <View className="absolute top-2 right-2 bg-amber-500/20 border border-amber-500/40 px-1.5 py-0.5 rounded-full">
             <Text className="text-amber-300 text-[8px] font-bold">
               ⭐ Ништяки
@@ -116,42 +135,49 @@ export const CarCard = memo(function CarCard({
       </View>
 
       {/* Блок ништяков и тюнинга */}
-      <View className="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800/90 mb-2">
-        <View className="flex-row justify-between items-center mb-1">
-          <Text className="text-slate-400 text-[10px]">Диски:</Text>
-          <Text
-            className={`text-[10px] font-bold ${
-              car.mods?.hasWheels ? 'text-emerald-400' : 'text-slate-300'
-            }`}
-            numberOfLines={1}
-          >
-            {car.mods?.wheels?.name || 'Штампы'}
-          </Text>
-        </View>
+      {isInspected ? (
+        <View className="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800/90 mb-2">
+          <View className="flex-row justify-between items-center mb-1">
+            <Text className="text-slate-400 text-[10px]">Диски:</Text>
+            <Text
+              className={`text-[10px] font-bold ${
+                car.mods?.hasWheels ? 'text-emerald-400' : 'text-slate-300'
+              }`}
+              numberOfLines={1}
+            >
+              {car.mods?.wheels?.name || 'Штампы'}
+            </Text>
+          </View>
 
-        <View className="flex-row justify-between items-center mb-1">
-          <Text className="text-slate-400 text-[10px]">Музыка:</Text>
-          <Text
-            className={`text-[10px] font-bold ${
-              car.mods?.hasSub ? 'text-emerald-400' : 'text-slate-300'
-            }`}
-            numberOfLines={1}
-          >
-            {car.mods?.audio?.name || 'Штатные динамики'}
-          </Text>
-        </View>
+          <View className="flex-row justify-between items-center mb-1">
+            <Text className="text-slate-400 text-[10px]">Музыка:</Text>
+            <Text
+              className={`text-[10px] font-bold ${
+                car.mods?.hasSub ? 'text-emerald-400' : 'text-slate-300'
+              }`}
+              numberOfLines={1}
+            >
+              {car.mods?.audio?.name || 'Штатные динамики'}
+            </Text>
+          </View>
 
-        <View className="flex-row justify-between items-center">
-          <Text className="text-slate-400 text-[10px]">Госномер:</Text>
-          <Text
-            className={`text-[10px] font-mono ${
-              car.mods?.hasCoolPlate ? 'text-amber-400 font-bold' : 'text-slate-400'
-            }`}
-          >
-            {car.mods?.plateNumber || 'Обычный'}
-          </Text>
+          <View className="flex-row justify-between items-center">
+            <Text className="text-slate-400 text-[10px]">Госномер:</Text>
+            <Text
+              className={`text-[10px] font-mono ${
+                car.mods?.hasCoolPlate ? 'text-amber-400 font-bold' : 'text-slate-400'
+              }`}
+            >
+              {car.mods?.plateNumber || 'Обычный'}
+            </Text>
+          </View>
         </View>
-      </View>
+      ) : (
+        <View className="bg-slate-950/60 p-2.5 rounded-xl border border-dashed border-slate-800 mb-2 flex-row items-center justify-between">
+          <Text className="text-slate-500 text-[10px] font-medium">🔒 Допы и тюнинг:</Text>
+          <Text className="text-slate-500 text-[10px] italic">Осмотрите авто</Text>
+        </View>
+      )}
 
       {/* Бейджи известных дефектов при наличии */}
       {car.knownDefects && car.knownDefects.length > 0 && (
@@ -232,6 +258,6 @@ export const CarCard = memo(function CarCard({
           )}
         </View>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 });

@@ -178,7 +178,7 @@ export const ContractsScreen: React.FC<ContractsScreenProps> = ({
       }
 
       // Дополнительная проверка строгих клиентов на криминал / дефекты
-      if (contract.clientStyle === 'careful' || contract.clientStyle === 'premium') {
+      if (contract.clientStyle === 'careful' || contract.clientStyle === 'luxury') {
         const isCriminal = car.hidden?.hasLegalBan || car.hidden?.hasVinMismatch || car.hidden?.towerVinAltered;
         if (isCriminal) {
           soundService.playBuzzer?.();

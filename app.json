@@ -2,16 +2,16 @@
   "expo": {
     "name": "Барыга: Автоимперия",
     "slug": "avto-baryga",
-    "version": "1.0.0",
+    "version": "1.0.3",
     "newArchEnabled": false,
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#020617",
+    "backgroundColor": "#030712",
     "splash": {
       "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#020617"
+      "resizeMode": "cover",
+      "backgroundColor": "#030712"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -23,21 +23,30 @@
     },
     "android": {
       "package": "com.baryga.game",
-      "versionCode": 1,
+      "versionCode": 108,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/splash-icon.png",
-        "backgroundColor": "#020617"
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#030712"
       },
       "splash": {
         "image": "./assets/splash-icon.png",
-        "resizeMode": "contain",
-        "backgroundColor": "#020617"
+        "resizeMode": "cover",
+        "backgroundColor": "#030712"
       },
       "permissions": [
         "VIBRATE"
       ],
-      "backgroundColor": "#020617",
-      "userInterfaceStyle": "dark"
+      "backgroundColor": "#030712",
+      "userInterfaceStyle": "dark",
+      "navigationBar": {
+        "visible": "sticky-immersive",
+        "backgroundColor": "#040814",
+        "barStyle": "light-content"
+      },
+      "statusBar": {
+        "hidden": true,
+        "translucent": true
+      }
     },
     "jsEngine": "hermes",
     "plugins": [
@@ -56,13 +65,14 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#020617",
+          "backgroundColor": "#030712",
           "image": "./assets/splash-icon.png",
+          "resizeMode": "cover",
           "dark": {
             "image": "./assets/splash-icon.png",
-            "backgroundColor": "#020617"
-          },
-          "imageWidth": 220
+            "backgroundColor": "#030712",
+            "resizeMode": "cover"
+          }
         }
       ]
     ]

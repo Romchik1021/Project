@@ -1,3 +1,10 @@
+if (!__DEV__) {
+  console.log = () => {};
+  console.info = () => {};
+  console.debug = () => {};
+  // console.warn и console.error оставляем для критических перехватов Sentry/crash-отчетов
+}
+
 import React, { useRef, useEffect, useState } from 'react';
 import {
   StyleSheet,
@@ -5,6 +12,7 @@ import {
   StatusBar,
   BackHandler,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import * as SplashScreen from 'expo-splash-screen';
@@ -60,15 +68,15 @@ export default function App() {
       <WebView
         ref={webViewRef}
         originWhitelist={['*']}
-        source={{ html: htmlContent, baseUrl: 'https://localhost' }}
+        source={{ html: htmlContent, baseUrl: 'file:///android_asset/' }}
         javaScriptEnabled={true}
         domStorageEnabled={true}
-        allowFileAccess={true}
-        allowFileAccessFromFileURLs={true}
-        allowUniversalAccessFromFileURLs={true}
+        allowFileAccess={false}
+        allowFileAccessFromFileURLs={false}
+        allowUniversalAccessFromFileURLs={false}
         allowsInlineMediaPlayback={true}
         mediaPlaybackRequiresUserAction={false}
-        mixedContentMode="always"
+        mixedContentMode="never"
         style={styles.webview}
         scalesPageToFit={false}
         showsVerticalScrollIndicator={false}
@@ -81,11 +89,26 @@ export default function App() {
           setIsLoading(false);
           SplashScreen.hideAsync().catch(() => {});
         }}
+        renderError={() => (
+          <View style={styles.loadingOverlay}>
+            <Image
+              source={require('./assets/splash.png')}
+              style={styles.splashArt}
+              resizeMode="cover"
+            />
+            <ActivityIndicator size="large" color="#38bdf8" style={styles.spinner} />
+          </View>
+        )}
       />
 
       {isLoading && (
         <View style={styles.loadingOverlay}>
-          <ActivityIndicator size="large" color="#38bdf8" />
+          <Image
+            source={require('./assets/splash.png')}
+            style={styles.splashArt}
+            resizeMode="cover"
+          />
+          <ActivityIndicator size="large" color="#38bdf8" style={styles.spinner} />
         </View>
       )}
     </View>
@@ -95,11 +118,11 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#020617',
+    backgroundColor: '#030712',
   },
   webview: {
     flex: 1,
-    backgroundColor: '#020617',
+    backgroundColor: '#030712',
   },
   loadingOverlay: {
     position: 'absolute',
@@ -107,8 +130,17 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#020617',
+    backgroundColor: '#030712',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  splashArt: {
+    width: '100%',
+    height: '100%',
+    position: 'absolute',
+  },
+  spinner: {
+    position: 'absolute',
+    bottom: 50,
   },
 });

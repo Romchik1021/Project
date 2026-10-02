@@ -1,14 +1,17 @@
 {
   "name": "baryga-autoempire",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "private": true,
   "description": "Baryga Autoempire Mobile Game",
   "main": "expo/AppEntry.js",
   "scripts": {
+    "sync": "node scratch/sync_assets.js",
+    "prestart": "node scratch/sync_assets.js",
+    "preandroid": "node scratch/sync_assets.js",
     "start": "expo start",
     "android": "expo run:android",
-    "build:apk": "eas build -p android --profile preview",
-    "build:bundle": "eas build -p android --profile production"
+    "build:apk": "node scratch/sync_assets.js && eas build -p android --profile preview",
+    "build:bundle": "node scratch/sync_assets.js && eas build -p android --profile production"
   },
   "dependencies": {
     "@shopify/flash-list": "2.0.2",

@@ -15,6 +15,7 @@ import { getMarkupAnalysis } from '../utils/engine';
 import { tryAcquireActionLock } from '../utils/actionLock';
 import { soundService } from '../services/sound';
 import { useScandalStore } from '../store/useScandalStore';
+import { DealShareModal } from './DealShareModal';
 
 export type BuyerType = 'busy' | 'pro' | 'bargain' | 'clean' | 'young' | 'family' | 'girl' | 'reseller' | string;
 
@@ -92,10 +93,22 @@ export const BuyerCallModal: React.FC<BuyerCallModalProps> = (props: BuyerCallMo
   );
 
   const [isAnswered, setIsAnswered] = useState<boolean>(false);
+  const logScrollRef = useRef<ScrollView>(null);
+
   const [currentOffer, setCurrentOffer] = useState<number>(callData?.currentOffer || 0);
   const [patience, setPatience] = useState<number>(callData?.buyer.patience || 4);
   const [logs, setLogs] = useState<string[]>([]);
   const [isEnded, setIsEnded] = useState<boolean>(false);
+
+  useEffect(() => {
+    logScrollRef.current?.scrollToEnd({ animated: true });
+  }, [logs]);
+  const [soldDealData, setSoldDealData] = useState<{
+    car: Car;
+    buyPrice: number;
+    sellPrice: number;
+    profit: number;
+  } | null>(null);
   const hangupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Очистка таймеров при размонтировании
@@ -337,19 +350,32 @@ export const BuyerCallModal: React.FC<BuyerCallModalProps> = (props: BuyerCallMo
     }
 
     const finalAmount = car.reservedDeposit ? Math.max(0, currentOffer - car.reservedDeposit) : currentOffer;
-    const profit = currentOffer - baseCost;
+    let profit = currentOffer - baseCost;
+    if (car.easterEgg?.bonusPrice) {
+      profit += car.easterEgg.bonusPrice;
+    }
 
-    addCash(finalAmount);
+    const marginPct = baseCost > 0 ? Math.round(((currentOffer - baseCost) / baseCost) * 100) : 0;
+    if (marginPct >= 15) {
+      usePlayerStore.getState().completeStarterQuestStep(3);
+    }
+
+    addCash(finalAmount + (car.easterEgg?.bonusPrice || 0));
     addXP(25);
     incrementSoldCount();
     removeCarFromGarage(car.id);
 
-    onSold?.(car, profit);
-    onDismiss();
+    setSoldDealData({
+      car,
+      buyPrice: baseCost,
+      sellPrice: currentOffer,
+      profit
+    });
   };
 
   return (
-    <Modal transparent animationType="slide" visible={visible} onRequestClose={onDismiss}>
+    <>
+      <Modal transparent animationType="slide" visible={visible} onRequestClose={onDismiss}>
       <View className="flex-1 bg-slate-950/80 items-center justify-center p-4">
         {!isAnswered ? (
           /* Экран входящего звонка */
@@ -456,7 +482,11 @@ export const BuyerCallModal: React.FC<BuyerCallModalProps> = (props: BuyerCallMo
             </View>
 
             {/* Лог разговора */}
-            <ScrollView className="bg-slate-950 p-3 rounded-2xl border border-slate-800 max-h-36 space-y-1.5">
+            <ScrollView
+              ref={logScrollRef}
+              onContentSizeChange={() => logScrollRef.current?.scrollToEnd({ animated: true })}
+              className="bg-slate-950 p-3 rounded-2xl border border-slate-800 flex-1 min-h-[140px] max-h-[42vh] space-y-1.5"
+            >
               {logs.map((msg: string, idx: number) => (
                 <Text key={idx} className="text-xs text-slate-200 leading-relaxed font-medium mb-1.5">
                   {msg}
@@ -464,98 +494,118 @@ export const BuyerCallModal: React.FC<BuyerCallModalProps> = (props: BuyerCallMo
               ))}
             </ScrollView>
 
-            {/* Табло предложения */}
-            <View className="bg-slate-950 px-3.5 py-2 rounded-2xl border border-emerald-500/40 flex-row justify-between items-center">
-              <Text className="text-slate-300 font-medium text-xs">Предложение покупателя:</Text>
-              <Text className="text-emerald-400 font-mono font-black text-base">
-                {currentOffer.toLocaleString()} ₽
-              </Text>
-            </View>
+            {/* Закрепленные снизу элементы управления и предложения */}
+            <View className="flex-shrink-0 space-y-2 pt-1">
+              {/* Табло предложения */}
+              <View className="bg-slate-950 px-3.5 py-2 rounded-2xl border border-emerald-500/40 flex-row justify-between items-center">
+                <Text className="text-slate-300 font-medium text-xs">Предложение покупателя:</Text>
+                <Text className="text-emerald-400 font-mono font-black text-base">
+                  {currentOffer.toLocaleString()} ₽
+                </Text>
+              </View>
 
-            {/* Предложение задатка */}
-            {offersDeposit && !isEnded && (
-              <View className="bg-emerald-950/80 border border-emerald-500/50 p-2.5 rounded-xl space-y-1.5">
-                <View className="flex-row justify-between items-center">
-                  <Text className="text-emerald-300 font-bold text-xs">
-                    🤝 Предложение задатка {depositAmount.toLocaleString()} ₽
-                  </Text>
-                  <Text className="text-[10px] font-mono text-emerald-400">Бронь до завтра</Text>
+              {/* Предложение задатка */}
+              {offersDeposit && !isEnded && (
+                <View className="bg-emerald-950/80 border border-emerald-500/50 p-2.5 rounded-xl space-y-1.5">
+                  <View className="flex-row justify-between items-center">
+                    <Text className="text-emerald-300 font-bold text-xs">
+                      🤝 Предложение задатка {depositAmount.toLocaleString()} ₽
+                    </Text>
+                    <Text className="text-[10px] font-mono text-emerald-400">Бронь до завтра</Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={handleAcceptDeposit}
+                    className="w-full py-2 bg-emerald-600 rounded-lg items-center justify-center active:scale-95"
+                  >
+                    <Text className="text-white font-black text-xs">
+                      🔒 Взять задаток {depositAmount.toLocaleString()} ₽ и забронировать
+                    </Text>
+                  </TouchableOpacity>
                 </View>
+              )}
+
+              {/* Кнопки переговорных действий */}
+              {!isEnded && (
+                <View className="flex-row flex-wrap justify-between gap-1.5">
+                  <TouchableOpacity
+                    onPress={() => handleDialogAction('hold_price')}
+                    className="w-[48%] py-2 bg-slate-800 rounded-xl items-center"
+                  >
+                    <Text className="text-white font-bold text-[10px]">💬 Держать цену</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => handleDialogAction('bluff_client')}
+                    className="w-[48%] py-2 bg-slate-800 rounded-xl items-center"
+                  >
+                    <Text className="text-amber-300 font-bold text-[10px]">⚡ Сослаться на спрос</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => handleDialogAction('praise_original')}
+                    className="w-[48%] py-2 bg-slate-800 rounded-xl items-center"
+                  >
+                    <Text className="text-sky-300 font-bold text-[10px]">⭐ Плюсы оригинала</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => handleDialogAction('small_discount')}
+                    className="w-[48%] py-2 bg-slate-800 rounded-xl items-center"
+                  >
+                    <Text className="text-emerald-300 font-bold text-[10px]">🤝 Дать 4% скидку</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => handleDialogAction('offer_test_drive')}
+                    className="w-full py-2 bg-slate-800 rounded-xl items-center"
+                  >
+                    <Text className="text-sky-300 font-bold text-[10px]">🚗 Предложить тест-драйв</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* Финальные кнопки */}
+              <View className="flex-row space-x-2.5 pt-1">
                 <TouchableOpacity
-                  onPress={handleAcceptDeposit}
-                  className="w-full py-2 bg-emerald-600 rounded-lg items-center justify-center active:scale-95"
+                  onPress={onDismiss}
+                  className="flex-1 py-3 bg-slate-800 rounded-2xl items-center justify-center active:scale-95"
+                >
+                  <Text className="text-slate-300 font-bold text-xs">Отклонить</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  disabled={isEnded}
+                  onPress={handleFinalSell}
+                  className={`flex-1 py-3 rounded-2xl items-center justify-center shadow ${
+                    isEnded ? 'bg-slate-800 opacity-40' : 'bg-emerald-600 active:scale-95'
+                  }`}
                 >
                   <Text className="text-white font-black text-xs">
-                    🔒 Взять задаток {depositAmount.toLocaleString()} ₽ и забронировать
+                    Продать ({Math.round(currentOffer / 1000)}k ₽)
                   </Text>
                 </TouchableOpacity>
               </View>
-            )}
-
-            {/* Кнопки переговорных действий */}
-            {!isEnded && (
-              <View className="flex-row flex-wrap justify-between gap-1.5 pt-1">
-                <TouchableOpacity
-                  onPress={() => handleDialogAction('hold_price')}
-                  className="w-[48%] py-2 bg-slate-800 rounded-xl items-center"
-                >
-                  <Text className="text-white font-bold text-[10px]">💬 Держать цену</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => handleDialogAction('bluff_client')}
-                  className="w-[48%] py-2 bg-slate-800 rounded-xl items-center"
-                >
-                  <Text className="text-amber-300 font-bold text-[10px]">⚡ Сослаться на спрос</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => handleDialogAction('praise_original')}
-                  className="w-[48%] py-2 bg-slate-800 rounded-xl items-center"
-                >
-                  <Text className="text-sky-300 font-bold text-[10px]">⭐ Плюсы оригинала</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => handleDialogAction('small_discount')}
-                  className="w-[48%] py-2 bg-slate-800 rounded-xl items-center"
-                >
-                  <Text className="text-emerald-300 font-bold text-[10px]">🤝 Дать 4% скидку</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => handleDialogAction('offer_test_drive')}
-                  className="w-full py-2 bg-slate-800 rounded-xl items-center"
-                >
-                  <Text className="text-sky-300 font-bold text-[10px]">🚗 Предложить тест-драйв</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {/* Финальные кнопки */}
-            <View className="flex-row space-x-2.5 pt-1">
-              <TouchableOpacity
-                onPress={onDismiss}
-                className="flex-1 py-3 bg-slate-800 rounded-2xl items-center justify-center active:scale-95"
-              >
-                <Text className="text-slate-300 font-bold text-xs">Отклонить</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                disabled={isEnded}
-                onPress={handleFinalSell}
-                className={`flex-1 py-3 rounded-2xl items-center justify-center shadow ${
-                  isEnded ? 'bg-slate-800 opacity-40' : 'bg-emerald-600 active:scale-95'
-                }`}
-              >
-                <Text className="text-white font-black text-xs">
-                  Продать ({Math.round(currentOffer / 1000)}k ₽)
-                </Text>
-              </TouchableOpacity>
             </View>
           </View>
         )}
       </View>
     </Modal>
+
+    {soldDealData && (
+      <DealShareModal
+        visible={!!soldDealData}
+        car={soldDealData.car}
+        buyPrice={soldDealData.buyPrice}
+        sellPrice={soldDealData.sellPrice}
+        profit={soldDealData.profit}
+        onClose={() => {
+          const data = soldDealData;
+          setSoldDealData(null);
+          onSold?.(data.car, data.profit);
+          onDismiss();
+        }}
+      />
+    )}
+  </>
   );
 };

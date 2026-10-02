@@ -1,4 +1,4 @@
-export type CarTier = 'budget' | 'comfort' | 'business' | 'premium' | 'sport' | 'luxury';
+export type CarTier = 'budget' | 'comfort' | 'business' | 'suv' | 'sport' | 'luxury';
 
 export type CarCategory = CarTier;
 
@@ -17,6 +17,10 @@ export interface CarTemplate {
   body: string;
   svg: CarBodySvg | string;
   govPrice?: number;
+  engineType?: 'carburetor' | 'atmospheric' | 'turbo' | 'electric';
+  transmissionType?: 'manual' | 'automatic' | 'direct';
+  hasEcu?: boolean;
+  hasCanBus?: boolean;
 }
 
 export interface PaintThickness {
@@ -41,6 +45,17 @@ export interface ObdError {
   name: string;
   cost: number;
   reason: string;
+  turboOnly?: boolean;
+  autoOnly?: boolean;
+  iceOnly?: boolean;
+  evOnly?: boolean;
+}
+
+export interface MechanicalDefect {
+  id: string;
+  name: string;
+  cost: number;
+  desc: string;
 }
 
 export interface ObdModule {
@@ -88,8 +103,27 @@ export interface SellerArchetype {
   maxPatience: number;
   stubbornness: number;
   minFloorPct: number;
+  allowedCategories?: CarTier[];
+  minPrice?: number;
+  maxPrice?: number;
+  desc?: string;
   tricks?: SellerTricks;
   patience?: number;
+}
+
+export interface BuyerArchetype {
+  name: string;
+  type: string;
+  offer?: number;
+  patience?: number;
+  motive?: string;
+  preference?: string;
+  risk?: string;
+  greeting?: string;
+  minBudget?: number;
+  maxBudget?: number;
+  allowedCategories?: CarTier[];
+  requiresRwdOrAwd?: boolean;
 }
 
 export interface ModItem {
@@ -110,7 +144,7 @@ export interface ModPoolGroup {
 
 export interface ModPools {
   budget: ModPoolGroup;
-  premium: ModPoolGroup;
+  suv: ModPoolGroup;
 }
 
 export interface CarMods {
@@ -173,7 +207,15 @@ export interface Car {
   endoscopeChecked?: boolean;
   obdChecked?: boolean;
   inspectedAtHood?: boolean;
+  isInspected?: boolean;
   appointment?: any;
+  engineType?: 'carburetor' | 'atmospheric' | 'turbo' | 'electric';
+  transmissionType?: 'manual' | 'automatic' | 'direct';
+  hasEcu?: boolean;
+  hasCanBus?: boolean;
+  isOwned?: boolean;
+  isClassicCarb?: boolean;
+  mechanicalDefect?: MechanicalDefect | null;
   hasProCertificate?: boolean;
   hasCheckEngine?: boolean;
   isCodedExtra?: boolean;
@@ -199,6 +241,17 @@ export interface Car {
   description?: string;
   specialTag?: string;
   engine?: string;
+  plate?: string;
+  plateNumber?: string;
+  tapeApplied?: boolean;
+  trunkInspected?: boolean;
+  easterEgg?: {
+    id: string;
+    title: string;
+    desc: string;
+    icon: string;
+    bonusPrice?: number;
+  } | null;
 }
 
 export interface PlayerEquipment {
@@ -235,6 +288,7 @@ export interface Skill {
   key: string;
   title: string;
   desc: string;
+  maxLevel?: number;
 }
 
 export interface City {
@@ -302,7 +356,7 @@ export interface Contract {
   targetSearch: string;
   budget: number;
   reward: number;
-  clientStyle: 'urgent' | 'careful' | 'bargain' | 'premium' | string;
+  clientStyle: 'urgent' | 'careful' | 'bargain' | 'luxury' | string;
   done: boolean;
 }
 

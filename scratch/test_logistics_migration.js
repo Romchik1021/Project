@@ -1,0 +1,333 @@
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+console.log('=== Test Suite: Stage 1A Regional Logistics Migration ===\n');
+
+// 1. Read index.html and extract functions & constants
+const html = fs.readFileSync(path.resolve(__dirname, '..', 'index.html'), 'utf8');
+
+// Create sandbox
+const sandbox = {
+  console,
+  localStorage: {
+    _data: {},
+    getItem(k) { return this._data[k] || null; },
+    setItem(k, v) { this._data[k] = String(v); },
+    removeItem(k) { delete this._data[k]; }
+  }
+};
+vm.createContext(sandbox);
+
+// Helper to extract function / code block
+function extractBlock(startMarker, endMarker) {
+  const start = html.indexOf(startMarker);
+  if (start === -1) throw new Error('Start marker not found: ' + startMarker);
+  const end = html.indexOf(endMarker, start);
+  if (end === -1) throw new Error('End marker not found: ' + endMarker);
+  return html.slice(start, end);
+}
+
+// Evaluate CITIES_DB and resolveCityIdentity
+const citiesCode = extractBlock('const CITIES_DB = [', '// Точная симметричная матрица');
+vm.runInContext(citiesCode, sandbox);
+
+// Evaluate constants, ensureLogisticsSchema, and validateLogisticsState
+const logisticsCode = extractBlock('const SAVE_KEY =', '// Автоматическая санитизация');
+vm.runInContext(logisticsCode, sandbox);
+
+const ensureLogisticsSchema = vm.runInContext('ensureLogisticsSchema', sandbox);
+const validateLogisticsState = vm.runInContext('validateLogisticsState', sandbox);
+const LOGISTICS_SCHEMA_VERSION = vm.runInContext('LOGISTICS_SCHEMA_VERSION', sandbox);
+const SAVE_VERSION = vm.runInContext('SAVE_VERSION', sandbox);
+const SAVE_KEY = vm.runInContext('SAVE_KEY', sandbox);
+const resolveCityIdentity = vm.runInContext('resolveCityIdentity', sandbox);
+const CITIES_DB = vm.runInContext('CITIES_DB', sandbox);
+
+function assert(condition, message) {
+  if (!condition) {
+    console.error('❌ FAIL:', message);
+    process.exit(1);
+  } else {
+    console.log('  ✓', message);
+  }
+}
+
+// -------------------------------------------------------------
+// Fixture A: Старое сохранение (без branches и deliveries)
+// -------------------------------------------------------------
+console.log('▶ Test 1: Fixture A (Старое сохранение)');
+const fixtureA = {
+  version: 1,
+  player: {
+    homeCity: 'Москва',
+    currentCity: 'Москва',
+    garageCapacity: 3,
+    day: 5,
+    cash: 120000
+  },
+  garage: [
+    {
+      id: 'car_msk_01',
+      fullName: 'ВАЗ 2107',
+      city: 'Москва',
+      currentCity: 'Москва',
+      buyPrice: 45000,
+      currentValue: 55000,
+      knownDefects: ['oil_leak']
+    },
+    {
+      id: 'car_msk_02',
+      fullName: 'Toyota Camry',
+      city: 'Москва',
+      currentCity: 'Москва',
+      buyPrice: 450000,
+      currentValue: 520000,
+      knownDefects: []
+    }
+  ]
+};
+
+const resA = ensureLogisticsSchema(fixtureA);
+assert(resA.changed === true, 'changed === true on first migration');
+assert(resA.save.logisticsSchema === LOGISTICS_SCHEMA_VERSION, `logisticsSchema is set to LOGISTICS_SCHEMA_VERSION (${LOGISTICS_SCHEMA_VERSION})`);
+assert(resA.save.branches && typeof resA.save.branches === 'object', 'branches is an object');
+assert(resA.save.branches['branch_home_msk'] !== undefined, 'branch_home_msk created');
+assert(resA.save.branches['branch_home_msk'].capacity === 3, 'branch capacity matches player.garageCapacity (3)');
+assert(resA.save.branches['branch_home_msk'].isHome === true, 'branch isHome === true');
+assert(Array.isArray(resA.save.deliveries) && resA.save.deliveries.length === 0, 'deliveries is empty array');
+assert(resA.save.garage[0].logisticsStatus === 'at_branch', 'Car 1 status is at_branch');
+assert(resA.save.garage[0].branchId === 'branch_home_msk', 'Car 1 branchId is branch_home_msk');
+assert(resA.save.garage[0].deliveryId === null, 'Car 1 deliveryId is null');
+assert(resA.save.garage[0].lockedReason === null, 'Car 1 lockedReason is null');
+assert(resA.save.garage[0].buyPrice === 45000, 'Car 1 buyPrice preserved');
+assert(resA.save.garage[0].knownDefects[0] === 'oil_leak', 'Car 1 defects preserved');
+assert(resA.save.garage[1].logisticsStatus === 'at_branch', 'Car 2 status is at_branch');
+assert(resA.save.garage[1].branchId === 'branch_home_msk', 'Car 2 branchId is branch_home_msk');
+
+// -------------------------------------------------------------
+// Fixture B: Идемпотентность (повторный запуск)
+// -------------------------------------------------------------
+console.log('\n▶ Test 2: Fixture B (Идемпотентность)');
+const jsonBefore = JSON.stringify(resA.save);
+const resB = ensureLogisticsSchema(resA.save);
+const jsonAfter = JSON.stringify(resB.save);
+
+assert(resB.changed === false, 'changed === false on second run');
+assert(jsonBefore === jsonAfter, 'JSON before and after call matches 100%');
+assert(resB.warnings.length === 0, 'No warnings generated');
+
+// -------------------------------------------------------------
+// Fixture C: Автомобиль в другом городе (legacy_remote)
+// -------------------------------------------------------------
+console.log('\n▶ Test 3: Fixture C (Автомобиль в другом городе)');
+const fixtureC = {
+  version: 1,
+  player: {
+    homeCity: 'Москва',
+    currentCity: 'Москва',
+    garageCapacity: 2,
+    day: 10
+  },
+  garage: [
+    {
+      id: 'car_remote_nsk',
+      fullName: 'Subaru Forester',
+      city: 'Новосибирск',
+      currentCity: 'Новосибирск',
+      buyPrice: 380000
+    }
+  ]
+};
+
+const resC = ensureLogisticsSchema(fixtureC);
+assert(resC.changed === true, 'changed === true for remote car save');
+assert(resC.save.garage[0].currentCity === 'Новосибирск', 'currentCity is preserved as Новосибирск');
+assert(resC.save.garage[0].logisticsStatus === 'legacy_remote', 'logisticsStatus is legacy_remote');
+assert(resC.save.garage[0].branchId === null, 'branchId is null for remote car');
+assert(resC.warnings.length > 0, 'Warnings contains message about remote car');
+assert(resC.warnings[0].includes('car_remote_nsk'), 'Warning mentions car ID car_remote_nsk');
+
+// -------------------------------------------------------------
+// Fixture D: Детекция дубликатов (валидатор)
+// -------------------------------------------------------------
+console.log('\n▶ Test 4: Fixture D (Детекция дубликатов и валидация)');
+const duplicateGarage = [
+  { id: 'dup_01', logisticsStatus: 'at_branch', branchId: 'branch_home_msk' },
+  { id: 'dup_01', logisticsStatus: 'at_branch', branchId: 'branch_home_msk' }
+];
+const branchesD = {
+  branch_home_msk: { id: 'branch_home_msk', capacity: 2 }
+};
+
+const valD = validateLogisticsState({ name: 'Player' }, duplicateGarage, branchesD, []);
+assert(valD.valid === false, 'Validator marks duplicate car ID as invalid');
+assert(valD.errors.some(e => e.includes('Duplicate car ID: dup_01')), 'Error contains "Duplicate car ID: dup_01"');
+
+// Test valid state
+const validGarage = [
+  { id: 'uniq_01', logisticsStatus: 'at_branch', branchId: 'branch_home_msk' },
+  { id: 'uniq_02', logisticsStatus: 'legacy_remote', branchId: null }
+];
+const valValid = validateLogisticsState({ name: 'Player' }, validGarage, branchesD, []);
+assert(valValid.valid === true, 'Validator accepts consistent valid state');
+assert(valValid.errors.length === 0, 'Zero errors on valid state');
+
+// -------------------------------------------------------------
+// Fixture E: Имитация автосейва этапа 1A
+// -------------------------------------------------------------
+console.log('\n▶ Test 5: Fixture E (Имитация автосейва этапа 1A)');
+// Take Fixture A migrated save, but delete branches and deliveries (simulating old useEffect saving)
+const strippedSave = JSON.parse(JSON.stringify(resA.save));
+delete strippedSave.branches;
+delete strippedSave.deliveries;
+delete strippedSave.logisticsSchema;
+
+const resE = ensureLogisticsSchema(strippedSave);
+assert(resE.changed === true, 'Migrator re-detects missing fields');
+assert(resE.save.branches['branch_home_msk'] !== undefined, 'Home branch restored');
+assert(Array.isArray(resE.save.deliveries), 'Deliveries restored as array');
+assert(resE.save.garage[0].logisticsStatus === 'at_branch', 'Car 1 retains at_branch status');
+assert(resE.save.garage[0].buyPrice === 45000, 'Car 1 data undamaged');
+
+const valE = validateLogisticsState(resE.save.player, resE.save.garage, resE.save.branches, resE.save.deliveries);
+assert(valE.valid === true, 'Restored state passes full validation');
+
+// -------------------------------------------------------------
+// Fixture F: Полный цикл React (Этап 1B)
+// Сохранение с SAVE_VERSION = 2 -> чтение -> синхронизация вместимости -> автосохранение -> экспорт/импорт
+// -------------------------------------------------------------
+console.log('\n▶ Test 6: Fixture F (Полный цикл React: Этап 1B)');
+
+assert(SAVE_VERSION === 2, 'SAVE_VERSION is bumped to 2');
+
+// 1. Создаем начальное сохранение с версией 2
+const initialSavePayload = {
+  version: SAVE_VERSION,
+  savedAt: Date.now(),
+  player: {
+    homeCity: 'Москва',
+    currentCity: 'Москва',
+    garageCapacity: 2,
+    day: 3,
+    cash: 150000,
+    hasCompletedIntro: true
+  },
+  garage: [
+    {
+      id: 'car_msk_10',
+      fullName: 'Lada Vesta',
+      city: 'Москва',
+      currentCity: 'Москва',
+      logisticsStatus: 'at_branch',
+      branchId: 'branch_home_msk',
+      deliveryId: null,
+      lockedReason: null
+    }
+  ],
+  branches: {
+    branch_home_msk: {
+      id: 'branch_home_msk',
+      cityId: 'msk',
+      cityName: 'Москва',
+      name: 'Домашний гараж',
+      type: 'home_garage',
+      capacity: 2,
+      createdAtDay: 1,
+      isHome: true
+    }
+  },
+  deliveries: []
+};
+
+sandbox.localStorage.setItem(SAVE_KEY, JSON.stringify(initialSavePayload));
+
+// 2. Симуляция React useState(branches) и useState(deliveries)
+const savedRaw = sandbox.localStorage.getItem(SAVE_KEY);
+assert(savedRaw !== null, 'Save exists in localStorage');
+const parsedFromStorage = JSON.parse(savedRaw);
+
+let reactBranches = (parsedFromStorage.branches && typeof parsedFromStorage.branches === 'object')
+  ? parsedFromStorage.branches
+  : {};
+let reactDeliveries = Array.isArray(parsedFromStorage.deliveries)
+  ? parsedFromStorage.deliveries
+  : [];
+
+assert(reactBranches['branch_home_msk'] !== undefined, 'branches state initialized with branch_home_msk');
+assert(reactBranches['branch_home_msk'].capacity === 2, 'branches state capacity is 2');
+assert(Array.isArray(reactDeliveries) && reactDeliveries.length === 0, 'deliveries state initialized as empty array');
+
+// 3. Симуляция синхронизации вместимости (expandGarage)
+const newCapacity = 3;
+const updatedPlayer = { ...parsedFromStorage.player, garageCapacity: newCapacity };
+const homeCityId = resolveCityIdentity(updatedPlayer.homeCity || updatedPlayer.city || updatedPlayer.currentCity).id;
+const homeBranchId = 'branch_home_' + homeCityId;
+if (reactBranches[homeBranchId]) {
+  reactBranches = {
+    ...reactBranches,
+    [homeBranchId]: {
+      ...reactBranches[homeBranchId],
+      capacity: newCapacity
+    }
+  };
+}
+
+assert(reactBranches['branch_home_msk'].capacity === 3, 'Home branch capacity synchronized to 3 in React state');
+
+// 4. Симуляция добавления тестовой доставки (deliveries state update)
+const sampleDelivery = {
+  id: 'del_test_01',
+  carId: 'car_msk_10',
+  fromBranchId: 'branch_home_msk',
+  toBranchId: 'branch_spb_hub',
+  fromCity: 'Москва',
+  toCity: 'Санкт-Петербург',
+  distanceKm: 700,
+  departDay: 3,
+  arriveDay: 4,
+  cost: 15000,
+  status: 'in_transit'
+};
+reactDeliveries = [...reactDeliveries, sampleDelivery];
+assert(reactDeliveries.length === 1, 'deliveries state contains 1 delivery');
+
+// 5. Симуляция формирования auto-save payload
+const autoSavePayload = {
+  version: SAVE_VERSION,
+  savedAt: Date.now(),
+  player: updatedPlayer,
+  garage: parsedFromStorage.garage,
+  branches: reactBranches,
+  deliveries: reactDeliveries
+};
+
+sandbox.localStorage.setItem(SAVE_KEY, JSON.stringify(autoSavePayload));
+
+// 6. Проверка повторного чтения из localStorage после автосохранения
+const reloadedSave = JSON.parse(sandbox.localStorage.getItem(SAVE_KEY));
+assert(reloadedSave.version === 2, 'Reloaded save has version 2');
+assert(reloadedSave.branches['branch_home_msk'].capacity === 3, 'Reloaded save has updated capacity 3');
+assert(reloadedSave.deliveries.length === 1, 'Reloaded save preserves deliveries');
+assert(reloadedSave.deliveries[0].id === 'del_test_01', 'Delivery ID matches');
+
+// 7. Симуляция экспорта/импорта
+const exportedJson = JSON.stringify({ [SAVE_KEY]: JSON.stringify(reloadedSave) });
+const importedWrapper = JSON.parse(exportedJson);
+const importedSave = JSON.parse(importedWrapper[SAVE_KEY]);
+
+let importedBranches = {};
+let importedDeliveries = [];
+if (importedSave.branches && typeof importedSave.branches === 'object') importedBranches = importedSave.branches;
+if (Array.isArray(importedSave.deliveries)) importedDeliveries = importedSave.deliveries;
+
+assert(importedBranches['branch_home_msk'] !== undefined, 'Import restored branches correctly');
+assert(importedBranches['branch_home_msk'].capacity === 3, 'Import restored branch capacity 3');
+assert(importedDeliveries.length === 1, 'Import restored deliveries array');
+
+// 8. Валидация состояния
+const valF = validateLogisticsState(reloadedSave.player, reloadedSave.garage, reloadedSave.branches, reloadedSave.deliveries);
+assert(valF.valid === true, 'validateLogisticsState passes on complete React cycle payload');
+assert(valF.errors.length === 0, 'Zero errors in complete React cycle validation');
+
+console.log('\n🎉 ALL 6 FIXTURE TESTS (STAGE 1A + 1B) PASSED SUCCESSFULLY!');

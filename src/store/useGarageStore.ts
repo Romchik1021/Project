@@ -3,6 +3,12 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { mmkvStorage } from '../services/storage';
 import { tryAcquireActionLock } from '../utils/actionLock';
 import { Car } from '../types/game';
+export {
+  MAX_GARAGE_CAPACITY,
+  GARAGE_EXPAND_BASE_COST,
+  GARAGE_EXPAND_GROWTH_RATE,
+  calculateGarageExpandCost,
+} from './usePlayerStore';
 
 export interface GarageState {
   garage: Car[];
@@ -132,7 +138,7 @@ export const useGarageStore = create<GarageState>()(
 
         const state = get();
         const car = state.garage.find(c => c.id === carId);
-        if (!car || car.tier === 'budget') return { success: false, earned: 0 };
+        if (!car) return { success: false, earned: 0 };
 
         if (itemKey === 'sub' && !car.mods?.hasSub) return { success: false, earned: 0 };
         if (itemKey === 'wheels' && !car.mods?.hasWheels) return { success: false, earned: 0 };
@@ -216,7 +222,7 @@ export const useGarageStore = create<GarageState>()(
           budget: 0.8,
           comfort: 1.3,
           business: 2.2,
-          premium: 3.5,
+          suv: 3.5,
           sport: 5.0,
           luxury: 6.0
         };

@@ -19,8 +19,12 @@ export const CITIES_DB: City[] = [
   { id: 'kzn', name: 'Казань', dist: 2500, minLvl: 3 },
   { id: 'nn', name: 'Нижний Новгород', dist: 2900, minLvl: 4 },
   { id: 'msk', name: 'Москва', dist: 3350, minLvl: 4 },
+  { id: 'podolsk', name: 'Подольск', dist: 3380, minLvl: 4 },
+  { id: 'tver', name: 'Тверь', dist: 3500, minLvl: 4 },
   { id: 'spb', name: 'Санкт-Петербург', dist: 3900, minLvl: 5 },
   { id: 'krd', name: 'Краснодар', dist: 4100, minLvl: 5 },
+  { id: 'blg', name: 'Благовещенск', dist: 4900, minLvl: 5 },
+  { id: 'khb', name: 'Хабаровск', dist: 5100, minLvl: 6 },
   { id: 'vld', name: 'Владивосток', dist: 5800, minLvl: 6 },
 ];
 
@@ -53,7 +57,13 @@ export const ACHIEVEMENTS_DB: Achievement[] = [
   { id: 'accountant', title: 'Педантичный бухгалтер', desc: 'Воспользоваться выпиской истории операций в П-Банке', reward: 10000, xp: 30, icon: 'fa-calendar-days' },
   { id: 'fed_network', title: 'Федеральная сеть', desc: 'Приобрести автомобили минимум в 4 разных городах РФ', reward: 300000, xp: 300, icon: 'fa-map-location-dot' },
   { id: 'guild_master', title: 'Подборщик высшей гильдии', desc: 'Выполнить 5 клиентских заказов на автоподбор под ключ', reward: 200000, xp: 300, icon: 'fa-award' },
-  { id: 'all_cars_in_garage', title: 'Абсолютный коллекционер', desc: 'Собрать и удерживать в личном гараже все 105 уникальных автомобилей игры без повторов', reward: 50000000, xp: 5000, icon: 'fa-cubes-stacked' }
+  { id: 'all_cars_in_garage', title: 'Абсолютный коллекционер', desc: 'Собрать и удерживать в личном гараже все 105 уникальных автомобилей игры без повторов', reward: 50000000, xp: 5000, icon: 'fa-cubes-stacked' },
+  { id: 'baptism_by_fire', title: 'Боевое крещение', desc: 'Пройти стартовую цепочку квестов «Курс молодого перекупа»', reward: 5000, xp: 50, icon: 'fa-graduation-cap' },
+  { id: 'blue_tape_master', title: 'Мастер синей изоленты', desc: 'Заглушить Check Engine и успешно продать авто', reward: 40000, xp: 80, icon: 'fa-tape' },
+  { id: 'not_beaten_not_painted', title: 'Не бит, не крашен', desc: 'Продать авто со слоем шпатлёвки толще 800 мкм', reward: 45000, xp: 90, icon: 'fa-paint-roller' },
+  { id: 'gibdd_tears', title: 'Слёзы в ГИБДД', desc: 'Выявить вварную номерную планку со спиленным/перебитым VIN', reward: 50000, xp: 100, icon: 'fa-triangle-exclamation' },
+  { id: 'grandpa_capsule', title: 'Капсула времени', desc: 'Купить у дедушки авто старше 25 лет с пробегом до 30 000 км', reward: 120000, xp: 180, icon: 'fa-hourglass-half' },
+  { id: 'cold_start_king', title: 'Сибирский пуск', desc: 'Запустить и протестировать старый дизельный внедорожник в Новосибирске зимой', reward: 60000, xp: 110, icon: 'fa-snowflake' }
 ];
 
 export const PLAYER_RANKS: PlayerRank[] = [
@@ -87,16 +97,17 @@ export const EQUIPMENT_LABELS: EquipmentCatalog = {
 };
 
 export const SKILLS_DB: Skill[] = [
-  { key: 'eye', title: 'Глаз-алмаз', desc: 'Увеличивает шанс заметить шпаклевку органолептически' },
-  { key: 'psychologist', title: 'Психолог', desc: '+1 дополнительный ход терпения у продавцов' },
-  { key: 'mechanic', title: 'Механик', desc: 'Скидка -10% на детейлинг и ремонт в сервисе' },
-  { key: 'bargain', title: 'Красноречие', desc: 'Увеличивает скидку за найденные дефекты' },
-  { key: 'logistics', title: 'Логист', desc: 'Скидка -10% на билеты между городами' },
-  { key: 'media', title: 'Медиа-гуру', desc: '+25% к приросту подписчиков в блоге' },
-  { key: 'it_diagnostic', title: 'IT-Диагност', desc: '+5% точности ELM 327 и +1.4% навара с кодирования PROS' },
-  { key: 'lawyer', title: 'Юрист / Безопасник', desc: 'Скидка -8% на платные базы (ГИБДД, РСА, Антифрод)' },
-  { key: 'dismantle', title: 'Король Разборок', desc: '+8% к выручке от продажи снятых ништяков' },
-  { key: 'garage_boss', title: 'Шеф Гаража', desc: 'Скидка -6% на запчасти и +2% навара за сервис' },
+  { key: 'eye', title: 'Глаз-алмаз', desc: '+25% к шансу выявить скрытую шпаклёвку органолептически', maxLevel: 5 },
+  { key: 'psychologist', title: 'Психолог', desc: '+1 ход терпения за каждые 2 ранга (до +3 ходов на 5-м ранге)', maxLevel: 5 },
+  { key: 'mechanic', title: 'Механик', desc: '-5% за ранг на обслуживание и запчасти (до -25% на 5-м ранге)', maxLevel: 5 },
+  { key: 'bargain', title: 'Красноречие', desc: '+5% за ранг к скидке за каждый аргумент в торге (до +25% на 5-м ранге)', maxLevel: 5 },
+  { key: 'logistics', title: 'Логист', desc: 'Скидка на билеты между городами (-10% за ур., до -50%)', maxLevel: 5 },
+  { key: 'media', title: 'Медиа-гуру', desc: '+25% к приросту подписчиков в блоге', maxLevel: 5 },
+  { key: 'it_diagnostic', title: 'IT-Диагност', desc: '+15% точности сканера ELM 327 и +15% навара с кодирования PROS', maxLevel: 5 },
+  { key: 'lawyer', title: 'Юрист / Безопасник', desc: 'Скидка -20% на платные базы (ГИБДД, РСА, Антифрод)', maxLevel: 5 },
+  { key: 'dismantle', title: 'Король Разборок', desc: '+20% к выручке от продажи снятых ништяков', maxLevel: 5 },
+  { key: 'garage_boss', title: 'Шеф Гаража', desc: 'Скидка -15% на запчасти и +15% навара за сервис', maxLevel: 5 },
+  { key: 'auctioneer', title: 'Аукционист', desc: 'Скидка на победную ставку в гаражах (-5% за ранг, до -25%) и шанс +4% за ранг выбить редкий джекпот/капсулу', maxLevel: 5 },
 ];
 
 export const ENDGAME_GOALS_DB: EndgameGoal[] = [
@@ -171,22 +182,146 @@ export const RANDOM_NAMES: string[] = [
 ];
 
 export const OBD_ERRORS_DB: ObdError[] = [
-  { code: 'P0300', name: 'Пропуски зажигания (Свечи/Катушки)', cost: 8500, reason: 'Троит мотор на холостых' },
-  { code: 'P0420', name: 'Катализатор разрушен (Низкая эффективность)', cost: 45000, reason: 'Забитый выхлоп и вонь' },
-  { code: 'P0016', name: 'Рассинхронизация фаз ГРМ (Растянута цепь)', cost: 75000, reason: 'Цокот цепи на холодную' },
-  { code: 'P0700', name: 'Ошибка гидроблока АКПП (Пинки передач)', cost: 120000, reason: 'Пинки при переключении передач' },
-  { code: 'P0299', name: 'Недодув турбокомпрессора (Люфт картриджа)', cost: 85000, reason: 'Пропала тяга на разгоне' },
-  { code: 'P0171', name: 'Бедная смесь (Подсос воздуха / ДМРВ)', cost: 12000, reason: 'Плавающие обороты холостого хода' },
+  { code: 'P0300', name: 'Пропуски зажигания (Свечи/Катушки)', cost: 8500, reason: 'Троит мотор на холостых', iceOnly: true },
+  { code: 'P0420', name: 'Катализатор разрушен (Низкая эффективность)', cost: 45000, reason: 'Забитый выхлоп и вонь', iceOnly: true },
+  { code: 'P0016', name: 'Рассинхронизация фаз ГРМ (Растянута цепь)', cost: 75000, reason: 'Цокот цепи на холодную', iceOnly: true },
+  { code: 'P0700', name: 'Ошибка гидроблока АКПП (Пинки передач)', cost: 120000, reason: 'Пинки при переключении передач', autoOnly: true },
+  { code: 'P0299', name: 'Недодув турбокомпрессора (Люфт картриджа)', cost: 85000, reason: 'Пропала тяга на разгоне', turboOnly: true, iceOnly: true },
+  { code: 'P0171', name: 'Бедная смесь (Подсос воздуха / ДМРВ)', cost: 12000, reason: 'Плавающие обороты холостого хода', iceOnly: true },
   { code: 'P0500', name: 'Отказ датчика скорости / Блока ABS', cost: 22000, reason: 'Горит лампа ABS и скольжения' },
-  { code: 'P0115', name: 'Датчик температуры ОЖ (Перегрев)', cost: 6500, reason: 'Вентилятор молотит на максимуме' }
+  { code: 'P0115', name: 'Датчик температуры ОЖ (Перегрев)', cost: 6500, reason: 'Вентилятор молотит на максимуме' },
+  { code: 'P0A80', name: 'Деградация ячеек тяговой батареи 800V', cost: 160000, reason: 'Быстрая разрядка и потеря ёмкости', evOnly: true },
+  { code: 'P0A1F', name: 'Сбой силового инвертора электромотора', cost: 130000, reason: 'Ограничение крутящего момента', evOnly: true },
+  { code: 'P0C73', name: 'Отказ помпы контура охлаждения батареи', cost: 55000, reason: 'Перегрев тяговой силовой установки', evOnly: true }
+];
+
+export const CLASSIC_CARB_DEFECTS = [
+  { id: 'carb_jets', name: 'Засор жиклёров карбюратора', cost: 4200, desc: 'Провалы при разгоне и плавающие холостые обороты' },
+  { id: 'distributor', name: 'Прогар контактов прерывателя (трамблёр)', cost: 3100, desc: 'Двигатель троит и плохо заводится на холодную' },
+  { id: 'fuel_pump', name: 'Перегрев штока механического бензонасоса', cost: 2500, desc: 'Глохнет в жару в пробках, пока насос не остынет' },
+  { id: 'valves_slack', name: 'Сбиты тепловые зазоры клапанов', cost: 4800, desc: 'Громкий металлический цокот клапанов под клапанной крышкой' }
 ];
 
 export const SELLER_ARCHETYPES: SellerArchetype[] = [
-  { type: 'Простак', name: 'Василий', maxPatience: 6, stubbornness: 45, minFloorPct: 0.88, tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false } },
-  { type: 'Девушка-аккуратная', name: 'Елена', maxPatience: 5, stubbornness: 55, minFloorPct: 0.88, tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false } },
-  { type: 'Срочник (Ипотека)', name: 'Артем', maxPatience: 4, stubbornness: 35, minFloorPct: 0.87, tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false, hasPledge: true } },
-  { type: 'Дедушка-гаражник', name: 'Иван Сергеевич', maxPatience: 4, stubbornness: 60, minFloorPct: 0.90, tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false } },
-  { type: 'Опытный перекуп', name: 'Марат', maxPatience: 3, stubbornness: 88, minFloorPct: 0.92, tricks: { twistedOdo: true, erasedErrors: true, hiddenFoam: true, maskedSRS: true } }
+  {
+    type: 'Дедушка-гаражник',
+    name: 'Иван Сергеевич',
+    maxPatience: 4,
+    stubbornness: 65,
+    minFloorPct: 0.92,
+    allowedCategories: ['budget'],
+    maxPrice: 250000,
+    desc: '«Продаю ласточку. Стояла в сухом кирпичном гараже, зимой соли не видела. Пробег родной, отдаю с советской книжкой по ремонту и запаской.»',
+    tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false }
+  },
+  {
+    type: 'Студент / Молодой пацан',
+    name: 'Тёма Суетолог',
+    maxPatience: 5,
+    stubbornness: 40,
+    minFloorPct: 0.85,
+    allowedCategories: ['budget', 'comfort', 'sport'],
+    maxPrice: 650000,
+    desc: '«Бодрый аппарат на каждый день! Музыка играет нормально, глушак прямоток, отдаю срочно, нужны деньги на сессию. Торг чисто на бензин.»',
+    tricks: { twistedOdo: true, erasedErrors: false, hiddenFoam: false, maskedSRS: false }
+  },
+  {
+    type: 'Таксист-арендатор',
+    name: 'Равшан',
+    maxPatience: 4,
+    stubbornness: 50,
+    minFloorPct: 0.86,
+    allowedCategories: ['budget', 'comfort'],
+    maxPrice: 800000,
+    desc: '«Машина в рабочем состоянии, газ/бензин, все расходники менялись вовремя каждые 8 тысяч. Сел и зарабатывай. Шашка в подарок.»',
+    tricks: { twistedOdo: true, erasedErrors: true, hiddenFoam: false, maskedSRS: false }
+  },
+  {
+    type: 'Девушка-аккуратная',
+    name: 'Елена',
+    maxPatience: 5,
+    stubbornness: 52,
+    minFloorPct: 0.89,
+    allowedCategories: ['budget', 'comfort', 'suv'],
+    maxPrice: 1500000,
+    desc: '«Любимая машинка, ездила дом-работа-фитнес. В салоне не курили, масло поменяно недавно. Есть пара царапин на бампере от бордюра.»',
+    tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false }
+  },
+  {
+    type: 'Семейный практик / Дачник',
+    name: 'Сергей Николаевич',
+    maxPatience: 4,
+    stubbornness: 58,
+    minFloorPct: 0.90,
+    allowedCategories: ['comfort', 'business', 'suv'],
+    maxPrice: 1800000,
+    desc: '«Семейный автомобиль, возил рассаду и детей на дачу. Стоит фаркоп, багажник вместительный, резина свежая. Продаю в связи с ремонтом.»',
+    tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false }
+  },
+  {
+    type: 'Успешный предприниматель',
+    name: 'Константин Эдуардович',
+    maxPatience: 3,
+    stubbornness: 68,
+    minFloorPct: 0.91,
+    allowedCategories: ['business', 'suv', 'luxury'],
+    minPrice: 900000,
+    desc: '«Автомобиль куплен новым у официального дилера, один владелец. Сервисная книжка со всеми отметками, только оригинальное ТО.»',
+    tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false }
+  },
+  {
+    type: 'Мажор / Сын чиновника',
+    name: 'Влад Папин',
+    maxPatience: 5,
+    stubbornness: 35,
+    minFloorPct: 0.83,
+    allowedCategories: ['sport', 'luxury'],
+    minPrice: 1800000,
+    desc: '«Машина выходного дня, дарит нереальные эмоции. Цвет космос, выхлоп отстреливает. Продаю в связи с заказом новой модели из Дубая.»',
+    tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false }
+  },
+  {
+    type: 'Дрифтер / Тюнер',
+    name: 'Гоша Корч',
+    maxPatience: 4,
+    stubbornness: 55,
+    minFloorPct: 0.87,
+    allowedCategories: ['comfort', 'sport'],
+    maxPrice: 2200000,
+    desc: '«Спек-лист: койловеры, заварка, выворот, выхлоп 76мм. Едет боком по сухому на ура. Торг чисто реальному ценителю у капота.»',
+    tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false }
+  },
+  {
+    type: 'Вахтовик с севера',
+    name: 'Михалыч',
+    maxPatience: 4,
+    stubbornness: 62,
+    minFloorPct: 0.89,
+    allowedCategories: ['suv'],
+    minPrice: 800000,
+    desc: '«Надёжный танк для охоты и тайги. Проедет везде. Все узлы прошприцованы, раздатка и мосты работают как швейцарские часы.»',
+    tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false }
+  },
+  {
+    type: 'Опытный перекуп',
+    name: 'Марат',
+    maxPatience: 3,
+    stubbornness: 88,
+    minFloorPct: 0.92,
+    allowedCategories: ['budget', 'comfort', 'business', 'suv', 'sport', 'luxury'],
+    desc: '«Не бита, не крашена, дедушка за хлебом по воскресеньям ездил. Состояние близко к идеалу. Свои цены не предлагать, рынок знаю.»',
+    tricks: { twistedOdo: true, erasedErrors: true, hiddenFoam: true, maskedSRS: true }
+  },
+  {
+    type: 'Срочник (Ипотека / Долги)',
+    name: 'Артем',
+    maxPatience: 4,
+    stubbornness: 30,
+    minFloorPct: 0.82,
+    allowedCategories: ['budget', 'comfort', 'business', 'suv', 'sport', 'luxury'],
+    desc: '«Срочная продажа из-за закрытия ипотеки/долгов. Отдам за наличку прямо сегодня со скидкой, документы на руках без залогов.»',
+    tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false, hasPledge: true }
+  }
 ];
 
 export const BODY_ZONE_LABELS: Record<string, string> = {
@@ -211,6 +346,7 @@ export const DEFECT_TITLES: Record<string, string> = {
   smoke: 'Двигатель: Эмульсия / Сизый дым',
   legal: 'Юр. чистота: Запрет регдействий ФССП',
   pledge: 'Финансы: Залог в банке / Лизинг',
+  rsa_claim: 'Страховая: Расчёт выплат по ДТП в базе РСА',
   antifraud_vin: 'Криминал: Вварена планка VIN / Двойник',
   vin_mismatch: 'Криминал: Врезка стакана / VIN не сходится',
   engine_swap: 'Агрегаты: Несовпадение / Свап номера ДВС',
@@ -247,3 +383,43 @@ export const FREELANCE_CAR_MODELS: string[] = [
   'Lada Vesta SW Cross 1.6 MT', 'Nissan Qashqai II 2.0 CVT', 'Renault Duster 2.0 4WD',
   'Mazda 6 (GJ) 2.5 AT', 'Ford Focus III 1.6 Powershift', 'Audi A4 (B8) 2.0 TFSI'
 ];
+
+export interface EasterEggItem {
+  id: string;
+  title: string;
+  desc: string;
+  icon: string;
+  bonusPrice?: number;
+}
+
+export const EASTER_EGGS_POOL: EasterEggItem[] = [
+  {
+    id: 'sector_gaza',
+    title: 'Кассета «Сектор Газа» в бардачке',
+    desc: 'Раритет! Дает пассивный бонус +500 ₽ к продаже меломанам.',
+    icon: 'fa-compact-disc',
+    bonusPrice: 500
+  },
+  {
+    id: 'antifreeze',
+    title: 'Баклажка «Сибирь -30°» в багажнике',
+    desc: 'Фирменная синяя незамерзайка без запаха. Приятный бонус в дорогу.',
+    icon: 'fa-bottle-water',
+    bonusPrice: 300
+  },
+  {
+    id: 'service_book',
+    title: 'Сервисная книжка из 90-х',
+    desc: 'Записи о ТО с печатями! +10% к доверию покупателей.',
+    icon: 'fa-book',
+    bonusPrice: 1500
+  },
+  {
+    id: 'cool_plate',
+    title: 'Блатной госномер: зеркалка О707ОО',
+    desc: 'Козырный госномер! Можно оставить себе или выгодно продать.',
+    icon: 'fa-id-card',
+    bonusPrice: 15000
+  }
+];
+

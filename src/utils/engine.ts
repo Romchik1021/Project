@@ -12,6 +12,7 @@ import {
 import {
   CITIES_DB,
   OBD_ERRORS_DB,
+  CLASSIC_CARB_DEFECTS,
   PLAYER_RANKS,
   SELLER_ARCHETYPES,
   BODY_ZONE_LABELS,
@@ -20,7 +21,7 @@ import {
   FREELANCE_CLIENT_NAMES,
   FREELANCE_CAR_MODELS
 } from '../constants/database';
-import { CAR_TEMPLATES, MOD_POOLS } from '../constants/cars';
+import { CAR_TEMPLATES, MOD_POOLS, getCarSpecs } from '../constants/cars';
 
 export function getRequiredXP(lvl: number): number {
   return Math.round(200 * Math.pow(lvl, 1.5));
@@ -170,6 +171,9 @@ export function getDefectUserPrompt(defectKey: string, car?: any): string {
   if (defectKey === 'legal' || defectKey === 'pledge') {
     return `⚠️ В отчёте реестров: [${name}]! Скидывайте на закрытие ограничений и юристов.`;
   }
+  if (defectKey === 'rsa_claim') {
+    return `⚠️ Страховая база РСА зафиксировала [${name}]! Машина попадала в аварии, требую скидку на последствия ДТП!`;
+  }
   if (defectKey === 'cylinder_scoring') {
     return `⚠️ Эндоскопия показала [${name}]! Мотор задирает, светит гильзовка. Скидывайте на капиталку!`;
   }
@@ -200,6 +204,98 @@ export function getDefectUserPrompt(defectKey: string, car?: any): string {
   }
 
   return `⚠️ Обнаружен дефект: [${name}]! Требую скидку.`;
+}
+
+export function getDefectBadgeLabel(defectKey: string, car?: any): string {
+  if (BODY_ZONE_LABELS[defectKey]) {
+    const name = BODY_ZONE_LABELS[defectKey];
+    const val = car?.paint?.[defectKey];
+    if (val !== undefined) {
+      const type = val > 1000 ? 'Врезка' : (val > 400 ? 'Шпакля' : (val > 180 ? 'Окрас' : ''));
+      return `${name}: ${type} (${val} мкм)`;
+    }
+    return name;
+  }
+  const shortLabels: Record<string, string> = {
+    legal: 'Запрет регдействий ФССП',
+    pledge: 'Залог в банке / Лизинг',
+    rsa_claim: 'ДТП в базе РСА',
+    duplicate_title: 'Дубликат ПТС',
+    fake_seller: 'Не собственник (Перекуп)',
+    vin_mismatch: 'Врезка стакана / VIN',
+    antifraud_vin: 'Вварена планка VIN',
+    engine_swap: 'Несовпадение / Свап ДВС',
+    twisted_odo: 'Скручен реальный пробег',
+    hidden_foam: 'Монтажная пена в порогах',
+    erased_errors: 'Сброшенные ошибки ЭБУ',
+    masked_srs: 'Обманка подушек SRS',
+    cylinder_scoring: 'Задиры в цилиндрах',
+    engine_audio: 'Стук в двигателе',
+    smoke: 'Эмульсия / Дым масла',
+    obd: car?.obdErrors?.length > 0 ? `Ошибка [${car.obdErrors[0].code}]` : 'Ошибка Check Engine'
+  };
+  return shortLabels[defectKey] || formatDefectName(defectKey, car);
+}
+
+export function getAllKnownDefects(car: any): string[] {
+  if (!car) return [];
+  const set = new Set<string>(car.knownDefects || []);
+
+  // 1. Из замеров кузова толщиномером (probedParts)
+  if (car.probedParts) {
+    Object.entries(car.probedParts).forEach(([zoneKey, displayVal]) => {
+      const valStr = String(displayVal || '');
+      const num = parseInt(valStr.replace(/\D/g, ''), 10) || 0;
+      if (valStr.includes('Врезка') || valStr.includes('Распил') || valStr.includes('Шпакля') || valStr.includes('Окрас') || num > 180) {
+        set.add(zoneKey);
+      }
+    });
+  }
+
+  // 2. Из проверок баз (если тир проверен)
+  const isTier1Checked = Boolean((car.legalCheckedTiers && car.legalCheckedTiers.includes(1)) || (car.legalCheckedTier || 0) >= 1);
+  if (isTier1Checked) {
+    if (car.hidden?.hasLegalBan) set.add('legal');
+    if (car.hidden?.isDuplicateTitle) set.add('duplicate_title');
+  }
+
+  const isTier2Checked = Boolean((car.legalCheckedTiers && car.legalCheckedTiers.includes(2)) || (car.legalCheckedTier || 0) >= 2);
+  if (isTier2Checked) {
+    if (car.hidden?.hasPledge) set.add('pledge');
+    if (car.hidden?.hasFakeSeller || car.hidden?.ownerMatches === false) set.add('fake_seller');
+    const hasBodyDamage = Object.values(car.hidden?.bodyCondition || {}).some(v => v === 'repainted' || v === 'putty') || Object.keys(car.probedParts || {}).length > 0;
+    if (hasBodyDamage) set.add('rsa_claim');
+  }
+
+  const isTier3Checked = Boolean((car.legalCheckedTiers && car.legalCheckedTiers.includes(3)) || (car.legalCheckedTier || 0) >= 3);
+  if (isTier3Checked) {
+    if (car.hidden?.towerVinAltered || car.hidden?.hasAntifraudVin || car.hidden?.hasVinMismatch) set.add('vin_mismatch');
+    if (car.hidden?.engineNumberAltered || car.hidden?.hasEngineMismatch) set.add('engine_swap');
+    if (car.hidden?.hasTwistedOdo) set.add('twisted_odo');
+  }
+
+  // 3. Из диагностики ЭБУ
+  if (car.obdChecked) {
+    if (car.obdErrors && car.obdErrors.length > 0) set.add('obd');
+    if (car.hidden?.hasTwistedOdo) set.add('twisted_odo');
+    if (car.hidden?.hasErasedErrors) set.add('erased_errors');
+    if (car.hidden?.hasMaskedSRS) set.add('masked_srs');
+  }
+
+  // 4. Из проверки стетоскопом и масляным щупом
+  if (car.engineChecked && car.hidden?.engineFault && car.hidden.engineFault !== 'normal') {
+    set.add('engine_audio');
+  }
+  if (car.dipstickChecked && car.hidden?.engineSmoke) {
+    set.add('smoke');
+  }
+
+  // 5. Из эндоскопии
+  if (car.endoscopeChecked && car.hidden?.cylinderScoring?.some(Boolean)) {
+    set.add('cylinder_scoring');
+  }
+
+  return Array.from(set);
 }
 
 export function getZoneBadgeClass(val: any): string {
@@ -255,7 +351,7 @@ export function getMaxMarkupForTier(tier: string, playerLevel = 1): number {
     budget: 0,
     comfort: 2,
     business: 4,
-    premium: 6,
+    suv: 6,
     sport: 8,
     luxury: 10
   };
@@ -332,7 +428,7 @@ export function generateContractData(id: string | number, slotIndex = 0): Contra
 
   const budget = Math.round((matchedTmpl.maxPrice * (1.08 + Math.random() * 0.12)) / 5000) * 5000;
   const reward = Math.round((budget * 0.08) / 1000) * 1000;
-  const clientStyle = ['urgent', 'careful', 'bargain', 'premium'][Math.floor(Math.random() * 4)];
+  const clientStyle = ['urgent', 'careful', 'bargain', 'luxury'][Math.floor(Math.random() * 4)];
 
   return {
     id,
@@ -359,7 +455,19 @@ export function generateCarLot(
     if (matched.length > 0) pool = matched;
   }
   const tmpl = pool[Math.floor(Math.random() * pool.length)];
-  const arch = SELLER_ARCHETYPES[Math.floor(Math.random() * SELLER_ARCHETYPES.length)];
+  const specs = getCarSpecs(tmpl);
+
+  // Match seller strictly by allowed categories and price limits
+  const eligibleSellers = SELLER_ARCHETYPES.filter(s => {
+    if (s.allowedCategories && !s.allowedCategories.includes(tmpl.category)) return false;
+    if (s.minPrice && tmpl.basePrice < s.minPrice) return false;
+    if (s.maxPrice && tmpl.basePrice > s.maxPrice) return false;
+    return true;
+  });
+  const arch = eligibleSellers.length > 0
+    ? eligibleSellers[Math.floor(Math.random() * eligibleSellers.length)]
+    : SELLER_ARCHETYPES[0];
+
   const year = tmpl.years[Math.floor(Math.random() * tmpl.years.length)];
   const city = forceCity || CITIES_DB[Math.floor(Math.random() * CITIES_DB.length)].name;
   const govPrice = tmpl.govPrice || tmpl.maxPrice;
@@ -380,37 +488,67 @@ export function generateCarLot(
     pillar_r: Math.random() < 0.03 ? 1150 : 105,
   };
 
+  const isClassicCarb = !specs.hasEcu;
+  const isEV = specs.engineType === 'electric';
+
   const hidden = {
     hasLegalBan: Math.random() < 0.15,
     hasPledge: !!arch.tricks?.hasPledge || Math.random() < 0.18,
     hasAntifraudVin: arch.type === 'Опытный перекуп' && Math.random() < 0.25,
     hasVinMismatch: Math.random() < 0.08,
-    hasEngineMismatch: Math.random() < 0.10,
+    hasEngineMismatch: isEV ? false : Math.random() < 0.10,
     hasFakeSeller: Math.random() < 0.14,
     isDuplicateTitle: Math.random() < 0.18,
     towerVinAltered: Math.random() < 0.07,
-    engineNumberAltered: Math.random() < 0.08,
+    engineNumberAltered: isEV ? false : Math.random() < 0.08,
     ownerMatches: Math.random() >= 0.14,
-    engineSmoke: Math.random() < 0.22,
-    engineFault: Math.random() < 0.22 ? ['lifters', 'chain', 'bearing', 'rod_knock'][Math.floor(Math.random() * 4)] : 'normal',
-    cylinderScoring: Array.from({ length: 4 }, () => Math.random() < 0.16),
-    valveDefects: Array.from({ length: 4 }, () => (Math.random() < 0.20 ? (Math.random() < 0.5 ? 'burnt_valve' : 'carbon_deposit') : null)),
-    pistonCarbon: Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 4)),
+    engineSmoke: (isEV || isClassicCarb) ? false : Math.random() < 0.22,
+    engineFault: (isEV || isClassicCarb) ? 'normal' : (Math.random() < 0.22 ? ['lifters', 'chain', 'bearing', 'rod_knock'][Math.floor(Math.random() * 4)] : 'normal'),
+    cylinderScoring: isEV ? [false, false, false, false] : Array.from({ length: 4 }, () => Math.random() < 0.16),
+    valveDefects: isEV ? [null, null, null, null] : Array.from({ length: 4 }, () => (Math.random() < 0.20 ? (Math.random() < 0.5 ? 'burnt_valve' : 'carbon_deposit') : null)),
+    pistonCarbon: isEV ? [0, 0, 0, 0] : Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 4)),
     hasFoamSill: !!arch.tricks?.hiddenFoam,
-    hasTwistedOdo: !!arch.tricks?.twistedOdo,
-    hasErasedErrors: !!arch.tricks?.erasedErrors,
-    hasMaskedSRS: !!arch.tricks?.maskedSRS,
-    realMileageDelta: arch.tricks?.twistedOdo ? Math.floor(40000 + Math.random() * 80000) : 0,
-    obdModuleDelta: arch.tricks?.twistedOdo ? Math.floor(40000 + Math.random() * 80000) : (Math.random() < 0.08 ? Math.floor(5000 + Math.random() * 25000) : 0)
+    hasTwistedOdo: isClassicCarb ? false : !!arch.tricks?.twistedOdo,
+    hasErasedErrors: isClassicCarb ? false : !!arch.tricks?.erasedErrors,
+    hasMaskedSRS: isClassicCarb ? false : !!arch.tricks?.maskedSRS,
+    realMileageDelta: (arch.tricks?.twistedOdo && !isClassicCarb) ? Math.floor(40000 + Math.random() * 80000) : 0,
+    obdModuleDelta: (isClassicCarb || isEV) ? 0 : (arch.tricks?.twistedOdo ? Math.floor(40000 + Math.random() * 80000) : (Math.random() < 0.08 ? Math.floor(5000 + Math.random() * 25000) : 0))
   };
 
-  const hasObd = Math.random() < 0.40;
-  const obdErrors = hasObd ? [OBD_ERRORS_DB[Math.floor(Math.random() * OBD_ERRORS_DB.length)]] : [];
+  // Realistic breakdown matching per car specs
+  let obdErrors: any[] = [];
+  let mechanicalDefect: any = null;
+
+  if (isClassicCarb) {
+    // Classic carburetor (e.g. Cheburek 2101): NO ECU, NO OBD errors
+    obdErrors = [];
+    if (Math.random() < 0.38) {
+      mechanicalDefect = CLASSIC_CARB_DEFECTS[Math.floor(Math.random() * CLASSIC_CARB_DEFECTS.length)];
+    }
+  } else if (isEV) {
+    // Electric car: EV-specific errors only
+    if (Math.random() < 0.35) {
+      const evErrors = OBD_ERRORS_DB.filter(e => e.evOnly || (!e.iceOnly && !e.turboOnly && !e.autoOnly));
+      obdErrors = [evErrors[Math.floor(Math.random() * evErrors.length)]];
+    }
+  } else {
+    // Modern ICE: filter by turbo and automatic transmission
+    if (Math.random() < 0.38) {
+      const eligibleErrors = OBD_ERRORS_DB.filter(e => {
+        if (e.evOnly) return false;
+        if (e.turboOnly && specs.engineType !== 'turbo') return false;
+        if (e.autoOnly && specs.transmissionType !== 'automatic') return false;
+        return true;
+      });
+      obdErrors = [eligibleErrors[Math.floor(Math.random() * eligibleErrors.length)]];
+    }
+  }
+
   const displayedMileage = Math.floor(45000 + Math.random() * 195000);
   let baseAsking = Math.round((tmpl.basePrice * (0.97 + Math.random() * 0.13)) / 5000) * 5000;
 
   const isBudget = tmpl.category === 'budget';
-  const poolType = (isBudget || tmpl.category === 'comfort') ? MOD_POOLS.budget : MOD_POOLS.premium;
+  const poolType = (isBudget || tmpl.category === 'comfort') ? MOD_POOLS.budget : MOD_POOLS.suv;
 
   // Для бюджетного класса убираем дорогие ништяки: 85% машин строго в заводском стоке
   let audio: ModItem, radio: ModItem, wheels: ModItem;
@@ -425,12 +563,12 @@ export function generateCarLot(
     wheels = poolType.wheels[Math.floor(Math.random() * poolType.wheels.length)];
   }
 
-  const isPlateTierEligible = (tmpl.category === 'luxury' || tmpl.category === 'premium' || tmpl.category === 'sport') && tmpl.basePrice >= 1200000;
+  const isPlateTierEligible = (tmpl.category === 'luxury' || tmpl.category === 'suv' || tmpl.category === 'sport') && tmpl.basePrice >= 1200000;
   const plateChance = tmpl.category === 'luxury' ? 0.12 : 0.05;
   const hasCoolPlate = isPlateTierEligible && Math.random() < plateChance;
   let coolPlateObj: ModItem | null = null;
   if (hasCoolPlate) {
-    const eligiblePlates = MOD_POOLS.premium.plates.filter(p => p.plate && (p.minPrice || 0) <= tmpl.basePrice);
+    const eligiblePlates = MOD_POOLS.suv.plates.filter(p => p.plate && (p.minPrice || 0) <= tmpl.basePrice);
     if (eligiblePlates.length > 0) {
       const totalWeight = eligiblePlates.reduce((acc, p) => acc + (p.weight || 1), 0);
       let rnd = Math.random() * totalWeight;
@@ -460,6 +598,14 @@ export function generateCarLot(
     make: tmpl.make,
     model: tmpl.model,
     fullName: `${tmpl.make} ${tmpl.model}`,
+    engineType: specs.engineType,
+    transmissionType: specs.transmissionType,
+    hasEcu: specs.hasEcu,
+    hasCanBus: specs.hasCanBus,
+    isClassicCarb,
+    mechanicalDefect,
+    hasCheckEngine: obdErrors.length > 0,
+    description: arch.desc,
     year,
     tier: tmpl.category,
     drive: tmpl.drive,
@@ -674,6 +820,188 @@ export function generateTimeCapsuleCar(cityName: string): Car {
     knownDefects: [],
     obdErrors: [],
     mods: { hasSub: false, hasWheels: false, hasCoolPlate: false }
+  };
+}
+
+export function generateContainerAuctionCar(cityName: string): Car {
+  // Исключаем класс 1 (бюджет/автохлам) из дропа контейнеров
+  const eligibleTiers = ['comfort', 'business', 'suv', 'sport', 'luxury'];
+  const eligibleTemplates = CAR_TEMPLATES.filter(t => eligibleTiers.includes(t.category));
+  
+  if (eligibleTemplates.length === 0) {
+    // Fallback to comfort if no eligible templates
+    const fallbackTemplates = CAR_TEMPLATES.filter(t => t.category === 'comfort');
+    const tmpl = fallbackTemplates[Math.floor(Math.random() * fallbackTemplates.length)];
+    return generateCarLot(1, cityName, tmpl.category);
+  }
+  
+  const tmpl = eligibleTemplates[Math.floor(Math.random() * eligibleTemplates.length)];
+  const specs = getCarSpecs(tmpl);
+  
+  const year = tmpl.years[Math.floor(Math.random() * tmpl.years.length)];
+  const govPrice = tmpl.govPrice || tmpl.maxPrice;
+  
+  // Контейнерные авто обычно в лучшем состоянии
+  const paint = {
+    hood: Math.random() < 0.05 ? 180 : 110,
+    roof: Math.random() < 0.03 ? 150 : 105,
+    trunk: Math.random() < 0.05 ? 170 : 110,
+    fender_fl: Math.random() < 0.08 ? 200 : 115,
+    fender_fr: Math.random() < 0.08 ? 190 : 120,
+    fender_rl: Math.random() < 0.10 ? 220 : 110,
+    fender_rr: Math.random() < 0.10 ? 210 : 115,
+    door_fl: Math.random() < 0.06 ? 180 : 125,
+    door_fr: Math.random() < 0.06 ? 175 : 110,
+    door_rl: Math.random() < 0.06 ? 185 : 115,
+    door_rr: Math.random() < 0.06 ? 180 : 120,
+    pillar_l: Math.random() < 0.01 ? 300 : 100,
+    pillar_r: Math.random() < 0.01 ? 290 : 105,
+  };
+  
+  const isClassicCarb = !specs.hasEcu;
+  const isEV = specs.engineType === 'electric';
+  
+  // Контейнерные авто имеют меньше скрытых проблем
+  const hidden = {
+    hasLegalBan: Math.random() < 0.05,
+    hasPledge: Math.random() < 0.08,
+    hasAntifraudVin: Math.random() < 0.03,
+    hasVinMismatch: Math.random() < 0.04,
+    hasEngineMismatch: isEV ? false : Math.random() < 0.05,
+    hasFakeSeller: false,
+    isDuplicateTitle: Math.random() < 0.08,
+    towerVinAltered: Math.random() < 0.02,
+    engineNumberAltered: isEV ? false : Math.random() < 0.03,
+    ownerMatches: Math.random() >= 0.05,
+    engineSmoke: (isEV || isClassicCarb) ? false : Math.random() < 0.10,
+    engineFault: (isEV || isClassicCarb) ? 'normal' : (Math.random() < 0.10 ? ['lifters', 'chain', 'bearing', 'rod_knock'][Math.floor(Math.random() * 4)] : 'normal'),
+    cylinderScoring: isEV ? [false, false, false, false] : Array.from({ length: 4 }, () => Math.random() < 0.08),
+    valveDefects: isEV ? [null, null, null, null] : Array.from({ length: 4 }, () => (Math.random() < 0.10 ? (Math.random() < 0.5 ? 'burnt_valve' : 'carbon_deposit') : null)),
+    pistonCarbon: isEV ? [0, 0, 0, 0] : Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 2)),
+    hasFoamSill: Math.random() < 0.05,
+    hasTwistedOdo: isClassicCarb ? false : Math.random() < 0.08,
+    hasErasedErrors: isClassicCarb ? false : Math.random() < 0.06,
+    hasMaskedSRS: isClassicCarb ? false : Math.random() < 0.04,
+    realMileageDelta: 0,
+    obdModuleDelta: 0
+  };
+  
+  let obdErrors: any[] = [];
+  let mechanicalDefect: any = null;
+  
+  if (isClassicCarb) {
+    obdErrors = [];
+    if (Math.random() < 0.15) {
+      mechanicalDefect = CLASSIC_CARB_DEFECTS[Math.floor(Math.random() * CLASSIC_CARB_DEFECTS.length)];
+    }
+  } else if (isEV) {
+    if (Math.random() < 0.15) {
+      const evErrors = OBD_ERRORS_DB.filter(e => e.evOnly || (!e.iceOnly && !e.turboOnly && !e.autoOnly));
+      obdErrors = [evErrors[Math.floor(Math.random() * evErrors.length)]];
+    }
+  } else {
+    if (Math.random() < 0.15) {
+      const eligibleErrors = OBD_ERRORS_DB.filter(e => {
+        if (e.evOnly) return false;
+        if (e.turboOnly && specs.engineType !== 'turbo') return false;
+        if (e.autoOnly && specs.transmissionType !== 'automatic') return false;
+        return true;
+      });
+      obdErrors = [eligibleErrors[Math.floor(Math.random() * eligibleErrors.length)]];
+    }
+  }
+  
+  const displayedMileage = Math.floor(15000 + Math.random() * 80000);
+  const baseAsking = Math.round((tmpl.basePrice * 0.75) / 5000) * 5000;
+  
+  const poolType = tmpl.category === 'comfort' ? MOD_POOLS.budget : MOD_POOLS.suv;
+  
+  let audio: ModItem, radio: ModItem, wheels: ModItem;
+  audio = poolType.audio[Math.floor(Math.random() * poolType.audio.length)];
+  radio = poolType.radio[Math.floor(Math.random() * poolType.radio.length)];
+  wheels = poolType.wheels[Math.floor(Math.random() * poolType.wheels.length)];
+  
+  const isPlateTierEligible = (tmpl.category === 'luxury' || tmpl.category === 'suv' || tmpl.category === 'sport') && tmpl.basePrice >= 1200000;
+  const hasCoolPlate = isPlateTierEligible && Math.random() < 0.08;
+  let coolPlateObj: ModItem | null = null;
+  if (hasCoolPlate) {
+    const eligiblePlates = MOD_POOLS.suv.plates.filter(p => p.plate && (p.minPrice || 0) <= tmpl.basePrice);
+    if (eligiblePlates.length > 0) {
+      const totalWeight = eligiblePlates.reduce((acc, p) => acc + (p.weight || 1), 0);
+      let rnd = Math.random() * totalWeight;
+      for (const p of eligiblePlates) {
+        rnd -= (p.weight || 1);
+        if (rnd <= 0) {
+          coolPlateObj = p;
+          break;
+        }
+      }
+      if (!coolPlateObj) coolPlateObj = eligiblePlates[0];
+    }
+  }
+  
+  const plateExtra = coolPlateObj ? Math.round(coolPlateObj.value * 0.75) : 0;
+  const finalAsking = baseAsking + plateExtra;
+  
+  const plateNumber = (coolPlateObj && coolPlateObj.plate) ? coolPlateObj.plate : `А${Math.floor(100 + Math.random() * 899)}УК154`;
+  
+  return {
+    id: 'container_' + Math.random().toString(36).substring(2, 9),
+    adNumber: Math.floor(1000 + Math.random() * 9000),
+    viewsCount: 0,
+    make: tmpl.make,
+    model: tmpl.model,
+    fullName: `${tmpl.make} ${tmpl.model} (Контейнерный аукцион)`,
+    engineType: specs.engineType,
+    transmissionType: specs.transmissionType,
+    hasEcu: specs.hasEcu,
+    hasCanBus: specs.hasCanBus,
+    isClassicCarb,
+    mechanicalDefect,
+    hasCheckEngine: obdErrors.length > 0,
+    description: 'Автомобиль из морского контейнера. Возможно, находился в долгосрочном хранении или транзите. Состояние неизвестно, требуется детальная диагностика.',
+    year,
+    tier: tmpl.category,
+    drive: tmpl.drive,
+    speed: tmpl.speed,
+    mileage: displayedMileage,
+    realMileage: displayedMileage,
+    askingPrice: finalAsking,
+    agreedPrice: finalAsking,
+    marketValue: govPrice,
+    govPrice: govPrice,
+    city: cityName,
+    owners: Math.floor(1 + Math.random() * 2),
+    condition: 85 + Math.floor(Math.random() * 12),
+    fuel: isEV ? 'Электричество' : 'Бензин',
+    transmission: specs.transmissionType === 'automatic' ? 'Автомат' : (specs.transmissionType === 'manual' ? 'Механика' : 'Робот'),
+    bodyType: tmpl.body,
+    color: tmpl.color,
+    paint,
+    hidden,
+    probedParts: {},
+    knownDefects: [],
+    obdErrors,
+    mods: {
+      hasSub: audio.value > 0,
+      hasWheels: wheels.value > 0,
+      hasCoolPlate: hasCoolPlate,
+      audio,
+      wheels,
+      coolPlateObj,
+      plateNumber
+    },
+    seller: {
+      name: 'Контейнерный терминал',
+      type: 'Логистическая компания',
+      maxPatience: 3,
+      patience: 3,
+      stubbornness: 70,
+      minFloorPct: 0.90,
+      tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false }
+    },
+    patience: 3,
+    specialTag: 'Контейнерный аукцион'
   };
 }
 

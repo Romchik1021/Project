@@ -84,7 +84,7 @@ export const BlogScreen: React.FC<BlogScreenProps> = ({ onBack, onPushToast }) =
   const luxuryCar = useMemo(() => {
     return garage.find((c: Car) => {
       const price = c.agreedPrice || c.askingPrice;
-      const isLuxClass = c.tier === 'sport' || c.tier === 'luxury' || c.tier === 'premium';
+      const isLuxClass = c.tier === 'sport' || c.tier === 'luxury' || c.tier === 'suv';
       return isLuxClass || price >= 1800000;
     });
   }, [garage]);

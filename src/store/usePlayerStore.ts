@@ -6,6 +6,19 @@ import { ACHIEVEMENTS_DB, EQUIP_PRICES } from '../constants/database';
 import { getRequiredXP } from '../utils/engine';
 import { Achievement, PlayerEquipment } from '../types/game';
 
+export const MAX_GARAGE_CAPACITY = 105;
+export const GARAGE_EXPAND_BASE_COST = 50000;
+export const GARAGE_EXPAND_GROWTH_RATE = 1.06;
+
+/**
+ * Расчёт стоимости следующего расширения гаража (+6% за каждый купленный слот, округление до сотен).
+ */
+export const calculateGarageExpandCost = (paidGarageExpansionsCount: number): number => {
+  const count = Math.max(0, paidGarageExpansionsCount || 0);
+  const rawCost = Math.round(GARAGE_EXPAND_BASE_COST * Math.pow(GARAGE_EXPAND_GROWTH_RATE, count));
+  return Math.round(rawCost / 100) * 100;
+};
+
 export interface PlayerPerks {
   eye: number;
   psychologist: number;
@@ -54,15 +67,27 @@ export interface PlayerState {
   equipment: PlayerEquipment;
   unlockedAchievements: string[];
   lastVideoDay: number;
+  garageAuctionsToday: number;
+  containerAuctionsThisEvent: number;
+  lastContainerEventDay: number;
+  starterQuests: {
+    step1BoughtCar: boolean;
+    step2Repaired: boolean;
+    step3SoldMarkup: boolean;
+    isCompleted: boolean;
+    isClaimed: boolean;
+  };
 
   // Экшены
+  completeStarterQuestStep: (step: 1 | 2 | 3) => void;
+  claimStarterQuestReward: () => boolean;
   addCash: (amount: number) => void;
   spendCash: (amount: number) => boolean;
   addXP: (amount: number) => { levelUps: number[] };
   addTime: (mins: number, label?: string) => void;
   upgradePerk: (perkKey: keyof PlayerPerks) => boolean;
   buyEquipment: (category: 'gaugeTier' | 'obdTier' | 'garageTier', tier: number, tradeInCredit?: number) => boolean;
-  expandGarage: (cost: number) => boolean;
+  expandGarage: (cost?: number) => boolean;
   claimFreeGarageSlot: () => boolean;
   buyCity: (cityId: string, price: number) => boolean;
   setCity: (cityName: string) => void;
@@ -83,6 +108,9 @@ export interface PlayerState {
   setTopEquipment: () => void;
   setCompletedIntro: (name: string, startingCity?: string, bonusType?: string) => void;
   resetPlayer: () => void;
+  setGarageAuctionsToday: (count: number) => void;
+  setContainerAuctionsThisEvent: (count: number) => void;
+  setLastContainerEventDay: (day: number) => void;
 }
 
 export const INITIAL_PLAYER_STATE = {
@@ -134,6 +162,16 @@ export const INITIAL_PLAYER_STATE = {
   },
   unlockedAchievements: [],
   lastVideoDay: 0,
+  garageAuctionsToday: 0,
+  containerAuctionsThisEvent: 0,
+  lastContainerEventDay: 0,
+  starterQuests: {
+    step1BoughtCar: false,
+    step2Repaired: false,
+    step3SoldMarkup: false,
+    isCompleted: false,
+    isClaimed: false
+  },
 };
 
 export const usePlayerStore = create<PlayerState>()(
@@ -142,10 +180,10 @@ export const usePlayerStore = create<PlayerState>()(
       ...INITIAL_PLAYER_STATE,
 
       addCash: (amount: number) => {
-        if (amount <= 0) return;
+        if (amount === 0) return;
         set(state => ({
           cash: state.cash + amount,
-          totalProfit: state.totalProfit + amount
+          totalProfit: amount > 0 ? state.totalProfit + amount : state.totalProfit
         }));
       },
 
@@ -234,15 +272,17 @@ export const usePlayerStore = create<PlayerState>()(
         return true;
       },
 
-      expandGarage: (cost: number) => {
+      expandGarage: (customCost?: number) => {
         if (!tryAcquireActionLock(350, 'expand_garage')) return false;
         const state = get();
+        if (state.garageCapacity >= MAX_GARAGE_CAPACITY) return false;
+        const cost = customCost !== undefined ? customCost : calculateGarageExpandCost(state.paidGarageExpansionsCount || 0);
         if (state.cash < cost) return false;
 
         set({
           cash: state.cash - cost,
-          garageCapacity: state.garageCapacity + 1,
-          paidGarageExpansionsCount: state.paidGarageExpansionsCount + 1
+          garageCapacity: Math.min(MAX_GARAGE_CAPACITY, state.garageCapacity + 1),
+          paidGarageExpansionsCount: (state.paidGarageExpansionsCount || 0) + 1
         });
 
         get().checkAchievements('garage_king');
@@ -252,10 +292,11 @@ export const usePlayerStore = create<PlayerState>()(
       claimFreeGarageSlot: () => {
         if (!tryAcquireActionLock(350, 'free_garage_slot')) return false;
         const state = get();
+        if (state.garageCapacity >= MAX_GARAGE_CAPACITY) return false;
         if (state.hasClaimedFreeGarageExpansion) return false;
 
         set({
-          garageCapacity: state.garageCapacity + 1,
+          garageCapacity: Math.min(MAX_GARAGE_CAPACITY, state.garageCapacity + 1),
           hasClaimedFreeGarageExpansion: true
         });
 
@@ -324,6 +365,12 @@ export const usePlayerStore = create<PlayerState>()(
           if (ach.id === 'fed_network' && (type === 'fed_network' || (state.boughtCities || []).length >= 4)) unlocked = true;
           if (ach.id === 'guild_master' && (type === 'guild_master' || (state.contractsCompleted || 0) >= 5)) unlocked = true;
           if (ach.id === 'all_cars_in_garage' && (type === 'all_cars_in_garage' || uniqueCarsCount >= 105)) unlocked = true;
+          if (ach.id === 'baptism_by_fire' && (type === 'baptism_by_fire' || type === 'starter_quests' || state.starterQuests?.isCompleted)) unlocked = true;
+          if (ach.id === 'blue_tape_master' && (type === 'blue_tape_master' || type === 'taped_sale')) unlocked = true;
+          if (ach.id === 'not_beaten_not_painted' && (type === 'not_beaten_not_painted' || type === 'putty_sale')) unlocked = true;
+          if (ach.id === 'gibdd_tears' && (type === 'gibdd_tears' || type === 'vin_cut_found')) unlocked = true;
+          if (ach.id === 'grandpa_capsule' && (type === 'grandpa_capsule' || type === 'capsule_found')) unlocked = true;
+          if (ach.id === 'cold_start_king' && (type === 'cold_start_king' || type === 'siberian_diesel_start')) unlocked = true;
 
           if (unlocked) {
             newUnlocked.push(ach);
@@ -375,7 +422,8 @@ export const usePlayerStore = create<PlayerState>()(
         set({
           day: nextD,
           season: curSeason,
-          cash: state.cash + emergencyGrant
+          cash: state.cash + emergencyGrant,
+          garageAuctionsToday: 0
         });
 
         return { emergencyGrant, newDay: nextD };
@@ -484,6 +532,10 @@ export const usePlayerStore = create<PlayerState>()(
           bonusCash = 10000;
           bonusSubs = 250;
           perksAdd.media += 1;
+        } else if (bonusType === 'hardcore') {
+          // Режим «Хардкор»: строго базовые 75 000 ₽, 0 бонусов, 0 перков
+          bonusCash = 0;
+          bonusSubs = 0;
         }
 
         set(state => ({
@@ -504,8 +556,56 @@ export const usePlayerStore = create<PlayerState>()(
         }));
       },
 
+      completeStarterQuestStep: (step: 1 | 2 | 3) => {
+        set(state => {
+          const prev = state.starterQuests || {
+            step1BoughtCar: false,
+            step2Repaired: false,
+            step3SoldMarkup: false,
+            isCompleted: false,
+            isClaimed: false
+          };
+          const next = { ...prev };
+          if (step === 1) next.step1BoughtCar = true;
+          if (step === 2) next.step2Repaired = true;
+          if (step === 3) next.step3SoldMarkup = true;
+
+          if (next.step1BoughtCar && next.step2Repaired && next.step3SoldMarkup) {
+            next.isCompleted = true;
+          }
+          return { starterQuests: next };
+        });
+      },
+
+      claimStarterQuestReward: () => {
+        const state = get();
+        const sq = state.starterQuests;
+        if (!sq || !sq.isCompleted || sq.isClaimed) return false;
+
+        set(s => ({
+          cash: s.cash + 5000,
+          totalProfit: s.totalProfit + 5000,
+          starterQuests: { ...(s.starterQuests || sq), isClaimed: true }
+        }));
+        get().addXP(50);
+        get().checkAchievements('baptism_by_fire');
+        return true;
+      },
+
       resetPlayer: () => {
         set({ ...INITIAL_PLAYER_STATE });
+      },
+
+      setGarageAuctionsToday: (count: number) => {
+        set({ garageAuctionsToday: count });
+      },
+
+      setContainerAuctionsThisEvent: (count: number) => {
+        set({ containerAuctionsThisEvent: count });
+      },
+
+      setLastContainerEventDay: (day: number) => {
+        set({ lastContainerEventDay: day });
       }
     }),
     {

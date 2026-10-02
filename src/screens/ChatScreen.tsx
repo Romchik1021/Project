@@ -15,7 +15,7 @@ import { usePlayerStore, PlayerState } from '../store/usePlayerStore';
 import { useMarketStore, MarketState } from '../store/useMarketStore';
 import { useGarageStore, GarageState } from '../store/useGarageStore';
 import { tryAcquireActionLock } from '../utils/actionLock';
-import { formatDefectName, getMaxMarkupForTier } from '../utils/engine';
+import { formatDefectName, getMaxMarkupForTier, getDefectBadgeLabel, getAllKnownDefects } from '../utils/engine';
 import { TravelBuff } from './TransportScreen';
 
 export interface ChatScreenProps {
@@ -46,6 +46,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = (props: ChatScreenProps) =>
     addXP,
     checkAchievements,
     updateRep,
+    completeStarterQuestStep,
   } = usePlayerStore(
     useShallow((state: PlayerState) => ({
       cash: state.cash,
@@ -60,6 +61,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = (props: ChatScreenProps) =>
       addXP: state.addXP,
       checkAchievements: state.checkAchievements,
       updateRep: state.updateRep,
+      completeStarterQuestStep: state.completeStarterQuestStep,
     }))
   );
 
@@ -121,31 +123,13 @@ export const ChatScreen: React.FC<ChatScreenProps> = (props: ChatScreenProps) =>
 
   // Список найденных дефектов, которые можно выкатить в торг
   const availableDefectArgs = useMemo(() => {
-    const list: Array<{ key: string; label: string }> = [];
-    const known = currentCar.knownDefects || [];
+    const all = getAllKnownDefects(currentCar);
     const used = currentCar.usedDefectArgs || [];
 
-    known.forEach(d => {
-      list.push({ key: d, label: formatDefectName(d) });
-    });
-
-    // Дефекты из скрытых проверок
-    if (currentCar.hidden?.hasLegalBan) list.push({ key: 'legal', label: 'Запрет регдействий приставов' });
-    if (currentCar.hidden?.hasPledge) list.push({ key: 'pledge', label: 'Залог в банке / кредит' });
-    if (currentCar.hidden?.hasAntifraudVin) list.push({ key: 'antifraud_vin', label: 'Вварена планка VIN' });
-    if (currentCar.hidden?.hasVinMismatch) list.push({ key: 'vin_mismatch', label: 'Несовпадение VIN / врезка стакана' });
-    if (currentCar.hidden?.hasFakeSeller) list.push({ key: 'fake_seller', label: 'Продавец не собственник' });
-    if (currentCar.hidden?.isDuplicateTitle) list.push({ key: 'duplicate_title', label: 'Дубликат ПТС' });
-    if (currentCar.hidden?.hasTwistedOdo) list.push({ key: 'twisted_odo', label: 'Скрученный пробег' });
-    if (currentCar.hidden?.hasFoamSill) list.push({ key: 'hidden_foam', label: 'Монтажная пена в порогах' });
-    if (currentCar.hidden?.hasErasedErrors) list.push({ key: 'erased_errors', label: 'Сброшенные ошибки Check' });
-    if (currentCar.hidden?.hasMaskedSRS) list.push({ key: 'masked_srs', label: 'Обманка подушек SRS' });
-    if (currentCar.hidden?.engineFault && currentCar.hidden.engineFault !== 'normal') {
-      list.push({ key: 'engine_audio', label: 'Стук в двигателе (акустика)' });
-    }
-    if (currentCar.hidden?.cylinderScoring?.some(Boolean)) {
-      list.push({ key: 'cylinder_scoring', label: 'Задиры в цилиндрах' });
-    }
+    const list: Array<{ key: string; label: string }> = all.map(d => ({
+      key: d,
+      label: getDefectBadgeLabel(d, currentCar),
+    }));
 
     // Убираем дубли
     const uniqueMap = new Map<string, { key: string; label: string; isUsed: boolean }>();
@@ -235,7 +219,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = (props: ChatScreenProps) =>
           reply = `Договорились! Финальная цена: ${updatedAgreedPrice.toLocaleString()} ₽. Оформляем ДКП! Жмите кнопку «Купить» вверху.`;
         } else if (defectArgKey) {
           const isLegal = [
-            'legal', 'pledge', 'antifraud_vin', 'vin_mismatch', 'fake_seller', 'duplicate_title',
+            'legal', 'pledge', 'rsa_claim', 'antifraud_vin', 'vin_mismatch', 'fake_seller', 'duplicate_title',
           ].includes(defectArgKey);
 
           const isTech = [
@@ -261,6 +245,8 @@ export const ChatScreen: React.FC<ChatScreenProps> = (props: ChatScreenProps) =>
                 reply = `ПТС потерялся при переезде, вот и дубликат! Скину ${discountAmount.toLocaleString()} ₽ за бумажку. Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
               } else if (defectArgKey === 'pledge') {
                 reply = `По залогу в банке всё решим при закрытии сделки, кредит гашу. Скину ${discountAmount.toLocaleString()} ₽ в зачёт! Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
+              } else if (defectArgKey === 'rsa_claim') {
+                reply = `По ДТП было лёгкое касательное столкновение, навесное аккуратно восстановили. Скину ${discountAmount.toLocaleString()} ₽ на полировку и геометрию! Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
               } else {
                 reply = `Да там копеечные штрафы у приставов висят, на днях оплачу! Скину ${discountAmount.toLocaleString()} ₽ на закрытие долгов. Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
               }
@@ -461,6 +447,10 @@ export const ChatScreen: React.FC<ChatScreenProps> = (props: ChatScreenProps) =>
 
     const success = spendCash(finalPrice);
     if (!success) return;
+
+    if (finalPrice <= 75000) {
+      completeStarterQuestStep(1);
+    }
 
     addXP(15);
     const defaultCustomPrice = Math.round(

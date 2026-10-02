@@ -196,7 +196,7 @@ export const BorescopeViewer: React.FC<BorescopeViewerProps> = ({
 
   // Обработчик съемки фото
   const handleCapture = useCallback(() => {
-    if (!unlocked || photos.length >= 8) return;
+    if (!unlocked || photos.length >= 12) return;
 
     const newPhoto: BorescopePhoto = {
       id: `photo_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
@@ -241,7 +241,7 @@ export const BorescopeViewer: React.FC<BorescopeViewerProps> = ({
         </View>
 
         <Text className="text-[10px] font-mono text-slate-400">
-          Снимки: <Text className="font-bold text-white">{photos.length}/8</Text>
+          Снимки: <Text className="font-bold text-white">{photos.length}/12</Text>
         </Text>
       </View>
 
@@ -564,9 +564,9 @@ export const BorescopeViewer: React.FC<BorescopeViewerProps> = ({
         {isDefectDetected ? (
           <TouchableOpacity
             onPress={handleCapture}
-            disabled={!unlocked || photos.length >= 8}
+            disabled={!unlocked || photos.length >= 12}
             className={`flex-1 py-2.5 px-2 rounded-xl border border-rose-500 bg-rose-900 items-center justify-center shadow-lg shadow-rose-950/50 ${
-              !unlocked || photos.length >= 8 ? 'opacity-40' : ''
+              !unlocked || photos.length >= 12 ? 'opacity-40' : ''
             }`}
           >
             <Text className="text-xs font-black text-rose-200">
@@ -576,13 +576,13 @@ export const BorescopeViewer: React.FC<BorescopeViewerProps> = ({
         ) : (
           <TouchableOpacity
             onPress={handleCapture}
-            disabled={!unlocked || photos.length >= 8}
+            disabled={!unlocked || photos.length >= 12}
             className={`flex-1 py-2.5 rounded-xl border border-emerald-500/50 bg-emerald-950 items-center justify-center ${
-              !unlocked || photos.length >= 8 ? 'opacity-40' : ''
+              !unlocked || photos.length >= 12 ? 'opacity-40' : ''
             }`}
           >
             <Text className="text-xs font-bold text-emerald-300">
-              📷 Фото {photos.length}/8
+              📷 Фото {photos.length}/12
             </Text>
           </TouchableOpacity>
         )}
@@ -637,11 +637,11 @@ export const BorescopeViewer: React.FC<BorescopeViewerProps> = ({
         </View>
       </View>
 
-      {/* Галерея сделанных снимков для протокола (до 8 фото) */}
+      {/* Галерея сделанных снимков для протокола (до 12 фото) */}
       {photos.length > 0 && (
         <View className="pt-2 border-t border-slate-800 space-y-1.5">
           <Text className="text-[10px] font-bold text-slate-400">
-            ФОТОФИКСАЦИЯ ДЕФЕКТОВ ({photos.length}/8):
+            ФОТОФИКСАЦИЯ ДЕФЕКТОВ ({photos.length}/12):
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row space-x-2">
             {photos.map((p, idx) => (

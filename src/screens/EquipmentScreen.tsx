@@ -7,7 +7,7 @@ import {
   Alert,
 } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
-import { usePlayerStore, PlayerState } from '../store/usePlayerStore';
+import { usePlayerStore, PlayerState, calculateGarageExpandCost, MAX_GARAGE_CAPACITY } from '../store/usePlayerStore';
 import { useBankStore } from '../store/useBankStore';
 import { EQUIP_PRICES } from '../constants/database';
 import { soundService } from '../services/sound';
@@ -60,9 +60,9 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({ onBack }) => {
 
   const addRecord = useBankStore((state) => state.addRecord);
 
-  // Стоимость следующего платного слота гаража: 50 000 * (1.25 ^ paidGarageExpansionsCount)
+  // Стоимость следующего платного слота гаража (+6% за купленный слот, округление до сотен)
   const nextGarageSlotCost = useMemo(() => {
-    return Math.round(50000 * Math.pow(1.25, paidGarageExpansionsCount || 0));
+    return calculateGarageExpandCost(paidGarageExpansionsCount || 0);
   }, [paidGarageExpansionsCount]);
 
   // Конфигурация толщиномеров
@@ -242,7 +242,7 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({ onBack }) => {
             if (success) {
               soundService.playCash();
               const time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-              addRecord('expense', 'Расширение гаража (+1 место)', nextGarageSlotCost, 'equipment', day, time);
+              addRecord('expense', 'Расширение гаража (+1 место)', nextGarageSlotCost, 'garage', day, time);
               Alert.alert('Гараж расширен! 🏠', `Теперь в вашем распоряжении ${garageCapacity + 1} машиномест!`);
             }
           },

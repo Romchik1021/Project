@@ -5,7 +5,8 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
-  Alert
+  Alert,
+  useWindowDimensions
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useMarketStore } from '../store/useMarketStore';
@@ -13,6 +14,7 @@ import { usePlayerStore } from '../store/usePlayerStore';
 import { useBankStore } from '../store/useBankStore';
 import { CITIES_DB } from '../constants/database';
 import { CarCard } from '../components/CarCard';
+import { MarketCarDetail } from '../components/MarketCarDetail';
 import { Car, CarTier } from '../types/game';
 
 export interface MarketScreenProps {
@@ -26,7 +28,7 @@ const CATEGORIES: Array<{ id: string; label: string }> = [
   { id: 'budget', label: 'Бюджет' },
   { id: 'comfort', label: 'Комфорт' },
   { id: 'business', label: 'Бизнес' },
-  { id: 'premium', label: 'Премиум' },
+  { id: 'suv', label: 'Внедорожник' },
   { id: 'sport', label: 'Спорт / JDM' },
   { id: 'luxury', label: 'Люкс / Экзотика' }
 ];
@@ -45,11 +47,25 @@ export const MarketScreen = memo(function MarketScreen({
   onBargainCar,
   onTravelToCar
 }: MarketScreenProps) {
-  const { marketCars, filter, setFilter, resetFilter, payCarDeposit, initMarketIfNeeded, targetedCarId } = useMarketStore();
+  const { width } = useWindowDimensions();
+  const isWideScreen = width >= 768;
+
+  const {
+    marketCars,
+    filter,
+    setFilter,
+    resetFilter,
+    payCarDeposit,
+    initMarketIfNeeded,
+    targetedCarId
+  } = useMarketStore();
   const { currentCity, cash, spendCash } = usePlayerStore();
   const { addRecord } = useBankStore();
 
   const [localSearch, setLocalSearch] = useState(filter.search);
+  const [selectedCarId, setSelectedCarId] = useState<string | null>(
+    targetedCarId || null
+  );
 
   // Инициализация стартового пула авто при первом входе
   useEffect(() => {
@@ -109,42 +125,99 @@ export const MarketScreen = memo(function MarketScreen({
     return list;
   }, [marketCars, filter, currentCity]);
 
+  // Выбранный автомобиль для детального просмотра
+  const selectedCar = useMemo(() => {
+    if (selectedCarId) {
+      const found = filteredCars.find(c => c.id === selectedCarId);
+      if (found) return found;
+    }
+    return filteredCars[0] || null;
+  }, [filteredCars, selectedCarId]);
+
+  // Синхронизация таргетированного авто при смене в сторе
+  useEffect(() => {
+    if (targetedCarId) {
+      setSelectedCarId(targetedCarId);
+    }
+  }, [targetedCarId]);
+
   // Обработка быстрого внесения задатка
-  const handleDeposit = useCallback((car: Car) => {
-    if (cash < 5000) {
-      Alert.alert('Недостаточно средств', 'Для внесения задатка требуется 5 000 ₽ на балансе.');
-      return;
-    }
+  const handleDeposit = useCallback(
+    (car: Car) => {
+      if (cash < 5000) {
+        Alert.alert(
+          'Недостаточно средств',
+          'Для внесения задатка требуется 5 000 ₽ на балансе.'
+        );
+        return;
+      }
 
-    const res = payCarDeposit(car.id);
-    if (res.success) {
-      spendCash(5000);
-      addRecord('expense', `Удалённый задаток за авто: ${car.fullName}`, 5000, 'car_buy');
-      Alert.alert(
-        'Задаток 5 000 ₽ внесён!',
-        `Бронь на ${car.fullName} закреплена в П-Банке. Авто гарантированно защищено от перехвата!`
+      const res = payCarDeposit(car.id);
+      if (res.success) {
+        spendCash(5000);
+        addRecord(
+          'expense',
+          `Удалённый задаток за авто: ${car.fullName}`,
+          5000,
+          'car_buy'
+        );
+        Alert.alert(
+          'Задаток 5 000 ₽ внесён!',
+          `Бронь на ${car.fullName} закреплена в П-Банке. Авто гарантированно защищено от перехвата!`
+        );
+      } else if (res.error) {
+        Alert.alert('Внимание', res.error);
+      }
+    },
+    [cash, payCarDeposit, spendCash, addRecord]
+  );
+
+  const handleSelectCar = useCallback((car: Car) => {
+    setSelectedCarId(car.id);
+  }, []);
+
+  const handleInspect = useCallback(
+    (car: Car) => {
+      if (car.city === currentCity) {
+        useMarketStore.getState().updateCar(car.id, { isInspected: true, inspectedAtHood: true });
+      }
+      onInspectCar(car);
+    },
+    [currentCity, onInspectCar]
+  );
+
+  const renderCarItem = useCallback(
+    ({ item }: { item: Car }) => {
+      return (
+        <CarCard
+          car={item}
+          currentCity={currentCity}
+          isTargeted={targetedCarId === item.id}
+          isSelected={isWideScreen && selectedCar?.id === item.id}
+          onSelect={isWideScreen ? handleSelectCar : undefined}
+          onInspect={handleInspect}
+          onBargain={onBargainCar}
+          onDeposit={handleDeposit}
+          onTravel={onTravelToCar}
+        />
       );
-    } else if (res.error) {
-      Alert.alert('Внимание', res.error);
-    }
-  }, [cash, payCarDeposit, spendCash, addRecord]);
+    },
+    [
+      currentCity,
+      targetedCarId,
+      isWideScreen,
+      selectedCar?.id,
+      handleSelectCar,
+      handleInspect,
+      onBargainCar,
+      handleDeposit,
+      onTravelToCar
+    ]
+  );
 
-  const renderCarItem = useCallback(({ item }: { item: Car }) => {
-    return (
-      <CarCard
-        car={item}
-        currentCity={currentCity}
-        isTargeted={targetedCarId === item.id}
-        onInspect={onInspectCar}
-        onBargain={onBargainCar}
-        onDeposit={handleDeposit}
-        onTravel={onTravelToCar}
-      />
-    );
-  }, [currentCity, targetedCarId, onInspectCar, onBargainCar, handleDeposit, onTravelToCar]);
-
-  return (
-    <View className="flex-1 bg-slate-950">
+  // Компонент списка каталога с фильтрами
+  const catalogList = (
+    <View className="flex-1 bg-slate-950 flex-col">
       {/* 1. Поисковая строка с дебаунсом 250 мс */}
       <View className="p-3 bg-slate-900 border-b border-slate-800">
         <View className="flex-row items-center bg-slate-950 border border-slate-800 rounded-xl px-3 py-2">
@@ -314,6 +387,19 @@ export const MarketScreen = memo(function MarketScreen({
         )}
       </View>
 
+      {/* Индикатор направления каталога: перед авто (фары) слева, зад (стопы) справа */}
+      <View className="mx-3 mt-1.5 px-3 py-1.5 bg-slate-950/90 rounded-xl border border-slate-800/80 flex-row items-center justify-between shadow-sm">
+        <Text className="text-[10px] font-black text-sky-400">
+          ← ПЕРЕД АВТО (ФАРЫ)
+        </Text>
+        <Text className="text-[8px] font-mono text-amber-400 font-bold uppercase tracking-wider">
+          Каталог (8 моделей)
+        </Text>
+        <Text className="text-[10px] font-black text-rose-400">
+          ЗАД АВТО (СТОП-ОГНИ) →
+        </Text>
+      </View>
+
       {/* 5. Высокопроизводительный виртуализированный FlashList (120 FPS) */}
       <View className="flex-1 px-3 pt-2">
         {filteredCars.length === 0 ? (
@@ -347,4 +433,42 @@ export const MarketScreen = memo(function MarketScreen({
       </View>
     </View>
   );
+
+  // Режим планшетов и широких экранов (Master-Detail)
+  if (isWideScreen) {
+    return (
+      <View className="flex-1 flex-row bg-slate-950">
+        {/* Левая колонка: каталог авторынка */}
+        <View className="w-[390px] xl:w-[420px] border-r border-slate-800/80 bg-slate-950 flex-col">
+          {catalogList}
+        </View>
+
+        {/* Правая колонка: детальное интерактивное досье автомобиля */}
+        {selectedCar ? (
+          <MarketCarDetail
+            car={selectedCar}
+            currentCity={currentCity}
+            onInspect={handleInspect}
+            onBargain={onBargainCar}
+            onDeposit={handleDeposit}
+            onTravel={onTravelToCar}
+          />
+        ) : (
+          <View className="flex-1 items-center justify-center bg-slate-950/40 p-8">
+            <Text className="text-4xl mb-3">🚗</Text>
+            <Text className="text-white font-bold text-base mb-1">
+              Выберите автомобиль
+            </Text>
+            <Text className="text-slate-400 text-xs text-center">
+              Выберите лот из каталога слева для подробного финансового и
+              технического анализа
+            </Text>
+          </View>
+        )}
+      </View>
+    );
+  }
+
+  // Мобильный режим: одна колонка каталога
+  return catalogList;
 });

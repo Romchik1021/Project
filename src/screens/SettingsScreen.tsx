@@ -68,12 +68,42 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack, onPushTo
     }))
   );
 
+  const DEV_PIN_HASH = '8f9cf389';
+  const hashPin = (str: string) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(16);
+  };
+
   const [pinModalVisible, setPinModalVisible] = useState<boolean>(false);
   const [pinInput, setPinInput] = useState<string>('');
   const [pinError, setPinError] = useState<string>('');
+  const [privacyModalVisible, setPrivacyModalVisible] = useState<boolean>(false);
+  const [versionTaps, setVersionTaps] = useState<number>(0);
+  const [lastTapTime, setLastTapTime] = useState<number>(0);
+
+  const handleVersionTap = useCallback(() => {
+    const now = Date.now();
+    const isQuick = now - lastTapTime < 1200;
+    const newCount = isQuick ? versionTaps + 1 : 1;
+    setLastTapTime(now);
+    setVersionTaps(newCount);
+
+    if (newCount >= 7) {
+      setVersionTaps(0);
+      soundService.playSuccess?.();
+      setPinModalVisible(true);
+      setPinError('');
+      setPinInput('');
+      onPushToast?.('Секретный код разработчика...', '🛠️', 'amber');
+    }
+  }, [versionTaps, lastTapTime, onPushToast]);
 
   const handleVerifyPin = useCallback(() => {
-    if (pinInput.trim() === '1021') {
+    if (hashPin(pinInput.trim()) === DEV_PIN_HASH) {
       soundService.playSuccess?.();
       setDeveloperMode(true);
       setPinModalVisible(false);
@@ -82,7 +112,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack, onPushTo
       onPushToast?.('🛠️ Режим разработчика разблокирован!', '🔓', 'emerald');
     } else {
       soundService.playBuzzer?.();
-      setPinError('Неверный PIN-код доступа');
+      setPinError('Неверный код доступа');
     }
   }, [pinInput, setDeveloperMode, onPushToast]);
 
@@ -297,47 +327,51 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack, onPushTo
           </View>
         </View>
 
-        {/* Раздел 3: Меню разработчика */}
+        {/* Раздел 3: Правовая информация (152-ФЗ РФ) */}
         <View className="bg-slate-900 border border-slate-800 rounded-2xl p-4 mb-4 shadow-md">
-          <View className="flex-row justify-between items-center mb-2">
-            <Text className="text-slate-400 text-[11px] font-bold uppercase tracking-wider">
-              🛠️ Меню разработчика
-            </Text>
-            {developerMode && (
+          <Text className="text-slate-400 text-[11px] font-bold uppercase tracking-wider mb-2">
+            📄 Правовая информация
+          </Text>
+          <TouchableOpacity
+            onPress={() => {
+              soundService.playTap?.();
+              setPrivacyModalVisible(true);
+            }}
+            className="flex-row items-center justify-between p-3.5 bg-slate-950/80 border border-slate-800/80 rounded-xl active:bg-slate-800"
+          >
+            <View className="flex-row items-center flex-1 mr-2">
+              <Text className="text-xl mr-3">🛡️</Text>
+              <View className="flex-1">
+                <Text className="text-slate-200 font-bold text-xs">Политика конфиденциальности</Text>
+                <Text className="text-slate-500 text-[10px] mt-0.5">
+                  152-ФЗ РФ • Полная автономность и локальное хранение данных
+                </Text>
+              </View>
+            </View>
+            <Text className="text-slate-400 font-bold text-xs">→</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Секретный раздел: Меню разработчика (активируется только после 7 тапов по версии) */}
+        {developerMode && (
+          <View className="bg-slate-900 border border-amber-500/40 rounded-2xl p-4 mb-4 shadow-md">
+            <View className="flex-row justify-between items-center mb-2">
+              <Text className="text-amber-400 text-[11px] font-bold uppercase tracking-wider">
+                🛠️ Инженерное меню разработчика
+              </Text>
               <TouchableOpacity
                 onPress={() => {
                   setDeveloperMode(false);
-                  onPushToast?.('Режим разработчика выключен', '🔒', 'sky');
+                  onPushToast?.('Режим разработчика отключён', '🔒', 'sky');
                 }}
               >
                 <Text className="text-slate-500 text-[10px] underline">Отключить</Text>
               </TouchableOpacity>
-            )}
-          </View>
-
-          {!developerMode ? (
-            <View className="bg-slate-950/70 rounded-xl p-3 items-center">
-              <Text className="text-slate-400 text-xs text-center mb-3">
-                Доступ к чит-функциям, выдаче наличных и прокачке защищён PIN-кодом.
-              </Text>
-              <TouchableOpacity
-                onPress={() => {
-                  soundService.playTap();
-                  setPinModalVisible(true);
-                  setPinError('');
-                  setPinInput('');
-                }}
-                className="px-4 py-2 bg-amber-500/20 border border-amber-400/40 rounded-xl active:scale-95"
-              >
-                <Text className="text-amber-300 font-bold text-xs">
-                  🔓 Ввести PIN-код доступа
-                </Text>
-              </TouchableOpacity>
             </View>
-          ) : (
+
             <View className="pt-1">
               <Text className="text-emerald-400 text-xs font-bold mb-2">
-                ✓ Режим разработчика разблокирован (PIN: 1021)
+                ✓ Режим разработчика активен
               </Text>
 
               <View className="flex-row mb-2">
@@ -422,11 +456,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack, onPushTo
                 </Text>
               </TouchableOpacity>
             </View>
-          )}
-        </View>
+          </View>
+        )}
 
         {/* Раздел 4: Опасная зона */}
-        <View className="bg-rose-950/20 border border-rose-500/30 rounded-2xl p-4 shadow-md">
+        <View className="bg-rose-950/20 border border-rose-500/30 rounded-2xl p-4 shadow-md mb-4">
           <Text className="text-rose-400 text-[11px] font-bold uppercase tracking-wider mb-1">
             ⚠️ Опасная зона
           </Text>
@@ -443,6 +477,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack, onPushTo
             </Text>
           </TouchableOpacity>
         </View>
+
+        {/* Версия приложения и пасхалка (7 быстрых тапов для активации разработчика) */}
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={handleVersionTap}
+          className="items-center py-6 mb-8"
+        >
+          <Text className="text-slate-600 text-xs font-semibold">
+            Барыга: Автоимперия v1.0.2
+          </Text>
+          <Text className="text-slate-700 text-[10px] mt-0.5">
+            Сборка 107 (Release PKCS12) • 2026
+          </Text>
+        </TouchableOpacity>
       </ScrollView>
 
       {/* Модальное окно PIN-кода */}
@@ -494,6 +542,79 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack, onPushTo
                 <Text className="text-white font-black text-xs">Войти</Text>
               </TouchableOpacity>
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Модальное окно Политики конфиденциальности (152-ФЗ) */}
+      <Modal
+        visible={privacyModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPrivacyModalVisible(false)}
+      >
+        <View className="flex-1 bg-black/80 items-center justify-center p-4">
+          <View className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl max-h-[80%]">
+            <View className="flex-row items-center justify-between pb-3 border-b border-slate-800 mb-3">
+              <View className="flex-row items-center">
+                <Text className="text-xl mr-2">🛡️</Text>
+                <Text className="text-white font-black text-base">Политика конфиденциальности</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setPrivacyModalVisible(false)}
+                className="w-8 h-8 rounded-full bg-slate-800 items-center justify-center active:bg-slate-700"
+              >
+                <Text className="text-slate-400 font-bold text-xs">✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView className="pr-1" showsVerticalScrollIndicator={false}>
+              <Text className="text-slate-300 text-xs leading-relaxed mb-3">
+                Настоящая Политика конфиденциальности определяет правила обращения с данными пользователей мобильной игры «Барыга: Автоимперия» в соответствии с законодательством РФ (включая Федеральный закон № 152-ФЗ «О персональных данных») и требованиями магазинов приложений RuStore и Google Play.
+              </Text>
+
+              <View className="bg-slate-950 p-3 rounded-xl border border-slate-800 mb-2.5">
+                <Text className="text-emerald-400 font-bold text-xs mb-1">1. Полная автономность и офлайн-режим</Text>
+                <Text className="text-slate-400 text-[11px] leading-relaxed">
+                  Игра работает полностью локально на мобильном устройстве пользователя и не требует обязательного подключения к сети Интернет для игрового процесса.
+                </Text>
+              </View>
+
+              <View className="bg-slate-950 p-3 rounded-xl border border-slate-800 mb-2.5">
+                <Text className="text-emerald-400 font-bold text-xs mb-1">2. Отсутствие сбора персональных данных</Text>
+                <Text className="text-slate-400 text-[11px] leading-relaxed">
+                  Приложение НЕ собирает, НЕ обрабатывает, НЕ хранит и НЕ передает третьим лицам персональные данные пользователей (включая ФИО, номера телефонов, адреса электронной почты, геолокацию, контакты или мультимедиа).
+                </Text>
+              </View>
+
+              <View className="bg-slate-950 p-3 rounded-xl border border-slate-800 mb-2.5">
+                <Text className="text-emerald-400 font-bold text-xs mb-1">3. Локальное хранение игрового прогресса</Text>
+                <Text className="text-slate-400 text-[11px] leading-relaxed">
+                  Все игровые данные (виртуальный баланс, список автомобилей в гараже, история сделок, очки навыков и пользовательские настройки) сохраняются строго во внутреннем изолированном хранилище вашего устройства (Sandbox / Local Storage).
+                </Text>
+              </View>
+
+              <View className="bg-slate-950 p-3 rounded-xl border border-slate-800 mb-2.5">
+                <Text className="text-emerald-400 font-bold text-xs mb-1">4. Отсутствие трекеров и телеметрии</Text>
+                <Text className="text-slate-400 text-[11px] leading-relaxed">
+                  В приложении отсутствуют сторонние аналитические трекеры, рекламные сети и скрытые механизмы профилирования пользователей.
+                </Text>
+              </View>
+
+              <View className="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                <Text className="text-emerald-400 font-bold text-xs mb-1">5. Контактная информация</Text>
+                <Text className="text-slate-400 text-[11px] leading-relaxed">
+                  По любым вопросам относительно функционирования игры обращайтесь: support@baryga-game.ru.
+                </Text>
+              </View>
+            </ScrollView>
+
+            <TouchableOpacity
+              onPress={() => setPrivacyModalVisible(false)}
+              className="w-full py-3 mt-4 bg-sky-600 rounded-xl items-center active:bg-sky-500 shadow"
+            >
+              <Text className="text-white font-black text-xs">Понятно, закрыть</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
