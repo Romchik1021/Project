@@ -6317,7 +6317,12 @@
         });
       }
 
-      // 5. Фиксация схемы
+      // 5. Фиксация версии сохранения и схемы
+      const currentVersion = Number(save.version) || 0;
+      if (currentVersion < SAVE_VERSION) {
+        save.version = SAVE_VERSION;
+        changed = true;
+      }
       if (save.logisticsSchema !== LOGISTICS_SCHEMA_VERSION) {
         save.logisticsSchema = LOGISTICS_SCHEMA_VERSION;
         changed = true;
@@ -6365,6 +6370,26 @@
       });
 
       return { valid: errors.length === 0, errors, warnings };
+    }
+
+    function withLogisticsDefaults(car, playerHomeCity, homeBranchId) {
+      if (!car || typeof car !== 'object') return car;
+      const homeCityName = playerHomeCity || 'Москва';
+      const homeCityId = resolveCityIdentity(homeCityName).id;
+      const carCityName = car.currentCity || car.city || homeCityName;
+      const carCityId = resolveCityIdentity(carCityName).id;
+      const isHome = carCityId === homeCityId;
+
+      return {
+        ...car,
+        currentCity: carCityName,
+        branchId: car.branchId !== undefined ? car.branchId : (isHome ? homeBranchId : null),
+        deliveryId: typeof car.deliveryId === 'string' ? car.deliveryId : null,
+        lockedReason: typeof car.lockedReason === 'string' ? car.lockedReason : null,
+        logisticsStatus: typeof car.logisticsStatus === 'string' 
+          ? car.logisticsStatus 
+          : (isHome ? 'at_branch' : 'legacy_remote')
+      };
     }
 
     // Автоматическая санитизация сохранений и миграция устаревших названий городов при старте
@@ -9484,10 +9509,10 @@
             <div className={`w-24 sm:w-28 md:w-32 h-1.5 rounded-full bg-slate-900 border border-slate-700/80 overflow-hidden mt-0.5 ${energyLossEffect ? 'animate-energy-shock' : ''}`}>
               <div
                 className={`h-full transition-all duration-300 rounded-full ${energy > 50
-                    ? 'bg-gradient-to-r from-emerald-400 to-teal-300 shadow-[0_0_8px_rgba(52,211,153,0.5)]'
-                    : energy > 20
-                      ? 'bg-gradient-to-r from-amber-400 to-yellow-300 shadow-[0_0_8px_rgba(251,191,36,0.5)]'
-                      : 'bg-gradient-to-r from-rose-500 to-amber-500 animate-pulse shadow-[0_0_8px_rgba(244,63,94,0.5)]'
+                  ? 'bg-gradient-to-r from-emerald-400 to-teal-300 shadow-[0_0_8px_rgba(52,211,153,0.5)]'
+                  : energy > 20
+                    ? 'bg-gradient-to-r from-amber-400 to-yellow-300 shadow-[0_0_8px_rgba(251,191,36,0.5)]'
+                    : 'bg-gradient-to-r from-rose-500 to-amber-500 animate-pulse shadow-[0_0_8px_rgba(244,63,94,0.5)]'
                   }`}
                 style={{ width: `${Math.max(0, Math.min(100, energy))}%` }}
               />
@@ -9504,8 +9529,8 @@
               }}
               disabled={isCoffeeUsed}
               className={`px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-black border transition select-none flex items-center gap-1.5 shrink-0 ${isCoffeeUsed
-                  ? 'bg-slate-900/90 border-slate-800 text-slate-500 cursor-not-allowed opacity-60'
-                  : 'bg-[#22160b] hover:bg-[#2d1c0c] border-amber-500/50 hover:border-amber-400 text-amber-300 hover:text-amber-200 active:scale-95 shadow-sm shadow-amber-950/40 cursor-pointer'
+                ? 'bg-slate-900/90 border-slate-800 text-slate-500 cursor-not-allowed opacity-60'
+                : 'bg-[#22160b] hover:bg-[#2d1c0c] border-amber-500/50 hover:border-amber-400 text-amber-300 hover:text-amber-200 active:scale-95 shadow-sm shadow-amber-950/40 cursor-pointer'
                 }`}
               title={isCoffeeUsed ? 'Кофе на сегодня выпит (1/1)' : 'Выпить кофе: +20⚡ (800 ₽)'}
             >
@@ -10901,7 +10926,10 @@
             return;
           }
           expandGarage();
-          setGarage(g => [...g, car]);
+          const playerHomeCity = player.homeCity || player.city || 'Москва';
+          const homeBranchId = 'branch_home_' + resolveCityIdentity(playerHomeCity).id;
+          const carWithLogistics = withLogisticsDefaults(car, playerHomeCity, homeBranchId);
+          setGarage(g => [...g, carWithLogistics]);
           setSelectedGarageCarId(car.id);
           showPush('Машина в гараже!', `${car.fullName} припаркован в новый купленный бокс!`);
           sfx.playCash?.();
@@ -10931,7 +10959,10 @@
           ...p,
           svhStorage: (p.svhStorage || []).filter(c => c.id !== carId)
         }));
-        setGarage(g => [...g, svhCar]);
+        const playerHomeCity = player.homeCity || player.city || 'Москва';
+        const homeBranchId = 'branch_home_' + resolveCityIdentity(playerHomeCity).id;
+        const carWithLogistics = withLogisticsDefaults(svhCar, playerHomeCity, homeBranchId);
+        setGarage(g => [...g, carWithLogistics]);
         setSelectedGarageCarId(svhCar.id);
         sfx.playCash?.();
         showPush('Доставлено с СВХ!', `${svhCar.fullName} успешно перевезен с портового склада в ваш гараж!`);
@@ -11218,7 +11249,9 @@
           addBankRecord('income', `Находка в багажнике: ${car.trunkLoot.name}`, car.trunkLoot.value, 'other');
           showPush('🎁 Бонус из багажника!', `В багажнике найден «${car.trunkLoot.name}» стоимостью +${car.trunkLoot.value.toLocaleString()} ₽!`);
         }
-        const ownedCar = { ...car, isOwned: true };
+        const playerHomeCity = player.homeCity || player.city || 'Москва';
+        const homeBranchId = 'branch_home_' + resolveCityIdentity(playerHomeCity).id;
+        const ownedCar = withLogisticsDefaults({ ...car, isOwned: true }, playerHomeCity, homeBranchId);
         setSelectedGarageCarId(ownedCar.id);
         setGarage(prev => [...prev, ownedCar]);
         showPush('Машина в гараже!', `${ownedCar.fullName} успешно доставлена в ваш личный бокс.`);
@@ -11340,12 +11373,27 @@
           const raw = localStorage.getItem(SAVE_KEY);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (parsed.branches && typeof parsed.branches === 'object') return parsed.branches;
+            if (parsed.branches && typeof parsed.branches === 'object' && Object.keys(parsed.branches).length > 0) {
+              return parsed.branches;
+            }
           }
         } catch (err) {
           console.error("[Branches Init Error]:", err);
         }
-        return {};
+        const homeCity = resolveCityIdentity(player?.homeCity || player?.city || player?.currentCity || 'Москва');
+        const homeBranchId = 'branch_home_' + homeCity.id;
+        return {
+          [homeBranchId]: {
+            id: homeBranchId,
+            cityId: homeCity.id,
+            cityName: homeCity.name,
+            name: "Домашний гараж",
+            type: "home_garage",
+            capacity: Math.max(1, Number(player?.garageCapacity) || 2),
+            createdAtDay: 1,
+            isHome: true
+          }
+        };
       });
 
       const branchesRef = useRef(branches);
@@ -16265,7 +16313,9 @@
         sfx.playCash();
         const defaultCustomPrice = Math.round(finalPrice * (1 + getMaxMarkupForTier(activeCar.tier, player.level) / 100));
 
-        const bought = {
+        const playerHomeCity = player.homeCity || player.city || 'Москва';
+        const homeBranchId = 'branch_home_' + resolveCityIdentity(playerHomeCity).id;
+        const bought = withLogisticsDefaults({
           ...activeCar,
           isOwned: true,
           buyPrice: finalPrice,
@@ -16275,7 +16325,7 @@
           isListed: false,
           listedAt: null,
           repairSpent: 0
-        };
+        }, playerHomeCity, homeBranchId);
 
         const updatedCities = Array.from(new Set([...(player.boughtCities || []), activeCar.city]));
 
@@ -16923,21 +16973,30 @@
           const data = JSON.parse(jsonStr);
           if (!data || typeof data !== 'object') throw new Error('Invalid structure');
 
+          // Санитизация и миграция логистической схемы перед записью в localStorage
+          let sanitizedSave = null;
+          if (data[SAVE_KEY]) {
+            try {
+              const imported = typeof data[SAVE_KEY] === 'string' ? JSON.parse(data[SAVE_KEY]) : data[SAVE_KEY];
+              const migrationResult = ensureLogisticsSchema(imported);
+              sanitizedSave = migrationResult.save;
+              data[SAVE_KEY] = JSON.stringify(sanitizedSave);
+            } catch (schemaErr) {
+              console.warn('[Import Schema Error]:', schemaErr);
+            }
+          }
+
           Object.keys(data).forEach(k => {
             if (typeof data[k] === 'string') {
               localStorage.setItem(k, data[k]);
             }
           });
 
-          // Обновление React-стейтов логистики при импорте
-          try {
-            const rawSave = data[SAVE_KEY];
-            if (rawSave) {
-              const imported = typeof rawSave === 'string' ? JSON.parse(rawSave) : rawSave;
-              if (imported.branches && typeof imported.branches === 'object') setBranches(imported.branches);
-              if (Array.isArray(imported.deliveries)) setDeliveries(imported.deliveries);
-            }
-          } catch (_) { }
+          // Обновление React-стейтов логистики при импорте строго с фоллбэками
+          if (sanitizedSave) {
+            setBranches(sanitizedSave.branches && typeof sanitizedSave.branches === 'object' ? sanitizedSave.branches : {});
+            setDeliveries(Array.isArray(sanitizedSave.deliveries) ? sanitizedSave.deliveries : []);
+          }
 
           setImportSaveModalOpen(false);
           showPush('Успех!', 'Сохранение восстановлено! Перезагрузка...');
@@ -16957,16 +17016,27 @@
 
       const handleExecuteFullReset = () => {
         try {
-          setBranches({});
+          const homeCity = resolveCityIdentity('Москва');
+          const homeBranchId = 'branch_home_' + homeCity.id;
+          const defaultHomeBranch = {
+            id: homeBranchId,
+            cityId: homeCity.id,
+            cityName: homeCity.name,
+            name: "Домашний гараж",
+            type: "home_garage",
+            capacity: 2,
+            createdAtDay: 1,
+            isHome: true
+          };
+          setBranches({ [homeBranchId]: defaultHomeBranch });
           setDeliveries([]);
           localStorage.removeItem(SAVE_KEY);
           localStorage.removeItem(SAVE_BACKUP_KEY);
-          localStorage.removeItem(SAVE_PRE_LOGISTICS_BACKUP_KEY);
           localStorage.removeItem('reseller_tutorial_completed');
           localStorage.removeItem('baryga_notifications_v2');
           for (let i = localStorage.length - 1; i >= 0; i--) {
             const k = localStorage.key(i);
-            if (k && (k.startsWith('baryga_') || k.startsWith('reseller_') || k.includes('save') || k.includes('tutorial'))) {
+            if (k && k !== SAVE_PRE_LOGISTICS_BACKUP_KEY && (k.startsWith('baryga_') || k.startsWith('reseller_') || k.includes('save') || k.includes('tutorial'))) {
               localStorage.removeItem(k);
             }
           }
@@ -18555,10 +18625,10 @@
                           <div className="flex-1 h-1.5 rounded-full bg-slate-900 border border-slate-800 overflow-hidden">
                             <div
                               className={`h-full rounded-full transition-all duration-300 ${(player.energy || 0) > 50
-                                  ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
-                                  : (player.energy || 0) > 20
-                                    ? 'bg-gradient-to-r from-amber-500 to-yellow-400'
-                                    : 'bg-gradient-to-r from-rose-600 to-amber-500 animate-pulse'
+                                ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                                : (player.energy || 0) > 20
+                                  ? 'bg-gradient-to-r from-amber-500 to-yellow-400'
+                                  : 'bg-gradient-to-r from-rose-600 to-amber-500 animate-pulse'
                                 }`}
                               style={{ width: `${Math.max(0, Math.min(100, player.energy || 0))}%` }}
                             />
@@ -18573,8 +18643,8 @@
                             }}
                             disabled={(player.coffeeCountToday || 0) >= 1}
                             className={`px-2 py-1 rounded-xl text-[9px] font-black border transition select-none shrink-0 ${(player.coffeeCountToday || 0) >= 1
-                                ? 'bg-slate-900 border-slate-800 text-slate-500 cursor-not-allowed opacity-60'
-                                : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/40 text-amber-300 active:scale-95 shadow-sm'
+                              ? 'bg-slate-900 border-slate-800 text-slate-500 cursor-not-allowed opacity-60'
+                              : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/40 text-amber-300 active:scale-95 shadow-sm'
                               }`}
                             title={(player.coffeeCountToday || 0) >= 1 ? 'Кофе выпит (1/1)' : 'Восстановить +20⚡ за 800 ₽'}
                           >
@@ -18595,8 +18665,8 @@
                             type="button"
                             onClick={handleNightTransition}
                             className={`py-1 px-3 rounded-xl font-black text-xs transition active:scale-95 shadow-md flex items-center gap-1.5 shrink-0 ${(player.energy || 0) === 0
-                                ? 'bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 text-white animate-pulse'
-                                : 'bg-slate-800 hover:bg-slate-750 text-slate-200 border border-slate-700/60'
+                              ? 'bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 text-white animate-pulse'
+                              : 'bg-slate-800 hover:bg-slate-750 text-slate-200 border border-slate-700/60'
                               }`}
                           >
                             <i className={`fa-solid ${(player.energy || 0) === 0 ? 'fa-bed' : 'fa-moon'} text-[11px]`}></i>
@@ -25591,9 +25661,12 @@
                             return;
                           }
                           setIsActionLocked(true);
+                          const playerHomeCity = player.homeCity || player.city || 'Москва';
+                          const homeBranchId = 'branch_home_' + resolveCityIdentity(playerHomeCity).id;
+                          const carWithLogistics = withLogisticsDefaults(wonCar, playerHomeCity, homeBranchId);
                           setGarage(g => {
                             if (g.some(c => c.id === wonCar.id)) return g;
-                            return [...g, wonCar];
+                            return [...g, carWithLogistics];
                           });
                           setSelectedGarageCarId(wonCar.id);
                           showPush('🎉 Авто в гараже!', `${wonCar.fullName || wonCar.name} успешно припаркован в ваш гараж!`, true);
@@ -25649,9 +25722,12 @@
                         type="button"
                         onClick={() => {
                           if (!isSold && !isAlreadyInGarage && !isGarageFull) {
+                            const playerHomeCity = player.homeCity || player.city || 'Москва';
+                            const homeBranchId = 'branch_home_' + resolveCityIdentity(playerHomeCity).id;
+                            const carWithLogistics = withLogisticsDefaults(wonCar, playerHomeCity, homeBranchId);
                             setGarage(g => {
                               if (g.some(c => c.id === wonCar.id)) return g;
-                              return [...g, wonCar];
+                              return [...g, carWithLogistics];
                             });
                             setSelectedGarageCarId(wonCar.id);
                             showPush('Машина сохранена', `${wonCar.fullName || wonCar.name} отправлена в гараж.`);

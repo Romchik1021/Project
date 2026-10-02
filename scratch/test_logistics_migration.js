@@ -43,6 +43,7 @@ const SAVE_VERSION = vm.runInContext('SAVE_VERSION', sandbox);
 const SAVE_KEY = vm.runInContext('SAVE_KEY', sandbox);
 const resolveCityIdentity = vm.runInContext('resolveCityIdentity', sandbox);
 const CITIES_DB = vm.runInContext('CITIES_DB', sandbox);
+const withLogisticsDefaults = vm.runInContext('withLogisticsDefaults', sandbox);
 
 function assert(condition, message) {
   if (!condition) {
@@ -330,4 +331,153 @@ const valF = validateLogisticsState(reloadedSave.player, reloadedSave.garage, re
 assert(valF.valid === true, 'validateLogisticsState passes on complete React cycle payload');
 assert(valF.errors.length === 0, 'Zero errors in complete React cycle validation');
 
-console.log('\n🎉 ALL 6 FIXTURE TESTS (STAGE 1A + 1B) PASSED SUCCESSFULLY!');
+// -------------------------------------------------------------
+// Fixture G: Тест импорта сохранения v1 (без branches и deliveries)
+// -------------------------------------------------------------
+console.log('\n▶ Test 7: Fixture G (Тест импорта сохранения v1 без branches и deliveries)');
+const rawV1Save = {
+  version: 1,
+  player: {
+    name: 'Саня',
+    homeCity: 'Москва',
+    currentCity: 'Москва',
+    garageCapacity: 2,
+    cash: 50000
+  },
+  garage: [
+    { id: 'v1_car_1', fullName: 'ВАЗ 2101', city: 'Москва' }
+  ]
+};
+
+// Симуляция логики handleApplyImportCode
+const importedJson = JSON.stringify({ [SAVE_KEY]: JSON.stringify(rawV1Save) });
+const parsedImportWrapper = JSON.parse(importedJson);
+
+let sanitizedSave = null;
+if (parsedImportWrapper[SAVE_KEY]) {
+  const importedObj = typeof parsedImportWrapper[SAVE_KEY] === 'string' ? JSON.parse(parsedImportWrapper[SAVE_KEY]) : parsedImportWrapper[SAVE_KEY];
+  const migrationResult = ensureLogisticsSchema(importedObj);
+  sanitizedSave = migrationResult.save;
+  parsedImportWrapper[SAVE_KEY] = JSON.stringify(sanitizedSave);
+}
+
+const safeBranches = (sanitizedSave && sanitizedSave.branches && typeof sanitizedSave.branches === 'object') ? sanitizedSave.branches : {};
+const safeDeliveries = (sanitizedSave && Array.isArray(sanitizedSave.deliveries)) ? sanitizedSave.deliveries : [];
+
+assert(safeBranches !== undefined && safeBranches !== null, 'safeBranches is not undefined or null');
+assert(typeof safeBranches === 'object', 'safeBranches is an object');
+assert(safeBranches['branch_home_msk'] !== undefined, 'branch_home_msk created from v1 save');
+assert(safeBranches['branch_home_msk'].capacity === 2, 'branch capacity is 2');
+assert(Array.isArray(safeDeliveries) && safeDeliveries.length === 0, 'safeDeliveries is empty array');
+assert(sanitizedSave.version === 2, 'sanitizedSave upgraded to version 2');
+assert(sanitizedSave.garage[0].logisticsStatus === 'at_branch', 'Car converted to at_branch');
+assert(sanitizedSave.garage[0].branchId === 'branch_home_msk', 'Car assigned to branch_home_msk');
+
+// -------------------------------------------------------------
+// Fixture H: Тест генерации homeBranchId при русских названиях homeCity («Москва», «Подольск»)
+// -------------------------------------------------------------
+console.log('\n▶ Test 8: Fixture H (Тест генерации homeBranchId для Москвы и Подольска)');
+const mskCity = resolveCityIdentity('Москва');
+const mskBranchId = 'branch_home_' + mskCity.id;
+assert(mskCity.id === 'msk', 'Москва resolves to id: msk');
+assert(mskBranchId === 'branch_home_msk', 'Москва gives branch_home_msk');
+
+const podolskCity = resolveCityIdentity('Подольск');
+const podolskBranchId = 'branch_home_' + podolskCity.id;
+assert(podolskCity.id === 'podolsk', 'Подольск resolves to id: podolsk');
+assert(podolskBranchId === 'branch_home_podolsk', 'Подольск gives branch_home_podolsk');
+
+// Проверка устаревшего «Подмосковье»
+const podmoskovyeCity = resolveCityIdentity('Подмосковье');
+assert(podmoskovyeCity.id === 'podolsk', 'Подмосковье resolves to id: podolsk');
+assert('branch_home_' + podmoskovyeCity.id === 'branch_home_podolsk', 'Подмосковье gives branch_home_podolsk');
+
+// -------------------------------------------------------------
+// Fixture I: Тест работы withLogisticsDefaults для домашней и удалённой машины
+// -------------------------------------------------------------
+console.log('\n▶ Test 9: Fixture I (Тест withLogisticsDefaults для домашней и удалённой машины)');
+const rawHomeCar = {
+  id: 'car_new_home',
+  fullName: 'Lada Granta',
+  city: 'Москва',
+  currentCity: 'Москва'
+};
+
+const homeCarWithLogistics = withLogisticsDefaults(rawHomeCar, 'Москва', 'branch_home_msk');
+assert(homeCarWithLogistics.branchId === 'branch_home_msk', 'Домашняя машина получила branch_home_msk');
+assert(homeCarWithLogistics.logisticsStatus === 'at_branch', 'Домашняя машина получила статус at_branch');
+assert(homeCarWithLogistics.deliveryId === null, 'Домашняя машина deliveryId === null');
+assert(homeCarWithLogistics.lockedReason === null, 'Домашняя машина lockedReason === null');
+assert(homeCarWithLogistics.currentCity === 'Москва', 'Домашняя машина currentCity === Москва');
+
+const rawRemoteCar = {
+  id: 'car_new_remote',
+  fullName: 'Toyota Mark II',
+  city: 'Владивосток',
+  currentCity: 'Владивосток'
+};
+
+const remoteCarWithLogistics = withLogisticsDefaults(rawRemoteCar, 'Москва', 'branch_home_msk');
+assert(remoteCarWithLogistics.branchId === null, 'Удалённая машина имеет branchId === null');
+assert(remoteCarWithLogistics.logisticsStatus === 'legacy_remote', 'Удалённая машина получила статус legacy_remote');
+assert(remoteCarWithLogistics.deliveryId === null, 'Удалённая машина deliveryId === null');
+assert(remoteCarWithLogistics.lockedReason === null, 'Удалённая машина lockedReason === null');
+assert(remoteCarWithLogistics.currentCity === 'Владивосток', 'Удалённая машина currentCity === Владивосток');
+
+// Тест сохранения уже существующих полей
+const existingDeliveringCar = {
+  id: 'car_delivering',
+  fullName: 'BMW X5',
+  currentCity: 'Трасса М-11',
+  branchId: null,
+  deliveryId: 'del_123',
+  lockedReason: 'in_transit',
+  logisticsStatus: 'in_transit'
+};
+const preservedCar = withLogisticsDefaults(existingDeliveringCar, 'Москва', 'branch_home_msk');
+assert(preservedCar.deliveryId === 'del_123', 'Существующий deliveryId сохранён');
+assert(preservedCar.lockedReason === 'in_transit', 'Существующий lockedReason сохранён');
+// Тест: дом Москва, игрок в Новосибирске, покупка в Новосибирске → legacy_remote, branchId null
+const playerMskInNsk = {
+  homeCity: 'Москва',
+  currentCity: 'Новосибирск'
+};
+const carBoughtInNsk = {
+  id: 'car_nsk_purchase',
+  fullName: 'Nissan Silvia S15',
+  city: 'Новосибирск',
+  currentCity: 'Новосибирск'
+};
+const effectiveHomeCity = playerMskInNsk.homeCity || playerMskInNsk.city || 'Москва';
+const effectiveHomeBranchId = 'branch_home_' + resolveCityIdentity(effectiveHomeCity).id;
+const nskPurchaseResult = withLogisticsDefaults(carBoughtInNsk, effectiveHomeCity, effectiveHomeBranchId);
+
+assert(nskPurchaseResult.currentCity === 'Новосибирск', 'Покупка в Новосибирске сохраняет город Новосибирск');
+assert(nskPurchaseResult.branchId === null, 'Покупка в Новосибирске при доме в Москве дает branchId === null');
+assert(nskPurchaseResult.logisticsStatus === 'legacy_remote', 'Покупка в Новосибирске получает статус legacy_remote');
+assert(nskPurchaseResult.deliveryId === null, 'Покупка в Новосибирске deliveryId === null');
+assert(nskPurchaseResult.lockedReason === null, 'Покупка в Новосибирске lockedReason === null');
+
+// Тест: changed = true при обновлении версии выставляется ТОЛЬКО при version < SAVE_VERSION
+const saveAlreadyV2 = {
+  version: SAVE_VERSION,
+  logisticsSchema: LOGISTICS_SCHEMA_VERSION,
+  player: { homeCity: 'Москва', currentCity: 'Москва', garageCapacity: 2 },
+  branches: {
+    branch_home_msk: {
+      id: 'branch_home_msk',
+      cityId: 'msk',
+      cityName: 'Москва',
+      capacity: 2,
+      isHome: true
+    }
+  },
+  deliveries: [],
+  garage: [
+    { id: 'car_v2', fullName: 'VAZ', currentCity: 'Москва', branchId: 'branch_home_msk', logisticsStatus: 'at_branch', deliveryId: null, lockedReason: null }
+  ]
+};
+const v2Check = ensureLogisticsSchema(saveAlreadyV2);
+assert(v2Check.changed === false, 'Save with version === SAVE_VERSION does not trigger changed === true');
+
+console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.1 HARDENING) PASSED SUCCESSFULLY!');
