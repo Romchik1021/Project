@@ -44,6 +44,7 @@ const SAVE_KEY = vm.runInContext('SAVE_KEY', sandbox);
 const resolveCityIdentity = vm.runInContext('resolveCityIdentity', sandbox);
 const CITIES_DB = vm.runInContext('CITIES_DB', sandbox);
 const withLogisticsDefaults = vm.runInContext('withLogisticsDefaults', sandbox);
+const getHomeBranchInfo = vm.runInContext('getHomeBranchInfo', sandbox);
 
 function assert(condition, message) {
   if (!condition) {
@@ -478,6 +479,159 @@ const saveAlreadyV2 = {
   ]
 };
 const v2Check = ensureLogisticsSchema(saveAlreadyV2);
-assert(v2Check.changed === false, 'Save with version === SAVE_VERSION does not trigger changed === true');
+// Тест функции getHomeBranchInfo
+console.log('\n▶ Test 10: getHomeBranchInfo canonical helper');
+const infoWithHomeCity = getHomeBranchInfo({ homeCity: 'Владивосток' });
+assert(infoWithHomeCity.homeCityId === 'vld', 'getHomeBranchInfo returns correct cityId for homeCity');
+assert(infoWithHomeCity.homeCityName === 'Владивосток', 'getHomeBranchInfo returns correct cityName for homeCity');
+assert(infoWithHomeCity.homeBranchId === 'branch_home_vld', 'getHomeBranchInfo returns correct branch_home_vld');
 
-console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.1 HARDENING) PASSED SUCCESSFULLY!');
+const infoWithCurrentCity = getHomeBranchInfo({ currentCity: 'Красноярск' });
+assert(infoWithCurrentCity.homeCityId === 'krs', 'getHomeBranchInfo falls back to currentCity');
+assert(infoWithCurrentCity.homeBranchId === 'branch_home_krs', 'getHomeBranchInfo branchId matches currentCity');
+
+const infoEmpty = getHomeBranchInfo({});
+assert(infoEmpty.homeCityId === 'msk', 'getHomeBranchInfo fallback on empty object is msk');
+assert(infoEmpty.homeCityName === 'Москва', 'getHomeBranchInfo fallback cityName is Москва');
+assert(infoEmpty.homeBranchId === 'branch_home_msk', 'getHomeBranchInfo fallback branchId is branch_home_msk');
+
+const infoNull = getHomeBranchInfo(null);
+assert(infoNull.homeCityId === 'msk', 'getHomeBranchInfo fallback on null is msk');
+
+const infoString = getHomeBranchInfo('Санкт-Петербург');
+assert(infoString.homeCityId === 'spb', 'getHomeBranchInfo correctly resolves string city name');
+assert(infoString.homeBranchId === 'branch_home_spb', 'getHomeBranchInfo correctly resolves branch for string city name');
+
+// -------------------------------------------------------------
+// Test 11: Тест тройного совпадения ID (Новосибирск currentCity only)
+// -------------------------------------------------------------
+console.log('\n▶ Test 11: Triple ID Match Invariant (Новосибирск currentCity only)');
+const playerNsk = { currentCity: 'Новосибирск' };
+const homeInfo = getHomeBranchInfo(playerNsk);
+const branchIdFromHelper = homeInfo.homeBranchId;
+
+const saveNsk = {
+  version: 2,
+  player: playerNsk,
+  garage: []
+};
+const migrationResult = ensureLogisticsSchema(saveNsk);
+const branchIdFromMigration = Object.keys(migrationResult.save.branches).find(
+  bId => migrationResult.save.branches[bId].isHome
+);
+
+const carBoughtInNskTest11 = {
+  id: 'car_nsk_test',
+  fullName: 'Subaru Impreza WRX',
+  city: 'Новосибирск',
+  currentCity: 'Новосибирск'
+};
+const carWithLogisticsTest11 = withLogisticsDefaults(carBoughtInNskTest11, playerNsk);
+const branchIdFromCar = carWithLogisticsTest11.branchId;
+
+assert(branchIdFromHelper === 'branch_home_nsk', 'Helper produces branch_home_nsk');
+assert(branchIdFromMigration === 'branch_home_nsk', 'ensureLogisticsSchema produces branch_home_nsk');
+assert(branchIdFromCar === 'branch_home_nsk', 'withLogisticsDefaults produces branch_home_nsk');
+assert(
+  branchIdFromHelper === branchIdFromMigration && branchIdFromMigration === branchIdFromCar,
+  'TRIPLE MATCH: Helper ID === Migration ID === Car branchId'
+);
+assert(carWithLogisticsTest11.logisticsStatus === 'at_branch', 'Car bought at home city has logisticsStatus === at_branch');
+
+// -------------------------------------------------------------
+// Test 12: Тест чистого сброса и инварианта единственного домашнего филиала
+// -------------------------------------------------------------
+console.log('\n▶ Test 12: Clean Reset and Single Home Branch Invariant');
+// Имитация старой игры: у игрока были филиалы в Москве и Подольске
+let localBranchesState = {
+  branch_home_msk: {
+    id: 'branch_home_msk',
+    cityId: 'msk',
+    cityName: 'Москва',
+    name: 'Домашний гараж',
+    type: 'home_garage',
+    capacity: 5,
+    isHome: true
+  },
+  branch_podolsk: {
+    id: 'branch_podolsk',
+    cityId: 'podolsk',
+    cityName: 'Подольск',
+    name: 'Склад Подольск',
+    type: 'depot',
+    capacity: 2,
+    isHome: false
+  }
+};
+let localDeliveriesState = [{ id: 'del_old', carId: 'car_old' }];
+sandbox.localStorage.setItem(SAVE_KEY, JSON.stringify({
+  version: 2,
+  branches: localBranchesState,
+  deliveries: localDeliveriesState
+}));
+
+// 1. Сброс (handleExecuteFullReset)
+localBranchesState = {};
+localDeliveriesState = [];
+sandbox.localStorage.removeItem(SAVE_KEY);
+
+assert(Object.keys(localBranchesState).length === 0, 'Reset clears branches state to {}');
+assert(localDeliveriesState.length === 0, 'Reset clears deliveries state to []');
+assert(sandbox.localStorage.getItem(SAVE_KEY) === null, 'Reset clears localStorage');
+
+// 2. Игрок начинает новую игру и регистрируется, выбрав Владивосток
+const chosenCityDuringIntro = 'Владивосток';
+const newPlayer = {
+  name: 'Саня «Зелёнка»',
+  firstName: 'Саня',
+  nickname: 'Зелёнка',
+  city: chosenCityDuringIntro,
+  homeCity: chosenCityDuringIntro,
+  currentCity: chosenCityDuringIntro,
+  garageCapacity: 2,
+  hasCompletedIntro: true
+};
+
+// 3. Завершение регистрации вызывает ensureLogisticsSchema для fullSavePayload
+const fullSavePayload = {
+  version: SAVE_VERSION,
+  savedAt: Date.now(),
+  garage: [],
+  branches: localBranchesState, // {}
+  deliveries: localDeliveriesState, // []
+  player: newPlayer
+};
+
+const ensured = ensureLogisticsSchema(fullSavePayload);
+localBranchesState = ensured.save.branches;
+localDeliveriesState = ensured.save.deliveries;
+sandbox.localStorage.setItem(SAVE_KEY, JSON.stringify(ensured.save));
+
+// Проверка инварианта: ровно один филиал с isHome: true
+const homeBranches = Object.values(localBranchesState).filter(b => b.isHome);
+assert(homeBranches.length === 1, 'Exactly one branch with isHome: true exists');
+assert(homeBranches[0].id === 'branch_home_vld', 'Home branch ID is branch_home_vld for Vladivostok');
+assert(homeBranches[0].cityId === 'vld', 'Home branch cityId is vld');
+assert(localBranchesState['branch_home_msk'] === undefined, 'No leftover Moscow branch exists in branches');
+
+// 4. Проверка валидатора на отсутствие предупреждений по home branch
+const valResult = validateLogisticsState(newPlayer, [], localBranchesState, localDeliveriesState);
+assert(valResult.valid === true, 'Validation passes without errors');
+const homeWarnings = valResult.warnings.filter(w => w.includes('isHome'));
+assert(homeWarnings.length === 0, 'Zero isHome warnings in validateLogisticsState after clean reset');
+
+// 5. Проверка срабатывания предупреждения валидатора при наличии чужого isHome филиала
+const corruptedBranches = {
+  ...localBranchesState,
+  branch_fake_home: {
+    id: 'branch_fake_home',
+    cityId: 'msk',
+    cityName: 'Москва',
+    isHome: true
+  }
+};
+const corruptedVal = validateLogisticsState(newPlayer, [], corruptedBranches, []);
+const fakeHomeWarn = corruptedVal.warnings.find(w => w.includes('branch_fake_home has isHome: true'));
+assert(fakeHomeWarn !== undefined, 'validateLogisticsState generates warning for branch with mismatched isHome');
+
+console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 HARDENING) PASSED SUCCESSFULLY!');

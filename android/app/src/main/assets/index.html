@@ -6257,8 +6257,7 @@
       const warnings = [];
 
       // 1. Определение домашнего филиала в строгом приоритете: homeCity -> city -> currentCity -> 'Москва'
-      const homeCity = resolveCityIdentity(save.player?.homeCity || save.player?.city || save.player?.currentCity || 'Москва');
-      const homeBranchId = 'branch_home_' + homeCity.id;
+      const { homeCityId, homeCityName, homeBranchId } = getHomeBranchInfo(save.player);
 
       // 2. Инициализация реестра branches
       if (!save.branches || typeof save.branches !== 'object' || Array.isArray(save.branches)) {
@@ -6270,8 +6269,8 @@
       if (!save.branches[homeBranchId]) {
         save.branches[homeBranchId] = {
           id: homeBranchId,
-          cityId: homeCity.id,
-          cityName: homeCity.name,
+          cityId: homeCityId,
+          cityName: homeCityName,
           name: "Домашний гараж",
           type: "home_garage",
           capacity: expectedCapacity,
@@ -6283,6 +6282,15 @@
         save.branches[homeBranchId].capacity = expectedCapacity;
         changed = true;
       }
+
+      // Гарантируем, что только актуальный домашний филиал имеет флаг isHome: true
+      Object.keys(save.branches).forEach(bId => {
+        if (bId !== homeBranchId && save.branches[bId]?.isHome) {
+          save.branches[bId].isHome = false;
+          changed = true;
+          warnings.push(`Branch ${bId} had isHome: true, reset to false because current home branch is ${homeBranchId}`);
+        }
+      });
 
       // 3. Инициализация доставок deliveries
       if (!Array.isArray(save.deliveries)) {
@@ -6304,7 +6312,7 @@
           }
           if (typeof car.logisticsStatus !== 'string') {
             const carCity = resolveCityIdentity(car.currentCity || car.city);
-            if (carCity.id === homeCity.id) {
+            if (carCity.id === homeCityId) {
               car.logisticsStatus = 'at_branch';
               car.branchId = homeBranchId;
             } else {
@@ -6369,13 +6377,28 @@
         }
       });
 
+      // Проверка домашнего филиала
+      const expectedHomeBranchId = getHomeBranchInfo(playerState).homeBranchId;
+      Object.values(branchesState).forEach(branch => {
+        if (branch && branch.isHome && branch.id !== expectedHomeBranchId) {
+          warnings.push(`Branch ${branch.id} has isHome: true, but expected home branch ID is ${expectedHomeBranchId}`);
+        }
+      });
+
       return { valid: errors.length === 0, errors, warnings };
     }
 
-    function withLogisticsDefaults(car, playerHomeCity, homeBranchId) {
+    function getHomeBranchInfo(playerLike) {
+      const city = resolveCityIdentity(
+        playerLike?.homeCity || playerLike?.city || playerLike?.currentCity || (typeof playerLike === 'string' ? playerLike : 'Москва')
+      );
+      return { homeCityId: city.id, homeCityName: city.name, homeBranchId: 'branch_home_' + city.id };
+    }
+
+    function withLogisticsDefaults(car, playerLike, customHomeBranchId) {
       if (!car || typeof car !== 'object') return car;
-      const homeCityName = playerHomeCity || 'Москва';
-      const homeCityId = resolveCityIdentity(homeCityName).id;
+      const { homeCityId, homeCityName, homeBranchId } = getHomeBranchInfo(playerLike);
+      const effectiveBranchId = customHomeBranchId || homeBranchId;
       const carCityName = car.currentCity || car.city || homeCityName;
       const carCityId = resolveCityIdentity(carCityName).id;
       const isHome = carCityId === homeCityId;
@@ -6383,7 +6406,7 @@
       return {
         ...car,
         currentCity: carCityName,
-        branchId: car.branchId !== undefined ? car.branchId : (isHome ? homeBranchId : null),
+        branchId: car.branchId !== undefined ? car.branchId : (isHome ? effectiveBranchId : null),
         deliveryId: typeof car.deliveryId === 'string' ? car.deliveryId : null,
         lockedReason: typeof car.lockedReason === 'string' ? car.lockedReason : null,
         logisticsStatus: typeof car.logisticsStatus === 'string' 
@@ -10926,9 +10949,8 @@
             return;
           }
           expandGarage();
-          const playerHomeCity = player.homeCity || player.city || 'Москва';
-          const homeBranchId = 'branch_home_' + resolveCityIdentity(playerHomeCity).id;
-          const carWithLogistics = withLogisticsDefaults(car, playerHomeCity, homeBranchId);
+          const { homeBranchId } = getHomeBranchInfo(player);
+          const carWithLogistics = withLogisticsDefaults(car, player, homeBranchId);
           setGarage(g => [...g, carWithLogistics]);
           setSelectedGarageCarId(car.id);
           showPush('Машина в гараже!', `${car.fullName} припаркован в новый купленный бокс!`);
@@ -10959,9 +10981,8 @@
           ...p,
           svhStorage: (p.svhStorage || []).filter(c => c.id !== carId)
         }));
-        const playerHomeCity = player.homeCity || player.city || 'Москва';
-        const homeBranchId = 'branch_home_' + resolveCityIdentity(playerHomeCity).id;
-        const carWithLogistics = withLogisticsDefaults(svhCar, playerHomeCity, homeBranchId);
+        const { homeBranchId } = getHomeBranchInfo(player);
+        const carWithLogistics = withLogisticsDefaults(svhCar, player, homeBranchId);
         setGarage(g => [...g, carWithLogistics]);
         setSelectedGarageCarId(svhCar.id);
         sfx.playCash?.();
@@ -11249,9 +11270,8 @@
           addBankRecord('income', `Находка в багажнике: ${car.trunkLoot.name}`, car.trunkLoot.value, 'other');
           showPush('🎁 Бонус из багажника!', `В багажнике найден «${car.trunkLoot.name}» стоимостью +${car.trunkLoot.value.toLocaleString()} ₽!`);
         }
-        const playerHomeCity = player.homeCity || player.city || 'Москва';
-        const homeBranchId = 'branch_home_' + resolveCityIdentity(playerHomeCity).id;
-        const ownedCar = withLogisticsDefaults({ ...car, isOwned: true }, playerHomeCity, homeBranchId);
+        const { homeBranchId } = getHomeBranchInfo(player);
+        const ownedCar = withLogisticsDefaults({ ...car, isOwned: true }, player, homeBranchId);
         setSelectedGarageCarId(ownedCar.id);
         setGarage(prev => [...prev, ownedCar]);
         showPush('Машина в гараже!', `${ownedCar.fullName} успешно доставлена в ваш личный бокс.`);
@@ -11380,13 +11400,15 @@
         } catch (err) {
           console.error("[Branches Init Error]:", err);
         }
-        const homeCity = resolveCityIdentity(player?.homeCity || player?.city || player?.currentCity || 'Москва');
-        const homeBranchId = 'branch_home_' + homeCity.id;
+        if (!player?.hasCompletedIntro) {
+          return {};
+        }
+        const { homeCityId, homeCityName, homeBranchId } = getHomeBranchInfo(player);
         return {
           [homeBranchId]: {
             id: homeBranchId,
-            cityId: homeCity.id,
-            cityName: homeCity.name,
+            cityId: homeCityId,
+            cityName: homeCityName,
             name: "Домашний гараж",
             type: "home_garage",
             capacity: Math.max(1, Number(player?.garageCapacity) || 2),
@@ -11784,8 +11806,7 @@
             hasClaimedFreeGarageExpansion: true
           }));
           setBranches(prev => {
-            const homeCity = resolveCityIdentity(player.homeCity || player.city || player.currentCity).id;
-            const homeBranchId = 'branch_home_' + homeCity;
+            const { homeBranchId } = getHomeBranchInfo(player);
             if (!prev[homeBranchId]) return prev;
             return {
               ...prev,
@@ -11816,8 +11837,7 @@
           paidGarageExpansionsCount: (p.paidGarageExpansionsCount || 0) + 1
         }));
         setBranches(prev => {
-          const homeCity = resolveCityIdentity(player.homeCity || player.city || player.currentCity).id;
-          const homeBranchId = 'branch_home_' + homeCity;
+          const { homeBranchId } = getHomeBranchInfo(player);
           if (!prev[homeBranchId]) return prev;
           return {
             ...prev,
@@ -13379,6 +13399,7 @@
             try { baseSave = JSON.parse(existingRaw); } catch (_) { }
           }
           const fullSavePayload = {
+            ...baseSave,
             version: SAVE_VERSION,
             savedAt: Date.now(),
             garage: garageRef.current || [],
@@ -13389,7 +13410,6 @@
             bankHistory: bankHistoryRef.current || [],
             branches: branchesRef.current || {},
             deliveries: deliveriesRef.current || [],
-            ...baseSave,
             player: newPlayer,
             settings: settingsRef.current || settings
           };
@@ -16313,8 +16333,7 @@
         sfx.playCash();
         const defaultCustomPrice = Math.round(finalPrice * (1 + getMaxMarkupForTier(activeCar.tier, player.level) / 100));
 
-        const playerHomeCity = player.homeCity || player.city || 'Москва';
-        const homeBranchId = 'branch_home_' + resolveCityIdentity(playerHomeCity).id;
+        const { homeBranchId } = getHomeBranchInfo(player);
         const bought = withLogisticsDefaults({
           ...activeCar,
           isOwned: true,
@@ -16325,7 +16344,7 @@
           isListed: false,
           listedAt: null,
           repairSpent: 0
-        }, playerHomeCity, homeBranchId);
+        }, player, homeBranchId);
 
         const updatedCities = Array.from(new Set([...(player.boughtCities || []), activeCar.city]));
 
@@ -17016,19 +17035,7 @@
 
       const handleExecuteFullReset = () => {
         try {
-          const homeCity = resolveCityIdentity('Москва');
-          const homeBranchId = 'branch_home_' + homeCity.id;
-          const defaultHomeBranch = {
-            id: homeBranchId,
-            cityId: homeCity.id,
-            cityName: homeCity.name,
-            name: "Домашний гараж",
-            type: "home_garage",
-            capacity: 2,
-            createdAtDay: 1,
-            isHome: true
-          };
-          setBranches({ [homeBranchId]: defaultHomeBranch });
+          setBranches({});
           setDeliveries([]);
           localStorage.removeItem(SAVE_KEY);
           localStorage.removeItem(SAVE_BACKUP_KEY);
@@ -25661,9 +25668,8 @@
                             return;
                           }
                           setIsActionLocked(true);
-                          const playerHomeCity = player.homeCity || player.city || 'Москва';
-                          const homeBranchId = 'branch_home_' + resolveCityIdentity(playerHomeCity).id;
-                          const carWithLogistics = withLogisticsDefaults(wonCar, playerHomeCity, homeBranchId);
+                          const { homeBranchId } = getHomeBranchInfo(player);
+                          const carWithLogistics = withLogisticsDefaults(wonCar, player, homeBranchId);
                           setGarage(g => {
                             if (g.some(c => c.id === wonCar.id)) return g;
                             return [...g, carWithLogistics];
@@ -25722,9 +25728,8 @@
                         type="button"
                         onClick={() => {
                           if (!isSold && !isAlreadyInGarage && !isGarageFull) {
-                            const playerHomeCity = player.homeCity || player.city || 'Москва';
-                            const homeBranchId = 'branch_home_' + resolveCityIdentity(playerHomeCity).id;
-                            const carWithLogistics = withLogisticsDefaults(wonCar, playerHomeCity, homeBranchId);
+                            const { homeBranchId } = getHomeBranchInfo(player);
+                            const carWithLogistics = withLogisticsDefaults(wonCar, player, homeBranchId);
                             setGarage(g => {
                               if (g.some(c => c.id === wonCar.id)) return g;
                               return [...g, carWithLogistics];
