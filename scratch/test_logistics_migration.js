@@ -45,6 +45,13 @@ const resolveCityIdentity = vm.runInContext('resolveCityIdentity', sandbox);
 const CITIES_DB = vm.runInContext('CITIES_DB', sandbox);
 const withLogisticsDefaults = vm.runInContext('withLogisticsDefaults', sandbox);
 const getHomeBranchInfo = vm.runInContext('getHomeBranchInfo', sandbox);
+const resolveCityIdentityStrict = vm.runInContext('resolveCityIdentityStrict', sandbox);
+const getBranchIdForCity = vm.runInContext('getBranchIdForCity', sandbox);
+const isCarInCity = vm.runInContext('isCarInCity', sandbox);
+const getBranchOccupancy = vm.runInContext('getBranchOccupancy', sandbox);
+const getBranchFreeSlots = vm.runInContext('getBranchFreeSlots', sandbox);
+const hasFreeGarageSlotForPurchase = vm.runInContext('hasFreeGarageSlotForPurchase', sandbox);
+const canPerformCarAction = vm.runInContext('canPerformCarAction', sandbox);
 
 function assert(condition, message) {
   if (!condition) {
@@ -146,6 +153,7 @@ const resC = ensureLogisticsSchema(fixtureC);
 assert(resC.changed === true, 'changed === true for remote car save');
 assert(resC.save.garage[0].currentCity === 'Новосибирск', 'currentCity is preserved as Новосибирск');
 assert(resC.save.garage[0].logisticsStatus === 'legacy_remote', 'logisticsStatus is legacy_remote');
+assert(resC.save.garage[0].legacyAmnestyEligible === true, 'legacyAmnestyEligible is true for legacy_remote car');
 assert(resC.save.garage[0].branchId === null, 'branchId is null for remote car');
 assert(resC.warnings.length > 0, 'Warnings contains message about remote car');
 assert(resC.warnings[0].includes('car_remote_nsk'), 'Warning mentions car ID car_remote_nsk');
@@ -420,7 +428,8 @@ const rawRemoteCar = {
 
 const remoteCarWithLogistics = withLogisticsDefaults(rawRemoteCar, 'Москва', 'branch_home_msk');
 assert(remoteCarWithLogistics.branchId === null, 'Удалённая машина имеет branchId === null');
-assert(remoteCarWithLogistics.logisticsStatus === 'legacy_remote', 'Удалённая машина получила статус legacy_remote');
+assert(remoteCarWithLogistics.logisticsStatus === 'at_seller_lot', 'Удалённая машина получила статус at_seller_lot');
+assert(remoteCarWithLogistics.legacyAmnestyEligible === false, 'Удалённая машина legacyAmnestyEligible === false');
 assert(remoteCarWithLogistics.deliveryId === null, 'Удалённая машина deliveryId === null');
 assert(remoteCarWithLogistics.lockedReason === null, 'Удалённая машина lockedReason === null');
 assert(remoteCarWithLogistics.currentCity === 'Владивосток', 'Удалённая машина currentCity === Владивосток');
@@ -438,7 +447,7 @@ const existingDeliveringCar = {
 const preservedCar = withLogisticsDefaults(existingDeliveringCar, 'Москва', 'branch_home_msk');
 assert(preservedCar.deliveryId === 'del_123', 'Существующий deliveryId сохранён');
 assert(preservedCar.lockedReason === 'in_transit', 'Существующий lockedReason сохранён');
-// Тест: дом Москва, игрок в Новосибирске, покупка в Новосибирске → legacy_remote, branchId null
+// Тест: дом Москва, игрок в Новосибирске, покупка в Новосибирске → at_seller_lot, branchId null, legacyAmnestyEligible false
 const playerMskInNsk = {
   homeCity: 'Москва',
   currentCity: 'Новосибирск'
@@ -455,7 +464,8 @@ const nskPurchaseResult = withLogisticsDefaults(carBoughtInNsk, effectiveHomeCit
 
 assert(nskPurchaseResult.currentCity === 'Новосибирск', 'Покупка в Новосибирске сохраняет город Новосибирск');
 assert(nskPurchaseResult.branchId === null, 'Покупка в Новосибирске при доме в Москве дает branchId === null');
-assert(nskPurchaseResult.logisticsStatus === 'legacy_remote', 'Покупка в Новосибирске получает статус legacy_remote');
+assert(nskPurchaseResult.logisticsStatus === 'at_seller_lot', 'Покупка в Новосибирске получает статус at_seller_lot');
+assert(nskPurchaseResult.legacyAmnestyEligible === false, 'Покупка в Новосибирске legacyAmnestyEligible === false');
 assert(nskPurchaseResult.deliveryId === null, 'Покупка в Новосибирске deliveryId === null');
 assert(nskPurchaseResult.lockedReason === null, 'Покупка в Новосибирске lockedReason === null');
 
@@ -634,4 +644,137 @@ const corruptedVal = validateLogisticsState(newPlayer, [], corruptedBranches, []
 const fakeHomeWarn = corruptedVal.warnings.find(w => w.includes('branch_fake_home has isHome: true'));
 assert(fakeHomeWarn !== undefined, 'validateLogisticsState generates warning for branch with mismatched isHome');
 
-console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 HARDENING) PASSED SUCCESSFULLY!');
+// -------------------------------------------------------------
+// Test 13: Этап 2A — Модель местоположения, вместимость филиалов и защита действий
+// -------------------------------------------------------------
+console.log('\n▶ Test 13: Stage 2A Comprehensive Suite');
+
+// 1. resolveCityIdentityStrict
+assert(resolveCityIdentityStrict('Москва')?.id === 'msk', 'resolveCityIdentityStrict: Москва -> msk');
+assert(resolveCityIdentityStrict('Подольск')?.id === 'podolsk', 'resolveCityIdentityStrict: Подольск -> podolsk');
+assert(resolveCityIdentityStrict('Подмосковье')?.id === 'podolsk', 'resolveCityIdentityStrict: Подмосковье -> podolsk');
+assert(resolveCityIdentityStrict('НеизвестныйГород') === null, 'resolveCityIdentityStrict: Unknown city -> null');
+assert(resolveCityIdentityStrict('') === null, 'resolveCityIdentityStrict: empty string -> null');
+assert(resolveCityIdentityStrict(null) === null, 'resolveCityIdentityStrict: null -> null');
+
+// 2. isCarInCity
+const mskCar = { id: 'c_msk', currentCity: 'Москва' };
+const podolskCar = { id: 'c_pod', currentCity: 'Подольск' };
+assert(isCarInCity(mskCar, 'Москва') === true, 'isCarInCity: car in Moscow is in Moscow');
+assert(isCarInCity(podolskCar, 'Подмосковье') === true, 'isCarInCity: car in Podolsk is in Podmoskovye');
+assert(isCarInCity(mskCar, 'Подольск') === false, 'isCarInCity: car in Moscow is not in Podolsk');
+assert(isCarInCity(mskCar, 'UnknownCity') === false, 'isCarInCity: unknown city returns false');
+
+// 3. getBranchIdForCity
+const sampleBranches = {
+  branch_home_msk: { id: 'branch_home_msk', cityId: 'msk', cityName: 'Москва', capacity: 3, isHome: true },
+  branch_spb: { id: 'branch_spb', cityId: 'spb', cityName: 'Санкт-Петербург', capacity: 2, isHome: false }
+};
+assert(getBranchIdForCity(sampleBranches, 'Москва') === 'branch_home_msk', 'getBranchIdForCity: finds Moscow branch');
+assert(getBranchIdForCity(sampleBranches, 'Санкт-Петербург') === 'branch_spb', 'getBranchIdForCity: finds SPb branch');
+assert(getBranchIdForCity(sampleBranches, 'Казань') === null, 'getBranchIdForCity: null when no branch in city');
+
+// 4. canPerformCarAction
+const playerInMsk = { currentCity: 'Москва', homeCity: 'Москва' };
+const playerTraveling = { currentCity: 'Москва', homeCity: 'Москва' };
+const transitTravelState = { inTransit: true, originCity: 'Москва', targetCity: 'Санкт-Петербург' };
+const idleTravelState = { inTransit: false };
+
+// 4a. Local action (repair) in same city -> allowed
+const carSameCity = { id: 'c1', currentCity: 'Москва', logisticsStatus: 'at_branch', branchId: 'branch_home_msk' };
+const checkRepairLocal = canPerformCarAction(carSameCity, playerInMsk, 'repair', idleTravelState);
+assert(checkRepairLocal.allowed === true, 'canPerformCarAction: repair in same city allowed');
+
+// 4b. Local action (repair) remote (at_seller_lot) -> blocked
+const carSellerLot = { id: 'c2', currentCity: 'Санкт-Петербург', logisticsStatus: 'at_seller_lot', branchId: null, legacyAmnestyEligible: false };
+const checkRepairRemote = canPerformCarAction(carSellerLot, playerInMsk, 'repair', idleTravelState);
+assert(checkRepairRemote.allowed === false, 'canPerformCarAction: repair remote car blocked');
+assert(checkRepairRemote.reason.includes('Санкт-Петербург') && checkRepairRemote.reason.includes('Москва'), 'Reason mentions car city and player city');
+
+// 4c. Legacy amnesty car -> repair allowed even if in another city
+const carLegacyAmnesty = { id: 'c3', currentCity: 'Санкт-Петербург', logisticsStatus: 'legacy_remote', branchId: null, legacyAmnestyEligible: true };
+const checkRepairAmnesty = canPerformCarAction(carLegacyAmnesty, playerInMsk, 'repair', idleTravelState);
+assert(checkRepairAmnesty.allowed === true, 'canPerformCarAction: legacy amnesty car allowed repair remotely');
+
+// 4d. Legacy car without amnesty -> blocked
+const carLegacyNoAmnesty = { id: 'c4', currentCity: 'Санкт-Петербург', logisticsStatus: 'legacy_remote', branchId: null, legacyAmnestyEligible: false };
+const checkRepairNoAmnesty = canPerformCarAction(carLegacyNoAmnesty, playerInMsk, 'repair', idleTravelState);
+assert(checkRepairNoAmnesty.allowed === false, 'canPerformCarAction: legacy car without amnesty blocked');
+
+// 4e. Car in delivery -> blocked for all actions
+const carInTransit = { id: 'c5', currentCity: 'Трасса', logisticsStatus: 'in_transit', branchId: null };
+const checkInTransitRepair = canPerformCarAction(carInTransit, playerInMsk, 'repair', idleTravelState);
+assert(checkInTransitRepair.allowed === false, 'canPerformCarAction: in_transit car blocked for repair');
+const checkInTransitListing = canPerformCarAction(carInTransit, playerInMsk, 'listing', idleTravelState);
+assert(checkInTransitListing.allowed === false, 'canPerformCarAction: in_transit car blocked for listing');
+
+// 4f. Player in travel transit -> local actions blocked, remote actions allowed
+const checkPlayerInTransit = canPerformCarAction(carSameCity, playerTraveling, 'repair', transitTravelState);
+assert(checkPlayerInTransit.allowed === false, 'canPerformCarAction: player in travel blocked for repair');
+const checkPlayerInTransitListing = canPerformCarAction(carSameCity, playerTraveling, 'listing', transitTravelState);
+assert(checkPlayerInTransitListing.allowed === true, 'canPerformCarAction: player in travel allowed listing');
+
+// 4g. Remote actions (listing, change_price) on remote car -> allowed
+const checkListingRemote = canPerformCarAction(carSellerLot, playerInMsk, 'listing', idleTravelState);
+assert(checkListingRemote.allowed === true, 'canPerformCarAction: listing remote car allowed');
+const checkPriceRemote = canPerformCarAction(carSellerLot, playerInMsk, 'change_price', idleTravelState);
+assert(checkPriceRemote.allowed === true, 'canPerformCarAction: changing price of remote car allowed');
+
+// 5. Branch Occupancy and Free Slots
+const garageForCapacity = [
+  { id: 'c1', branchId: 'branch_home_msk', logisticsStatus: 'at_branch' },
+  { id: 'c2', branchId: 'branch_home_msk', logisticsStatus: 'at_branch' },
+  { id: 'c3', branchId: null, logisticsStatus: 'at_seller_lot' }, // remote purchase -> counts toward home branch
+  { id: 'c4', branchId: 'branch_spb', logisticsStatus: 'at_branch' }
+];
+const occMsk = getBranchOccupancy(garageForCapacity, 'branch_home_msk', sampleBranches);
+assert(occMsk === 3, 'getBranchOccupancy: 2 at_branch + 1 at_seller_lot = 3 in home branch');
+const freeMsk = getBranchFreeSlots(sampleBranches, garageForCapacity, 'branch_home_msk');
+assert(freeMsk === 0, 'getBranchFreeSlots: 3 capacity - 3 occupancy = 0 free slots');
+
+const occSpb = getBranchOccupancy(garageForCapacity, 'branch_spb', sampleBranches);
+assert(occSpb === 1, 'getBranchOccupancy: SPb has 1 car');
+const freeSpb = getBranchFreeSlots(sampleBranches, garageForCapacity, 'branch_spb');
+assert(freeSpb === 1, 'getBranchFreeSlots: SPb has 1 free slot (2 - 1 = 1)');
+
+// 6. hasFreeGarageSlotForPurchase
+// 6a. Buying in SPb (branch has 1 free slot) -> true
+const canBuySpb = hasFreeGarageSlotForPurchase(playerInMsk, garageForCapacity, sampleBranches, 'Санкт-Петербург');
+assert(canBuySpb === true, 'hasFreeGarageSlotForPurchase: SPb has free slot -> true');
+
+// 6b. Buying in Moscow (home branch has 0 free slots) -> false
+const canBuyMsk = hasFreeGarageSlotForPurchase(playerInMsk, garageForCapacity, sampleBranches, 'Москва');
+assert(canBuyMsk === false, 'hasFreeGarageSlotForPurchase: Moscow is full -> false');
+
+// 6c. Buying in Kazan (no branch -> checks home branch, which is full) -> false
+const canBuyKzn = hasFreeGarageSlotForPurchase(playerInMsk, garageForCapacity, sampleBranches, 'Казань');
+assert(canBuyKzn === false, 'hasFreeGarageSlotForPurchase: Kazan has no branch and home branch is full -> false');
+
+// 6d. Buying in Kazan when home branch has free slot -> true
+const sampleBranchesRoomy = {
+  ...sampleBranches,
+  branch_home_msk: { ...sampleBranches.branch_home_msk, capacity: 5 }
+};
+const canBuyKznRoomy = hasFreeGarageSlotForPurchase(playerInMsk, garageForCapacity, sampleBranchesRoomy, 'Казань');
+assert(canBuyKznRoomy === true, 'hasFreeGarageSlotForPurchase: Kazan remote purchase allowed when home branch has slots');
+
+// 7. withLogisticsDefaults: branch vs seller_lot
+const boughtWithBranch = withLogisticsDefaults({ id: 'new_spb', city: 'Санкт-Петербург' }, playerInMsk, 'branch_home_msk', sampleBranches);
+assert(boughtWithBranch.logisticsStatus === 'at_branch', 'Car bought in city with branch gets at_branch');
+assert(boughtWithBranch.branchId === 'branch_spb', 'Car bought in SPb gets branch_spb');
+
+const boughtWithoutBranch = withLogisticsDefaults({ id: 'new_kzn', city: 'Казань' }, playerInMsk, 'branch_home_msk', sampleBranches);
+assert(boughtWithoutBranch.logisticsStatus === 'at_seller_lot', 'Car bought in city without branch gets at_seller_lot');
+assert(boughtWithoutBranch.branchId === null, 'Car bought in city without branch gets branchId: null');
+assert(boughtWithoutBranch.legacyAmnestyEligible === false, 'Car bought in city without branch gets legacyAmnestyEligible: false');
+
+// 8. validateLogisticsState: over-capacity warning & at_seller_lot acceptance
+const overCapacityGarage = [
+  ...garageForCapacity,
+  { id: 'c5_overflow', branchId: 'branch_home_msk', logisticsStatus: 'at_branch' }
+];
+const valOverCap = validateLogisticsState(playerInMsk, overCapacityGarage, sampleBranches, []);
+assert(valOverCap.valid === true, 'Validation is still valid (capacity is warning, not fatal error)');
+assert(valOverCap.warnings.some(w => w.includes('over capacity')), 'validateLogisticsState produces over capacity warning');
+
+console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A LOGISTICS) PASSED SUCCESSFULLY!');
