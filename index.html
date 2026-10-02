@@ -3375,19 +3375,36 @@
         return step ? step.partsDiscount : 0;
       },
 
+      BRANCHES: {
+        COSTS: {
+          podolsk: 75000,
+          msk: 250000,
+          ekb: 120000,
+          nsk: 140000
+        },
+        DEFAULT_COST: 150000,
+        DAILY_RENT_PER_SLOT: 150, // 300 ₽/сут за 2-местный бокс
+        DEFAULT_CAPACITY: 2
+      },
+
       calculateOvernightDeductions: (player) => {
         const tierKeys = ['yard', 'single_box', 'double_box', 'hangar'];
         const tierKey = typeof player.garageTier === 'string' ? player.garageTier : (tierKeys[player.equipment?.garageTier || 0] || 'yard');
         const rent = BALANCE_CONFIG.OVERNIGHT_EXPENSES.GARAGE_RENT[player.garageTier] || BALANCE_CONFIG.OVERNIGHT_EXPENSES.GARAGE_RENT[tierKey] || 150;
+        const branches = player.branches || {};
+        const remoteBranchesRent = Object.values(branches || {}).reduce((sum, b) => {
+          if (!b || b.isHome) return sum;
+          return sum + (Number(b.capacity) || 2) * (BALANCE_CONFIG.BRANCHES?.DAILY_RENT_PER_SLOT || 150);
+        }, 0);
         const carsCount = Array.isArray(player.garageCars) ? player.garageCars.length : (Array.isArray(player.garage) ? player.garage.length : 0);
         const holdingFee = carsCount * BALANCE_CONFIG.OVERNIGHT_EXPENSES.HOLDING_FEE_PER_CAR;
         const loanInterest = Math.round(((player.bankLoan || player.debt) || 0) * BALANCE_CONFIG.OVERNIGHT_EXPENSES.LOAN_DAILY_INTEREST_RATE);
         const blogIncome = Math.round((player.subscribers || 0) * 3); // 3 рубля за подписчика каждое утро
 
-        const totalExpenses = rent + holdingFee + loanInterest;
+        const totalExpenses = rent + remoteBranchesRent + holdingFee + loanInterest;
         const netFlow = blogIncome - totalExpenses;
 
-        return { rent, holdingFee, loanInterest, blogIncome, totalExpenses, netFlow };
+        return { rent, remoteBranchesRent, holdingFee, loanInterest, blogIncome, totalExpenses, netFlow };
       }
     };
 
@@ -12914,6 +12931,7 @@
         const playerWithGarage = {
           ...player,
           garageCars: garage,
+          branches: branchesRef.current || branches,
           bankLoan: player.debt || player.bankLoan || 0
         };
         const overnight = BALANCE_CONFIG.calculateOvernightDeductions(playerWithGarage);
@@ -12925,6 +12943,9 @@
 
         if (overnight.rent > 0) {
           addBankRecord('expense', `Аренда гаража (${player.garageTier || 'бокс'})`, overnight.rent, 'other');
+        }
+        if (overnight.remoteBranchesRent > 0) {
+          addBankRecord('expense', 'Аренда филиалов', overnight.remoteBranchesRent, 'other');
         }
         if (overnight.holdingFee > 0) {
           addBankRecord('expense', `Стоянка автопарка (${garage.length} авто)`, overnight.holdingFee, 'other');
@@ -18883,7 +18904,7 @@
                           <div className="text-[10px] sm:text-[11px] text-slate-400 flex items-center gap-1.5 truncate">
                             <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span>
                             <span className="truncate">
-                              Ночь: <strong className="text-rose-400">-{BALANCE_CONFIG.calculateOvernightDeductions(player).totalExpenses.toLocaleString()} ₽</strong> • <strong className="text-emerald-400">+{BALANCE_CONFIG.calculateOvernightDeductions(player).blogIncome.toLocaleString()} ₽</strong> блог
+                              Ночь: <strong className="text-rose-400">-{BALANCE_CONFIG.calculateOvernightDeductions({ ...player, branches }).totalExpenses.toLocaleString()} ₽</strong> • <strong className="text-emerald-400">+{BALANCE_CONFIG.calculateOvernightDeductions({ ...player, branches }).blogIncome.toLocaleString()} ₽</strong> блог
                             </span>
                           </div>
 
@@ -26909,6 +26930,14 @@
                           -{dailyReportModal.overnight.rent.toLocaleString()} ₽
                         </span>
                       </div>
+                      {dailyReportModal.overnight?.remoteBranchesRent > 0 && (
+                        <div className="flex justify-between text-slate-300 text-[11px]">
+                          <span>Аренда филиалов:</span>
+                          <span className="font-mono font-bold text-rose-400">
+                            -{dailyReportModal.overnight.remoteBranchesRent.toLocaleString()} ₽
+                          </span>
+                        </div>
+                      )}
                       {dailyReportModal.overnight.holdingFee > 0 && (
                         <div className="flex justify-between text-slate-300 text-[11px]">
                           <span>Простой авто в гараже:</span>
