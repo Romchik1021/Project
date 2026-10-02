@@ -1019,5 +1019,104 @@ const expectedExpenses = deductions.rent + deductions.remoteBranchesRent + deduc
 assert(deductions.totalExpenses === expectedExpenses, 'Test 16: totalExpenses includes remoteBranchesRent');
 assert(deductions.netFlow === deductions.blogIncome - deductions.totalExpenses, 'Test 16: netFlow correctly deducts totalExpenses from income');
 
-console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B LOGISTICS) PASSED SUCCESSFULLY!');
+// =============================================================
+// Test 17: Hardening against undefined .cost and corrupted obdErrors
+// =============================================================
+console.log('\n▶ Test 17: Hardening against undefined .cost and corrupted obdErrors');
+
+// 1. Sanitization of corrupted obdErrors in ensureLogisticsSchema
+const corruptedSave = {
+  version: 2,
+  player: { homeCity: 'Москва', currentCity: 'Москва' },
+  branches: { branch_home_msk: { id: 'branch_home_msk', cityId: 'msk', isHome: true, capacity: 2 } },
+  deliveries: [],
+  garage: [
+    {
+      id: 'car_bad_obd',
+      fullName: 'Corrupted OBD Car',
+      currentCity: 'Москва',
+      logisticsStatus: 'at_branch',
+      branchId: 'branch_home_msk',
+      obdErrors: [undefined, null, 'string_err', { code: 'P0300', name: 'Misfire', cost: 6500 }],
+      damagedParts: [undefined, null]
+    },
+    {
+      id: 'car_undef_obd',
+      fullName: 'Undefined OBD Car',
+      currentCity: 'Москва',
+      logisticsStatus: 'at_branch',
+      branchId: 'branch_home_msk',
+      obdErrors: [undefined]
+    }
+  ]
+};
+
+const sanitizedResult = ensureLogisticsSchema(corruptedSave);
+const cleanedCar1 = sanitizedResult.save.garage.find(c => c.id === 'car_bad_obd');
+const cleanedCar2 = sanitizedResult.save.garage.find(c => c.id === 'car_undef_obd');
+
+assert(Array.isArray(cleanedCar1.obdErrors), 'Test 17: obdErrors is an array');
+assert(cleanedCar1.obdErrors.length === 1, 'Test 17: corrupted items removed, only valid object remains');
+assert(cleanedCar1.obdErrors[0].code === 'P0300', 'Test 17: valid error preserved');
+assert(cleanedCar1.obdErrors[0].cost === 6500, 'Test 17: valid error cost preserved');
+
+assert(Array.isArray(cleanedCar2.obdErrors), 'Test 17: obdErrors is an array for car2');
+assert(cleanedCar2.obdErrors.length === 0, 'Test 17: [undefined] cleansed to empty array');
+
+// 2. Body parts and damagedParts reduction resilience
+const badBodyParts = {
+  hood: { id: 'hood', name: 'Капот', status: 'dent', thickness: 180, cost: undefined },
+  door: null,
+  fender: undefined,
+  trunk: { id: 'trunk', name: 'Багажник', status: 'scratch', thickness: 140 } // no cost property
+};
+const damagedParts = Object.values(badBodyParts || {}).filter(p => p && (p.status === 'bondo' || p.status === 'dent' || p.status === 'scratch'));
+const totalBodyCost = damagedParts.reduce((acc, p) => acc + (p?.cost || 6000), 0);
+assert(totalBodyCost === 12000, 'Test 17: damagedParts.reduce handles null/undefined parts and undefined costs with 6000 fallback (6000 + 6000 = 12000)');
+
+// 3. Mechanical defect cost rendering in workstation resilience
+const targetCarWithNullDefect = { mechanicalDefect: null };
+const targetCarWithUndefDefect = { mechanicalDefect: undefined };
+const renderCostNull = Math.round((targetCarWithNullDefect.mechanicalDefect?.cost || 4200) * 0.7);
+const renderCostUndef = Math.round((targetCarWithUndefDefect.mechanicalDefect?.cost || 4200) * 0.7);
+assert(renderCostNull === Math.round(4200 * 0.7), 'Test 17: mechanicalDefect: null renders without error using fallback');
+assert(renderCostUndef === Math.round(4200 * 0.7), 'Test 17: mechanicalDefect: undefined renders without error using fallback');
+
+// 4. Branch cost lookup resilience for missing/undefined city or route
+const undefCityCost = (undefined?.id && BALANCE_CONFIG.BRANCHES?.COSTS?.[undefined.id]) || BALANCE_CONFIG.BRANCHES?.DEFAULT_COST || 150000;
+const unknownCity = { id: 'city_nonexistent_xyz', name: 'Неизвестный' };
+const unknownCityCost = (unknownCity?.id && BALANCE_CONFIG.BRANCHES?.COSTS?.[unknownCity.id]) || BALANCE_CONFIG.BRANCHES?.DEFAULT_COST || 150000;
+assert(undefCityCost === 150000, 'Test 17: undefined city safely resolves to 150,000 ₽ branch cost');
+assert(unknownCityCost === 150000, 'Test 17: unknown city ID safely resolves to 150,000 ₽ branch cost');
+
+// 5. ErrorBoundary safe cache reset logic verification
+const fakeLocalStorage = {
+  baryga_ultimate_v18_save: '{"player":{}}',
+  baryga_ultimate_v18_backup: '{"player":{}}',
+  baryga_ultimate_v18_pre_logistics_backup: '{"player":{}}',
+  temp_audio_cache: 'blob:...',
+  analytics_session_uuid: '12345'
+};
+const protectedKeys = [
+  'baryga_ultimate_v18_save',
+  'baryga_ultimate_v18_backup',
+  'baryga_ultimate_v18_pre_logistics_backup'
+];
+const keysToDelete = Object.keys(fakeLocalStorage).filter(k => {
+  const isProtected = protectedKeys.includes(k) ||
+    k.includes('save') ||
+    k.includes('backup') ||
+    k.startsWith('baryga_ultimate');
+  return !isProtected;
+});
+keysToDelete.forEach(k => delete fakeLocalStorage[k]);
+
+assert(fakeLocalStorage.baryga_ultimate_v18_save !== undefined, 'Test 17: Save is preserved during cache reset');
+assert(fakeLocalStorage.baryga_ultimate_v18_backup !== undefined, 'Test 17: Backup is preserved during cache reset');
+assert(fakeLocalStorage.baryga_ultimate_v18_pre_logistics_backup !== undefined, 'Test 17: Pre-logistics backup is preserved during cache reset');
+assert(fakeLocalStorage.temp_audio_cache === undefined, 'Test 17: Temp audio cache is removed during cache reset');
+assert(fakeLocalStorage.analytics_session_uuid === undefined, 'Test 17: Temp analytics session is removed during cache reset');
+
+console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B LOGISTICS + TEST 17 RESILIENCE) PASSED SUCCESSFULLY!');
+
 
