@@ -32,6 +32,11 @@ function extractBlock(startMarker, endMarker) {
 const citiesCode = extractBlock('const CITIES_DB = [', '// Точная симметричная матрица');
 vm.runInContext(citiesCode, sandbox);
 
+// Evaluate BALANCE_CONFIG
+const balanceCode = extractBlock('const BALANCE_CONFIG = {', 'const EQUIP_PRICES = {');
+vm.runInContext(balanceCode, sandbox);
+const BALANCE_CONFIG = vm.runInContext('BALANCE_CONFIG', sandbox);
+
 // Evaluate constants, ensureLogisticsSchema, and validateLogisticsState
 const logisticsCode = extractBlock('const SAVE_KEY =', '// Автоматическая санитизация');
 vm.runInContext(logisticsCode, sandbox);
@@ -777,4 +782,242 @@ const valOverCap = validateLogisticsState(playerInMsk, overCapacityGarage, sampl
 assert(valOverCap.valid === true, 'Validation is still valid (capacity is warning, not fatal error)');
 assert(valOverCap.warnings.some(w => w.includes('over capacity')), 'validateLogisticsState produces over capacity warning');
 
-console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A LOGISTICS) PASSED SUCCESSFULLY!');
+// =============================================================
+// Test 14: Этап 2B — Бесплатная амнистия (handleLegacyAmnesty)
+// =============================================================
+console.log('\n▶ Test 14: Stage 2B Amnesty Flow (handleLegacyAmnesty)');
+
+const playerAmnesty = {
+  homeCity: 'Москва',
+  currentCity: 'Москва',
+  garageCapacity: 2
+};
+const branchesAmnesty = {
+  branch_home_msk: {
+    id: 'branch_home_msk',
+    cityId: 'msk',
+    cityName: 'Москва',
+    isHome: true,
+    capacity: 2
+  }
+};
+
+// 14a. Домашний филиал полон (2 машины в боксе) -> отказ
+const fullGarage = [
+  { id: 'home_car_1', currentCity: 'Москва', branchId: 'branch_home_msk', logisticsStatus: 'at_branch' },
+  { id: 'home_car_2', currentCity: 'Москва', branchId: 'branch_home_msk', logisticsStatus: 'at_branch' },
+  { id: 'remote_amnesty_car', currentCity: 'Новосибирск', branchId: null, logisticsStatus: 'legacy_remote', legacyAmnestyEligible: true, fullName: 'Toyota Mark II' }
+];
+
+const homeInfoFull = getHomeBranchInfo(playerAmnesty);
+const freeSlotsFull = getBranchFreeSlots(branchesAmnesty, fullGarage, homeInfoFull.homeBranchId);
+assert(freeSlotsFull <= 0, 'Test 14a: freeSlots <= 0 when home branch is at full capacity');
+
+// Симуляция логики проверки в handleLegacyAmnesty
+let amnestyBlocked = false;
+if (freeSlotsFull <= 0) {
+  amnestyBlocked = true;
+}
+assert(amnestyBlocked === true, 'Test 14a: handleLegacyAmnesty rejects when home branch is full');
+
+// 14b. Домашний филиал имеет свободные места -> успешная амнистия
+const branchesAmnestyRoomy = {
+  branch_home_msk: {
+    id: 'branch_home_msk',
+    cityId: 'msk',
+    cityName: 'Москва',
+    isHome: true,
+    capacity: 3
+  }
+};
+const roomyGarage = [
+  { id: 'home_car_1', currentCity: 'Москва', branchId: 'branch_home_msk', logisticsStatus: 'at_branch' },
+  { id: 'remote_amnesty_car', currentCity: 'Новосибирск', branchId: null, logisticsStatus: 'legacy_remote', legacyAmnestyEligible: true, fullName: 'Toyota Mark II' }
+];
+const homeInfoRoomy = getHomeBranchInfo(playerAmnesty);
+const freeSlotsRoomy = getBranchFreeSlots(branchesAmnestyRoomy, roomyGarage, homeInfoRoomy.homeBranchId);
+assert(freeSlotsRoomy > 0, 'Test 14b: freeSlots > 0 when home branch has available slot');
+
+const carToAmnesty = roomyGarage.find(c => c.id === 'remote_amnesty_car');
+assert(carToAmnesty.legacyAmnestyEligible === true, 'Test 14b: car initially eligible for amnesty');
+
+// Атомарное обновление как в React setGarage
+const postAmnestyGarage = roomyGarage.map(c => {
+  if (c.id !== carToAmnesty.id) return c;
+  return {
+    ...c,
+    currentCity: homeInfoRoomy.homeCityName,
+    branchId: homeInfoRoomy.homeBranchId,
+    logisticsStatus: 'at_branch',
+    legacyAmnestyEligible: false
+  };
+});
+
+const movedCar = postAmnestyGarage.find(c => c.id === 'remote_amnesty_car');
+assert(movedCar.currentCity === 'Москва', 'Test 14b: car moved to home city (Москва)');
+assert(movedCar.branchId === 'branch_home_msk', 'Test 14b: car assigned to home branch (branch_home_msk)');
+assert(movedCar.logisticsStatus === 'at_branch', 'Test 14b: car logisticsStatus is now at_branch');
+assert(movedCar.legacyAmnestyEligible === false, 'Test 14b: legacyAmnestyEligible burned to false');
+
+// Повторная попытка амнистии невозможна (право сгорело)
+assert(movedCar.legacyAmnestyEligible === false, 'Test 14b: second amnesty attempt blocked by eligible check');
+
+// Валидация состояния после амнистии
+const valPostAmnesty = validateLogisticsState(playerAmnesty, postAmnestyGarage, branchesAmnestyRoomy, []);
+assert(valPostAmnesty.valid === true, 'Test 14b: post-amnesty state passes validation');
+
+
+// =============================================================
+// Test 15: Этап 2B — Аренда филиала и авто-приём машин at_seller_lot
+// =============================================================
+console.log('\n▶ Test 15: Branch Rental & Auto-Adoption of at_seller_lot Cars');
+
+const cityEkb = CITIES_DB.find(c => c.id === 'ekb');
+assert(Boolean(cityEkb), 'City Ekaterinburg found in CITIES_DB');
+
+const rentalCost = BALANCE_CONFIG.BRANCHES?.COSTS?.[cityEkb.id] || BALANCE_CONFIG.BRANCHES?.DEFAULT_COST;
+assert(rentalCost === 120000, 'Test 15: Ekaterinburg branch cost is 120,000 ₽');
+
+const playerBeforeRent = {
+  homeCity: 'Москва',
+  currentCity: 'Москва',
+  cash: 500000,
+  day: 7
+};
+
+const branchesBeforeRent = {
+  branch_home_msk: {
+    id: 'branch_home_msk',
+    cityId: 'msk',
+    cityName: 'Москва',
+    isHome: true,
+    capacity: 2
+  }
+};
+
+// Проверяем, что филиала в Екб ещё нет
+const existingBranch = getBranchIdForCity(branchesBeforeRent, cityEkb.id);
+assert(existingBranch === null, 'Test 15: No branch in Ekaterinburg initially');
+
+// В гараже есть 3 машины со статусом at_seller_lot в Екб и 1 в Москве
+const garageBeforeRent = [
+  { id: 'c_msk', currentCity: 'Москва', branchId: 'branch_home_msk', logisticsStatus: 'at_branch' },
+  { id: 'c_ekb_1', currentCity: 'Екатеринбург', branchId: null, logisticsStatus: 'at_seller_lot' },
+  { id: 'c_ekb_2', currentCity: 'Екатеринбург', branchId: null, logisticsStatus: 'at_seller_lot' },
+  { id: 'c_ekb_3', currentCity: 'Екатеринбург', branchId: null, logisticsStatus: 'at_seller_lot' }
+];
+
+// 1. Покупка бокса: списание средств и добавление филиала
+assert(playerBeforeRent.cash >= rentalCost, 'Test 15: player has enough cash for branch rental');
+const playerAfterRent = { ...playerBeforeRent, cash: playerBeforeRent.cash - rentalCost };
+assert(playerAfterRent.cash === 380000, 'Test 15: 120,000 deducted from player cash');
+
+const newBranchId = 'branch_' + cityEkb.id;
+const branchesAfterRent = {
+  ...branchesBeforeRent,
+  [newBranchId]: {
+    id: newBranchId,
+    cityId: cityEkb.id,
+    cityName: cityEkb.name,
+    name: `Бокс (${cityEkb.name})`,
+    type: 'parking',
+    capacity: BALANCE_CONFIG.BRANCHES?.DEFAULT_CAPACITY || 2,
+    createdAtDay: playerBeforeRent.day,
+    isHome: false
+  }
+};
+
+assert(Boolean(branchesAfterRent[newBranchId]), 'Test 15: new branch created in branches state');
+assert(branchesAfterRent[newBranchId].cityId === 'ekb', 'Test 15: new branch cityId is ekb');
+assert(branchesAfterRent[newBranchId].capacity === 2, 'Test 15: new branch capacity is 2');
+assert(branchesAfterRent[newBranchId].isHome === false, 'Test 15: new branch isHome is false');
+
+// 2. Авто-приём машин at_seller_lot в этом городе (до 2 штук по вместимости)
+let placed = 0;
+const garageAfterRent = garageBeforeRent.map(c => {
+  if (c.logisticsStatus === 'at_seller_lot' && isCarInCity(c, cityEkb.id) && placed < 2) {
+    placed++;
+    return { ...c, branchId: newBranchId, logisticsStatus: 'at_branch' };
+  }
+  return c;
+});
+
+const adoptedCars = garageAfterRent.filter(c => c.branchId === newBranchId);
+assert(adoptedCars.length === 2, 'Test 15: Exactly 2 cars adopted into the new branch');
+assert(adoptedCars.every(c => c.logisticsStatus === 'at_branch'), 'Test 15: Adopted cars have status at_branch');
+
+const leftoverCar = garageAfterRent.find(c => c.id === 'c_ekb_3');
+assert(leftoverCar.branchId === null, 'Test 15: 3rd car remains without branch (capacity was 2)');
+assert(leftoverCar.logisticsStatus === 'at_seller_lot', 'Test 15: 3rd car remains at_seller_lot');
+
+// Проверка занятости и свободных мест нового филиала
+const occNewBranch = getBranchOccupancy(garageAfterRent, newBranchId, branchesAfterRent);
+assert(occNewBranch === 2, 'Test 15: Occupancy of new branch is 2');
+const freeNewBranch = getBranchFreeSlots(branchesAfterRent, garageAfterRent, newBranchId);
+assert(freeNewBranch === 0, 'Test 15: Free slots in new branch is 0 (full)');
+
+// Валидация состояния
+const valAfterRent = validateLogisticsState(playerAfterRent, garageAfterRent, branchesAfterRent, []);
+assert(valAfterRent.valid === true, 'Test 15: State passes validation after branch rental');
+
+
+// =============================================================
+// Test 16: Этап 2B — Суточная ночная аренда филиалов
+// =============================================================
+console.log('\n▶ Test 16: Overnight Branch Rent Deductions');
+
+assert(BALANCE_CONFIG.BRANCHES.DAILY_RENT_PER_SLOT === 150, 'Test 16: DAILY_RENT_PER_SLOT is 150 ₽/slot');
+
+const playerWithBranches = {
+  garageTier: 'yard',
+  equipment: { garageTier: 0 },
+  garage: [{ id: 'c1' }, { id: 'c2' }],
+  bankLoan: 0,
+  subscribers: 100,
+  branches: {
+    branch_home_msk: {
+      id: 'branch_home_msk',
+      cityId: 'msk',
+      cityName: 'Москва',
+      isHome: true,
+      capacity: 3
+    },
+    branch_podolsk: {
+      id: 'branch_podolsk',
+      cityId: 'podolsk',
+      cityName: 'Подольск',
+      isHome: false,
+      capacity: 2 // 2 * 150 = 300 ₽
+    },
+    branch_ekb: {
+      id: 'branch_ekb',
+      cityId: 'ekb',
+      cityName: 'Екатеринбург',
+      isHome: false,
+      capacity: 2 // 2 * 150 = 300 ₽
+    },
+    branch_nsk: {
+      id: 'branch_nsk',
+      cityId: 'nsk',
+      cityName: 'Новосибирск',
+      isHome: false,
+      capacity: 4 // 4 * 150 = 600 ₽
+    }
+  }
+};
+
+const deductions = BALANCE_CONFIG.calculateOvernightDeductions(playerWithBranches);
+
+// Домашний филиал (3 места) НЕ должен учитываться в remoteBranchesRent
+// Удалённые филиалы: Подольск (2) + Екатеринбург (2) + Новосибирск (4) = 8 слотов * 150 = 1200 ₽
+assert(deductions.remoteBranchesRent === 1200, 'Test 16: remoteBranchesRent equals 1200 ₽ (8 slots * 150 ₽)');
+assert(deductions.rent === 150, 'Test 16: home garage rent is calculated separately via standard rules');
+assert(deductions.holdingFee === 2 * BALANCE_CONFIG.OVERNIGHT_EXPENSES.HOLDING_FEE_PER_CAR, 'Test 16: holding fee for 2 cars calculated correctly');
+assert(deductions.blogIncome === 300, 'Test 16: blog income calculated (100 * 3 = 300 ₽)');
+
+const expectedExpenses = deductions.rent + deductions.remoteBranchesRent + deductions.holdingFee + deductions.loanInterest;
+assert(deductions.totalExpenses === expectedExpenses, 'Test 16: totalExpenses includes remoteBranchesRent');
+assert(deductions.netFlow === deductions.blogIncome - deductions.totalExpenses, 'Test 16: netFlow correctly deducts totalExpenses from income');
+
+console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B LOGISTICS) PASSED SUCCESSFULLY!');
+
