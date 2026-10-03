@@ -28,8 +28,8 @@ function extractBlock(startMarker, endMarker) {
   return html.slice(start, end);
 }
 
-// Evaluate CITIES_DB and resolveCityIdentity
-const citiesCode = extractBlock('const CITIES_DB = [', '// Точная симметричная матрица');
+// Evaluate CITIES_DB, CITY_DISTANCES, getDistance and resolveCityIdentity
+const citiesCode = extractBlock('const CITIES_DB = [', 'const BALANCE_CONFIG = {');
 vm.runInContext(citiesCode, sandbox);
 
 // Evaluate BALANCE_CONFIG
@@ -57,6 +57,10 @@ const getBranchOccupancy = vm.runInContext('getBranchOccupancy', sandbox);
 const getBranchFreeSlots = vm.runInContext('getBranchFreeSlots', sandbox);
 const hasFreeGarageSlotForPurchase = vm.runInContext('hasFreeGarageSlotForPurchase', sandbox);
 const canPerformCarAction = vm.runInContext('canPerformCarAction', sandbox);
+const getDistance = vm.runInContext('getDistance', sandbox);
+const calculateCarrierQuote = vm.runInContext('calculateCarrierQuote', sandbox);
+const getBranchFreeSlotsWithIncoming = vm.runInContext('getBranchFreeSlotsWithIncoming', sandbox);
+const canDispatchCarrier = vm.runInContext('canDispatchCarrier', sandbox);
 
 function assert(condition, message) {
   if (!condition) {
@@ -1117,6 +1121,186 @@ assert(fakeLocalStorage.baryga_ultimate_v18_pre_logistics_backup !== undefined, 
 assert(fakeLocalStorage.temp_audio_cache === undefined, 'Test 17: Temp audio cache is removed during cache reset');
 assert(fakeLocalStorage.analytics_session_uuid === undefined, 'Test 17: Temp analytics session is removed during cache reset');
 
-console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B LOGISTICS + TEST 17 RESILIENCE) PASSED SUCCESSFULLY!');
+// =============================================================
+// Test 18: Этап 3A — Тарификация и ETA (calculateCarrierQuote)
+// =============================================================
+console.log('\n▶ Test 18: Carrier Tariff & ETA Calculation (calculateCarrierQuote)');
+
+const car100k = { id: 'car_100k', fullName: 'Lada Priora', currentValue: 100000, currentCity: 'Подольск' };
+
+// 1. Подольск -> Москва (дистанция 42 км <= 600 км => 1 день)
+const quoteShort = calculateCarrierQuote(car100k, 'Подольск', 'Москва', false);
+assert(quoteShort.allowed === true, 'Test 18: quote allowed for different cities');
+assert(quoteShort.distanceKm === 42, `Test 18: distance Podolsk -> Moscow is 42 km (got ${quoteShort.distanceKm})`);
+assert(quoteShort.days === 1, `Test 18: ETA for 42 km is 1 day (got ${quoteShort.days})`);
+// Цена: BASE_FEE(7000) + 42 * 18(756) + 100000 * 0.0025(250) = 8006
+const expectedShortCost = Math.round(7000 + 42 * 18 + 100000 * 0.0025);
+assert(quoteShort.cost === expectedShortCost, `Test 18: Podolsk -> Moscow cost is ${expectedShortCost} (got ${quoteShort.cost})`);
+
+// 2. Москва -> Новосибирск (дистанция 3226 км > 2500 км => 3 дня, 2 дня при экспрессе)
+const quoteLongStandard = calculateCarrierQuote(car100k, 'Москва', 'Новосибирск', false);
+assert(quoteLongStandard.allowed === true, 'Test 18: quote allowed for Moscow -> Novosibirsk');
+assert(quoteLongStandard.distanceKm === 3226, `Test 18: distance Moscow -> Novosibirsk is 3226 km (got ${quoteLongStandard.distanceKm})`);
+assert(quoteLongStandard.days === 3, `Test 18: standard ETA for 3226 km is 3 days (got ${quoteLongStandard.days})`);
+
+const quoteLongExpress = calculateCarrierQuote(car100k, 'Москва', 'Новосибирск', true);
+assert(quoteLongExpress.days === 2, `Test 18: express ETA for 3226 km is 2 days (got ${quoteLongExpress.days})`);
+const expectedExpressCost = Math.round((7000 + 3226 * 18 + 100000 * 0.0025) * 1.5);
+assert(quoteLongExpress.cost === expectedExpressCost, `Test 18: express cost is ${expectedExpressCost} (got ${quoteLongExpress.cost})`);
+
+// 3. Тот же город: отказ
+const quoteSameCity = calculateCarrierQuote(car100k, 'Москва', 'Москва', false);
+assert(quoteSameCity.allowed === false, 'Test 18: quote for same city is rejected');
+assert(quoteSameCity.reason === 'Машина уже находится в этом городе', 'Test 18: correct rejection reason for same city');
+
+// =============================================================
+// Test 19: Этап 3A — Overbooking Guard (getBranchFreeSlotsWithIncoming & canDispatchCarrier)
+// =============================================================
+console.log('\n▶ Test 19: Overbooking Guard (getBranchFreeSlotsWithIncoming & canDispatchCarrier)');
+
+const branchNsk = {
+  branch_nsk: {
+    id: 'branch_nsk',
+    cityId: 'nsk',
+    cityName: 'Новосибирск',
+    capacity: 2,
+    isHome: false
+  }
+};
+const emptyGarage = [];
+const deliveriesOneIncoming = [
+  { id: 'del_1', carId: 'car_incoming_1', toBranchId: 'branch_nsk', status: 'in_carrier_delivery' }
+];
+
+const free1 = getBranchFreeSlotsWithIncoming(branchNsk, emptyGarage, deliveriesOneIncoming, 'branch_nsk');
+assert(free1 === 1, `Test 19: 2 capacity - 1 incoming delivery = 1 free slot (got ${free1})`);
+
+const deliveriesTwoIncoming = [
+  { id: 'del_1', carId: 'car_incoming_1', toBranchId: 'branch_nsk', status: 'in_carrier_delivery' },
+  { id: 'del_2', carId: 'car_incoming_2', toBranchId: 'branch_nsk', status: 'in_carrier_delivery' }
+];
+const free0 = getBranchFreeSlotsWithIncoming(branchNsk, emptyGarage, deliveriesTwoIncoming, 'branch_nsk');
+assert(free0 === 0, `Test 19: 2 capacity - 2 incoming deliveries = 0 free slots (got ${free0})`);
+
+// Попытка отправить 3-ю машину при 2 забронированных местах
+const playerRich = { cash: 1000000, currentCity: 'Москва', day: 5 };
+const carToDispatch = { id: 'car_3', fullName: 'Lada Vesta', currentValue: 300000, currentCity: 'Москва', logisticsStatus: 'at_branch' };
+
+const dispatchCheck = canDispatchCarrier(carToDispatch, 'Новосибирск', playerRich, branchNsk, emptyGarage, deliveriesTwoIncoming, false);
+assert(dispatchCheck.allowed === false, 'Test 19: dispatching 3rd car is blocked when all slots booked');
+assert(dispatchCheck.reason === 'В целевом филиале нет мест (все забронированы)', `Test 19: correct overbooking rejection reason (got "${dispatchCheck.reason}")`);
+
+// Разрешение отправки, если есть свободный слот
+const dispatchCheckAllowed = canDispatchCarrier(carToDispatch, 'Новосибирск', playerRich, branchNsk, emptyGarage, deliveriesOneIncoming, false);
+assert(dispatchCheckAllowed.allowed === true, 'Test 19: dispatching car is allowed when slot is available');
+
+// =============================================================
+// Test 20: Этап 3A — Полный транзитный цикл (Dispatch -> Night Transition -> Arrival)
+// =============================================================
+console.log('\n▶ Test 20: Full Transit Lifecycle (Dispatch -> Night Transition -> Arrival)');
+
+const initialPlayer = { cash: 500000, day: 1, currentCity: 'Москва' };
+const initialBranches = {
+  branch_home_msk: { id: 'branch_home_msk', cityId: 'msk', cityName: 'Москва', isHome: true, capacity: 2 },
+  branch_nsk: { id: 'branch_nsk', cityId: 'nsk', cityName: 'Новосибирск', isHome: false, capacity: 2 }
+};
+const testCar = {
+  id: 'car_transit_test',
+  fullName: 'Toyota Camry',
+  plateNumber: 'A777AA77',
+  currentValue: 800000,
+  currentCity: 'Москва',
+  branchId: 'branch_home_msk',
+  logisticsStatus: 'at_branch'
+};
+let testGarage = [testCar];
+let testDeliveries = [];
+
+// 1. Проверяем возможность отправки
+const canDispatch = canDispatchCarrier(testCar, 'Новосибирск', initialPlayer, initialBranches, testGarage, testDeliveries, false);
+assert(canDispatch.allowed === true, 'Test 20: dispatch allowed');
+const { quote, targetBranchId } = canDispatch;
+
+// 2. Имитация dispatchCarrierDelivery
+const deliveryId = 'del_test_' + Date.now();
+const newDelivery = {
+  id: deliveryId,
+  carId: testCar.id,
+  fromCityId: quote.fromCity.id,
+  fromCityName: quote.fromCity.name,
+  toCityId: quote.toCity.id,
+  toCityName: quote.toCity.name,
+  toBranchId: targetBranchId,
+  departureDay: initialPlayer.day,
+  arrivalDay: initialPlayer.day + quote.days, // День 1 + 3 = День 4
+  cost: quote.cost,
+  isExpress: false,
+  status: 'in_carrier_delivery',
+  carSnapshot: { fullName: testCar.fullName, plateNumber: testCar.plateNumber }
+};
+
+testDeliveries.push(newDelivery);
+testGarage = testGarage.map(c => c.id === testCar.id ? {
+  ...c,
+  logisticsStatus: 'in_carrier_delivery',
+  deliveryId: deliveryId,
+  lockedReason: `На автовозе в г. ${quote.toCity.name} (прибытие: день ${newDelivery.arrivalDay})`
+} : c);
+
+const inTransitCar = testGarage.find(c => c.id === testCar.id);
+assert(inTransitCar.logisticsStatus === 'in_carrier_delivery', 'Test 20: car logisticsStatus is in_carrier_delivery');
+assert(inTransitCar.deliveryId === deliveryId, 'Test 20: car has deliveryId');
+assert(Boolean(inTransitCar.lockedReason), 'Test 20: car has lockedReason');
+assert(testDeliveries.length === 1, 'Test 20: delivery added to deliveries registry');
+
+// 3. Проверяем блокировку действий во время перевозки
+const blockedRepair = canPerformCarAction(inTransitCar, initialPlayer, 'repair');
+assert(blockedRepair.allowed === false, 'Test 20: repair blocked while on carrier');
+const blockedListing = canPerformCarAction(inTransitCar, initialPlayer, 'listing');
+assert(blockedListing.allowed === false, 'Test 20: listing blocked while on carrier');
+
+// 4. Смена дня 1 -> 2 (еще не прибыла: arrivalDay = 4)
+let currentDay = 2;
+let arriving = testDeliveries.filter(d => d.status === 'in_carrier_delivery' && currentDay >= d.arrivalDay);
+assert(arriving.length === 0, 'Test 20: car has not arrived on Day 2');
+
+// 5. Смена дня 3 -> 4 (наступил arrivalDay = 4)
+currentDay = 4;
+arriving = testDeliveries.filter(d => d.status === 'in_carrier_delivery' && currentDay >= d.arrivalDay);
+assert(arriving.length === 1, 'Test 20: delivery arrived on Day 4');
+
+// Логика разгрузки (как в handleNightTransition)
+const arrivingMap = new Map(arriving.map(d => [d.carId, d]));
+const arrivingIds = new Set(arriving.map(d => d.id));
+
+testGarage = testGarage.map(car => {
+  const d = arrivingMap.get(car.id);
+  if (d) {
+    return {
+      ...car,
+      currentCity: d.toCityName,
+      branchId: d.toBranchId,
+      logisticsStatus: 'at_branch',
+      deliveryId: null,
+      lockedReason: null
+    };
+  }
+  return car;
+});
+testDeliveries = testDeliveries.filter(d => !arrivingIds.has(d.id));
+
+const arrivedCar = testGarage.find(c => c.id === testCar.id);
+assert(arrivedCar.currentCity === 'Новосибирск', `Test 20: arrived car currentCity is Новосибирск (got ${arrivedCar.currentCity})`);
+assert(arrivedCar.branchId === 'branch_nsk', `Test 20: arrived car branchId is branch_nsk (got ${arrivedCar.branchId})`);
+assert(arrivedCar.logisticsStatus === 'at_branch', `Test 20: arrived car logisticsStatus is at_branch (got ${arrivedCar.logisticsStatus})`);
+assert(arrivedCar.deliveryId === null, 'Test 20: deliveryId reset to null');
+assert(arrivedCar.lockedReason === null, 'Test 20: lockedReason reset to null');
+assert(testDeliveries.length === 0, 'Test 20: completed delivery cleared from deliveries');
+
+// 6. Валидация итогового состояния
+const postArrivalValidation = validateLogisticsState(initialPlayer, testGarage, initialBranches, testDeliveries);
+assert(postArrivalValidation.valid === true, 'Test 20: post-arrival state is fully valid');
+
+console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A CARRIER LOGISTICS) PASSED SUCCESSFULLY!\n');
 
 

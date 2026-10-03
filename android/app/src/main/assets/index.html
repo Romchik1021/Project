@@ -3387,6 +3387,18 @@
         DEFAULT_CAPACITY: 2
       },
 
+      CARRIER: {
+        BASE_FEE: 7000,           // Базовая подача автовоза
+        KM_RATE: 18,              // Рублей за 1 км пути
+        VALUE_RATE: 0.0025,       // 0.25% от рыночной стоимости авто (страховой сбор)
+        EXPRESS_MULTIPLIER: 1.5,  // Срочный тариф (+50% к цене, -1 день к доставке, мин. 1 день)
+        SPEED_BRACKETS: [
+          { maxKm: 600, days: 1 },       // Пригород / соседний регион (Подольск - Москва)
+          { maxKm: 2500, days: 2 },      // Средняя дистанция (Москва - Екатеринбург)
+          { maxKm: Infinity, days: 3 }   // Дальняя дистанция (Москва - Новосибирск)
+        ]
+      },
+
       calculateOvernightDeductions: (player) => {
         const tierKeys = ['yard', 'single_box', 'double_box', 'hangar'];
         const tierKey = typeof player.garageTier === 'string' ? player.garageTier : (tierKeys[player.equipment?.garageTier || 0] || 'yard');
@@ -6541,11 +6553,11 @@
 
       // 4. Действие transfer (заказ автовоза)
       if (actionType === 'transfer') {
-        const canTransfer = car.logisticsStatus === 'at_branch' || (car.logisticsStatus === 'legacy_remote' && car.legacyAmnestyEligible);
+        const canTransfer = car.logisticsStatus === 'at_branch' || car.logisticsStatus === 'at_seller_lot' || (car.logisticsStatus === 'legacy_remote' && car.legacyAmnestyEligible);
         if (!canTransfer) {
           return {
             allowed: false,
-            reason: 'Перевозка автовозом доступна только из филиала компании или по амнистии.'
+            reason: 'Перевозка автовозом доступна только из филиала компании, с площадки продавца или по амнистии.'
           };
         }
         return { allowed: true, reason: null };
@@ -6583,6 +6595,102 @@
 
       // 6. Удалённые действия (listing, change_price) разрешены
       return { allowed: true, reason: null };
+    }
+
+    function calculateCarrierQuote(car, fromCityLike, toCityLike, isExpress = false) {
+      if (!car) {
+        return { cost: 0, days: 0, distanceKm: 0, fromCity: null, toCity: null, allowed: false, reason: 'Автомобиль не найден' };
+      }
+      const fromCity = (typeof fromCityLike === 'object' && fromCityLike?.id && fromCityLike?.name)
+        ? fromCityLike
+        : (resolveCityIdentityStrict(fromCityLike) || resolveCityIdentity(fromCityLike));
+      const toCity = (typeof toCityLike === 'object' && toCityLike?.id && toCityLike?.name)
+        ? toCityLike
+        : (resolveCityIdentityStrict(toCityLike) || resolveCityIdentity(toCityLike));
+
+      if (!fromCity || !toCity) {
+        return { cost: 0, days: 0, distanceKm: 0, fromCity, toCity, allowed: false, reason: 'Не удалось определить город' };
+      }
+
+      if (fromCity.id === toCity.id) {
+        return { cost: 0, days: 0, distanceKm: 0, fromCity, toCity, allowed: false, reason: 'Машина уже находится в этом городе' };
+      }
+
+      const distanceKm = getDistance(fromCity.name, toCity.name);
+      const cfg = BALANCE_CONFIG?.CARRIER || {
+        BASE_FEE: 7000,
+        KM_RATE: 18,
+        VALUE_RATE: 0.0025,
+        EXPRESS_MULTIPLIER: 1.5,
+        SPEED_BRACKETS: [
+          { maxKm: 600, days: 1 },
+          { maxKm: 2500, days: 2 },
+          { maxKm: Infinity, days: 3 }
+        ]
+      };
+
+      const bracket = cfg.SPEED_BRACKETS.find(b => distanceKm <= b.maxKm) || { days: 3 };
+      let days = bracket.days;
+      if (isExpress) {
+        days = Math.max(1, days - 1);
+      }
+
+      const carVal = Number(car.currentValue || car.marketValue || car.buyPrice || 100000);
+      const rawCost = (cfg.BASE_FEE + distanceKm * cfg.KM_RATE + carVal * cfg.VALUE_RATE) * (isExpress ? cfg.EXPRESS_MULTIPLIER : 1);
+      const cost = Math.round(rawCost);
+
+      return {
+        cost,
+        days,
+        distanceKm,
+        fromCity,
+        toCity,
+        allowed: true,
+        reason: null
+      };
+    }
+
+    function getBranchFreeSlotsWithIncoming(branches, garage, deliveries, branchId) {
+      const freeSlots = getBranchFreeSlots(branches, garage, branchId);
+      const incomingCount = (deliveries || []).filter(d => d.toBranchId === branchId && d.status === 'in_carrier_delivery').length;
+      return Math.max(0, freeSlots - incomingCount);
+    }
+
+    function canDispatchCarrier(car, targetCityLike, player, branches, garage, deliveries, isExpress = false) {
+      if (!car || typeof car !== 'object') {
+        return { allowed: false, reason: 'Автомобиль не найден', quote: null, targetBranchId: null };
+      }
+
+      // 1. Машина не в пути
+      if (car.logisticsStatus === 'in_carrier_delivery' || car.deliveryId || car.lockedReason === 'in_transit') {
+        return { allowed: false, reason: 'Автомобиль уже находится в процессе доставки', quote: null, targetBranchId: null };
+      }
+
+      const fromCityName = car.currentCity || car.city || 'Москва';
+      const quote = calculateCarrierQuote(car, fromCityName, targetCityLike, isExpress);
+      if (!quote.allowed) {
+        return { allowed: false, reason: quote.reason, quote, targetBranchId: null };
+      }
+
+      // 2. Наличие филиала у игрока в целевом городе
+      const targetBranchId = getBranchIdForCity(branches, quote.toCity);
+      if (!targetBranchId) {
+        return { allowed: false, reason: 'В целевом городе нет свободного бокса', quote, targetBranchId: null };
+      }
+
+      // 3. Наличие свободного места с учётом входящих автовозов
+      const freeSlots = getBranchFreeSlotsWithIncoming(branches, garage, deliveries, targetBranchId);
+      if (freeSlots <= 0) {
+        return { allowed: false, reason: 'В целевом филиале нет мест (все забронированы)', quote, targetBranchId };
+      }
+
+      // 4. Наличие денег у игрока на оплату тарифа
+      const playerCash = Number(player?.cash ?? 0);
+      if (playerCash < quote.cost) {
+        return { allowed: false, reason: 'Недостаточно средств для оплаты автовоза', quote, targetBranchId };
+      }
+
+      return { allowed: true, reason: null, quote, targetBranchId };
     }
 
     function withLogisticsDefaults(car, playerLike, customHomeBranchId, branchesLike = null) {
@@ -12987,13 +13095,48 @@
           energyDrinksToday: 0
         }));
 
+        // Обработка прибытия автовозов (Этап 3A)
+        const nextD = (playerRef.current?.day || player.day || 1) + 1;
+        const currentDeliveries = deliveriesRef.current || deliveries || [];
+        const arrivingDeliveries = currentDeliveries.filter(d => d.status === 'in_carrier_delivery' && nextD >= d.arrivalDay);
+
+        if (arrivingDeliveries.length > 0) {
+          const arrivingMap = new Map(arrivingDeliveries.map(d => [d.carId, d]));
+          const arrivingIds = new Set(arrivingDeliveries.map(d => d.id));
+
+          // 1. Выгрузка в целевой филиал
+          setGarage(prev => prev.map(car => {
+            const delivery = arrivingMap.get(car.id);
+            if (delivery) {
+              return {
+                ...car,
+                currentCity: delivery.toCityName,
+                branchId: delivery.toBranchId,
+                logisticsStatus: 'at_branch',
+                deliveryId: null,
+                lockedReason: null
+              };
+            }
+            return car;
+          }));
+
+          // 2. Очистка завершённых доставок
+          setDeliveries(prev => prev.filter(d => !arrivingIds.has(d.id)));
+
+          // 3. Уведомление
+          arrivingDeliveries.forEach(d => {
+            showPush('🚛 Автовоз прибыл', `«${d.carSnapshot?.fullName || 'Автомобиль'}» доставлен в филиал г. ${d.toCityName}!`);
+          });
+        }
+
         // Открытие подробного чека перекупа
         setDailyReportModal({
           isOpen: true,
           day: player.day,
           overnight,
           stats: { ...dailyStats },
-          summary: { totalIncome, totalExpenses, netDayProfit }
+          summary: { totalIncome, totalExpenses, netDayProfit },
+          arrivedDeliveries: arrivingDeliveries
         });
 
         // Очистка суточного счетчика
@@ -15456,6 +15599,72 @@
           };
         }));
         showPush('Амнистия выполнена', `${car.fullName || 'Автомобиль'} успешно доставлен в ваш домашний бокс!`);
+      };
+
+      const dispatchCarrierDelivery = (carId, targetCityLike, isExpress = false) => {
+        if (!tryAcquireActionLock(1000)) return false;
+        const currentGarage = garageRef.current || garage || [];
+        const car = currentGarage.find(c => c.id === carId);
+        if (!car) {
+          showPush('Ошибка', 'Автомобиль не найден');
+          return false;
+        }
+
+        const currentBranches = branchesRef.current || branches || {};
+        const currentDeliveries = deliveriesRef.current || deliveries || [];
+        const currentPlayer = playerRef.current || player;
+
+        const check = canDispatchCarrier(car, targetCityLike, currentPlayer, currentBranches, currentGarage, currentDeliveries, isExpress);
+        if (!check.allowed) {
+          showPush('Отказ отправки', check.reason);
+          return false;
+        }
+
+        const { quote, targetBranchId } = check;
+
+        // 1. Списание стоимости
+        setPlayer(p => ({
+          ...p,
+          cash: p.cash - quote.cost
+        }));
+
+        // 2. Запись расхода в банк
+        addBankRecord('expense', `Автовоз: ${quote.fromCity.name} → ${quote.toCity.name}`, quote.cost, 'other');
+
+        // 3. Создание доставки в deliveries
+        const deliveryId = 'del_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6);
+        const depDay = Number(currentPlayer.day) || 1;
+        const newDelivery = {
+          id: deliveryId,
+          carId: car.id,
+          fromCityId: quote.fromCity.id,
+          fromCityName: quote.fromCity.name,
+          toCityId: quote.toCity.id,
+          toCityName: quote.toCity.name,
+          toBranchId: targetBranchId,
+          departureDay: depDay,
+          arrivalDay: depDay + quote.days,
+          cost: quote.cost,
+          isExpress: Boolean(isExpress),
+          status: 'in_carrier_delivery',
+          carSnapshot: { fullName: car.fullName, plateNumber: car.plateNumber }
+        };
+
+        setDeliveries(prev => [...prev, newDelivery]);
+
+        // 4. Блокировка машины в garage
+        setGarage(prev => prev.map(c => c.id === carId ? {
+          ...c,
+          logisticsStatus: 'in_carrier_delivery',
+          deliveryId: deliveryId,
+          lockedReason: `На автовозе в г. ${quote.toCity.name} (прибытие: день ${newDelivery.arrivalDay})`
+        } : c));
+
+        if (sfx?.playCash) sfx.playCash();
+        else if (sfx?.playSuccess) sfx.playSuccess();
+
+        showPush('Автовоз отправлен', `«${car.fullName || 'Автомобиль'}» отправлен в г. ${quote.toCity.name} (прибытие: день ${newDelivery.arrivalDay}).`);
+        return true;
       };
 
       const scrapGarageCar = (carId) => {
