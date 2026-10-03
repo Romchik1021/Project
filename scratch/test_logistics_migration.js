@@ -68,6 +68,13 @@ const getBranchFreeSlotsWithIncoming = vm.runInContext('getBranchFreeSlotsWithIn
 const canDispatchCarrier = vm.runInContext('canDispatchCarrier', sandbox);
 const processCarrierTransitNight = vm.runInContext('processCarrierTransitNight', sandbox);
 const performRemoteInspection = vm.runInContext('performRemoteInspection', sandbox);
+const processBranchDetailingNight = vm.runInContext('processBranchDetailingNight', sandbox);
+const promoteCarListing = vm.runInContext('promoteCarListing', sandbox);
+
+// Evaluate getMaxMarkupForTier and calculateDealExposure
+const dealExposureCode = extractBlock("function getMaxMarkupForTier(tier = 'budget', playerLevel = 1) {", "function getSearchKeyword(make, model) {");
+vm.runInContext(dealExposureCode, sandbox);
+const calculateDealExposure = vm.runInContext('calculateDealExposure', sandbox);
 
 function assert(condition, message) {
   if (!condition) {
@@ -1887,6 +1894,197 @@ marketCarsState = marketCarsState.map(c => c.id === resultBiz.updatedCar.id ? re
 assert(marketCarsState.find(c => c.id === businessCar.id).hasRemoteInspection === true, 'Test 25.9: car updated in marketCars');
 assert(garageState.length === 0, 'Test 25.9: car was NOT moved to garage');
 
-console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B + 4 + 5 REMOTE INSPECTOR) PASSED SUCCESSFULLY!\n');
+// -------------------------------------------------------------
+// Test 26: Этап 6 — Сдельные сервисы филиалов (Детейлинг и Локальный промоутер)
+// -------------------------------------------------------------
+console.log('\n▶ Test 26: Stage 6 Branch Services (Detailing & Local Promoter)');
+
+// 26.1: Конфигурация в BALANCE_CONFIG.BRANCHES.SERVICES
+assert(BALANCE_CONFIG.BRANCHES.SERVICES !== undefined, 'Test 26.1: SERVICES config exists in BALANCE_CONFIG.BRANCHES');
+assert(BALANCE_CONFIG.BRANCHES.SERVICES.MIN_LEVEL === 15, 'Test 26.1: MIN_LEVEL is 15');
+assert(BALANCE_CONFIG.BRANCHES.SERVICES.DETAILER.FEE === 20000, 'Test 26.1: Detailer fee is 20,000 ₽');
+assert(BALANCE_CONFIG.BRANCHES.SERVICES.PROMOTER.FEE === 8000, 'Test 26.1: Promoter fee is 8,000 ₽');
+assert(BALANCE_CONFIG.BRANCHES.SERVICES.PROMOTER.speedMultiplier === 2.2, 'Test 26.1: Promoter speed multiplier is 2.2');
+
+// 26.2: Гейт уровня: доступ строго с 15 уровня
+const lowLevelPlayer26 = { level: 14, cash: 500000 };
+const legendPlayer26 = { level: 15, cash: 500000 };
+
+const branchCarForPromo = {
+  id: 'car_promo_01',
+  fullName: 'BMW 3-Series',
+  branchId: 'branch_kazan',
+  logisticsStatus: 'at_branch',
+  currentCity: 'Казань',
+  isPromoted: false
+};
+
+const promoLowLevel = promoteCarListing(branchCarForPromo, lowLevelPlayer26);
+assert(promoLowLevel.success === false, 'Test 26.2: Promoter blocked for level 14');
+assert(promoLowLevel.reason === 'LEVEL_TOO_LOW', 'Test 26.2: Reason is LEVEL_TOO_LOW');
+
+// 26.3: Промоутер: валидация авто (только авто в филиале)
+const remoteLotCar = {
+  id: 'car_lot_01',
+  fullName: 'Audi A4',
+  branchId: null,
+  logisticsStatus: 'at_seller_lot',
+  currentCity: 'Самара',
+  isPromoted: false
+};
+const promoLotCar = promoteCarListing(remoteLotCar, legendPlayer26);
+assert(promoLotCar.success === false, 'Test 26.3: Promoter blocked for car not at branch');
+assert(promoLotCar.reason === 'NOT_AT_BRANCH', 'Test 26.3: Reason is NOT_AT_BRANCH');
+
+// 26.4: Промоутер: нехватка средств
+const brokeLegend = { level: 15, cash: 5000 };
+const promoBroke = promoteCarListing(branchCarForPromo, brokeLegend);
+assert(promoBroke.success === false, 'Test 26.4: Promoter blocked when cash < 8,000 ₽');
+assert(promoBroke.reason === 'INSUFFICIENT_FUNDS', 'Test 26.4: Reason is INSUFFICIENT_FUNDS');
+
+// 26.5: Промоутер: успешное подключение (списание 8 000 ₽, банковская запись, isPromoted = true)
+const promoSuccess = promoteCarListing(branchCarForPromo, legendPlayer26);
+assert(promoSuccess.success === true, 'Test 26.5: Promoter successfully ordered');
+assert(promoSuccess.fee === 8000, 'Test 26.5: Fee is 8,000 ₽');
+assert(promoSuccess.updatedPlayer.cash === 492000, 'Test 26.5: Player cash reduced by 8,000 ₽');
+assert(promoSuccess.updatedCar.isPromoted === true, 'Test 26.5: updatedCar.isPromoted is true');
+assert(promoSuccess.bankRecord.type === 'expense', 'Test 26.5: Bank record is expense');
+assert(promoSuccess.bankRecord.amount === 8000, 'Test 26.5: Bank record amount is 8,000 ₽');
+
+// Повторный заказ промоутера блокируется
+const promoRepeat = promoteCarListing(promoSuccess.updatedCar, promoSuccess.updatedPlayer);
+assert(promoRepeat.success === false, 'Test 26.5: Repeated promotion blocked');
+assert(promoRepeat.reason === 'ALREADY_PROMOTED', 'Test 26.5: Reason is ALREADY_PROMOTED');
+
+// 26.6: Промоутер: ускорение звонков в 2.2 раза в calculateDealExposure
+const sampleTestCar = {
+  id: 'car_calc_test',
+  tier: 'comfort',
+  category: 'comfort',
+  condition: 85,
+  cleanBonus: 1.0,
+  marketValue: 1000000,
+  isPromoted: false
+};
+const exposureNormal = calculateDealExposure(sampleTestCar, 1050000, 900000);
+const exposurePromoted = calculateDealExposure({ ...sampleTestCar, isPromoted: true }, 1050000, 900000);
+
+assert(
+  exposurePromoted.estimatedSeconds === Math.max(8, Math.round(exposureNormal.estimatedSeconds / 2.2)),
+  `Test 26.6: estimatedSeconds accelerated by 2.2x (${exposureNormal.estimatedSeconds}s -> ${exposurePromoted.estimatedSeconds}s)`
+);
+assert(
+  exposurePromoted.callChancePerTick === Math.min(0.95, exposureNormal.callChancePerTick * 2.2),
+  `Test 26.6: callChancePerTick multiplied by 2.2 (${exposureNormal.callChancePerTick} -> ${exposurePromoted.callChancePerTick})`
+);
+
+// 26.7: Ночной детейлинг: филиал с autoDetailing: true устраняет притёртость
+const testBranches = {
+  branch_kazan: {
+    id: 'branch_kazan',
+    cityName: 'Казань',
+    autoDetailing: true
+  },
+  branch_samara: {
+    id: 'branch_samara',
+    cityName: 'Самара',
+    autoDetailing: false
+  }
+};
+
+const scratchedCarKazan = {
+  id: 'car_kz_01',
+  fullName: 'Toyota Camry',
+  branchId: 'branch_kazan',
+  logisticsStatus: 'at_branch',
+  condition: 75,
+  bodyParts: {
+    quarter_r: { status: 'scratch', cost: 14000 }
+  },
+  paint: {
+    quarter_r: 260
+  },
+  knownDefects: ['quarter_r']
+};
+
+const detailingRes1 = processBranchDetailingNight(testBranches, [scratchedCarKazan], { cash: 100000 });
+assert(detailingRes1.totalCost === 20000, `Test 26.7: Total detailing cost is 20,000 ₽ (got ${detailingRes1.totalCost})`);
+assert(detailingRes1.detailingActions.length === 1, 'Test 26.7: 1 detailing action recorded');
+assert(detailingRes1.detailingActions[0].carName === 'Toyota Camry', 'Test 26.7: Action mentions Toyota Camry');
+assert(detailingRes1.detailingActions[0].branchName === 'Казань', 'Test 26.7: Action mentions branch Казань');
+assert(detailingRes1.detailingActions[0].cost === 20000, 'Test 26.7: Action cost is 20,000 ₽');
+assert(detailingRes1.bankRecords.length === 1, 'Test 26.7: 1 bank expense record generated');
+assert(detailingRes1.bankRecords[0].amount === 20000, 'Test 26.7: Bank record amount is 20,000 ₽');
+
+const repairedCar = detailingRes1.updatedGarage[0];
+assert(repairedCar.bodyParts.quarter_r.status === 'factory', 'Test 26.7: Body part status restored to factory');
+assert(repairedCar.bodyParts.quarter_r.cost === 0, 'Test 26.7: Body part repair cost reset to 0');
+assert(repairedCar.paint.quarter_r === 115, 'Test 26.7: Paint thickness restored to 115 мкм');
+assert(repairedCar.condition === 83, `Test 26.7: Condition increased by +8 (75 -> ${repairedCar.condition})`);
+assert(!repairedCar.knownDefects.includes('quarter_r'), 'Test 26.7: Defect removed from knownDefects');
+
+// 26.8: Сдельный инвариант: пустой филиал = 0 ₽ списаний
+const emptyBranchResult = processBranchDetailingNight(testBranches, [], { cash: 100000 });
+assert(emptyBranchResult.totalCost === 0, 'Test 26.8: Empty branch cost is 0 ₽');
+assert(emptyBranchResult.detailingActions.length === 0, 'Test 26.8: 0 actions on empty branch');
+assert(emptyBranchResult.bankRecords.length === 0, 'Test 26.8: 0 bank records on empty branch');
+
+// 26.9: Сдельный инвариант: чистые авто = 0 ₽ списаний
+const cleanCarKazan = {
+  id: 'car_kz_clean',
+  fullName: 'Lexus RX',
+  branchId: 'branch_kazan',
+  logisticsStatus: 'at_branch',
+  condition: 95,
+  bodyParts: {
+    hood: { status: 'factory', cost: 0 }
+  },
+  paint: { hood: 110 }
+};
+const cleanBranchResult = processBranchDetailingNight(testBranches, [cleanCarKazan], { cash: 100000 });
+assert(cleanBranchResult.totalCost === 0, 'Test 26.9: Clean cars cost is 0 ₽');
+assert(cleanBranchResult.detailingActions.length === 0, 'Test 26.9: 0 actions on clean cars');
+
+// 26.10: Филиал с autoDetailing: false НЕ ремонтирует авто
+const scratchedCarSamara = {
+  id: 'car_sam_01',
+  fullName: 'Mazda 6',
+  branchId: 'branch_samara',
+  logisticsStatus: 'at_branch',
+  condition: 70,
+  bodyParts: {
+    door_fl: { status: 'scratch', cost: 12000 }
+  }
+};
+const disabledBranchResult = processBranchDetailingNight(testBranches, [scratchedCarSamara], { cash: 100000 });
+assert(disabledBranchResult.totalCost === 0, 'Test 26.10: Disabled branch cost is 0 ₽');
+assert(disabledBranchResult.detailingActions.length === 0, 'Test 26.10: 0 actions when autoDetailing is false');
+
+// 26.11: Лимит: максимум 1 машина за ночь на филиал
+const twoScratchedCars = [
+  { ...scratchedCarKazan, id: 'kz_1' },
+  { ...scratchedCarKazan, id: 'kz_2' }
+];
+const limitResult = processBranchDetailingNight(testBranches, twoScratchedCars, { cash: 100000 });
+assert(limitResult.totalCost === 20000, `Test 26.11: Exactly 1 car repaired per night (cost: ${limitResult.totalCost} ₽)`);
+assert(limitResult.detailingActions.length === 1, 'Test 26.11: Exactly 1 action recorded');
+
+// 26.12: Защита от ухода в минус: нехватка денег отменяет ночной ремонт
+const noMoneyResult = processBranchDetailingNight(testBranches, [scratchedCarKazan], { cash: 15000 });
+assert(noMoneyResult.totalCost === 0, 'Test 26.12: Detailing skipped when player cash < 20,000 ₽');
+assert(noMoneyResult.detailingActions.length === 0, 'Test 26.12: No action taken');
+
+// 26.13: Сохранение и миграция: поле autoDetailing: Boolean инициализируется без ошибок
+const rawBranchSave = {
+  version: 2,
+  player: { homeCity: 'Москва', garageCapacity: 3 },
+  branches: {
+    branch_home_msk: { id: 'branch_home_msk', cityId: 'msk', cityName: 'Москва', isHome: true, capacity: 3 }
+  }
+};
+const migratedRes = ensureLogisticsSchema(rawBranchSave);
+assert(migratedRes.save.branches.branch_home_msk.autoDetailing === false, 'Test 26.13: autoDetailing initialized to false');
+
+console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B + 4 + 5 + 6 PIECE-RATE SERVICES) PASSED SUCCESSFULLY!\n');
 
 

@@ -3396,6 +3396,25 @@
             nsk: 75000
           },
           DEFAULT_COST: 80000
+        },
+        SERVICES: {
+          MIN_LEVEL: 15, // Строго с 15 уровня (ранг «Легенда Рынка»)
+          DETAILER: {
+            id: 'detailer',
+            title: 'Мастер предпродажки',
+            FEE: 20000,
+            costPerCar: 20000, // Списание строго по факту полировки
+            maxCarsPerNight: 1, // Максимум 1 авто в боксе за ночь
+            desc: 'Устраняет царапины и притёртости (scratch → factory) на авто в филиале'
+          },
+          PROMOTER: {
+            id: 'promoter',
+            title: 'Локальный промоутер',
+            FEE: 8000,
+            costPerListing: 8000, // Разовая оплата при подаче объявления
+            speedMultiplier: 2.2, // В 2.2 раза быстрее звонки покупателей
+            desc: 'Привлекает целевых местных покупателей и вдвое ускоряет звонки'
+          }
         }
       },
 
@@ -5657,12 +5676,19 @@
         penaltyMultiplier += 0.35; // +35% к времени ожидания
       }
 
-      const estimatedSeconds = Math.round(baseWaitSeconds * tierTimeMultiplier * penaltyMultiplier);
+      let estimatedSeconds = Math.round(baseWaitSeconds * tierTimeMultiplier * penaltyMultiplier);
+      let callChancePerTick = Math.min(0.85, (1 / (estimatedSeconds * 0.4)));
+
+      if (car?.isPromoted) {
+        estimatedSeconds = Math.max(8, Math.round(estimatedSeconds / (BALANCE_CONFIG.BRANCHES?.SERVICES?.PROMOTER?.speedMultiplier || 2.2)));
+        callChancePerTick = Math.min(0.95, callChancePerTick * 2.2);
+      }
+
       const maxMarkupPct = getMaxMarkupForTier(tier);
 
       return {
         estimatedSeconds,
-        callChancePerTick: Math.min(0.85, (1 / (estimatedSeconds * 0.4))),
+        callChancePerTick,
         isFrozen: effectiveMarkup > maxMarkupPct
       };
     }
@@ -6367,7 +6393,8 @@
           type: "home_garage",
           capacity: expectedCapacity,
           createdAtDay: Math.max(1, Number(save.player?.day) || 1),
-          isHome: true
+          isHome: true,
+          autoDetailing: false
         };
         changed = true;
       } else if (save.branches[homeBranchId].capacity !== expectedCapacity) {
@@ -6375,12 +6402,18 @@
         changed = true;
       }
 
-      // Гарантируем, что только актуальный домашний филиал имеет флаг isHome: true
+      // Гарантируем, что только актуальный домашний филиал имеет флаг isHome: true, и гарантируем autoDetailing
       Object.keys(save.branches).forEach(bId => {
-        if (bId !== homeBranchId && save.branches[bId]?.isHome) {
-          save.branches[bId].isHome = false;
+        const b = save.branches[bId];
+        if (!b || typeof b !== 'object') return;
+        if (bId !== homeBranchId && b.isHome) {
+          b.isHome = false;
           changed = true;
           warnings.push(`Branch ${bId} had isHome: true, reset to false because current home branch is ${homeBranchId}`);
+        }
+        if (typeof b.autoDetailing !== 'boolean') {
+          b.autoDetailing = Boolean(b.autoDetailing);
+          changed = true;
         }
       });
 
@@ -7067,6 +7100,124 @@
       };
     }
 
+    // Обработка сдельного ночного детейлинга в филиалах (Этап 6)
+    function processBranchDetailingNight(branches, garage, player) {
+      const detailingCfg = BALANCE_CONFIG?.BRANCHES?.SERVICES?.DETAILER || { costPerCar: 20000, maxCarsPerNight: 1 };
+      const branchEntries = Object.values(branches || {});
+      const detailingActions = [];
+      const bankRecords = [];
+      let totalCost = 0;
+      let currentCash = (player?.cash !== undefined) ? player.cash : 0;
+
+      const updatedGarage = (garage || []).map(c => ({ ...c }));
+
+      branchEntries.forEach(branch => {
+        if (!branch || !branch.autoDetailing) return;
+
+        // Ищем машины в этом филиале со статусом at_branch
+        const branchCars = updatedGarage.filter(c => c.branchId === branch.id && c.logisticsStatus === 'at_branch' && !c.isSold);
+        if (branchCars.length === 0) return;
+
+        // Ищем машину, у которой есть деталь кузова со статусом 'scratch' (или paint > 180 && paint <= 400)
+        for (const car of branchCars) {
+          const parts = car.bodyParts || (typeof getCarBodyParts === 'function' ? getCarBodyParts(car) : {});
+          const scratchedPartKey = Object.keys(parts).find(k => parts[k]?.status === 'scratch' || (car.paint?.[k] > 180 && car.paint?.[k] <= 400));
+
+          if (scratchedPartKey) {
+            if (currentCash >= detailingCfg.costPerCar) {
+              // Списание средств строго по факту работы
+              currentCash -= detailingCfg.costPerCar;
+              totalCost += detailingCfg.costPerCar;
+
+              const carTitle = car.fullName || car.model || 'Автомобиль';
+              const partTitle = (typeof BODY_ZONE_LABELS !== 'undefined' && BODY_ZONE_LABELS[scratchedPartKey]) || scratchedPartKey;
+
+              bankRecords.push({
+                type: 'expense',
+                desc: `Предпродажка и полировка: ${carTitle} (г. ${branch.cityName})`,
+                amount: detailingCfg.costPerCar,
+                category: 'repairs'
+              });
+
+              // Устранение дефекта: возвращаем детали заводской статус
+              if (!car.bodyParts && typeof getCarBodyParts === 'function') {
+                car.bodyParts = JSON.parse(JSON.stringify(getCarBodyParts(car)));
+              }
+              if (car.bodyParts && car.bodyParts[scratchedPartKey]) {
+                car.bodyParts = { ...car.bodyParts };
+                car.bodyParts[scratchedPartKey] = {
+                  ...car.bodyParts[scratchedPartKey],
+                  status: 'factory',
+                  cost: 0
+                };
+              }
+              if (car.paint) {
+                car.paint = { ...car.paint, [scratchedPartKey]: 115 }; // Заводской показатель ЛКП
+              }
+              car.knownDefects = (car.knownDefects || []).filter(d => d !== scratchedPartKey);
+              car.condition = Math.min(100, (car.condition || 80) + 8);
+
+              detailingActions.push({
+                branchId: branch.id,
+                branchName: branch.cityName,
+                carId: car.id,
+                carName: carTitle,
+                partKey: scratchedPartKey,
+                partName: partTitle,
+                cost: detailingCfg.costPerCar
+              });
+            }
+            break; // Максимум 1 машина на филиал за ночь
+          }
+        }
+      });
+
+      return {
+        updatedGarage,
+        detailingActions,
+        bankRecords,
+        totalCost,
+        remainingCash: currentCash
+      };
+    }
+
+    // Обработка разовой активации локального продвижения авто (Этап 6)
+    function promoteCarListing(car, player) {
+      const minLevel = BALANCE_CONFIG?.BRANCHES?.SERVICES?.MIN_LEVEL || 15;
+      const promoterCfg = BALANCE_CONFIG?.BRANCHES?.SERVICES?.PROMOTER || { costPerListing: 8000, speedMultiplier: 2.2 };
+      if (!car || typeof car !== 'object') {
+        return { success: false, reason: 'CAR_NOT_FOUND', message: 'Автомобиль не найден' };
+      }
+      if ((player?.level || 1) < minLevel) {
+        return { success: false, reason: 'LEVEL_TOO_LOW', message: 'Доступно с 15 уровня (ранг «Легенда Рынка»)' };
+      }
+      if (!car.branchId || car.logisticsStatus !== 'at_branch') {
+        return { success: false, reason: 'NOT_AT_BRANCH', message: 'Продвижение доступно только для авто в филиалах' };
+      }
+      if (car.isPromoted) {
+        return { success: false, reason: 'ALREADY_PROMOTED', message: 'Локальное продвижение уже подключено' };
+      }
+      const cost = promoterCfg.costPerListing || 8000;
+      if ((player?.cash || 0) < cost) {
+        return { success: false, reason: 'INSUFFICIENT_FUNDS', message: `Для локального продвижения требуется ${cost.toLocaleString()} ₽` };
+      }
+
+      return {
+        success: true,
+        cost,
+        fee: cost,
+        speedMultiplier: promoterCfg.speedMultiplier || 2.2,
+        updatedCar: { ...car, isPromoted: true },
+        updatedPlayer: { ...player, cash: player.cash - cost },
+        bankRecord: {
+          type: 'expense',
+          desc: `Локальное продвижение авто: ${car.fullName || car.model || 'Автомобиль'}`,
+          amount: cost,
+          category: 'other'
+        }
+      };
+    }
+
     function withLogisticsDefaults(car, playerLike, customHomeBranchId, branchesLike = null) {
       if (!car || typeof car !== 'object') return car;
       const { homeCityId, homeCityName, homeBranchId } = getHomeBranchInfo(playerLike);
@@ -7097,6 +7248,7 @@
         deliveryId: typeof car.deliveryId === 'string' ? car.deliveryId : null,
         lockedReason: typeof car.lockedReason === 'string' ? car.lockedReason : null,
         logisticsStatus: existingStatus || defaultStatus,
+        isPromoted: Boolean(car.isPromoted),
         legacyAmnestyEligible: car.legacyAmnestyEligible !== undefined
           ? car.legacyAmnestyEligible
           : (existingStatus === 'legacy_remote' ? true : defaultAmnesty)
@@ -13500,8 +13652,22 @@
           });
         }
 
+        // Обработка сдельного детейлинга в филиалах (Этап 6)
+        const postTransitCash = Math.max(0, (playerRef.current?.cash ?? player.cash) + overnight.netFlow + (transitResult.cashDelta || 0));
+        const detailingResult = processBranchDetailingNight(
+          branchesRef.current || branches,
+          transitResult.finalGarage,
+          { cash: postTransitCash }
+        );
+
+        if (Array.isArray(detailingResult.bankRecords) && detailingResult.bankRecords.length > 0) {
+          detailingResult.bankRecords.forEach(rec => {
+            addBankRecord(rec.type, rec.desc, rec.amount, rec.category || 'repairs');
+          });
+        }
+
         // Обновление состояния игрока
-        const finalNetFlow = overnight.netFlow + (transitResult.cashDelta || 0);
+        const finalNetFlow = overnight.netFlow + (transitResult.cashDelta || 0) - (detailingResult.totalCost || 0);
         setPlayer(prev => ({
           ...prev,
           cash: Math.max(0, prev.cash + finalNetFlow),
@@ -13510,8 +13676,8 @@
           energyDrinksToday: 0
         }));
 
-        // 1. Обновление гаража (разгрузка прибывших авто и повреждения ЛКП)
-        setGarage(transitResult.finalGarage);
+        // 1. Обновление гаража (разгрузка прибывших авто, повреждения ЛКП и ночной детейлинг)
+        setGarage(detailingResult.updatedGarage);
 
         // 2. Обновление реестра доставок (остаются задержанные и ещё не доехавшие)
         setDeliveries(transitResult.remainingDeliveries);
@@ -13534,15 +13700,25 @@
           }
         });
 
+        // 5. Уведомления о ночном детейлинге
+        detailingResult.detailingActions.forEach(act => {
+          showPush('✨ Предпродажка выполнена', `${act.carName} (г. ${act.branchName}): устранена притёртость (${act.partName}) за ${act.cost.toLocaleString()} ₽`);
+        });
+
         // Открытие подробного чека перекупа
         setDailyReportModal({
           isOpen: true,
           day: player.day,
           overnight,
           stats: { ...dailyStats },
-          summary: { totalIncome, totalExpenses, netDayProfit },
+          summary: {
+            totalIncome,
+            totalExpenses: totalExpenses + (detailingResult.totalCost || 0),
+            netDayProfit: netDayProfit - (detailingResult.totalCost || 0)
+          },
           arrivedDeliveries: transitResult.arrivingDeliveries,
-          carrierIncidents: transitResult.incidents
+          carrierIncidents: transitResult.incidents,
+          detailingActions: detailingResult.detailingActions
         });
 
         // Очистка суточного счетчика
@@ -16895,6 +17071,67 @@
             )}
           </div>
         );
+      };
+
+      const handleToggleBranchDetailing = (branchId) => {
+        const curLevel = playerRef.current?.level || player.level || 1;
+        const minLevel = BALANCE_CONFIG?.BRANCHES?.SERVICES?.MIN_LEVEL || 15;
+        if (curLevel < minLevel) {
+          if (typeof showNotification === 'function') {
+            showNotification('Доступно с 15 уровня (ранг «Легенда Рынка»)', 'warning');
+          } else {
+            showPush('Недоступно', 'Доступно с 15 уровня (ранг «Легенда Рынка»)');
+          }
+          return;
+        }
+        sfx?.playTap?.();
+        setBranches(prev => {
+          const b = prev[branchId];
+          if (!b) return prev;
+          const nextVal = !b.autoDetailing;
+          const msg = nextVal
+            ? `Авто-детейлинг включён в г. ${b.cityName} (20 000 ₽ по факту работы)`
+            : `Авто-детейлинг отключён в г. ${b.cityName}`;
+          if (typeof showNotification === 'function') {
+            showNotification(msg, nextVal ? 'success' : 'info');
+          } else {
+            showPush(nextVal ? 'Детейлинг включён' : 'Детейлинг отключён', msg);
+          }
+          return {
+            ...prev,
+            [branchId]: { ...b, autoDetailing: nextVal }
+          };
+        });
+      };
+
+      const handlePromoteCarListing = (carId) => {
+        const currentGarage = garageRef.current || garage || [];
+        const target = currentGarage.find(c => c.id === carId);
+        if (!target) return;
+        const result = promoteCarListing(target, playerRef.current || player);
+        if (!result.success) {
+          if (result.reason === 'INSUFFICIENT_FUNDS') sfx?.playBuzzer?.();
+          if (typeof showNotification === 'function') {
+            showNotification(result.message, result.reason === 'INSUFFICIENT_FUNDS' ? 'error' : 'warning');
+          } else {
+            showPush('Продвижение авто', result.message);
+          }
+          return;
+        }
+
+        sfx?.playCash?.();
+        setPlayer(result.updatedPlayer);
+        if (typeof addBankRecord === 'function') {
+          addBankRecord(result.bankRecord.type, result.bankRecord.desc, result.bankRecord.amount, result.bankRecord.category);
+        }
+        setGarage(prev => prev.map(c => c.id === carId ? result.updatedCar : c));
+
+        const msg = `📢 Локальное продвижение подключено для «${target.fullName || target.model}»! Звонки местных покупателей ускорены в ${result.speedMultiplier} раза.`;
+        if (typeof showNotification === 'function') {
+          showNotification(msg, 'success');
+        } else {
+          showPush('Продвижение активно', msg);
+        }
       };
 
       const triggerRoadEvent = (mode, targetCity, focusCarId) => {
@@ -22826,7 +23063,32 @@
                           )}
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {/* Локальный промоутер для авто в филиалах (Этап 6) */}
+                          {targetCar.branchId && targetCar.logisticsStatus === 'at_branch' && (
+                            targetCar.isPromoted ? (
+                              <span className="px-3 py-1.5 rounded-xl text-xs font-black bg-purple-500/20 text-purple-300 border border-purple-500/40 flex items-center gap-1.5 shadow-sm">
+                                <i className="fa-solid fa-bullhorn text-purple-400"></i>
+                                <span>Продвижение 2.2x ✓</span>
+                              </span>
+                            ) : player.level >= (BALANCE_CONFIG.BRANCHES?.SERVICES?.MIN_LEVEL || 15) ? (
+                              <button
+                                type="button"
+                                onClick={() => handlePromoteCarListing(targetCar.id)}
+                                className="px-3 py-1.5 rounded-xl text-xs font-black bg-gradient-to-r from-purple-600/30 to-indigo-600/30 hover:from-purple-600/50 hover:to-indigo-600/50 text-purple-200 border border-purple-500/40 active:scale-95 transition shadow-sm flex items-center gap-1.5"
+                                title="Разово 8 000 ₽: ускорение звонков в 2.2 раза"
+                              >
+                                <i className="fa-solid fa-bullhorn text-purple-300"></i>
+                                <span>Продвинуть (8 000 ₽)</span>
+                              </button>
+                            ) : (
+                              <span className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-800/40 text-slate-500 border border-slate-700/50 flex items-center gap-1.5 cursor-not-allowed opacity-60" title="Требуется 15 уровень (ранг «Легенда Рынка»)">
+                                <i className="fa-solid fa-lock text-[10px]"></i>
+                                <span>Продвижение (ур. 15)</span>
+                              </span>
+                            )
+                          )}
+
                           <button
                             onClick={() => toggleListing(targetCar.id)}
                             className={`px-3.5 py-1.5 rounded-xl text-xs font-black active:scale-95 transition shadow-md flex items-center gap-1.5 ${targetCar.isListed ? 'bg-emerald-500 text-slate-950 ring-2 ring-emerald-400/40 animate-pulse' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'}`}
@@ -22845,6 +23107,11 @@
                           {targetCar.isListed && (
                             <div className="bg-emerald-500 text-slate-950 text-[10px] font-black uppercase px-2.5 py-1 rounded-full shadow-md flex items-center gap-1">
                               <i className="fa-solid fa-tag"></i> В продаже
+                            </div>
+                          )}
+                          {targetCar.isPromoted && (
+                            <div className="bg-purple-600 text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-full shadow-md flex items-center gap-1">
+                              <i className="fa-solid fa-bullhorn"></i> Продвижение 2.2x
                             </div>
                           )}
                           {targetCar.isOriginalServiced && (
@@ -23835,6 +24102,31 @@
 
                               {/* Кнопки действий филиала */}
                               <div className="flex items-center gap-2 flex-wrap">
+                                {/* Переключатель сдельного авто-детейлинга (Этап 6) */}
+                                {player.level >= (BALANCE_CONFIG.BRANCHES?.SERVICES?.MIN_LEVEL || 15) ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleBranchDetailing(branch.id)}
+                                    className={`px-2.5 py-1.5 border font-bold rounded-xl text-xs transition active:scale-95 flex items-center gap-1.5 ${
+                                      branch.autoDetailing
+                                        ? 'bg-gradient-to-r from-purple-600/40 to-indigo-600/40 border-purple-400 text-purple-200 shadow-sm shadow-purple-500/20'
+                                        : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-300'
+                                    }`}
+                                    title="Полировка царапин ночью: 20 000 ₽ строго по факту работы"
+                                  >
+                                    <i className={`fa-solid fa-wand-magic-sparkles text-[10px] ${branch.autoDetailing ? 'text-purple-300 animate-pulse' : 'text-slate-500'}`}></i>
+                                    <span>Детейлинг {branch.autoDetailing ? 'ВКЛ' : 'ВЫКЛ'}</span>
+                                  </button>
+                                ) : (
+                                  <div
+                                    className="px-2.5 py-1.5 bg-slate-800/40 border border-slate-700/50 text-slate-500 font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-not-allowed opacity-60"
+                                    title="Требуется 15 уровень (ранг «Легенда Рынка»)"
+                                  >
+                                    <i className="fa-solid fa-lock text-[10px]"></i>
+                                    <span>Детейлинг (ур. 15)</span>
+                                  </div>
+                                )}
+
                                 {branch.capacity >= maxCap ? (
                                   <span className="text-[10px] px-2.5 py-1 rounded-xl bg-slate-800/80 text-slate-400 font-bold border border-slate-700">
                                     Макс. вместимость
@@ -29332,6 +29624,34 @@
                             </div>
                             <div className="text-emerald-400 font-semibold text-[11px]">
                               В филиале г. {del.toCityName} ✓
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Предпродажный детейлинг в филиалах за ночь (Этап 6) */}
+                  {dailyReportModal?.detailingActions && dailyReportModal.detailingActions.length > 0 && (
+                    <div className="mt-3 p-3 bg-purple-950/30 border border-purple-500/40 rounded-xl space-y-2">
+                      <div className="text-xs font-bold text-purple-300 flex items-center gap-1.5">
+                        <i className="fa-solid fa-wand-magic-sparkles text-purple-400"></i>
+                        <span>Предпродажный детейлинг в филиалах ({dailyReportModal.detailingActions.length}):</span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {dailyReportModal.detailingActions.map((act, idx) => (
+                          <div key={idx} className="flex justify-between items-center text-xs bg-slate-900/60 p-2.5 rounded-lg border border-purple-500/30">
+                            <div>
+                              <div className="font-bold text-white flex items-center gap-1.5">
+                                <span>{act.carName}</span>
+                                <span className="text-[10px] text-purple-300 font-normal">г. {act.branchName}</span>
+                              </div>
+                              <div className="text-[10px] text-emerald-300">
+                                Устранена притёртость ({act.partName}) → Заводской окрас (115 мкм)
+                              </div>
+                            </div>
+                            <div className="font-mono font-bold text-rose-400 text-xs">
+                              -{act.cost.toLocaleString()} ₽
                             </div>
                           </div>
                         ))}
