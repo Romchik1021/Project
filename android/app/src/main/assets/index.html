@@ -11773,6 +11773,7 @@
 
       const [garageFilter, setGarageFilter] = useState('all');
       const [garageCityFilter, setGarageCityFilter] = useState('all'); // 'all' | cityId | 'in_carrier_delivery'
+      const [garageViewMode, setGarageViewMode] = useState('fleet'); // 'fleet' (Автопарк) | 'network' (Сеть филиалов)
       const [garageSortBy, setGarageSortBy] = useState('date_added');
       const [selectedGarageCarId, setSelectedGarageCarId] = useState(null);
       const [garageModalCarId, setGarageModalCarId] = useState(null);
@@ -23100,39 +23101,379 @@
               });
               const garageFilterCities = Array.from(filterCityMap.values());
 
-              return (
-                <div className="flex-1 flex flex-col md:flex-row overflow-hidden fold-split-screen min-h-0 h-full relative">
-                  {/* ЛЕВАЯ КОЛОНКА (380-410px на широких экранах, 100% на мобилках) */}
-                  <div className="w-full md:w-[380px] lg:w-[410px] flex flex-col border-r border-slate-800 shrink-0 h-full overflow-hidden">
-                    {/* Верхняя плашка */}
-                    <div className="p-3 bg-slate-950 border-b border-slate-800 flex justify-between items-center shrink-0 gap-2">
-                      <button onClick={navigateBack} className="font-bold text-xs text-slate-400 hover:text-white flex items-center gap-1.5 shrink-0 active:scale-95 transition">
-                        <i className="fa-solid fa-arrow-left"></i> Меню
-                      </button>
-                      <div className="text-center hidden sm:block">
-                        <span className="font-bold text-xs text-white uppercase tracking-wider">Мой Гараж</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (garageCityFilter !== 'in_carrier_delivery') {
-                              handleExpandBranch(activeTargetBranchId);
-                            }
-                          }}
-                          title={garageCityFilter === 'in_carrier_delivery' ? 'Машины на автовозе в пути' : 'Докупить места в боксе'}
-                          className={`text-[10px] text-sky-400 hover:text-sky-300 font-mono flex items-center justify-center gap-1.5 transition active:scale-95 group ${garageCityFilter === 'in_carrier_delivery' ? 'cursor-default' : 'cursor-pointer'}`}
-                        >
-                          <span>Занято: {displayedCapLabel}</span>
-                          {garageCityFilter !== 'in_carrier_delivery' && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 group-hover:bg-sky-500/30 transition font-bold flex items-center gap-0.5">
-                              <i className="fa-solid fa-plus text-[8px]"></i> Места
-                            </span>
-                          )}
-                        </button>
+              const branchList = Object.values(branches || {}).filter(Boolean);
+              const totalSlots = branchList.reduce((sum, b) => sum + (Number(b.capacity) || 0), 0) || player.garageCapacity || 2;
+              const occupiedSlots = garage.length;
+
+              const totalFleetValue = garage.reduce((sum, c) => {
+                return sum + (Number(c.marketValue || c.currentValue || c.buyPrice) || 0);
+              }, 0);
+
+              const dailyRentCost = branchList.reduce((sum, b) => {
+                if (b.isHome) return sum;
+                return sum + (Number(b.capacity) || 2) * (BALANCE_CONFIG.BRANCHES?.DAILY_RENT_PER_SLOT || 150);
+              }, 0);
+
+              const networkInTransitCount = (deliveries || []).filter(d => d.status === 'in_carrier_delivery').length;
+
+              const empireMetrics = {
+                branchList,
+                totalSlots,
+                occupiedSlots,
+                totalFleetValue,
+                dailyRentCost,
+                inTransitCount: networkInTransitCount
+              };
+
+              const renderNetworkDashboard = () => {
+                return (
+                  <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 custom-scrollbar space-y-4">
+                    {/* 1. Верхний блок KPI (4 виджета) */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {/* Вместимость сети */}
+                      <div className="bg-slate-900/90 border border-slate-800 p-3 rounded-2xl shadow-md space-y-1.5">
+                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center justify-between">
+                          <span>Вместимость сети</span>
+                          <i className="fa-solid fa-warehouse text-sky-400"></i>
+                        </div>
+                        <div className="text-base font-black text-white font-mono">
+                          {empireMetrics.occupiedSlots} / {empireMetrics.totalSlots} <span className="text-xs text-slate-400 font-normal">мест</span>
+                        </div>
+                        <div className="w-full bg-slate-950 rounded-full h-1.5 overflow-hidden">
+                          <div
+                            className="bg-sky-500 h-full rounded-full transition-all"
+                            style={{ width: `${Math.min(100, Math.round((empireMetrics.occupiedSlots / (empireMetrics.totalSlots || 1)) * 100))}%` }}
+                          ></div>
+                        </div>
                       </div>
-                      <EnergyWidget player={player} onBuyCoffee={handleBuyCoffee} energyLossEffect={energyLossEffect} onOpenStatement={() => setEnergyStatementState({ isOpen: true, day: 'all' })} />
+
+                      {/* Капитал в авто */}
+                      <div className="bg-slate-900/90 border border-slate-800 p-3 rounded-2xl shadow-md space-y-1.5">
+                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center justify-between">
+                          <span>Капитал в авто</span>
+                          <i className="fa-solid fa-coins text-amber-400"></i>
+                        </div>
+                        <div className="text-base font-black text-amber-400 font-mono">
+                          {empireMetrics.totalFleetValue >= 1000000
+                            ? `${(empireMetrics.totalFleetValue / 1000000).toFixed(2)} М ₽`
+                            : `${(empireMetrics.totalFleetValue / 1000).toFixed(0)} тыс. ₽`}
+                        </div>
+                        <div className="text-[10px] text-slate-500 truncate">
+                          {empireMetrics.occupiedSlots} машин в автопарке
+                        </div>
+                      </div>
+
+                      {/* Суточный расход */}
+                      <div className="bg-slate-900/90 border border-slate-800 p-3 rounded-2xl shadow-md space-y-1.5">
+                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center justify-between">
+                          <span>Суточная аренда</span>
+                          <i className="fa-solid fa-file-invoice-dollar text-rose-400"></i>
+                        </div>
+                        <div className="text-base font-black font-mono text-rose-400">
+                          {empireMetrics.dailyRentCost > 0 ? `-${empireMetrics.dailyRentCost.toLocaleString()} ₽` : '0 ₽'}
+                        </div>
+                        <div className="text-[10px] text-slate-500 truncate">
+                          {empireMetrics.branchList.filter(b => !b.isHome).length} удалённых боксов
+                        </div>
+                      </div>
+
+                      {/* Логистика */}
+                      <div className="bg-slate-900/90 border border-slate-800 p-3 rounded-2xl shadow-md space-y-1.5">
+                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center justify-between">
+                          <span>Логистика</span>
+                          <i className={`fa-solid fa-truck-fast text-sky-400 ${empireMetrics.inTransitCount > 0 ? 'animate-pulse' : ''}`}></i>
+                        </div>
+                        <div className="text-base font-black text-sky-300 font-mono flex items-center gap-1.5">
+                          <span>{empireMetrics.inTransitCount}</span>
+                          <span className="text-xs text-slate-400 font-normal">в пути</span>
+                          {empireMetrics.inTransitCount > 0 && (
+                            <span className="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-500 truncate">
+                          Междугородняя доставка
+                        </div>
+                      </div>
                     </div>
 
-                    {/* Фильтры и сортировка */}
+                    {/* 2. Сетка карточек филиалов империи */}
+                    <div className="space-y-3.5">
+                      {empireMetrics.branchList.map(branch => {
+                        const branchCars = garage.filter(c => {
+                          if (c.logisticsStatus === 'in_carrier_delivery') return false;
+                          if (c.branchId === branch.id) return true;
+                          if (!c.branchId && branch.isHome && isCarInCity(c, branch.cityId)) return true;
+                          return false;
+                        });
+
+                        const incomingDeliveries = (deliveries || []).filter(d => d.status === 'in_carrier_delivery' && d.toBranchId === branch.id);
+                        const freeSlotsCount = Math.max(0, branch.capacity - branchCars.length - incomingDeliveries.length);
+                        const isPlayerHere = resolveCityIdentity(player.currentCity).id === branch.cityId;
+
+                        const expCfg = BALANCE_CONFIG.BRANCHES?.EXPANSION;
+                        const maxCap = branch.isHome ? 105 : (expCfg?.MAX_CAPACITY || 10);
+                        const step = branch.isHome ? 1 : (expCfg?.STEP_SLOTS || 2);
+                        const expandCost = branch.isHome
+                          ? nextExpandCost
+                          : ((branch.cityId && expCfg?.COSTS?.[branch.cityId]) || expCfg?.DEFAULT_COST || 80000);
+
+                        return (
+                          <div key={branch.id} className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-3">
+                            {/* Шапка карточки филиала */}
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+                              <div>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-base font-black text-white">г. {branch.cityName}</span>
+                                  {branch.isHome ? (
+                                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">
+                                      ⭐ База
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40 font-bold">
+                                      Аренда
+                                    </span>
+                                  )}
+                                  {isPlayerHere && (
+                                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-400 border border-emerald-500/40 font-bold">
+                                      Вы здесь ✓
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[11px] text-slate-400 font-mono mt-0.5">
+                                  Вместимость: <strong className="text-slate-200">{branch.capacity} мест</strong> • Аренда: <strong className={branch.isHome ? 'text-emerald-400' : 'text-rose-400'}>{branch.isHome ? 'Бесплатно' : `-${(branch.capacity * (BALANCE_CONFIG.BRANCHES?.DAILY_RENT_PER_SLOT || 150)).toLocaleString()} ₽/сут`}</strong>
+                                </div>
+                              </div>
+
+                              {/* Кнопки действий филиала */}
+                              <div className="flex items-center gap-2 flex-wrap">
+                                {branch.capacity >= maxCap ? (
+                                  <span className="text-[10px] px-2.5 py-1 rounded-xl bg-slate-800/80 text-slate-400 font-bold border border-slate-700">
+                                    Макс. вместимость
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleExpandBranch(branch.id)}
+                                    className="px-2.5 py-1.5 bg-gradient-to-r from-sky-600/30 to-blue-600/30 hover:from-sky-600/50 hover:to-blue-600/50 border border-sky-500/50 hover:border-sky-400 text-sky-200 font-bold rounded-xl text-xs transition active:scale-95 flex items-center gap-1.5"
+                                  >
+                                    <i className="fa-solid fa-plus text-[10px] text-sky-400"></i>
+                                    <span>+{step} {step === 1 ? 'место' : 'места'} • {expandCost.toLocaleString()} ₽</span>
+                                  </button>
+                                )}
+
+                                {!isPlayerHere && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      sfx.playTap?.();
+                                      setActiveApp('transport');
+                                    }}
+                                    className="px-2.5 py-1.5 bg-gradient-to-r from-emerald-600/30 to-teal-600/30 hover:from-emerald-600/50 hover:to-teal-600/50 border border-emerald-500/50 hover:border-emerald-400 text-emerald-200 font-bold rounded-xl text-xs transition active:scale-95 flex items-center gap-1"
+                                  >
+                                    <i className="fa-solid fa-plane-departure text-[10px]"></i>
+                                    <span>Прилететь</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Физические парковочные места филиала: 2 колонки на смартфонах, 4 на планшетах/десктопе */}
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                              {/* 1. Занятые машинами слоты */}
+                              {branchCars.map(c => {
+                                const price = c.customSellingPrice !== undefined && c.customSellingPrice !== ''
+                                  ? c.customSellingPrice
+                                  : (c.currentValue || c.marketValue || c.buyPrice || 0);
+                                const hasErrors = c.obdErrors && c.obdErrors.length > 0;
+
+                                return (
+                                  <div
+                                    key={c.id}
+                                    onClick={() => {
+                                      sfx.playTap?.();
+                                      setSelectedGarageCarId(c.id);
+                                      setGarageModalCarId(c.id);
+                                      setGarageViewMode('fleet');
+                                    }}
+                                    className="bg-slate-950/80 hover:bg-slate-900 border border-slate-800 hover:border-sky-500/60 p-2.5 rounded-xl transition cursor-pointer flex flex-col justify-between shadow-sm active:scale-95 group relative overflow-hidden"
+                                  >
+                                    <div className="space-y-1">
+                                      <div className="flex items-center justify-between gap-1">
+                                        <span className="text-xs font-black text-white truncate group-hover:text-sky-300 transition">
+                                          {c.fullName}
+                                        </span>
+                                        {c.isListed ? (
+                                          <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-400 font-bold border border-emerald-500/30 shrink-0">
+                                            Продажа
+                                          </span>
+                                        ) : hasErrors ? (
+                                          <span className="text-[9px] px-1 py-0.2 rounded bg-rose-500/20 text-rose-400 font-bold border border-rose-500/30 shrink-0">
+                                            Чек
+                                          </span>
+                                        ) : (
+                                          <span className="text-[9px] px-1 py-0.2 rounded bg-slate-800 text-slate-400 font-bold shrink-0">
+                                            В боксе
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="text-[10px] text-slate-400 font-mono flex items-center justify-between">
+                                        <span className="px-1 py-0.5 rounded bg-slate-900 border border-slate-800 text-[9px] text-slate-300">
+                                          {c.plateNumber || 'Без номера'}
+                                        </span>
+                                        <span className="text-emerald-400 font-bold">
+                                          {price.toLocaleString()} ₽
+                                        </span>
+                                      </div>
+                                    </div>
+                                    <div className="text-[9px] text-sky-400/80 group-hover:text-sky-300 flex items-center justify-end gap-1 mt-2 pt-1 border-t border-slate-900">
+                                      <span>Открыть</span>
+                                      <i className="fa-solid fa-arrow-right text-[8px]"></i>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+
+                              {/* 2. Слоты в резерве (входящие автовозы) */}
+                              {incomingDeliveries.map(del => (
+                                <div
+                                  key={del.id}
+                                  className="bg-blue-950/40 border border-blue-500/40 p-2.5 rounded-xl flex flex-col justify-between shadow-sm"
+                                >
+                                  <div className="space-y-1">
+                                    <div className="flex items-center justify-between gap-1">
+                                      <span className="text-xs font-black text-sky-200 truncate flex items-center gap-1.5">
+                                        <i className="fa-solid fa-truck-fast text-sky-400 text-[10px] animate-pulse"></i>
+                                        <span className="truncate">{del.carSnapshot?.fullName || 'Автомобиль'}</span>
+                                      </span>
+                                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold border border-blue-500/30 shrink-0">
+                                        Резерв
+                                      </span>
+                                    </div>
+                                    <div className="text-[10px] text-slate-300 truncate">
+                                      Из г. {del.fromCityName}
+                                    </div>
+                                  </div>
+                                  <div className="text-[9px] text-sky-300 font-mono mt-2 pt-1 border-t border-blue-900/50 flex items-center justify-between">
+                                    <span>Прибытие:</span>
+                                    <strong>день {del.arrivalDay}</strong>
+                                  </div>
+                                </div>
+                              ))}
+
+                              {/* 3. Свободные слоты */}
+                              {Array.from({ length: freeSlotsCount }).map((_, idx) => (
+                                <div
+                                  key={`free-${branch.id}-${idx}`}
+                                  onClick={() => {
+                                    sfx.playTap?.();
+                                    if (isPlayerHere) {
+                                      showPush('Свободный слот', `Вы находитесь в г. ${branch.cityName}. Перейдите на авторынок для покупки авто.`);
+                                    } else {
+                                      showPush('Свободный слот', `В филиале г. ${branch.cityName} свободно. Закажите автовоз или прилетите сюда!`);
+                                    }
+                                  }}
+                                  className="border border-dashed border-slate-700/80 hover:border-slate-500 bg-slate-950/40 hover:bg-slate-900/50 rounded-xl p-3 flex flex-col items-center justify-center text-center cursor-pointer transition min-h-[76px] space-y-1 active:scale-95 group"
+                                >
+                                  <i className="fa-solid fa-plus text-slate-600 group-hover:text-slate-400 text-xs"></i>
+                                  <span className="text-[10px] text-slate-500 group-hover:text-slate-300 font-bold">Свободный слот</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* 3. Нижняя кнопка */}
+                    <div className="pt-2 pb-6 text-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.playTap?.();
+                          setActiveApp('transport');
+                        }}
+                        className="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-amber-500/20 via-sky-500/20 to-amber-500/20 hover:from-amber-500/30 hover:to-sky-500/30 border border-amber-500/40 hover:border-amber-400 text-amber-300 font-black rounded-2xl text-xs transition active:scale-95 inline-flex items-center justify-center gap-2 shadow-lg"
+                      >
+                        <i className="fa-solid fa-plus"></i>
+                        <span>Арендовать бокс в новом городе</span>
+                        <i className="fa-solid fa-arrow-right text-[10px]"></i>
+                      </button>
+                    </div>
+                  </div>
+                );
+              };
+
+              return (
+                <div className="flex-1 flex flex-col overflow-hidden min-h-0 h-full relative bg-slate-950">
+                  {/* Верхняя плашка */}
+                  <div className="p-3 bg-slate-950 border-b border-slate-800 flex justify-between items-center shrink-0 gap-2">
+                    <button onClick={navigateBack} className="font-bold text-xs text-slate-400 hover:text-white flex items-center gap-1.5 shrink-0 active:scale-95 transition">
+                      <i className="fa-solid fa-arrow-left"></i> Меню
+                    </button>
+                    <div className="text-center hidden sm:block">
+                      <span className="font-bold text-xs text-white uppercase tracking-wider">Мой Гараж</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (garageCityFilter !== 'in_carrier_delivery') {
+                            handleExpandBranch(activeTargetBranchId);
+                          }
+                        }}
+                        title={garageCityFilter === 'in_carrier_delivery' ? 'Машины на автовозе в пути' : 'Докупить места в боксе'}
+                        className={`text-[10px] text-sky-400 hover:text-sky-300 font-mono flex items-center justify-center gap-1.5 transition active:scale-95 group ${garageCityFilter === 'in_carrier_delivery' ? 'cursor-default' : 'cursor-pointer'}`}
+                      >
+                        <span>Занято: {displayedCapLabel}</span>
+                        {garageCityFilter !== 'in_carrier_delivery' && (
+                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 group-hover:bg-sky-500/30 transition font-bold flex items-center gap-0.5">
+                            <i className="fa-solid fa-plus text-[8px]"></i> Места
+                          </span>
+                        )}
+                      </button>
+                    </div>
+                    <EnergyWidget player={player} onBuyCoffee={handleBuyCoffee} energyLossEffect={energyLossEffect} onOpenStatement={() => setEnergyStatementState({ isOpen: true, day: 'all' })} />
+                  </div>
+
+                  {/* Переключатель режимов: Автопарк / Сеть филиалов */}
+                  <div className="px-3 py-1.5 bg-slate-950/90 border-b border-slate-800/80 shrink-0">
+                    <div className="grid grid-cols-2 gap-1.5 max-w-xl mx-auto bg-slate-900/90 p-1.5 rounded-xl border border-slate-800/80 text-xs font-bold shadow-inner">
+                      <button
+                        type="button"
+                        onClick={() => { sfx.playTap?.(); setGarageViewMode('fleet'); }}
+                        className={`py-2 rounded-lg flex items-center justify-center gap-2 transition active:scale-95 ${
+                          garageViewMode === 'fleet'
+                            ? 'bg-gradient-to-r from-sky-600 to-blue-600 text-white shadow-md shadow-sky-950'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        <i className="fa-solid fa-car"></i>
+                        <span>Автопарк ({garage.length})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { sfx.playTap?.(); setGarageViewMode('network'); }}
+                        className={`py-2 rounded-lg flex items-center justify-center gap-2 transition active:scale-95 ${
+                          garageViewMode === 'network'
+                            ? 'bg-gradient-to-r from-sky-600 to-blue-600 text-white shadow-md shadow-sky-950'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        <i className="fa-solid fa-warehouse"></i>
+                        <span>Сеть филиалов ({Object.keys(branches || {}).length})</span>
+                        <span className="bg-sky-400/20 text-sky-300 text-[9px] px-1.5 py-0.5 rounded-full border border-sky-400/30 font-bold">
+                          LIVE
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Тело раздела: Сеть филиалов ИЛИ Автопарк (Master-Detail) */}
+                  {garageViewMode === 'network' ? (
+                    renderNetworkDashboard()
+                  ) : (
+                    <div className="flex-1 flex flex-col md:flex-row overflow-hidden fold-split-screen min-h-0 h-full relative">
+                      {/* ЛЕВАЯ КОЛОНКА (380-410px на широких экранах, 100% на мобилках) */}
+                      <div className="w-full md:w-[380px] lg:w-[410px] flex flex-col border-r border-slate-800 shrink-0 h-full overflow-hidden">
+                        {/* Фильтры и сортировка */}
                     {garage.length > 0 && (
                       <div className="px-3.5 py-2 bg-slate-900/90 border-b border-slate-800 space-y-2 shrink-0">
                         {/* Ряд статусов продажи */}
@@ -23820,6 +24161,8 @@
                       </div>
                     );
                   })()}
+                    </div>
+                  )}
                 </div>
               );
             })()}

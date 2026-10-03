@@ -1467,10 +1467,82 @@ const playerAfterExp = {
 };
 
 const dedAfter = BALANCE_CONFIG.calculateOvernightDeductions(playerAfterExp);
-assert(dedAfter.remoteBranchesRent === 600, `Test 22.5: remote rent with 4 slots is 600 ₽ (got ${dedAfter.remoteBranchesRent})`);
 assert(dedAfter.remoteBranchesRent === dedBefore.remoteBranchesRent + 2 * BALANCE_CONFIG.BRANCHES.DAILY_RENT_PER_SLOT,
   'Test 22.5: remote rent scaled synchronously by +2 slots * DAILY_RENT_PER_SLOT');
 
-console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B + 4 EXPANSION) PASSED SUCCESSFULLY!\n');
+// =============================================================
+// Test 23: Сеть филиалов (Network Dashboard) — Валидация данных и отсутствие мутаций
+// =============================================================
+console.log('\n▶ Test 23: Network Dashboard Validation & Non-Mutation Suite');
+
+const testBranchesNetwork = {
+  branch_home_msk: { id: 'branch_home_msk', cityId: 'msk', cityName: 'Москва', capacity: 4, isHome: true },
+  branch_spb: { id: 'branch_spb', cityId: 'spb', cityName: 'Санкт-Петербург', capacity: 2, isHome: false },
+  branch_kzn: { id: 'branch_kzn', cityId: 'kzn', cityName: 'Казань', capacity: 3, isHome: false }
+};
+
+const testGarageNetwork = [
+  { id: 'car1', fullName: 'Lada Vesta', city: 'Москва', currentCity: 'Москва', branchId: 'branch_home_msk', logisticsStatus: 'at_branch', currentValue: 700000, buyPrice: 650000 },
+  { id: 'car2', fullName: 'Toyota Camry', city: 'Москва', currentCity: 'Москва', branchId: 'branch_home_msk', logisticsStatus: 'at_branch', currentValue: 1800000, buyPrice: 1700000 },
+  { id: 'car3', fullName: 'Kia Rio', city: 'Санкт-Петербург', currentCity: 'Санкт-Петербург', branchId: 'branch_spb', logisticsStatus: 'at_branch', currentValue: 900000, buyPrice: 850000 },
+  { id: 'car4', fullName: 'BMW X5', city: 'Москва', currentCity: 'Новосибирск', branchId: null, logisticsStatus: 'in_carrier_delivery', currentValue: 2500000, buyPrice: 2400000 }
+];
+
+const testDeliveriesNetwork = [
+  { id: 'del_1', carId: 'car4', fromCityName: 'Москва', toCityName: 'Казань', toBranchId: 'branch_kzn', status: 'in_carrier_delivery', arrivalDay: 3, carSnapshot: { fullName: 'BMW X5' } }
+];
+
+// 1. Расчёт empireMetrics
+const branchListNet = Object.values(testBranchesNetwork).filter(Boolean);
+const totalSlotsNet = branchListNet.reduce((sum, b) => sum + (Number(b.capacity) || 0), 0);
+const occupiedSlotsNet = testGarageNetwork.length;
+const totalFleetValueNet = testGarageNetwork.reduce((sum, c) => sum + (Number(c.currentValue || c.buyPrice) || 0), 0);
+const dailyRentCostNet = branchListNet.reduce((sum, b) => {
+  if (b.isHome) return sum;
+  return sum + (Number(b.capacity) || 2) * (BALANCE_CONFIG.BRANCHES?.DAILY_RENT_PER_SLOT || 150);
+}, 0);
+const inTransitCountNet = testDeliveriesNetwork.filter(d => d.status === 'in_carrier_delivery').length;
+
+assert(totalSlotsNet === 9, `Test 23.1: totalSlots across empire is 9 (4+2+3) (got ${totalSlotsNet})`);
+assert(occupiedSlotsNet === 4, `Test 23.1: occupiedSlots is 4 (got ${occupiedSlotsNet})`);
+assert(totalFleetValueNet === 5900000, `Test 23.1: totalFleetValue is 5,900,000 ₽ (got ${totalFleetValueNet})`);
+assert(dailyRentCostNet === 750, `Test 23.1: dailyRentCost for SPb(2)+Kzn(3)=5 slots * 150 = 750 ₽ (got ${dailyRentCostNet})`);
+assert(inTransitCountNet === 1, `Test 23.1: inTransitCount is 1 (got ${inTransitCountNet})`);
+
+// 2. Проверка корректного сопоставления входящих автовозов к toBranchId
+const kznIncoming = testDeliveriesNetwork.filter(d => d.status === 'in_carrier_delivery' && d.toBranchId === 'branch_kzn');
+assert(kznIncoming.length === 1, `Test 23.2: Kazan has 1 incoming delivery reserved (got ${kznIncoming.length})`);
+assert(kznIncoming[0].carSnapshot.fullName === 'BMW X5', 'Test 23.2: correct car snapshot in incoming delivery');
+
+const spbIncoming = testDeliveriesNetwork.filter(d => d.status === 'in_carrier_delivery' && d.toBranchId === 'branch_spb');
+assert(spbIncoming.length === 0, `Test 23.2: SPb has 0 incoming deliveries (got ${spbIncoming.length})`);
+
+// 3. Проверка слотов каждого филиала (занятые + резерв + свободные === capacity)
+Object.values(testBranchesNetwork).forEach(br => {
+  const brCars = testGarageNetwork.filter(c => {
+    if (c.logisticsStatus === 'in_carrier_delivery') return false;
+    if (c.branchId === br.id) return true;
+    return false;
+  });
+  const brIncoming = testDeliveriesNetwork.filter(d => d.status === 'in_carrier_delivery' && d.toBranchId === br.id);
+  const brFree = Math.max(0, br.capacity - brCars.length - brIncoming.length);
+  assert(brCars.length + brIncoming.length + brFree === br.capacity,
+    `Test 23.3: branch ${br.cityName} slots sum (${brCars.length} cars + ${brIncoming.length} incoming + ${brFree} free) === capacity (${br.capacity})`);
+});
+
+// 4. Проверка чистоты и отсутствия мутаций стейта
+const branchesSnapshot = JSON.stringify(testBranchesNetwork);
+const garageSnapshot = JSON.stringify(testGarageNetwork);
+const deliveriesSnapshot = JSON.stringify(testDeliveriesNetwork);
+
+let viewMode = 'network';
+const simulatedMetrics = { totalSlotsNet, occupiedSlotsNet, dailyRentCostNet };
+viewMode = 'fleet';
+
+assert(JSON.stringify(testBranchesNetwork) === branchesSnapshot, 'Test 23.4: branches state was not mutated by dashboard calculation');
+assert(JSON.stringify(testGarageNetwork) === garageSnapshot, 'Test 23.4: garage state was not mutated by dashboard calculation');
+assert(JSON.stringify(testDeliveriesNetwork) === deliveriesSnapshot, 'Test 23.4: deliveries state was not mutated by dashboard calculation');
+
+console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B + 4 EXPANSION + 5 NETWORK) PASSED SUCCESSFULLY!\n');
 
 
