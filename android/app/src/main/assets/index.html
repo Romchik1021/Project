@@ -11765,6 +11765,27 @@
       const [garageModalCarId, setGarageModalCarId] = useState(null);
       const [activeCarId, setActiveCarId] = useState(null);
 
+      // Стейт модального окна коммерческого автовоза (Этап 3B)
+      const [carrierModalCar, setCarrierModalCar] = useState(null);
+      const [carrierTargetCityId, setCarrierTargetCityId] = useState('');
+      const [carrierIsExpress, setCarrierIsExpress] = useState(false);
+
+      const openCarrierModal = (car) => {
+        if (!car) return;
+        setCarrierModalCar(car);
+        setCarrierIsExpress(false);
+        const curCity = resolveCityIdentity(car.currentCity || car.city || 'Москва');
+        const availableBranches = Object.values(branchesRef.current || branches || {})
+          .filter(b => b && b.cityId !== curCity.id);
+        setCarrierTargetCityId(availableBranches[0]?.cityId || '');
+      };
+
+      const closeCarrierModal = () => {
+        setCarrierModalCar(null);
+        setCarrierTargetCityId('');
+        setCarrierIsExpress(false);
+      };
+
       const activeCar = useMemo(() => {
         return marketCars.find(c => c.id === activeCarId) || garage.find(c => c.id === activeCarId) || null;
       }, [activeCarId, marketCars, garage]);
@@ -15665,6 +15686,292 @@
 
         showPush('Автовоз отправлен', `«${car.fullName || 'Автомобиль'}» отправлен в г. ${quote.toCity.name} (прибытие: день ${newDelivery.arrivalDay}).`);
         return true;
+      };
+
+      const renderCarrierModal = () => {
+        if (!carrierModalCar) return null;
+        const car = carrierModalCar;
+        const curCity = resolveCityIdentity(car.currentCity || car.city || 'Москва');
+        const currentBranches = branchesRef.current || branches || {};
+        const availableBranches = Object.values(currentBranches).filter(b => b && b.cityId && b.cityId !== curCity.id);
+
+        const effectiveTargetCityId = carrierTargetCityId || availableBranches[0]?.cityId || '';
+        const selectedBranch = availableBranches.find(b => b.cityId === effectiveTargetCityId) || availableBranches[0] || null;
+
+        let freeSlots = 0;
+        let quote = null;
+        let dispatchCheck = { allowed: false, reason: 'Целевой филиал не выбран' };
+
+        if (selectedBranch) {
+          freeSlots = getBranchFreeSlotsWithIncoming(
+            currentBranches,
+            garageRef.current || garage || [],
+            deliveriesRef.current || deliveries || [],
+            selectedBranch.id
+          );
+          quote = calculateCarrierQuote(car, curCity.name, selectedBranch.cityName || selectedBranch.cityId, carrierIsExpress);
+          dispatchCheck = canDispatchCarrier(
+            car,
+            selectedBranch.cityId,
+            playerRef.current || player,
+            currentBranches,
+            garageRef.current || garage || [],
+            deliveriesRef.current || deliveries || [],
+            carrierIsExpress
+          );
+        }
+
+        const carVal = Number(car.currentValue || car.marketValue || car.buyPrice || 100000);
+        const distanceKm = quote?.distanceKm || 0;
+        const baseFee = BALANCE_CONFIG?.CARRIER?.BASE_FEE || 7000;
+        const kmRate = BALANCE_CONFIG?.CARRIER?.KM_RATE || 18;
+        const valueRate = BALANCE_CONFIG?.CARRIER?.VALUE_RATE || 0.0025;
+        const insuranceFee = Math.round(carVal * valueRate);
+        const kmFee = Math.round(distanceKm * kmRate);
+        const arrivalDay = (Number(player.day) || 1) + (quote?.days || 1);
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fade-in select-none overflow-y-auto">
+            <div className="bg-slate-900 border border-blue-500/40 rounded-3xl max-w-md w-full p-4 sm:p-5 space-y-4 shadow-2xl relative my-auto max-h-[92dvh] overflow-y-auto custom-scrollbar">
+              
+              {/* Шапка модалки */}
+              <div className="flex justify-between items-start border-b border-slate-800 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-2xl bg-blue-500/20 border border-blue-500/40 text-blue-400 flex items-center justify-center text-xl shrink-0">
+                    🚛
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-white">Заказ коммерческого автовоза</h3>
+                    <p className="text-[11px] text-slate-400">Межрегиональная логистика между филиалами</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeCarrierModal}
+                  className="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-sm transition"
+                >
+                  <i className="fa-solid fa-xmark"></i>
+                </button>
+              </div>
+
+              {/* Инфо об авто */}
+              <div className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 flex justify-between items-center text-xs">
+                <div>
+                  <div className="font-bold text-white flex items-center gap-1.5">
+                    <span>{car.fullName}</span>
+                    {car.plateNumber && (
+                      <span className="font-mono text-[10px] text-amber-400 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800">
+                        {car.plateNumber}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-0.5">
+                    Город отправления: <strong className="text-slate-200">г. {curCity.name}</strong>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[10px] text-slate-400">Стоимость авто</div>
+                  <div className="font-mono font-bold text-amber-400">{carVal.toLocaleString()} ₽</div>
+                </div>
+              </div>
+
+              {availableBranches.length === 0 ? (
+                /* Предупреждение: нет филиалов в других городах */
+                <div className="p-4 rounded-2xl bg-amber-950/30 border border-amber-500/40 space-y-3 text-center">
+                  <div className="text-amber-400 text-2xl">
+                    <i className="fa-solid fa-warehouse"></i>
+                  </div>
+                  <div className="text-xs font-bold text-amber-200 leading-snug">
+                    У вас нет филиалов в других городах. Откройте бокс во вкладке «Транспорт», чтобы отправлять туда автомобили.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeCarrierModal();
+                      navigateToApp('transport');
+                    }}
+                    className="w-full py-2.5 px-4 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 text-slate-950 font-black rounded-xl text-xs active:scale-95 transition shadow"
+                  >
+                    Перейти во вкладку «Транспорт»
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {/* Выбор города назначения */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                      <i className="fa-solid fa-location-dot text-blue-400"></i>
+                      <span>Город назначения (целевой филиал):</span>
+                    </label>
+                    <div className="space-y-1.5 max-h-40 overflow-y-auto custom-scrollbar">
+                      {availableBranches.map(branch => {
+                        const isSelected = (selectedBranch && selectedBranch.id === branch.id);
+                        const bFree = getBranchFreeSlotsWithIncoming(
+                          currentBranches,
+                          garageRef.current || garage || [],
+                          deliveriesRef.current || deliveries || [],
+                          branch.id
+                        );
+                        return (
+                          <div
+                            key={branch.id}
+                            onClick={() => {
+                              sfx?.playTap?.();
+                              setCarrierTargetCityId(branch.cityId);
+                            }}
+                            className={`p-2.5 rounded-2xl border cursor-pointer transition flex items-center justify-between text-xs ${isSelected
+                              ? 'bg-blue-950/50 border-blue-500 ring-1 ring-blue-500/50'
+                              : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
+                              }`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${isSelected ? 'border-blue-400 bg-blue-500' : 'border-slate-600'}`}>
+                                {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white"></span>}
+                              </span>
+                              <div>
+                                <div className="font-bold text-white">г. {branch.cityName || branch.cityId}</div>
+                                <div className="text-[10px] text-slate-400">{branch.name || 'Филиал'}</div>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${bFree > 0 ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40' : 'bg-rose-950/60 text-rose-300 border-rose-500/40'}`}>
+                                {bFree > 0 ? `Мест: ${bFree} из ${branch.capacity}` : 'Нет мест (занято)'}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Выбор тарифа */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                      <i className="fa-solid fa-gauge-high text-amber-400"></i>
+                      <span>Тариф доставки:</span>
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx?.playTap?.();
+                          setCarrierIsExpress(false);
+                        }}
+                        className={`p-2.5 rounded-2xl border text-left transition ${!carrierIsExpress
+                          ? 'bg-blue-950/50 border-blue-500 ring-1 ring-blue-500/50'
+                          : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
+                          }`}
+                      >
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs font-bold text-white">Стандарт</span>
+                          <span className="text-[10px] text-slate-400">Базовый</span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-1">Обычный график автовоза</div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx?.playTap?.();
+                          setCarrierIsExpress(true);
+                        }}
+                        className={`p-2.5 rounded-2xl border text-left transition ${carrierIsExpress
+                          ? 'bg-amber-950/50 border-amber-500 ring-1 ring-amber-500/50'
+                          : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
+                          }`}
+                      >
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs font-bold text-amber-300 flex items-center gap-1">
+                            <span>⚡</span> Срочный
+                          </span>
+                          <span className="text-[10px] text-amber-400 font-bold">+50%</span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-1">-1 день к доставке (мин 1)</div>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Сводка заказа */}
+                  {quote && (
+                    <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-2 text-xs">
+                      <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                        Калькуляция рейса:
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-[11px]">
+                        <div className="text-slate-400">
+                          Расстояние: <strong className="text-white font-mono">{distanceKm} км</strong>
+                        </div>
+                        <div className="text-slate-400 text-right">
+                          Срок: <strong className="text-amber-300 font-mono">{quote.days} дн.</strong>
+                        </div>
+                      </div>
+                      <div className="text-[10px] text-slate-400 pt-1 border-t border-slate-800/80 space-y-0.5">
+                        <div className="flex justify-between">
+                          <span>Подача автовоза:</span>
+                          <span className="font-mono text-slate-300">{baseFee.toLocaleString()} ₽</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Километраж ({distanceKm} км × {kmRate} ₽):</span>
+                          <span className="font-mono text-slate-300">{kmFee.toLocaleString()} ₽</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Страховой сбор (0.25%):</span>
+                          <span className="font-mono text-slate-300">{insuranceFee.toLocaleString()} ₽</span>
+                        </div>
+                        {carrierIsExpress && (
+                          <div className="flex justify-between text-amber-400 font-bold">
+                            <span>Срочный тариф (Экспресс):</span>
+                            <span>×1.5</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between text-slate-300 pt-1 border-t border-slate-800/80">
+                          <span>Ожидаемое прибытие:</span>
+                          <strong className="text-sky-300">День {arrivalDay}</strong>
+                        </div>
+                      </div>
+                      <div className="flex justify-between items-center pt-1.5 border-t border-slate-800 text-xs">
+                        <span className="font-bold text-white">Итоговая стоимость:</span>
+                        <span className="font-mono font-black text-amber-400 text-sm">
+                          {quote.cost.toLocaleString('ru-RU')} ₽
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Кнопка отправки */}
+                  <div className="space-y-1.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={!dispatchCheck.allowed}
+                      onClick={() => {
+                        const ok = dispatchCarrierDelivery(car.id, selectedBranch.cityId, carrierIsExpress);
+                        if (ok) {
+                          closeCarrierModal();
+                        }
+                      }}
+                      className={`w-full py-3 px-4 rounded-2xl font-black text-xs flex items-center justify-center gap-2 transition active:scale-95 shadow-xl ${dispatchCheck.allowed
+                        ? 'bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 text-white shadow-blue-600/30'
+                        : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700/50'
+                        }`}
+                    >
+                      <i className="fa-solid fa-truck-moving"></i>
+                      <span>
+                        {dispatchCheck.allowed
+                          ? `Отправить автовоз • ${quote?.cost?.toLocaleString('ru-RU')} ₽`
+                          : (dispatchCheck.reason || 'Отправка недоступна')}
+                      </span>
+                    </button>
+                    {!dispatchCheck.allowed && (
+                      <div className="text-[10px] text-rose-400 text-center font-bold">
+                        {dispatchCheck.reason}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        );
       };
 
       const scrapGarageCar = (carId) => {
@@ -21802,21 +22109,28 @@
                             <span className="text-xs font-mono font-bold text-amber-400 bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-md">
                               {plateName}
                             </span>
-                            {!isCarInCity(targetCar, player.currentCity) && (
-                              <>
-                                {targetCar.logisticsStatus === 'legacy_remote' && (
-                                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-300 flex items-center gap-1.5">
-                                    <i className="fa-solid fa-location-dot text-amber-400"></i>
-                                    <span>📍 {targetCar.currentCity || targetCar.city || 'Удалённый город'} • Удалённый бокс</span>
-                                  </span>
-                                )}
-                                {targetCar.logisticsStatus === 'at_seller_lot' && (
-                                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/40 text-rose-300 flex items-center gap-1.5">
-                                    <i className="fa-solid fa-location-dot text-rose-400"></i>
-                                    <span>📍 {targetCar.currentCity || targetCar.city || 'Удалённый город'} • Стоянка продавца</span>
-                                  </span>
-                                )}
-                              </>
+                            {targetCar.logisticsStatus === 'in_carrier_delivery' ? (
+                              <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-blue-500/20 border border-blue-500/40 text-blue-300 flex items-center gap-1.5 animate-pulse">
+                                <span>🚛</span>
+                                <span>На автовозе в пути • {targetCar.lockedReason || 'Доставка в филиал'}</span>
+                              </span>
+                            ) : (
+                              !isCarInCity(targetCar, player.currentCity) && (
+                                <>
+                                  {targetCar.logisticsStatus === 'legacy_remote' && (
+                                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-300 flex items-center gap-1.5">
+                                      <i className="fa-solid fa-location-dot text-amber-400"></i>
+                                      <span>📍 {targetCar.currentCity || targetCar.city || 'Удалённый город'} • Удалённый бокс</span>
+                                    </span>
+                                  )}
+                                  {targetCar.logisticsStatus === 'at_seller_lot' && (
+                                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/40 text-rose-300 flex items-center gap-1.5">
+                                      <i className="fa-solid fa-location-dot text-rose-400"></i>
+                                      <span>📍 {targetCar.currentCity || targetCar.city || 'Удалённый город'} • Стоянка продавца</span>
+                                    </span>
+                                  )}
+                                </>
+                              )
                             )}
                           </div>
                           <div className="text-xs text-slate-400 flex items-center gap-2 mt-1.5 flex-wrap">
@@ -22576,49 +22890,82 @@
                     </div>
 
                     {/* [БЛОК Д — Панель действий с автомобилем] */}
-                    <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 shadow-xl flex flex-col sm:flex-row gap-3">
-                      <button
-                        onClick={() => {
-                          setActiveCarId(targetCar.id);
-                          if (onClose) onClose();
-                          navigateToApp('inspect');
-                        }}
-                        className="flex-1 py-3.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-2xl text-xs active:scale-95 transition flex items-center justify-center gap-2 shadow"
-                      >
-                        <i className="fa-solid fa-magnifying-glass text-amber-400"></i>
-                        <span>Осмотр у капота / СТО</span>
-                      </button>
+                    {targetCar.logisticsStatus === 'in_carrier_delivery' ? (
+                      <div className="bg-blue-900/30 border border-blue-500/40 rounded-3xl p-4 shadow-xl flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <span className="text-2xl animate-pulse">🚛</span>
+                          <div>
+                            <div className="text-sm font-bold text-blue-300">На автовозе в пути</div>
+                            <div className="text-xs text-gray-300">
+                              {targetCar.lockedReason || 'Доставка в филиал'}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-xs bg-blue-500/20 text-blue-300 px-3 py-1 rounded-xl border border-blue-500/30 font-bold">
+                            Транзит
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 shadow-xl flex flex-col sm:flex-row gap-3">
+                        <button
+                          onClick={() => {
+                            setActiveCarId(targetCar.id);
+                            if (onClose) onClose();
+                            navigateToApp('inspect');
+                          }}
+                          className="flex-1 py-3.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-2xl text-xs active:scale-95 transition flex items-center justify-center gap-2 shadow"
+                        >
+                          <i className="fa-solid fa-magnifying-glass text-amber-400"></i>
+                          <span>Осмотр у капота / СТО</span>
+                        </button>
 
-                      <button
-                        onClick={() => {
-                          const check = canPerformCarAction(targetCar, playerRef.current || player, 'inspect', travelStateRef.current || travelState);
-                          if (!check.allowed) { showPush('Недоступно', check.reason); return; }
-                          handleInspectTrunkAndGlovebox(targetCar || activeCar || selectedCar);
-                        }}
-                        style={!canPerformCarAction(targetCar, playerRef.current || player, 'inspect', travelStateRef.current || travelState).allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                        className={`flex-1 py-3.5 px-4 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 transition active:scale-95 shadow ${(targetCar.interiorSearched || targetCar.trunkInspected)
-                          ? 'bg-slate-950/70 border border-slate-800 text-slate-400 cursor-default'
-                          : 'bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300'
-                          }`}
-                      >
-                        <i className={`fa-solid ${(targetCar.interiorSearched || targetCar.trunkInspected) ? 'fa-check text-emerald-400' : 'fa-box-open text-amber-400'}`}></i>
-                        <span>{(targetCar.interiorSearched || targetCar.trunkInspected) ? 'Бардачок и багажник обысканы' : 'Обыскать бардачок и багажник'}</span>
-                      </button>
+                        <button
+                          onClick={() => {
+                            const check = canPerformCarAction(targetCar, playerRef.current || player, 'inspect', travelStateRef.current || travelState);
+                            if (!check.allowed) { showPush('Недоступно', check.reason); return; }
+                            handleInspectTrunkAndGlovebox(targetCar || activeCar || selectedCar);
+                          }}
+                          style={!canPerformCarAction(targetCar, playerRef.current || player, 'inspect', travelStateRef.current || travelState).allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                          className={`flex-1 py-3.5 px-4 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 transition active:scale-95 shadow ${(targetCar.interiorSearched || targetCar.trunkInspected)
+                            ? 'bg-slate-950/70 border border-slate-800 text-slate-400 cursor-default'
+                            : 'bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300'
+                            }`}
+                        >
+                          <i className={`fa-solid ${(targetCar.interiorSearched || targetCar.trunkInspected) ? 'fa-check text-emerald-400' : 'fa-box-open text-amber-400'}`}></i>
+                          <span>{(targetCar.interiorSearched || targetCar.trunkInspected) ? 'Бардачок и багажник обысканы' : 'Обыскать бардачок и багажник'}</span>
+                        </button>
 
-                      <button
-                        onClick={() => {
-                          const check = canPerformCarAction(targetCar, playerRef.current || player, 'scrap', travelStateRef.current || travelState);
-                          if (!check.allowed) { showPush('Недоступно', check.reason); return; }
-                          if (onClose) onClose();
-                          scrapGarageCar(targetCar.id);
-                        }}
-                        style={!canPerformCarAction(targetCar, playerRef.current || player, 'scrap', travelStateRef.current || travelState).allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                        className="py-3.5 px-5 bg-slate-950 hover:bg-rose-950/60 border border-slate-700/80 hover:border-rose-500/60 text-slate-400 hover:text-rose-300 font-bold rounded-2xl text-xs flex items-center justify-center gap-2 transition active:scale-95"
-                      >
-                        <i className="fa-solid fa-recycle text-amber-400"></i>
-                        <span>Сдать в утиль / разборку (~{scrapValue.toLocaleString()} ₽)</span>
-                      </button>
-                    </div>
+                        {(targetCar.logisticsStatus === 'at_branch' || targetCar.logisticsStatus === 'at_seller_lot' || !targetCar.logisticsStatus) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (onClose) onClose();
+                              openCarrierModal(targetCar);
+                            }}
+                            className="flex-1 py-3.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold rounded-2xl text-xs active:scale-95 transition flex items-center justify-center gap-2 shadow shadow-blue-600/20"
+                          >
+                            <span>🚛</span>
+                            <span>Заказать автовоз</span>
+                          </button>
+                        )}
+
+                        <button
+                          onClick={() => {
+                            const check = canPerformCarAction(targetCar, playerRef.current || player, 'scrap', travelStateRef.current || travelState);
+                            if (!check.allowed) { showPush('Недоступно', check.reason); return; }
+                            if (onClose) onClose();
+                            scrapGarageCar(targetCar.id);
+                          }}
+                          style={!canPerformCarAction(targetCar, playerRef.current || player, 'scrap', travelStateRef.current || travelState).allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                          className="py-3.5 px-5 bg-slate-950 hover:bg-rose-950/60 border border-slate-700/80 hover:border-rose-500/60 text-slate-400 hover:text-rose-300 font-bold rounded-2xl text-xs flex items-center justify-center gap-2 transition active:scale-95"
+                        >
+                          <i className="fa-solid fa-recycle text-amber-400"></i>
+                          <span>Сдать в утиль / разборку (~{scrapValue.toLocaleString()} ₽)</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               };
@@ -22871,35 +23218,56 @@
                                 </button>
                               </div>
 
-                              {/* Бейджи удалённого местоположения */}
-                              {!isCarInCity(car, player.currentCity) && (
-                                <div className="flex flex-wrap gap-1 items-center pt-0.5">
-                                  {car.logisticsStatus === 'legacy_remote' && (
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 inline-flex items-center gap-1">
-                                      <i className="fa-solid fa-location-dot text-amber-400 text-[9px]"></i>
-                                      <span>📍 {car.currentCity || car.city || 'Удалённый город'} • Удалённый бокс</span>
+                              {/* Бейджи удалённого местоположения / Транзит */}
+                              {car.logisticsStatus === 'in_carrier_delivery' ? (
+                                <div className="bg-blue-900/30 border border-blue-500/40 rounded-lg p-2.5 my-2 flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-xl animate-pulse">🚛</span>
+                                    <div>
+                                      <div className="text-xs font-bold text-blue-300">На автовозе в пути</div>
+                                      <div className="text-[11px] text-gray-300">
+                                        {car.lockedReason || 'Доставка в филиал'}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="text-right">
+                                    <span className="text-[10px] bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded border border-blue-500/30">
+                                      Транзит
                                     </span>
-                                  )}
-                                  {car.logisticsStatus === 'at_seller_lot' && (
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-300 inline-flex items-center gap-1">
-                                      <i className="fa-solid fa-location-dot text-rose-400 text-[9px]"></i>
-                                      <span>📍 {car.currentCity || car.city || 'Удалённый город'} • Стоянка продавца</span>
-                                    </span>
-                                  )}
+                                  </div>
                                 </div>
-                              )}
-                              {car.legacyAmnestyEligible === true && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleLegacyAmnesty(car.id);
-                                  }}
-                                  className="w-full py-1.5 px-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black rounded-xl text-[11px] flex items-center justify-center gap-1.5 active:scale-95 transition shadow-sm"
-                                >
-                                  <i className="fa-solid fa-truck-pickup text-xs"></i>
-                                  <span>Бесплатный эвакуатор домой (Амнистия)</span>
-                                </button>
+                              ) : (
+                                <>
+                                  {!isCarInCity(car, player.currentCity) && (
+                                    <div className="flex flex-wrap gap-1 items-center pt-0.5">
+                                      {car.logisticsStatus === 'legacy_remote' && (
+                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 inline-flex items-center gap-1">
+                                          <i className="fa-solid fa-location-dot text-amber-400 text-[9px]"></i>
+                                          <span>📍 {car.currentCity || car.city || 'Удалённый город'} • Удалённый бокс</span>
+                                        </span>
+                                      )}
+                                      {car.logisticsStatus === 'at_seller_lot' && (
+                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-300 inline-flex items-center gap-1">
+                                          <i className="fa-solid fa-location-dot text-rose-400 text-[9px]"></i>
+                                          <span>📍 {car.currentCity || car.city || 'Удалённый город'} • Стоянка продавца</span>
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+                                  {car.legacyAmnestyEligible === true && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleLegacyAmnesty(car.id);
+                                      }}
+                                      className="w-full py-1.5 px-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black rounded-xl text-[11px] flex items-center justify-center gap-1.5 active:scale-95 transition shadow-sm"
+                                    >
+                                      <i className="fa-solid fa-truck-pickup text-xs"></i>
+                                      <span>Бесплатный эвакуатор домой (Амнистия)</span>
+                                    </button>
+                                  )}
+                                </>
                               )}
 
                               {/* Превью векторного рендера */}
@@ -22931,7 +23299,8 @@
                               </div>
 
                               {/* Действия и ценообразование для узких экранов (md:hidden) */}
-                              <div className="md:hidden space-y-2 pt-2 border-t border-slate-800">
+                              {car.logisticsStatus !== 'in_carrier_delivery' && (
+                                <div className="md:hidden space-y-2 pt-2 border-t border-slate-800">
                                 {/* Блок ништяков на мобилке */}
                                 <div className="bg-slate-950/80 p-2 rounded-xl text-[10px] space-y-1">
                                   <div className="flex justify-between items-center text-slate-300">
@@ -23180,8 +23549,23 @@
                                     <i className="fa-solid fa-arrow-right text-[9px] text-amber-400"></i>
                                   </div>
                                 </button>
+
+                                {/* Кнопка заказа автовоза (Этап 3B) */}
+                                {(car.logisticsStatus === 'at_branch' || car.logisticsStatus === 'at_seller_lot' || !car.logisticsStatus) && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openCarrierModal(car);
+                                    }}
+                                    className="w-full mt-1.5 py-1.5 px-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold rounded-lg shadow flex items-center justify-center gap-1.5 transition active:scale-95"
+                                  >
+                                    <span>🚛</span> Заказать автовоз
+                                  </button>
+                                )}
                               </div>
-                            </div>
+                            )}
+                          </div>
                           );
                         })
                       )}
@@ -27332,6 +27716,9 @@
               </div>
             )}
 
+            {/* МОДАЛКА ЗАКАЗА КОММЕРЧЕСКОГО АВТОВОЗА (ЭТАП 3B) */}
+            {carrierModalCar && renderCarrierModal()}
+
             {/* МОДАЛКА НОЧНОГО ОТЧЁТА (DAILY REPORT MODAL — «ЧЕК ПЕРЕКУПА») */}
             {dailyReportModal.isOpen && (
               <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fade-in select-none overflow-y-auto">
@@ -27541,6 +27928,25 @@
                       <span>Выписка дня</span>
                     </button>
                   </div>
+
+                  {/* Доставлено автовозами за ночь (Этап 3B) */}
+                  {dailyReportModal?.arrivedDeliveries && dailyReportModal.arrivedDeliveries.length > 0 && (
+                    <div className="mt-3 p-3 bg-blue-950/40 border border-blue-500/30 rounded-xl">
+                      <div className="text-xs font-bold text-blue-300 flex items-center gap-1.5 mb-2">
+                        <span>🚛</span> Доставлено автовозами ({dailyReportModal.arrivedDeliveries.length}):
+                      </div>
+                      <div className="space-y-1.5">
+                        {dailyReportModal.arrivedDeliveries.map((del, idx) => (
+                          <div key={idx} className="flex justify-between items-center text-xs bg-slate-900/60 p-2 rounded-lg border border-slate-800">
+                            <div className="font-medium text-white">{del.carSnapshot?.fullName || 'Автомобиль'}</div>
+                            <div className="text-emerald-400 font-semibold text-[11px]">
+                              В филиале г. {del.toCityName} ✓
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Кнопка закрытия модалки чека */}
                   <button

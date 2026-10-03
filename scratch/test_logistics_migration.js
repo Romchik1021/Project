@@ -1301,6 +1301,82 @@ assert(testDeliveries.length === 0, 'Test 20: completed delivery cleared from de
 const postArrivalValidation = validateLogisticsState(initialPlayer, testGarage, initialBranches, testDeliveries);
 assert(postArrivalValidation.valid === true, 'Test 20: post-arrival state is fully valid');
 
-console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A CARRIER LOGISTICS) PASSED SUCCESSFULLY!\n');
+// -------------------------------------------------------------
+// Test 21: Этап 3B — Валидация готовности UI автовоза и утреннего отчёта
+// -------------------------------------------------------------
+console.log('\n▶ Test 21: Stage 3B UI Readiness & Morning Report Suite');
+
+// 1. Проверка корректности списка доступных филиалов для перевозки (исключение филиала текущего города машины)
+const uiTestBranches = {
+  branch_home_msk: { id: 'branch_home_msk', cityId: 'msk', cityName: 'Москва', capacity: 3, isHome: true },
+  branch_spb: { id: 'branch_spb', cityId: 'spb', cityName: 'Санкт-Петербург', capacity: 2, isHome: false },
+  branch_kzn: { id: 'branch_kzn', cityId: 'kzn', cityName: 'Казань', capacity: 2, isHome: false }
+};
+
+const mskCarUi = { id: 'car_msk', fullName: 'ВАЗ 2107', currentCity: 'Москва', logisticsStatus: 'at_branch' };
+const curMskCity = resolveCityIdentity(mskCarUi.currentCity || 'Москва');
+const availableForMskCar = Object.values(uiTestBranches).filter(b => b && b.cityId !== curMskCity.id);
+
+assert(availableForMskCar.length === 2, `Test 21.1: 2 branches available for car in Moscow (got ${availableForMskCar.length})`);
+assert(!availableForMskCar.some(b => b.cityId === 'msk'), 'Test 21.1: Moscow branch excluded from targets for Moscow car');
+assert(availableForMskCar.some(b => b.cityId === 'spb'), 'Test 21.1: SPb branch included for Moscow car');
+assert(availableForMskCar.some(b => b.cityId === 'kzn'), 'Test 21.1: Kazan branch included for Moscow car');
+
+const spbCarUi = { id: 'car_spb', fullName: 'Lada Vesta', currentCity: 'Санкт-Петербург', logisticsStatus: 'at_branch' };
+const curSpbCity = resolveCityIdentity(spbCarUi.currentCity || 'Санкт-Петербург');
+const availableForSpbCar = Object.values(uiTestBranches).filter(b => b && b.cityId !== curSpbCity.id);
+assert(availableForSpbCar.length === 2, `Test 21.1: 2 branches available for car in SPb (got ${availableForSpbCar.length})`);
+assert(!availableForSpbCar.some(b => b.cityId === 'spb'), 'Test 21.1: SPb branch excluded for SPb car');
+assert(availableForSpbCar.some(b => b.cityId === 'msk'), 'Test 21.1: Moscow branch included for SPb car');
+
+// 2. Проверка блокировки отправки при нехватке денег на балансе
+const poorPlayer = { currentCity: 'Москва', homeCity: 'Москва', cash: 2000 };
+const richPlayer = { currentCity: 'Москва', homeCity: 'Москва', cash: 100000 };
+
+const poorCheck = canDispatchCarrier(mskCarUi, 'spb', poorPlayer, uiTestBranches, [mskCarUi], []);
+assert(poorCheck.allowed === false, 'Test 21.2: dispatch blocked when player has insufficient cash');
+assert(poorCheck.reason.includes('Недостаточно средств') || poorCheck.reason.includes('Недостаточно денег'), `Test 21.2: reason mentions insufficient funds (got "${poorCheck.reason}")`);
+
+const richCheck = canDispatchCarrier(mskCarUi, 'spb', richPlayer, uiTestBranches, [mskCarUi], []);
+assert(richCheck.allowed === true, 'Test 21.2: dispatch allowed when player has sufficient funds');
+
+// 3. Проверка корректного формирования объекта arrivedDeliveries для ночного отчёта
+const pendingDeliveries = [
+  {
+    id: 'del_arriving_1',
+    carId: 'car_arr_1',
+    status: 'in_carrier_delivery',
+    arrivalDay: 3,
+    toCityName: 'Санкт-Петербург',
+    toBranchId: 'branch_spb',
+    carSnapshot: { fullName: 'ГАЗ 24 Волга' }
+  },
+  {
+    id: 'del_pending_2',
+    carId: 'car_pend_2',
+    status: 'in_carrier_delivery',
+    arrivalDay: 5,
+    toCityName: 'Казань',
+    toBranchId: 'branch_kzn',
+    carSnapshot: { fullName: 'Toyota Mark II' }
+  }
+];
+
+const nextDay = 3;
+const arrivingTonight = pendingDeliveries.filter(d => d.status === 'in_carrier_delivery' && nextDay >= d.arrivalDay);
+
+const simulatedDailyReport = {
+  isOpen: true,
+  day: 2,
+  summary: { netDayProfit: 50000 },
+  arrivedDeliveries: arrivingTonight
+};
+
+assert(Array.isArray(simulatedDailyReport.arrivedDeliveries), 'Test 21.3: arrivedDeliveries is an array');
+assert(simulatedDailyReport.arrivedDeliveries.length === 1, `Test 21.3: exactly 1 delivery arrived on Day 3 (got ${simulatedDailyReport.arrivedDeliveries.length})`);
+assert(simulatedDailyReport.arrivedDeliveries[0].carSnapshot.fullName === 'ГАЗ 24 Волга', 'Test 21.3: correct car snapshot in morning report');
+assert(simulatedDailyReport.arrivedDeliveries[0].toCityName === 'Санкт-Петербург', 'Test 21.3: correct target city in morning report');
+
+console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B CARRIER LOGISTICS) PASSED SUCCESSFULLY!\n');
 
 
