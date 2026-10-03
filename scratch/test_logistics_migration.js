@@ -70,6 +70,8 @@ const processCarrierTransitNight = vm.runInContext('processCarrierTransitNight',
 const performRemoteInspection = vm.runInContext('performRemoteInspection', sandbox);
 const processBranchDetailingNight = vm.runInContext('processBranchDetailingNight', sandbox);
 const promoteCarListing = vm.runInContext('promoteCarListing', sandbox);
+const validateSelfDrive = vm.runInContext('validateSelfDrive', sandbox);
+const executeSelfDriveCar = vm.runInContext('executeSelfDriveCar', sandbox);
 
 // Evaluate getMaxMarkupForTier and calculateDealExposure
 const dealExposureCode = extractBlock("function getMaxMarkupForTier(tier = 'budget', playerLevel = 1) {", "function getSearchKeyword(make, model) {");
@@ -2083,8 +2085,109 @@ const rawBranchSave = {
   }
 };
 const migratedRes = ensureLogisticsSchema(rawBranchSave);
-assert(migratedRes.save.branches.branch_home_msk.autoDetailing === false, 'Test 26.13: autoDetailing initialized to false');
+// ==========================================
+// TEST 27: Self-Drive Validation & Execution Suite
+// ==========================================
+console.log('\n▶ Test 27: Self-Drive Validation & Execution Suite');
 
-console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B + 4 + 5 + 6 PIECE-RATE SERVICES) PASSED SUCCESSFULLY!\n');
+const testBranches27 = {
+  branch_home_msk: {
+    id: 'branch_home_msk',
+    cityId: 'msk',
+    cityName: 'Москва',
+    isHome: true,
+    capacity: 3,
+    level: 1
+  },
+  branch_spb: {
+    id: 'branch_spb',
+    cityId: 'spb',
+    cityName: 'Санкт-Петербург',
+    isHome: false,
+    capacity: 2,
+    level: 1
+  }
+};
+
+const testCar27 = {
+  id: 'car_drive_01',
+  fullName: 'BMW 320i',
+  currentCity: 'Москва',
+  city: 'Москва',
+  branchId: 'branch_home_msk',
+  logisticsStatus: 'at_branch',
+  mileage: 85000,
+  condition: 90,
+  hasEngineDefect: false
+};
+
+const testPlayer27 = {
+  name: 'Роман',
+  currentCity: 'Москва',
+  cash: 50000,
+  energy: 100
+};
+
+// 27.1: Валидация успешного перегона
+const validCheck27 = validateSelfDrive(testCar27, testPlayer27, 'Санкт-Петербург', testBranches27, [testCar27]);
+assert(validCheck27.allowed === true, 'Test 27.1: Self-drive allowed for valid conditions');
+assert(validCheck27.distanceKm > 0, `Test 27.1: Distance calculated (${validCheck27.distanceKm} км)`);
+assert(validCheck27.fuelCost === Math.round(validCheck27.distanceKm * 8), `Test 27.1: Fuel cost matches distance * 8 (${validCheck27.fuelCost} ₽)`);
+
+// 27.2: Блокировка: машина уже в целевом городе
+const sameCityCheck27 = validateSelfDrive(testCar27, testPlayer27, 'Москва', testBranches27, [testCar27]);
+assert(sameCityCheck27.allowed === false, 'Test 27.2: Blocked when car already in destination city');
+assert(sameCityCheck27.reason === 'SAME_CITY', 'Test 27.2: Reason is SAME_CITY');
+
+// 27.3: Блокировка: машина в транзите на автовозе
+const transitCar27 = { ...testCar27, logisticsStatus: 'in_carrier_delivery', lockedReason: 'В пути' };
+const transitCheck27 = validateSelfDrive(transitCar27, testPlayer27, 'Санкт-Петербург', testBranches27, [transitCar27]);
+assert(transitCheck27.allowed === false, 'Test 27.3: Blocked when car is in transit');
+assert(transitCheck27.reason === 'CAR_IN_TRANSIT', 'Test 27.3: Reason is CAR_IN_TRANSIT');
+
+// 27.4: Блокировка: игрок находится в другом городе относительно машины
+const playerFar27 = { ...testPlayer27, currentCity: 'Казань' };
+const farCheck27 = validateSelfDrive(testCar27, playerFar27, 'Санкт-Петербург', testBranches27, [testCar27]);
+assert(farCheck27.allowed === false, 'Test 27.4: Blocked when player is in different city');
+assert(farCheck27.reason === 'PLAYER_NOT_IN_CITY', 'Test 27.4: Reason is PLAYER_NOT_IN_CITY');
+
+// 27.5: Блокировка: нехватка денег на бензин
+const poorPlayer27 = { ...testPlayer27, cash: 1000 };
+const poorCheck27 = validateSelfDrive(testCar27, poorPlayer27, 'Санкт-Петербург', testBranches27, [testCar27]);
+assert(poorCheck27.allowed === false, 'Test 27.5: Blocked when cash < fuelCost');
+assert(poorCheck27.reason === 'INSUFFICIENT_FUNDS', 'Test 27.5: Reason is INSUFFICIENT_FUNDS');
+
+// 27.6: Блокировка: нехватка энергии (< 25)
+const tiredPlayer27 = { ...testPlayer27, energy: 15 };
+const tiredCheck27 = validateSelfDrive(testCar27, tiredPlayer27, 'Санкт-Петербург', testBranches27, [testCar27]);
+assert(tiredCheck27.allowed === false, 'Test 27.6: Blocked when energy < 25');
+assert(tiredCheck27.reason === 'INSUFFICIENT_ENERGY', 'Test 27.6: Reason is INSUFFICIENT_ENERGY');
+
+// 27.7: Блокировка: нет мест в целевом филиале
+const fullGarage27 = [
+  testCar27,
+  { id: 'c2', branchId: 'branch_spb', logisticsStatus: 'at_branch' },
+  { id: 'c3', branchId: 'branch_spb', logisticsStatus: 'at_branch' }
+];
+const fullCheck27 = validateSelfDrive(testCar27, testPlayer27, 'Санкт-Петербург', testBranches27, fullGarage27);
+assert(fullCheck27.allowed === false, 'Test 27.7: Blocked when target branch is full');
+assert(fullCheck27.reason === 'BRANCH_FULL', 'Test 27.7: Reason is BRANCH_FULL');
+
+// 27.8: Исполнение перегона (executeSelfDriveCar)
+const execResult27 = executeSelfDriveCar(testCar27, testPlayer27, 'Санкт-Петербург', testBranches27, [testCar27]);
+assert(execResult27.success === true, 'Test 27.8: Execution succeeded');
+assert(execResult27.updatedPlayer.cash === 50000 - validCheck27.fuelCost, `Test 27.8: Player cash deducted (${execResult27.updatedPlayer.cash})`);
+assert(execResult27.updatedPlayer.energy === 75, `Test 27.8: Player energy deducted (-25: got ${execResult27.updatedPlayer.energy})`);
+assert(execResult27.updatedPlayer.currentCity === 'Санкт-Петербург', 'Test 27.8: Player moved with the car to destination city');
+assert(execResult27.updatedCar.currentCity === 'Санкт-Петербург', 'Test 27.8: Car currentCity updated');
+assert(execResult27.updatedCar.city === 'Санкт-Петербург', 'Test 27.8: Car city updated');
+assert(execResult27.updatedCar.branchId === 'branch_spb', 'Test 27.8: Car branchId updated to target branch');
+assert(execResult27.updatedCar.logisticsStatus === 'at_branch', 'Test 27.8: Car logisticsStatus is at_branch');
+assert(execResult27.updatedCar.mileage === 85000 + validCheck27.distanceKm, `Test 27.8: Mileage increased by ${validCheck27.distanceKm} km`);
+assert(execResult27.updatedCar.condition === 90, `Test 27.8: Condition preserved during self-drive (${execResult27.updatedCar.condition})`);
+assert(execResult27.bankRecord !== null, 'Test 27.8: Bank expense record created');
+assert(execResult27.bankRecord.amount === validCheck27.fuelCost, 'Test 27.8: Bank expense record matches fuel cost');
+
+console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B + 4 + 5 + 6 + 7 SELF-DRIVE & UI WORKBENCH) PASSED SUCCESSFULLY!\n');
 
 

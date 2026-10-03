@@ -7218,6 +7218,122 @@
       };
     }
 
+    function validateSelfDrive(car, player, targetCityName, branches, garage) {
+      if (!car || typeof car !== 'object') {
+        return { allowed: false, reason: 'CAR_NOT_FOUND', message: 'Автомобиль не найден' };
+      }
+      const curPlayerCity = player?.currentCity || 'Москва';
+      if (!isCarInCity(car, curPlayerCity)) {
+        const carCity = car.currentCity || car.city || 'другой город';
+        return {
+          allowed: false,
+          reason: 'PLAYER_NOT_IN_CITY',
+          message: `Вы в г. ${curPlayerCity}, а машина в г. ${carCity}. Сначала прибудьте к автомобилю!`
+        };
+      }
+      if (car.logisticsStatus === 'in_carrier_delivery') {
+        return {
+          allowed: false,
+          reason: 'CAR_IN_TRANSIT',
+          message: 'Автомобиль перевозится автовозом. Перегон своим ходом невозможен.'
+        };
+      }
+      const curCarCity = resolveCityIdentity(car.currentCity || car.city || curPlayerCity);
+      const targetCity = resolveCityIdentity(targetCityName);
+      if (!targetCity || targetCity.id === curCarCity.id) {
+        return {
+          allowed: false,
+          reason: 'SAME_CITY',
+          message: 'Целевой город должен отличаться от текущего.'
+        };
+      }
+      const targetBranchId = getBranchIdForCity(branches, targetCity.name);
+      const targetBranch = branches?.[targetBranchId];
+      if (!targetBranch) {
+        return {
+          allowed: false,
+          reason: 'NO_BRANCH',
+          message: `В г. ${targetCity.name} нет филиала.`
+        };
+      }
+      const freeSlots = getBranchFreeSlots(branches, garage || [], targetBranch.id);
+      if (freeSlots <= 0) {
+        return {
+          allowed: false,
+          reason: 'BRANCH_FULL',
+          message: `В филиале г. ${targetBranch.cityName || targetCity.name} нет свободных мест (${freeSlots}/${targetBranch.capacity}).`
+        };
+      }
+      const distanceKm = getDistance(curCarCity.name, targetCity.name);
+      const fuelCost = Math.round(distanceKm * 8);
+      const energyCost = 25;
+      if ((player?.cash || 0) < fuelCost) {
+        return {
+          allowed: false,
+          reason: 'INSUFFICIENT_FUNDS',
+          distanceKm,
+          fuelCost,
+          energyCost,
+          message: `Недостаточно денег на бензин (требуется ${fuelCost.toLocaleString()} ₽).`
+        };
+      }
+      if ((player?.energy || 0) < energyCost) {
+        return {
+          allowed: false,
+          reason: 'INSUFFICIENT_ENERGY',
+          distanceKm,
+          fuelCost,
+          energyCost,
+          message: `Недостаточно энергии для перегона (требуется ${energyCost}⚡).`
+        };
+      }
+      return {
+        allowed: true,
+        distanceKm,
+        fuelCost,
+        energyCost,
+        targetBranch
+      };
+    }
+
+    function executeSelfDriveCar(car, player, targetCityName, branches, garage) {
+      const check = validateSelfDrive(car, player, targetCityName, branches, garage);
+      if (!check.allowed) {
+        return { success: false, ...check };
+      }
+      const { distanceKm, fuelCost, energyCost, targetBranch } = check;
+      const curCarCity = resolveCityIdentity(car.currentCity || car.city || player.currentCity);
+      const updatedPlayer = {
+        ...player,
+        cash: player.cash - fuelCost,
+        energy: Math.max(0, (player.energy || 0) - energyCost),
+        currentCity: targetBranch.cityName || targetBranch.cityId
+      };
+      const updatedCar = {
+        ...car,
+        currentCity: targetBranch.cityName || targetBranch.cityId,
+        city: targetBranch.cityName || targetBranch.cityId,
+        branchId: targetBranch.id,
+        logisticsStatus: 'at_branch',
+        mileage: (car.mileage || 0) + distanceKm
+      };
+      return {
+        success: true,
+        distanceKm,
+        fuelCost,
+        energyCost,
+        targetBranch,
+        updatedPlayer,
+        updatedCar,
+        bankRecord: {
+          type: 'expense',
+          desc: `Бензин для перегона: ${car.fullName || 'Автомобиль'} (${curCarCity.name} → ${targetBranch.cityName || targetBranch.cityId})`,
+          amount: fuelCost,
+          category: 'fuel'
+        }
+      };
+    }
+
     function withLogisticsDefaults(car, playerLike, customHomeBranchId, branchesLike = null) {
       if (!car || typeof car !== 'object') return car;
       const { homeCityId, homeCityName, homeBranchId } = getHomeBranchInfo(playerLike);
@@ -12318,6 +12434,47 @@
         setCarrierIsInsured(true);
       };
 
+      // Стейт модального окна перегона авто своим ходом
+      const [selfDriveModalCar, setSelfDriveModalCar] = useState(null);
+      const [selfDriveTargetCityId, setSelfDriveTargetCityId] = useState('');
+
+      const openSelfDriveModal = (car) => {
+        if (!car) return;
+        const curCity = resolveCityIdentity(car.currentCity || car.city || playerRef.current?.currentCity || 'Москва');
+        const availableBranches = Object.values(branchesRef.current || branches || {})
+          .filter(b => b && b.cityId !== curCity.id);
+        setSelfDriveModalCar(car);
+        setSelfDriveTargetCityId(availableBranches[0]?.cityId || '');
+      };
+
+      const closeSelfDriveModal = () => {
+        setSelfDriveModalCar(null);
+        setSelfDriveTargetCityId('');
+      };
+
+      const handleDriveCarSelf = (car) => {
+        if (!car) return;
+        const currentPlayerCity = playerRef.current?.currentCity || player?.currentCity || 'Москва';
+        if (!isCarInCity(car, currentPlayerCity)) {
+          const carCity = car.currentCity || car.city || 'другом городе';
+          if (sfx?.playBuzzer) sfx.playBuzzer();
+          showPush('Недоступно', `Вы в г. ${currentPlayerCity}, а машина в г. ${carCity}. Сначала прибудьте к автомобилю!`);
+          return;
+        }
+        if (car.logisticsStatus === 'in_carrier_delivery') {
+          if (sfx?.playBuzzer) sfx.playBuzzer();
+          showPush('Машина в пути', 'Автомобиль перевозится автовозом. Перегон своим ходом невозможен.');
+          return;
+        }
+        if (travelStateRef.current?.inTransit || travelState?.inTransit) {
+          if (sfx?.playBuzzer) sfx.playBuzzer();
+          showPush('Уже в пути!', `Вы уже находитесь в поездке в г. ${travelState.targetCity}. Дождитесь прибытия.`);
+          return;
+        }
+        if (sfx?.playTap) sfx.playTap();
+        openSelfDriveModal(car);
+      };
+
       const activeCar = useMemo(() => {
         return marketCars.find(c => c.id === activeCarId) || garage.find(c => c.id === activeCarId) || null;
       }, [activeCarId, marketCars, garage]);
@@ -16612,6 +16769,226 @@
                       </div>
                     )}
                   </div>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      };
+
+      const renderSelfDriveModal = () => {
+        if (!selfDriveModalCar) return null;
+        const car = selfDriveModalCar;
+        const curCity = resolveCityIdentity(car.currentCity || car.city || player.currentCity || 'Москва');
+        const currentBranches = branchesRef.current || branches || {};
+        const availableBranches = Object.values(currentBranches).filter(b => b && b.cityId && b.cityId !== curCity.id);
+        const effectiveTargetCityId = selfDriveTargetCityId || availableBranches[0]?.cityId || '';
+        const selectedBranch = availableBranches.find(b => b.cityId === effectiveTargetCityId) || availableBranches[0] || null;
+
+        const check = selectedBranch
+          ? validateSelfDrive(car, playerRef.current || player, selectedBranch.cityName || selectedBranch.cityId, currentBranches, garageRef.current || garage || [])
+          : { allowed: false, reason: 'NO_BRANCH', message: 'Целевой филиал не выбран' };
+
+        const distanceKm = check.distanceKm || (selectedBranch ? getDistance(curCity.name, selectedBranch.cityName || selectedBranch.cityId) : 0);
+        const fuelCost = check.fuelCost !== undefined ? check.fuelCost : Math.round(distanceKm * 8);
+        const energyCost = 25;
+        const freeSlots = selectedBranch ? getBranchFreeSlots(currentBranches, garageRef.current || garage || [], selectedBranch.id) : 0;
+
+        return (
+          <div className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fade-in select-none overflow-y-auto">
+            <div className="bg-slate-900 border border-amber-500/40 rounded-3xl max-w-md w-full p-4 sm:p-5 space-y-4 shadow-2xl relative my-auto max-h-[92dvh] overflow-y-auto custom-scrollbar">
+
+              {/* Шапка модалки */}
+              <div className="flex justify-between items-start border-b border-slate-800 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center text-xl shrink-0">
+                    <i className="fa-solid fa-car-side"></i>
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-white">Перегон авто своим ходом</h3>
+                    <p className="text-[11px] text-slate-400">Лично сесть за руль и доехать в филиал</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeSelfDriveModal}
+                  className="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-sm transition"
+                >
+                  <i className="fa-solid fa-xmark"></i>
+                </button>
+              </div>
+
+              {/* Инфо об авто и локации */}
+              <div className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 flex justify-between items-center text-xs">
+                <div>
+                  <div className="font-bold text-white flex items-center gap-1.5">
+                    <span>{car.fullName}</span>
+                    <span className="font-mono text-[10px] text-amber-400 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800">
+                      {getCarPlateNumber(car)}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
+                    <i className="fa-solid fa-location-dot text-amber-400"></i>
+                    <span>Отправление: <strong className="text-slate-200">г. {curCity.name}</strong></span>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[10px] text-slate-400">Одометр</div>
+                  <div className="font-mono font-bold text-emerald-400">{(car.mileage || 0).toLocaleString()} км</div>
+                </div>
+              </div>
+
+              {availableBranches.length === 0 ? (
+                <div className="p-4 rounded-2xl bg-amber-950/30 border border-amber-500/40 space-y-3 text-center">
+                  <div className="text-amber-400 text-2xl">
+                    <i className="fa-solid fa-warehouse"></i>
+                  </div>
+                  <div className="text-xs font-bold text-amber-200 leading-snug">
+                    У вас нет филиалов в других городах. Откройте филиал в другом городе через раздел «Сеть», чтобы перегонять туда автомобили.
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* Выбор города назначения */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                      <i className="fa-solid fa-route text-amber-400"></i>
+                      <span>Куда перегоняем (целевой филиал):</span>
+                    </label>
+                    <div className="space-y-1.5 max-h-40 overflow-y-auto custom-scrollbar">
+                      {availableBranches.map(branch => {
+                        const isSelected = (selectedBranch && selectedBranch.id === branch.id);
+                        const bFree = getBranchFreeSlots(currentBranches, garageRef.current || garage || [], branch.id);
+                        return (
+                          <div
+                            key={branch.id}
+                            onClick={() => {
+                              sfx?.playTap?.();
+                              setSelfDriveTargetCityId(branch.cityId);
+                            }}
+                            className={`p-2.5 rounded-2xl border cursor-pointer transition flex items-center justify-between text-xs ${isSelected
+                              ? 'bg-amber-950/40 border-amber-500 ring-1 ring-amber-500/50'
+                              : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
+                              }`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${isSelected ? 'border-amber-400 bg-amber-500' : 'border-slate-600'}`}>
+                                {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-slate-950"></span>}
+                              </span>
+                              <div>
+                                <div className="font-bold text-white">г. {branch.cityName || branch.cityId}</div>
+                                <div className="text-[10px] text-slate-400">{branch.name || 'Филиал'}</div>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${bFree > 0 ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40' : 'bg-rose-950/60 text-rose-300 border-rose-500/40'}`}>
+                                {bFree > 0 ? `Свободно: ${bFree}` : 'Заполнен'}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Смета поездки */}
+                  <div className="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-2 text-xs">
+                    <div className="flex justify-between items-center text-slate-300">
+                      <span className="flex items-center gap-1.5">
+                        <i className="fa-solid fa-road text-slate-400"></i> Дистанция перегона:
+                      </span>
+                      <span className="font-mono font-bold text-white">{distanceKm} км</span>
+                    </div>
+
+                    <div className="flex justify-between items-center text-slate-300">
+                      <span className="flex items-center gap-1.5">
+                        <i className="fa-solid fa-gas-pump text-amber-400"></i> Расход бензина (~8 ₽/км):
+                      </span>
+                      <span className="font-mono font-bold text-amber-400">-{fuelCost.toLocaleString()} ₽</span>
+                    </div>
+
+                    <div className="flex justify-between items-center text-slate-300">
+                      <span className="flex items-center gap-1.5">
+                        <i className="fa-solid fa-bolt text-yellow-400"></i> Энергия водителя:
+                      </span>
+                      <span className="font-mono font-bold text-yellow-400">-{energyCost} ⚡</span>
+                    </div>
+
+                    <div className="border-t border-slate-800/80 pt-2 flex justify-between items-center">
+                      <span className="text-slate-400 text-[11px]">Баланс / Энергия:</span>
+                      <div className="text-right flex items-center gap-2 text-[11px] font-mono">
+                        <span className={player.cash >= fuelCost ? 'text-emerald-400' : 'text-rose-400 font-bold'}>
+                          {player.cash.toLocaleString()} ₽
+                        </span>
+                        <span>•</span>
+                        <span className={(player.energy || 0) >= energyCost ? 'text-yellow-400' : 'text-rose-400 font-bold'}>
+                          {player.energy || 0}⚡
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Кнопка отправления */}
+                  <button
+                    type="button"
+                    disabled={!check.allowed}
+                    onClick={() => {
+                      if (!check.allowed) {
+                        if (sfx?.playBuzzer) sfx.playBuzzer();
+                        showPush('Невозможно перегнать', check.message);
+                        return;
+                      }
+                      const result = executeSelfDriveCar(
+                        car,
+                        playerRef.current || player,
+                        selectedBranch.cityName || selectedBranch.cityId,
+                        currentBranches,
+                        garageRef.current || garage || []
+                      );
+                      if (!result.success) {
+                        if (sfx?.playBuzzer) sfx.playBuzzer();
+                        showPush('Ошибка', result.message);
+                        return;
+                      }
+
+                      if (sfx?.playCash) sfx.playCash();
+
+                      // Обновляем стейт игрока
+                      setPlayer(result.updatedPlayer);
+
+                      // Записываем энергию и банк
+                      logEnergyTransaction({
+                        type: 'expense',
+                        category: 'travel',
+                        actionName: `Перегон авто: ${car.fullName}`,
+                        target: `${curCity.name} → ${selectedBranch.cityName || selectedBranch.cityId}`,
+                        amount: energyCost
+                      });
+                      if (result.bankRecord) {
+                        addBankRecord(result.bankRecord.type, result.bankRecord.desc, result.bankRecord.amount, result.bankRecord.category);
+                      }
+
+                      // Обновляем гараж
+                      setGarage(prev => prev.map(c => c.id === car.id ? result.updatedCar : c));
+
+                      closeSelfDriveModal();
+                      showPush(
+                        'Перегон завершён!',
+                        `Вы лично перегнали ${car.fullName} в г. ${selectedBranch.cityName || selectedBranch.cityId} (${distanceKm} км, -${fuelCost.toLocaleString()} ₽ бензин, -${energyCost}⚡).`
+                      );
+                    }}
+                    className={`w-full py-3.5 px-4 font-black rounded-2xl text-xs flex items-center justify-center gap-2 active:scale-95 transition shadow-lg ${check.allowed
+                      ? 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-500 hover:from-amber-500 hover:to-orange-500 text-white shadow-amber-900/40'
+                      : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
+                      }`}
+                  >
+                    <i className="fa-solid fa-car-side"></i>
+                    <span>
+                      {check.allowed
+                        ? `Сесть за руль и поехать (-${fuelCost.toLocaleString()} ₽, -25⚡)`
+                        : check.message || 'Перегон недоступен'}
+                    </span>
+                  </button>
                 </>
               )}
             </div>
@@ -22900,6 +23277,37 @@
 
               const renderGarageWorkstation = (targetCar, isModal = false, onClose = null) => {
                 if (!targetCar) return null;
+                const car = targetCar;
+
+                const handleOpenHoodInspection = (c) => {
+                  sfx?.playTap?.();
+                  setActiveCarId(c.id);
+                  if (onClose) onClose();
+                  navigateToApp('inspect');
+                };
+
+                const handleSearchCarLoot = (c) => {
+                  const check = canPerformCarAction(c, playerRef.current || player, 'inspect', travelStateRef.current || travelState);
+                  if (!check.allowed) { showPush('Недоступно', check.reason); return; }
+                  sfx?.playTap?.();
+                  handleInspectTrunkAndGlovebox(c || targetCar);
+                };
+
+                const handleOpenCarrierModal = (c) => {
+                  sfx?.playTap?.();
+                  if (onClose) onClose();
+                  openCarrierModal(c);
+                };
+
+                const handleScrapCar = (c) => {
+                  const check = canPerformCarAction(c, playerRef.current || player, 'scrap', travelStateRef.current || travelState);
+                  if (!check.allowed) { showPush('Недоступно', check.reason); return; }
+                  if (onClose) onClose();
+                  scrapGarageCar(c.id);
+                };
+
+                const isCarLooted = Boolean(car.isLooted || car.interiorSearched || car.trunkInspected);
+
                 const baseMarket = Number(targetCar.marketValue || targetCar.govPrice || targetCar.currentValue) || 100000;
                 const plateBonus = (targetCar.mods?.hasCoolPlate && targetCar.mods?.coolPlateObj?.value)
                   ? Number(targetCar.mods.coolPlateObj.value)
@@ -23319,6 +23727,50 @@
                         <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex justify-between items-center">
                           <span className="text-xs text-amber-300 font-bold">Ориентир выручки со снятия:</span>
                           <span className="font-mono font-black text-amber-400 text-sm">+{totalModsVal.toLocaleString()} ₽</span>
+                        </div>
+
+                        {/* Карточка паспорта ТС и статуса нахождения (заполняет пустоту левой колонки) */}
+                        <div className="mt-3 p-3.5 bg-slate-900/90 border border-slate-800 rounded-2xl space-y-3 shadow-inner">
+                          <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                            <div className="text-xs font-black text-slate-200 flex items-center gap-2">
+                              <i className="fa-solid fa-id-card text-amber-400"></i>
+                              <span>Паспорт ТС и логистика</span>
+                            </div>
+                            <span className="text-[10px] font-mono text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
+                              {car.year} г.в. • {car.body || 'Седан'}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 text-[11px]">
+                            <div className="p-2 rounded-xl bg-slate-950 border border-slate-800/80">
+                              <div className="text-[9px] text-slate-500 uppercase font-bold">Госномер РФ</div>
+                              <div className="font-mono font-bold text-slate-200 mt-0.5">
+                                {getCarPlateNumber(car)}
+                              </div>
+                            </div>
+
+                            <div className="p-2 rounded-xl bg-slate-950 border border-slate-800/80">
+                              <div className="text-[9px] text-slate-500 uppercase font-bold">Фактически в городе</div>
+                              <div className="font-bold text-sky-400 mt-0.5 flex items-center gap-1 truncate">
+                                <i className="fa-solid fa-location-dot text-[10px]"></i>
+                                <span className="truncate">г. {car.currentCity || car.city || 'Москва'}</span>
+                              </div>
+                            </div>
+
+                            <div className="p-2 rounded-xl bg-slate-950 border border-slate-800/80">
+                              <div className="text-[9px] text-slate-500 uppercase font-bold">Статус стоянки</div>
+                              <div className="font-semibold text-slate-300 mt-0.5 text-[10px]">
+                                {car.branchId ? 'В боксе филиала' : (car.logisticsStatus === 'at_seller_lot' ? 'Стоянка продавца' : 'Личный гараж')}
+                              </div>
+                            </div>
+
+                            <div className="p-2 rounded-xl bg-slate-950 border border-slate-800/80">
+                              <div className="text-[9px] text-slate-500 uppercase font-bold">Пробег на одометре</div>
+                              <div className="font-mono font-bold text-emerald-400 mt-0.5">
+                                {(car.mileage || 0).toLocaleString()} км
+                              </div>
+                            </div>
+                          </div>
                         </div>
                       </div>
 
@@ -23845,62 +24297,75 @@
                         </div>
                       </div>
                     ) : (
-                      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 shadow-xl flex flex-col sm:flex-row gap-3">
-                        <button
-                          onClick={() => {
-                            setActiveCarId(targetCar.id);
-                            if (onClose) onClose();
-                            navigateToApp('inspect');
-                          }}
-                          className="flex-1 py-3.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-2xl text-xs active:scale-95 transition flex items-center justify-center gap-2 shadow"
-                        >
-                          <i className="fa-solid fa-magnifying-glass text-amber-400"></i>
-                          <span>Осмотр у капота / СТО</span>
-                        </button>
+                      <div className="mt-4 p-2.5 bg-slate-900/95 border border-slate-800 rounded-2xl shadow-xl">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2">
 
-                        <button
-                          onClick={() => {
-                            const check = canPerformCarAction(targetCar, playerRef.current || player, 'inspect', travelStateRef.current || travelState);
-                            if (!check.allowed) { showPush('Недоступно', check.reason); return; }
-                            handleInspectTrunkAndGlovebox(targetCar || activeCar || selectedCar);
-                          }}
-                          style={!canPerformCarAction(targetCar, playerRef.current || player, 'inspect', travelStateRef.current || travelState).allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                          className={`flex-1 py-3.5 px-4 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 transition active:scale-95 shadow ${(targetCar.interiorSearched || targetCar.trunkInspected)
-                            ? 'bg-slate-950/70 border border-slate-800 text-slate-400 cursor-default'
-                            : 'bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300'
-                            }`}
-                        >
-                          <i className={`fa-solid ${(targetCar.interiorSearched || targetCar.trunkInspected) ? 'fa-check text-emerald-400' : 'fa-box-open text-amber-400'}`}></i>
-                          <span>{(targetCar.interiorSearched || targetCar.trunkInspected) ? 'Бардачок и багажник обысканы' : 'Обыскать бардачок и багажник'}</span>
-                        </button>
-
-                        {(targetCar.logisticsStatus === 'at_branch' || targetCar.logisticsStatus === 'at_seller_lot' || !targetCar.logisticsStatus) && (
+                          {/* 1. Осмотр у капота / СТО */}
                           <button
                             type="button"
                             onClick={() => {
-                              if (onClose) onClose();
-                              openCarrierModal(targetCar);
+                              sfx?.playTap?.();
+                              handleOpenHoodInspection(car);
                             }}
-                            className="flex-1 py-3.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold rounded-2xl text-xs active:scale-95 transition flex items-center justify-center gap-2 shadow shadow-blue-600/20"
+                            className="h-12 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 border border-slate-700 font-bold text-xs transition flex items-center justify-center gap-2 shadow active:scale-95"
                           >
-                            <span>🚛</span>
-                            <span>Заказать автовоз</span>
+                            <i className="fa-solid fa-magnifying-glass text-amber-400 text-sm shrink-0"></i>
+                            <span className="truncate">Осмотр / СТО</span>
                           </button>
-                        )}
 
-                        <button
-                          onClick={() => {
-                            const check = canPerformCarAction(targetCar, playerRef.current || player, 'scrap', travelStateRef.current || travelState);
-                            if (!check.allowed) { showPush('Недоступно', check.reason); return; }
-                            if (onClose) onClose();
-                            scrapGarageCar(targetCar.id);
-                          }}
-                          style={!canPerformCarAction(targetCar, playerRef.current || player, 'scrap', travelStateRef.current || travelState).allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                          className="py-3.5 px-5 bg-slate-950 hover:bg-rose-950/60 border border-slate-700/80 hover:border-rose-500/60 text-slate-400 hover:text-rose-300 font-bold rounded-2xl text-xs flex items-center justify-center gap-2 transition active:scale-95"
-                        >
-                          <i className="fa-solid fa-recycle text-amber-400"></i>
-                          <span>Сдать в утиль / разборку (~{scrapValue.toLocaleString()} ₽)</span>
-                        </button>
+                          {/* 2. Бардачок / Багажник */}
+                          <button
+                            type="button"
+                            disabled={car.isLooted || isCarLooted}
+                            onClick={() => {
+                              if (!car.isLooted && !isCarLooted) handleSearchCarLoot(car);
+                            }}
+                            className={`h-12 px-3 rounded-xl border font-bold text-xs transition flex items-center justify-center gap-2 shadow active:scale-95 ${
+                              (car.isLooted || isCarLooted)
+                                ? 'bg-slate-950/60 border-slate-800 text-slate-500 cursor-default'
+                                : 'bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 border-slate-700'
+                            }`}
+                          >
+                            <i className={`fa-solid ${(car.isLooted || isCarLooted) ? 'fa-check text-emerald-500' : 'fa-box-open text-sky-400'} text-sm shrink-0`}></i>
+                            <span className="truncate">{(car.isLooted || isCarLooted) ? 'Обыскан' : 'Бардачок'}</span>
+                          </button>
+
+                          {/* 3. Заказ автовоза */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sfx?.playTap?.();
+                              handleOpenCarrierModal(car);
+                            }}
+                            className="h-12 px-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-blue-900/30 active:scale-95"
+                          >
+                            <i className="fa-solid fa-truck-ramp-box text-sm shrink-0"></i>
+                            <span className="truncate">Автовоз</span>
+                          </button>
+
+                          {/* 4. Перегон своим ходом (Новое!) */}
+                          <button
+                            type="button"
+                            onClick={() => handleDriveCarSelf(car)}
+                            className="h-12 px-3 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-amber-900/30 active:scale-95"
+                            title="Сесть за руль и лично перегнать авто в другой город (расход бензина и энергии)"
+                          >
+                            <i className="fa-solid fa-car-side text-sm shrink-0"></i>
+                            <span className="truncate">Своим ходом</span>
+                          </button>
+
+                          {/* 5. В утиль / разборку (Аккуратная кнопка справа) */}
+                          <button
+                            type="button"
+                            onClick={() => handleScrapCar(car)}
+                            className="col-span-2 sm:col-span-4 lg:col-span-1 h-12 px-3 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 text-rose-300 border border-rose-800/50 font-bold text-xs transition flex items-center justify-center gap-2 active:scale-95"
+                            title="Сдать машину в утиль или на запчасти"
+                          >
+                            <i className="fa-solid fa-recycle text-rose-400 text-sm shrink-0"></i>
+                            <span className="truncate">Утиль (~{formatCompactNumber(car.scrapValue || scrapValue || car.currentValue * 0.35)} ₽)</span>
+                          </button>
+
+                        </div>
                       </div>
                     )}
                   </div>
@@ -29347,6 +29812,9 @@
 
             {/* МОДАЛКА ЗАКАЗА КОММЕРЧЕСКОГО АВТОВОЗА (ЭТАП 3B) */}
             {carrierModalCar && renderCarrierModal()}
+
+            {/* МОДАЛКА ПЕРЕГОНА АВТО СВОИМ ХОДОМ */}
+            {selfDriveModalCar && renderSelfDriveModal()}
 
             {/* МОДАЛКА НОЧНОГО ОТЧЁТА (DAILY REPORT MODAL — «ЧЕК ПЕРЕКУПА») */}
             {dailyReportModal.isOpen && (
