@@ -3440,6 +3440,21 @@
         }
       },
 
+      REMOTE_INSPECTOR: {
+        MIN_LEVEL: 10, // Ранг «Магнат»
+        ALLOWED_CATEGORIES: ['business', 'sport', 'premium', 'luxury'],
+        ENERGY_COST: 1, // 1 ⚡ на координацию эксперта
+        FEES: {
+          business: 18000,
+          sport: 22000,
+          premium: 40000,
+          luxury: 75000
+        },
+        DEFAULT_FEE: 25000,
+        INSIDER_CHANCE: 0.25, // 25% шанс на ценный инсайд для торга
+        INSIDER_DISCOUNT_PCT: 0.12 // Снижает порог несговорчивости продавца на 12% от цены авто
+      },
+
       calculateOvernightDeductions: (player) => {
         const tierKeys = ['yard', 'single_box', 'double_box', 'hangar'];
         const tierKey = typeof player.garageTier === 'string' ? player.garageTier : (tierKeys[player.equipment?.garageTier || 0] || 'yard');
@@ -6936,6 +6951,119 @@
         incidents,
         cashDelta,
         bankRecords
+      };
+    }
+
+    function performRemoteInspection(car, player, customRng = Math.random) {
+      if (!car || typeof car !== 'object') {
+        return { success: false, reason: 'INVALID_CAR', message: 'Автомобиль не указан' };
+      }
+      const cfg = BALANCE_CONFIG?.REMOTE_INSPECTOR || {
+        MIN_LEVEL: 10,
+        ALLOWED_CATEGORIES: ['business', 'sport', 'premium', 'luxury'],
+        ENERGY_COST: 1,
+        FEES: { business: 18000, sport: 22000, premium: 40000, luxury: 75000 },
+        DEFAULT_FEE: 25000,
+        INSIDER_CHANCE: 0.25,
+        INSIDER_DISCOUNT_PCT: 0.12
+      };
+
+      const playerLevel = Number(player?.level || 1);
+      if (playerLevel < cfg.MIN_LEVEL) {
+        return { success: false, reason: 'LEVEL_TOO_LOW', message: 'Доступно с 10 уровня (ранг «Магнат»)' };
+      }
+
+      const tier = car.tier || car.category || 'budget';
+      if (!cfg.ALLOWED_CATEGORIES.includes(tier)) {
+        return { success: false, reason: 'CATEGORY_NOT_ALLOWED', message: 'Эксперты клуба обслуживают только Business, Sport, Premium и Luxury' };
+      }
+
+      if (car.hasRemoteInspection) {
+        return { success: false, reason: 'ALREADY_INSPECTED', message: 'Акт выездной экспертизы по этому авто уже составлен' };
+      }
+
+      const fee = cfg.FEES?.[tier] || cfg.DEFAULT_FEE;
+      const playerCash = Number(player?.cash || 0);
+      if (playerCash < fee) {
+        return { success: false, reason: 'INSUFFICIENT_FUNDS', message: `Недостаточно средств (${fee.toLocaleString()} ₽)`, fee };
+      }
+
+      const playerEnergy = Number(player?.energy || 0);
+      if (playerEnergy < cfg.ENERGY_COST) {
+        return { success: false, reason: 'INSUFFICIENT_ENERGY', message: 'Недостаточно энергии (требуется 1 ⚡)' };
+      }
+
+      // Замер кузова: пробиваем все зоны из car.paint
+      const probed = {};
+      if (car.paint && typeof car.paint === 'object') {
+        Object.entries(car.paint).forEach(([zone, val]) => {
+          probed[zone] = `${val} мкм`;
+        });
+      }
+
+      // Выявление инсайдерского компромата (25% шанс)
+      let insiderInfo = null;
+      let newCurrentFloor = car.currentFloor || car.minFloorPrice;
+      const roll = customRng();
+      if (roll < cfg.INSIDER_CHANCE) {
+        const discountRub = Math.round(((car.askingPrice || 1000000) * cfg.INSIDER_DISCOUNT_PCT) / 5000) * 5000;
+        newCurrentFloor = Math.max(car.absoluteFloor || 0, (newCurrentFloor || car.askingPrice) - discountRub);
+        insiderInfo = {
+          title: 'Срочная потребность в деньгах',
+          text: `Эксперт выяснил: владельцу срочно нужны наличные. Порог торга снижен на -${discountRub.toLocaleString()} ₽! Давите в чате.`,
+          discountRub
+        };
+      }
+
+      const inspectorNames = ['Артур «Шерлок»', 'Глеб Криминалист', 'Марат Эксперт-Юг', 'Виктор Сибирь-Подбор'];
+      const inspectorIdx = Math.min(inspectorNames.length - 1, Math.floor(customRng() * inspectorNames.length));
+      const chosenInspector = inspectorNames[inspectorIdx] || inspectorNames[0];
+
+      const updatedCar = {
+        ...car,
+        hasRemoteInspection: true,
+        probedParts: probed,
+        legalCheckedTier: 3,
+        legalCheckedTiers: [1, 2, 3],
+        obdChecked: !car.isClassicCarb,
+        engineChecked: true,
+        endoscopeChecked: true,
+        currentFloor: newCurrentFloor,
+        inspectorReport: {
+          inspectorName: chosenInspector,
+          dateDay: player?.day || 1,
+          city: car.city,
+          insider: insiderInfo,
+          summary: Object.values(car.paint || {}).some(v => v > 180)
+            ? 'Кузов со следами вторичных окрасов/шпатлёвки. Документы проверены.'
+            : 'Кузов в заводском окрасе. Техническая часть проверена.'
+        }
+      };
+
+      if (typeof getAllKnownDefects === 'function') {
+        updatedCar.knownDefects = getAllKnownDefects(updatedCar);
+      }
+
+      const updatedPlayer = {
+        ...player,
+        cash: player.cash - fee,
+        energy: Math.max(0, player.energy - cfg.ENERGY_COST)
+      };
+
+      const bankRecord = {
+        type: 'expense',
+        desc: `Выездная экспертиза: ${car.fullName || car.model || 'Автомобиль'} (${car.city})`,
+        amount: fee,
+        category: 'other'
+      };
+
+      return {
+        success: true,
+        updatedCar,
+        updatedPlayer,
+        bankRecord,
+        insiderInfo,
+        fee
       };
     }
 
@@ -16658,6 +16786,117 @@
         showPush('Задаток 5 000 ₽ внесён!', `Бронь на ${targetCar.fullName} закреплена в П-Банке. Авто гарантированно защищено от перехвата перекупами!`);
       };
 
+      const handleRemoteInspection = (car) => {
+        if (!car) return;
+        const result = performRemoteInspection(car, player);
+        if (!result.success) {
+          if (result.reason === 'INSUFFICIENT_FUNDS' || result.reason === 'INSUFFICIENT_ENERGY') {
+            sfx?.playBuzzer?.();
+          }
+          if (typeof showNotification === 'function') {
+            showNotification(result.message, result.reason === 'INSUFFICIENT_FUNDS' ? 'error' : 'warning');
+          } else {
+            showPush('Выездная экспертиза', result.message);
+          }
+          return;
+        }
+
+        sfx?.playCash?.();
+        setPlayer(result.updatedPlayer);
+        if (typeof addBankRecord === 'function') {
+          addBankRecord(result.bankRecord.type, result.bankRecord.desc, result.bankRecord.amount, result.bankRecord.category);
+        }
+
+        setMarketCars(prev => prev.map(c => c.id === car.id ? result.updatedCar : c));
+
+        sfx?.playSuccess?.();
+        const notificationMsg = result.insiderInfo
+          ? `🔍 Экспертиза готова! Получен инсайд: порог торга снижен на -${result.insiderInfo.discountRub.toLocaleString()} ₽!`
+          : `🔍 Акт выездной экспертизы по ${car.fullName || car.model || 'авто'} готов! Все дефекты вскрыты.`;
+
+        if (typeof showNotification === 'function') {
+          showNotification(notificationMsg, 'success');
+        } else {
+          showPush('Экспертиза проведена', notificationMsg);
+        }
+      };
+
+      const renderRemoteInspectorBlock = (car) => {
+        if (!car) return null;
+        const cfg = BALANCE_CONFIG?.REMOTE_INSPECTOR || {
+          MIN_LEVEL: 10,
+          ALLOWED_CATEGORIES: ['business', 'sport', 'premium', 'luxury'],
+          FEES: { business: 18000, sport: 22000, premium: 40000, luxury: 75000 },
+          DEFAULT_FEE: 25000
+        };
+        const tier = car.tier || car.category || 'budget';
+        const isAllowedCategory = (cfg.ALLOWED_CATEGORIES || []).includes(tier);
+        const playerLvl = player?.level || 1;
+
+        if (!isAllowedCategory) {
+          return (
+            <div className="p-2 rounded-xl bg-slate-950/60 border border-slate-800 text-[10px] text-slate-500 flex items-center gap-2">
+              <i className="fa-solid fa-lock text-slate-600"></i>
+              <span>Выездная экспертиза доступна только для классов Business, Sport, Premium и Luxury</span>
+            </div>
+          );
+        }
+
+        if (playerLvl < cfg.MIN_LEVEL) {
+          return (
+            <div className="p-2 rounded-xl bg-slate-950/60 border border-purple-500/20 text-[10px] text-purple-400 flex items-center justify-between">
+              <span className="flex items-center gap-1.5">
+                <i className="fa-solid fa-gem text-purple-400"></i>
+                <span>Клуб выездных экспертов</span>
+              </span>
+              <span className="font-bold text-slate-400">Открывается на 10 ур. (Магнат)</span>
+            </div>
+          );
+        }
+
+        if (!car.hasRemoteInspection) {
+          const fee = cfg.FEES?.[tier] || cfg.DEFAULT_FEE;
+          return (
+            <button
+              type="button"
+              onClick={() => handleRemoteInspection(car)}
+              className="w-full py-2.5 px-3 bg-gradient-to-r from-purple-900/50 to-indigo-900/50 hover:from-purple-800/60 hover:to-indigo-800/60 text-purple-200 border border-purple-500/40 rounded-xl text-xs font-bold transition flex items-center justify-between shadow-lg active:scale-95"
+            >
+              <span className="flex items-center gap-2">
+                <i className="fa-solid fa-user-secret text-purple-400"></i>
+                <span>Заказать выездную экспертизу</span>
+              </span>
+              <span className="font-mono text-purple-300">
+                {fee.toLocaleString()} ₽ • 1 ⚡
+              </span>
+            </button>
+          );
+        }
+
+        return (
+          <div className="p-2.5 rounded-xl bg-purple-950/30 border border-purple-500/40 space-y-1">
+            <div className="flex justify-between items-center text-xs font-bold text-purple-300">
+              <span className="flex items-center gap-1.5">
+                <i className="fa-solid fa-file-shield text-emerald-400"></i>
+                <span>Акт выездной экспертизы готов</span>
+              </span>
+              <span className="text-[10px] text-slate-400 font-normal">
+                Эксперт: {car.inspectorReport?.inspectorName || 'Шерлок'}
+              </span>
+            </div>
+            <div className="text-[10px] text-slate-300">
+              {car.inspectorReport?.summary || 'Кузов и техническая часть проверены.'}
+            </div>
+            {car.inspectorReport?.insider && (
+              <div className="mt-1 p-1.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-[10px] text-amber-300 font-semibold flex items-center gap-1.5">
+                <i className="fa-solid fa-key text-amber-400"></i>
+                <span>{car.inspectorReport.insider.text}</span>
+              </div>
+            )}
+          </div>
+        );
+      };
+
       const triggerRoadEvent = (mode, targetCity, focusCarId) => {
         if (mode === 'poputka') {
           const roll = Math.random();
@@ -21040,27 +21279,30 @@
                                 <span>Начать торг в чате</span>
                               </button>
                             ) : (
-                              <div className="flex-1 flex flex-col sm:flex-row gap-2">
-                                {!selectedCar.isDepositPaid && (
+                              <div className="flex-1 flex flex-col gap-2">
+                                {renderRemoteInspectorBlock(selectedCar)}
+                                <div className="flex flex-col sm:flex-row gap-2">
+                                  {!selectedCar.isDepositPaid && (
+                                    <button
+                                      onClick={() => payCarDeposit(selectedCar.id)}
+                                      className="py-3.5 px-3 bg-emerald-600/20 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-400 hover:text-white font-bold rounded-2xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5 shadow text-center leading-snug whitespace-normal"
+                                    >
+                                      <i className="fa-solid fa-shield-halved shrink-0"></i>
+                                      <span>Задаток 5 000 ₽ (Бронь)</span>
+                                    </button>
+                                  )}
                                   <button
-                                    onClick={() => payCarDeposit(selectedCar.id)}
-                                    className="py-3.5 px-3 bg-emerald-600/20 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-400 hover:text-white font-bold rounded-2xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5 shadow text-center leading-snug whitespace-normal"
+                                    onClick={() => {
+                                      setTargetedCarId(selectedCar.id);
+                                      navigateToApp('transport');
+                                      showPush('Другой город', `Авто в г. ${selCarCity}. Выберите билет.`);
+                                    }}
+                                    className="flex-1 py-3.5 px-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-2xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5 shadow text-center leading-snug whitespace-normal"
                                   >
-                                    <i className="fa-solid fa-shield-halved shrink-0"></i>
-                                    <span>Задаток 5 000 ₽ (Бронь)</span>
+                                    <i className="fa-solid fa-ticket shrink-0"></i>
+                                    <span>Билет в г. {selCarCity}</span>
                                   </button>
-                                )}
-                                <button
-                                  onClick={() => {
-                                    setTargetedCarId(selectedCar.id);
-                                    navigateToApp('transport');
-                                    showPush('Другой город', `Авто в г. ${selCarCity}. Выберите билет.`);
-                                  }}
-                                  className="flex-1 py-3.5 px-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-2xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5 shadow text-center leading-snug whitespace-normal"
-                                >
-                                  <i className="fa-solid fa-ticket shrink-0"></i>
-                                  <span>Билет в г. {selCarCity}</span>
-                                </button>
+                                </div>
                               </div>
                             )}
                           </div>
@@ -21131,6 +21373,7 @@
                             <span>Удалённый просмотр: авто находится в г. {activeCarSafeCity}</span>
                           </div>
                           <div className="text-slate-300">Сейчас доступны только юридические проверки. Для замера кузова и диагностики двигателя сначала купите билет и посетите город.</div>
+                          {renderRemoteInspectorBlock(activeCar)}
                           <div className="flex flex-col sm:flex-row gap-2 pt-1">
                             <button
                               onClick={travelToActiveCar}

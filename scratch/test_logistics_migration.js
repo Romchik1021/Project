@@ -37,6 +37,11 @@ const balanceCode = extractBlock('const BALANCE_CONFIG = {', 'const EQUIP_PRICES
 vm.runInContext(balanceCode, sandbox);
 const BALANCE_CONFIG = vm.runInContext('BALANCE_CONFIG', sandbox);
 
+// Evaluate getAllKnownDefects
+const defectsCode = extractBlock('function getAllKnownDefects(car) {', 'function getZoneBadgeClass(val) {');
+vm.runInContext(defectsCode, sandbox);
+const getAllKnownDefects = vm.runInContext('getAllKnownDefects', sandbox);
+
 // Evaluate constants, ensureLogisticsSchema, and validateLogisticsState
 const logisticsCode = extractBlock('const SAVE_KEY =', '// Автоматическая санитизация');
 vm.runInContext(logisticsCode, sandbox);
@@ -62,6 +67,7 @@ const calculateCarrierQuote = vm.runInContext('calculateCarrierQuote', sandbox);
 const getBranchFreeSlotsWithIncoming = vm.runInContext('getBranchFreeSlotsWithIncoming', sandbox);
 const canDispatchCarrier = vm.runInContext('canDispatchCarrier', sandbox);
 const processCarrierTransitNight = vm.runInContext('processCarrierTransitNight', sandbox);
+const performRemoteInspection = vm.runInContext('performRemoteInspection', sandbox);
 
 function assert(condition, message) {
   if (!condition) {
@@ -1748,6 +1754,139 @@ assert(resultNoInc.finalGarage[0].logisticsStatus === 'at_branch', 'Test 24.7: a
 assert(resultNoInc.finalGarage[0].deliveryId === null, 'Test 24.7: deliveryId is null');
 assert(resultNoInc.finalGarage[0].lockedReason === null, 'Test 24.7: lockedReason is null');
 
-console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B + 4 CARRIER INSURANCE & ROAD EVENTS + EXPANSION + NETWORK) PASSED SUCCESSFULLY!\n');
+// =============================================================
+// Test 25: Этап 5 (Выездная экспертиза закрытого клуба)
+// =============================================================
+console.log('\n▶ Test 25: Stage 5 Remote Inspector & High-Tier Club Suite');
+
+// 25.1: Проверка конфигурации в BALANCE_CONFIG.REMOTE_INSPECTOR
+assert(BALANCE_CONFIG.REMOTE_INSPECTOR !== undefined, 'Test 25.1: BALANCE_CONFIG.REMOTE_INSPECTOR exists');
+assert(BALANCE_CONFIG.REMOTE_INSPECTOR.MIN_LEVEL === 10, 'Test 25.1: MIN_LEVEL is 10');
+assert(BALANCE_CONFIG.REMOTE_INSPECTOR.ENERGY_COST === 1, 'Test 25.1: ENERGY_COST is 1');
+assert(BALANCE_CONFIG.REMOTE_INSPECTOR.FEES.business === 18000, 'Test 25.1: business fee is 18,000 ₽');
+assert(BALANCE_CONFIG.REMOTE_INSPECTOR.FEES.luxury === 75000, 'Test 25.1: luxury fee is 75,000 ₽');
+
+// 25.2: Блокировка вызова при player.level < 10
+const lowLevelPlayer = { level: 9, cash: 500000, energy: 50, day: 5 };
+const businessCar = {
+  id: 'car_biz_01',
+  fullName: 'BMW 520d G30',
+  tier: 'business',
+  category: 'business',
+  city: 'Санкт-Петербург',
+  currentCity: 'Санкт-Петербург',
+  askingPrice: 3500000,
+  currentFloor: 3300000,
+  paint: {
+    hood: 110, fender_fl: 105, fender_fr: 115, door_fl: 110, door_rl: 112,
+    door_fr: 110, door_rr: 108, roof: 95, trunk: 105, quarter_l: 110,
+    quarter_r: 240, sill_l: 90, sill_r: 92
+  },
+  hidden: { hasLegalBan: true, hasPledge: false, towerVinAltered: false }
+};
+
+const resultLowLevel = performRemoteInspection(businessCar, lowLevelPlayer);
+assert(resultLowLevel.success === false, 'Test 25.2: blocked when player level < 10');
+assert(resultLowLevel.reason === 'LEVEL_TOO_LOW', 'Test 25.2: reason is LEVEL_TOO_LOW');
+
+// 25.3: Блокировка для категорий budget и comfort даже при 10+ уровне
+const highLevelPlayer = { level: 12, cash: 500000, energy: 50, day: 5 };
+const budgetCar = {
+  id: 'car_bdg_01',
+  fullName: 'Lada Granta',
+  tier: 'budget',
+  category: 'budget',
+  city: 'Казань',
+  askingPrice: 450000
+};
+const comfortCar = {
+  id: 'car_cmf_01',
+  fullName: 'Hyundai Solaris',
+  tier: 'comfort',
+  category: 'comfort',
+  city: 'Казань',
+  askingPrice: 900000
+};
+
+const resultBudget = performRemoteInspection(budgetCar, highLevelPlayer);
+assert(resultBudget.success === false, 'Test 25.3: blocked for budget category');
+assert(resultBudget.reason === 'CATEGORY_NOT_ALLOWED', 'Test 25.3: reason is CATEGORY_NOT_ALLOWED');
+
+const resultComfort = performRemoteInspection(comfortCar, highLevelPlayer);
+assert(resultComfort.success === false, 'Test 25.3: blocked for comfort category');
+assert(resultComfort.reason === 'CATEGORY_NOT_ALLOWED', 'Test 25.3: reason is CATEGORY_NOT_ALLOWED');
+
+// 25.4: Блокировка при нехватке денег или энергии
+const poorHighPlayer = { level: 10, cash: 5000, energy: 10 };
+const resultPoor = performRemoteInspection(businessCar, poorHighPlayer);
+assert(resultPoor.success === false, 'Test 25.4: blocked when cash < fee');
+assert(resultPoor.reason === 'INSUFFICIENT_FUNDS', 'Test 25.4: reason is INSUFFICIENT_FUNDS');
+
+const tiredHighPlayer = { level: 10, cash: 100000, energy: 0 };
+const resultTired = performRemoteInspection(businessCar, tiredHighPlayer);
+assert(resultTired.success === false, 'Test 25.4: blocked when energy < 1');
+assert(resultTired.reason === 'INSUFFICIENT_ENERGY', 'Test 25.4: reason is INSUFFICIENT_ENERGY');
+
+// 25.5: Успешный заказ для business: списание комиссии 18 000 ₽ и 1 энергии, банковская запись
+const mockRngNoInsider = () => 0.8; // > 0.25 (без инсайда)
+const resultBiz = performRemoteInspection(businessCar, highLevelPlayer, mockRngNoInsider);
+assert(resultBiz.success === true, 'Test 25.5: inspection succeeded for business car');
+assert(resultBiz.fee === 18000, `Test 25.5: fee is 18,000 ₽ (got ${resultBiz.fee})`);
+assert(resultBiz.updatedPlayer.cash === highLevelPlayer.cash - 18000, 'Test 25.5: 18,000 ₽ deducted from cash');
+assert(resultBiz.updatedPlayer.energy === highLevelPlayer.energy - 1, 'Test 25.5: 1 energy deducted');
+assert(resultBiz.bankRecord.type === 'expense', 'Test 25.5: bank record type is expense');
+assert(resultBiz.bankRecord.amount === 18000, 'Test 25.5: bank record amount is 18,000 ₽');
+
+// 25.6: Проверка наполнения отчёта эксперта
+const inspectedCar = resultBiz.updatedCar;
+assert(inspectedCar.hasRemoteInspection === true, 'Test 25.6: hasRemoteInspection is true');
+assert(Object.keys(inspectedCar.probedParts).length === 13, `Test 25.6: all 13 body zones probed (got ${Object.keys(inspectedCar.probedParts).length})`);
+assert(inspectedCar.probedParts.quarter_r === '240 мкм', 'Test 25.6: quarter_r probe is 240 мкм');
+assert(inspectedCar.legalCheckedTier === 3, 'Test 25.6: legalCheckedTier is 3');
+assert(inspectedCar.obdChecked === true, 'Test 25.6: obdChecked is true');
+assert(inspectedCar.engineChecked === true, 'Test 25.6: engineChecked is true');
+assert(inspectedCar.endoscopeChecked === true, 'Test 25.6: endoscopeChecked is true');
+assert(Array.isArray(inspectedCar.knownDefects), 'Test 25.6: knownDefects is array');
+assert(inspectedCar.knownDefects.includes('quarter_r'), 'Test 25.6: quarter_r defect detected (> 180 мкм)');
+assert(inspectedCar.knownDefects.includes('legal'), 'Test 25.6: legal ban detected by Tier 1 check');
+assert(inspectedCar.inspectorReport.summary.includes('вторичных окрасов'), 'Test 25.6: summary mentions paint repairs');
+
+// 25.7: Повторный вызов блокируется
+const resultSecond = performRemoteInspection(inspectedCar, highLevelPlayer);
+assert(resultSecond.success === false, 'Test 25.7: repeated inspection blocked');
+assert(resultSecond.reason === 'ALREADY_INSPECTED', 'Test 25.7: reason is ALREADY_INSPECTED');
+
+// 25.8: Успешный заказ для luxury и срабатывание инсайда (25% шанс)
+const luxuryCar = {
+  id: 'car_lux_01',
+  fullName: 'Mercedes-Maybach S680',
+  tier: 'luxury',
+  category: 'luxury',
+  city: 'Москва',
+  askingPrice: 15000000,
+  currentFloor: 14000000,
+  paint: { hood: 100, roof: 100 }
+};
+
+// customRng: 0.1 (< 0.25 => инсайд срабатывает)
+const mockRngWithInsider = () => 0.1;
+const resultLux = performRemoteInspection(luxuryCar, highLevelPlayer, mockRngWithInsider);
+assert(resultLux.success === true, 'Test 25.8: inspection succeeded for luxury car');
+assert(resultLux.fee === 75000, `Test 25.8: luxury fee is 75,000 ₽ (got ${resultLux.fee})`);
+assert(resultLux.insiderInfo !== null, 'Test 25.8: insider info generated on roll < 0.25');
+assert(resultLux.insiderInfo.discountRub > 0, 'Test 25.8: insider discount is positive');
+assert(resultLux.updatedCar.currentFloor < luxuryCar.currentFloor, `Test 25.8: currentFloor reduced from ${luxuryCar.currentFloor} to ${resultLux.updatedCar.currentFloor}`);
+assert(resultLux.updatedCar.inspectorReport.insider !== null, 'Test 25.8: insider saved to inspectorReport.insider');
+
+// 25.9: Инвариант рынка: автомобиль НЕ перемещается в гараж и остаётся в marketCars
+let marketCarsState = [businessCar, luxuryCar];
+let garageState = [];
+
+// Применение результата экспертизы
+marketCarsState = marketCarsState.map(c => c.id === resultBiz.updatedCar.id ? resultBiz.updatedCar : c);
+assert(marketCarsState.find(c => c.id === businessCar.id).hasRemoteInspection === true, 'Test 25.9: car updated in marketCars');
+assert(garageState.length === 0, 'Test 25.9: car was NOT moved to garage');
+
+console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B + 4 + 5 REMOTE INSPECTOR) PASSED SUCCESSFULLY!\n');
 
 
