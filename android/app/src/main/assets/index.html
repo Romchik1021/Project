@@ -3402,13 +3402,42 @@
       CARRIER: {
         BASE_FEE: 7000,           // Базовая подача автовоза
         KM_RATE: 18,              // Рублей за 1 км пути
-        VALUE_RATE: 0.0025,       // 0.25% от рыночной стоимости авто (страховой сбор)
+        VALUE_RATE: 0.0025,       // 0.25% от рыночной стоимости авто (базовый логистический сбор)
+        INSURANCE_RATE: 0.015,    // 1.5% от стоимости авто за полное КАСКО рейса
         EXPRESS_MULTIPLIER: 1.5,  // Срочный тариф (+50% к цене, -1 день к доставке, мин. 1 день)
         SPEED_BRACKETS: [
           { maxKm: 600, days: 1 },       // Пригород / соседний регион (Подольск - Москва)
           { maxKm: 2500, days: 2 },      // Средняя дистанция (Москва - Екатеринбург)
           { maxKm: Infinity, days: 3 }   // Дальняя дистанция (Москва - Новосибирск)
-        ]
+        ],
+        EVENTS: {
+          NIGHT_CHANCE: 0.22, // 22% шанс инцидента за ночь в пути
+          TYPES: {
+            DELAY_WEATHER: {
+              id: 'delay_weather',
+              title: 'Снегопад и затор на перевале',
+              icon: 'fa-snowflake',
+              delayDays: 1,
+              desc: 'Движение по трассе временно перекрыто дорожными службами. Рейс задержан на +1 день.'
+            },
+            ROAD_CHIP: {
+              id: 'road_chip',
+              title: 'Скол ЛКП от встречного гравия',
+              icon: 'fa-paint-roller',
+              affectedParts: ['hood', 'fender_fl', 'fender_fr'],
+              payout: 7500,
+              desc: 'Вылетевший из-под колеса гравий повредил лакокрасочное покрытие.'
+            },
+            DPS_INSPECTION: {
+              id: 'dps_inspection',
+              title: 'Весовой контроль и проверка ДПС',
+              icon: 'fa-shield-halved',
+              dirtyFine: 12000,
+              delayDays: 1,
+              desc: 'Сотрудники технадзора устроили тотальную проверку автовоза.'
+            }
+          }
+        }
       },
 
       calculateOvernightDeductions: (player) => {
@@ -6609,9 +6638,9 @@
       return { allowed: true, reason: null };
     }
 
-    function calculateCarrierQuote(car, fromCityLike, toCityLike, isExpress = false) {
+    function calculateCarrierQuote(car, fromCityLike, toCityLike, isExpress = false, isInsured = false) {
       if (!car) {
-        return { cost: 0, days: 0, distanceKm: 0, fromCity: null, toCity: null, allowed: false, reason: 'Автомобиль не найден' };
+        return { cost: 0, days: 0, distanceKm: 0, fromCity: null, toCity: null, allowed: false, reason: 'Автомобиль не найден', insuranceCost: 0, isInsured: false };
       }
       const fromCity = (typeof fromCityLike === 'object' && fromCityLike?.id && fromCityLike?.name)
         ? fromCityLike
@@ -6621,11 +6650,11 @@
         : (resolveCityIdentityStrict(toCityLike) || resolveCityIdentity(toCityLike));
 
       if (!fromCity || !toCity) {
-        return { cost: 0, days: 0, distanceKm: 0, fromCity, toCity, allowed: false, reason: 'Не удалось определить город' };
+        return { cost: 0, days: 0, distanceKm: 0, fromCity, toCity, allowed: false, reason: 'Не удалось определить город', insuranceCost: 0, isInsured: false };
       }
 
       if (fromCity.id === toCity.id) {
-        return { cost: 0, days: 0, distanceKm: 0, fromCity, toCity, allowed: false, reason: 'Машина уже находится в этом городе' };
+        return { cost: 0, days: 0, distanceKm: 0, fromCity, toCity, allowed: false, reason: 'Машина уже находится в этом городе', insuranceCost: 0, isInsured: false };
       }
 
       const distanceKm = getDistance(fromCity.name, toCity.name);
@@ -6633,6 +6662,7 @@
         BASE_FEE: 7000,
         KM_RATE: 18,
         VALUE_RATE: 0.0025,
+        INSURANCE_RATE: 0.015,
         EXPRESS_MULTIPLIER: 1.5,
         SPEED_BRACKETS: [
           { maxKm: 600, days: 1 },
@@ -6648,8 +6678,9 @@
       }
 
       const carVal = Number(car.currentValue || car.marketValue || car.buyPrice || 100000);
-      const rawCost = (cfg.BASE_FEE + distanceKm * cfg.KM_RATE + carVal * cfg.VALUE_RATE) * (isExpress ? cfg.EXPRESS_MULTIPLIER : 1);
-      const cost = Math.round(rawCost);
+      const insuranceCost = isInsured ? Math.round(carVal * (cfg.INSURANCE_RATE || 0.015)) : 0;
+      const baseFreight = (cfg.BASE_FEE + distanceKm * cfg.KM_RATE + carVal * cfg.VALUE_RATE) * (isExpress ? cfg.EXPRESS_MULTIPLIER : 1);
+      const cost = Math.round(baseFreight + insuranceCost);
 
       return {
         cost,
@@ -6658,7 +6689,9 @@
         fromCity,
         toCity,
         allowed: true,
-        reason: null
+        reason: null,
+        insuranceCost,
+        isInsured: Boolean(isInsured)
       };
     }
 
@@ -6668,7 +6701,7 @@
       return Math.max(0, freeSlots - incomingCount);
     }
 
-    function canDispatchCarrier(car, targetCityLike, player, branches, garage, deliveries, isExpress = false) {
+    function canDispatchCarrier(car, targetCityLike, player, branches, garage, deliveries, isExpress = false, isInsured = false) {
       if (!car || typeof car !== 'object') {
         return { allowed: false, reason: 'Автомобиль не найден', quote: null, targetBranchId: null };
       }
@@ -6679,7 +6712,7 @@
       }
 
       const fromCityName = car.currentCity || car.city || 'Москва';
-      const quote = calculateCarrierQuote(car, fromCityName, targetCityLike, isExpress);
+      const quote = calculateCarrierQuote(car, fromCityName, targetCityLike, isExpress, isInsured);
       if (!quote.allowed) {
         return { allowed: false, reason: quote.reason, quote, targetBranchId: null };
       }
@@ -6703,6 +6736,207 @@
       }
 
       return { allowed: true, reason: null, quote, targetBranchId };
+    }
+
+    function processCarrierTransitNight(deliveries, garage, player, nextDay, customRng = Math.random) {
+      const cfg = BALANCE_CONFIG?.CARRIER || {};
+      const eventsCfg = cfg.EVENTS || {
+        NIGHT_CHANCE: 0.22,
+        TYPES: {
+          DELAY_WEATHER: { id: 'delay_weather', title: 'Снегопад и затор на перевале', delayDays: 1, desc: 'Движение по трассе временно перекрыто дорожными службами. Рейс задержан на +1 день.' },
+          ROAD_CHIP: { id: 'road_chip', title: 'Скол ЛКП от встречного гравия', affectedParts: ['hood', 'fender_fl', 'fender_fr'], payout: 7500, desc: 'Вылетевший из-под колеса гравий повредил лакокрасочное покрытие.' },
+          DPS_INSPECTION: { id: 'dps_inspection', title: 'Весовой контроль и проверка ДПС', dirtyFine: 12000, delayDays: 1, desc: 'Сотрудники технадзора устроили тотальную проверку автовоза.' }
+        }
+      };
+
+      const incidents = [];
+      let cashDelta = 0;
+      const bankRecords = [];
+
+      const garageMap = new Map((garage || []).map(c => [c.id, { ...c }]));
+      const updatedDeliveries = (deliveries || []).map(d => ({
+        ...d,
+        events: Array.isArray(d.events) ? [...d.events] : []
+      }));
+
+      for (const del of updatedDeliveries) {
+        if (del.status !== 'in_carrier_delivery') continue;
+
+        const car = garageMap.get(del.carId);
+        const carName = del.carSnapshot?.fullName || car?.fullName || 'Автомобиль';
+
+        const roll = customRng();
+        const nightChance = Number(eventsCfg.NIGHT_CHANCE) || 0.22;
+        if (roll < nightChance) {
+          const eventKeys = ['DELAY_WEATHER', 'ROAD_CHIP', 'DPS_INSPECTION'];
+          const subRoll = customRng();
+          const typeIndex = Math.min(eventKeys.length - 1, Math.floor(subRoll * eventKeys.length));
+          const eventKey = eventKeys[typeIndex];
+          const eventDef = eventsCfg.TYPES?.[eventKey] || eventsCfg.TYPES?.DELAY_WEATHER;
+
+          if (eventKey === 'DELAY_WEATHER') {
+            const delay = eventDef.delayDays || 1;
+            del.arrivalDay = (Number(del.arrivalDay) || nextDay) + delay;
+            const incident = {
+              id: 'inc_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6),
+              deliveryId: del.id,
+              carId: del.carId,
+              carName,
+              type: 'delay_weather',
+              title: eventDef.title,
+              delayDays: delay,
+              newArrivalDay: del.arrivalDay,
+              desc: eventDef.desc,
+              badgeText: `❄️ Задержка рейса (+${delay} дн.): Снегопад на перевале`,
+              badgeType: 'warning'
+            };
+            del.events.push(incident);
+            incidents.push(incident);
+
+            if (car) {
+              car.lockedReason = `На автовозе в г. ${del.toCityName} (задержка из-за метели, прибытие: день ${del.arrivalDay})`;
+            }
+          } else if (eventKey === 'ROAD_CHIP') {
+            const parts = eventDef.affectedParts || ['hood', 'fender_fl', 'fender_fr'];
+            const partIdx = Math.floor(customRng() * parts.length);
+            const part = parts[partIdx] || 'hood';
+            const partNamesRu = { hood: 'капота', fender_fl: 'переднего левого крыла', fender_fr: 'переднего правого крыла' };
+            const partRu = partNamesRu[part] || 'кузова';
+
+            if (del.isInsured) {
+              const payout = Number(eventDef.payout) || 7500;
+              cashDelta += payout;
+              bankRecords.push({
+                type: 'income',
+                desc: `Страховая выплата: скол ${partRu} (${carName})`,
+                amount: payout,
+                category: 'other'
+              });
+              const incident = {
+                id: 'inc_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6),
+                deliveryId: del.id,
+                carId: del.carId,
+                carName,
+                type: 'road_chip_insured',
+                title: eventDef.title,
+                affectedPart: part,
+                payout,
+                desc: `Вылетевший гравий повредил ЛКП ${partRu}. Страховая полностью компенсировала ущерб (+${payout.toLocaleString()} ₽).`,
+                badgeText: `🛡️ Скол ${partRu}: Страховая выплатила компенсацию ${payout.toLocaleString()} ₽`,
+                badgeType: 'success'
+              };
+              del.events.push(incident);
+              incidents.push(incident);
+            } else {
+              if (car) {
+                const curPaint = (car.paint && typeof car.paint === 'object') ? { ...car.paint } : {};
+                curPaint[part] = Math.max(curPaint[part] || 110, 220);
+                car.paint = curPaint;
+              }
+              const incident = {
+                id: 'inc_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6),
+                deliveryId: del.id,
+                carId: del.carId,
+                carName,
+                type: 'road_chip_uninsured',
+                title: eventDef.title,
+                affectedPart: part,
+                desc: `Вылетевший гравий повредил ЛКП ${partRu}. Машина не была застрахована: деталь требует покраски.`,
+                badgeText: `⚠️ Скол ${partRu}: повреждение ЛКП в пути (без страховки)`,
+                badgeType: 'danger'
+              };
+              del.events.push(incident);
+              incidents.push(incident);
+            }
+          } else if (eventKey === 'DPS_INSPECTION') {
+            const hasDirtyVin = Boolean(
+              car?.hidden?.hasAntifraudVin ||
+              car?.hidden?.towerVinAltered ||
+              car?.hidden?.hasLegalBan ||
+              car?.vinBan ||
+              car?.isStolen
+            );
+
+            if (hasDirtyVin) {
+              const fine = Number(eventDef.dirtyFine) || 12000;
+              const delay = Number(eventDef.delayDays) || 1;
+              cashDelta -= fine;
+              del.arrivalDay = (Number(del.arrivalDay) || nextDay) + delay;
+              bankRecords.push({
+                type: 'expense',
+                desc: `Штраф технадзора ДПС: сомнительный VIN (${carName})`,
+                amount: fine,
+                category: 'other'
+              });
+              const incident = {
+                id: 'inc_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6),
+                deliveryId: del.id,
+                carId: del.carId,
+                carName,
+                type: 'dps_dirty',
+                title: 'Весовой контроль и проверка ДПС',
+                fine,
+                delayDays: delay,
+                newArrivalDay: del.arrivalDay,
+                desc: `Инспекторы выявили сомнительные маркировки VIN на «${carName}». Выписан штраф ${fine.toLocaleString()} ₽, рейс задержан на +${delay} дн.`,
+                badgeText: `🚨 Штраф технадзора (-${fine.toLocaleString()} ₽): сомнительные маркировки VIN`,
+                badgeType: 'danger'
+              };
+              del.events.push(incident);
+              incidents.push(incident);
+
+              if (car) {
+                car.lockedReason = `На автовозе в г. ${del.toCityName} (штрафстоянка ДПС, прибытие: день ${del.arrivalDay})`;
+              }
+            } else {
+              const incident = {
+                id: 'inc_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6),
+                deliveryId: del.id,
+                carId: del.carId,
+                carName,
+                type: 'dps_clean',
+                title: 'Проверка ДПС пройдена',
+                desc: `Автовоз прошёл весовой контроль и сверку номеров агрегатов на «${carName}». Документы в полном порядке.`,
+                badgeText: `👮 Весовой контроль ДПС: проверка пройдена успешно (документы чистые)`,
+                badgeType: 'info'
+              };
+              del.events.push(incident);
+              incidents.push(incident);
+            }
+          }
+        }
+      }
+
+      const arrivingDeliveries = updatedDeliveries.filter(d => d.status === 'in_carrier_delivery' && nextDay >= d.arrivalDay);
+      const arrivingIds = new Set(arrivingDeliveries.map(d => d.id));
+      const arrivingMap = new Map(arrivingDeliveries.map(d => [d.carId, d]));
+
+      const finalGarage = Array.from(garageMap.values()).map(car => {
+        const delivery = arrivingMap.get(car.id);
+        if (delivery) {
+          return {
+            ...car,
+            currentCity: delivery.toCityName,
+            branchId: delivery.toBranchId,
+            logisticsStatus: 'at_branch',
+            deliveryId: null,
+            lockedReason: null
+          };
+        }
+        return car;
+      });
+
+      const remainingDeliveries = updatedDeliveries.filter(d => !arrivingIds.has(d.id));
+
+      return {
+        updatedDeliveries,
+        remainingDeliveries,
+        arrivingDeliveries,
+        finalGarage,
+        incidents,
+        cashDelta,
+        bankRecords
+      };
     }
 
     function withLogisticsDefaults(car, playerLike, customHomeBranchId, branchesLike = null) {
@@ -11780,15 +12014,17 @@
       const [garageModalCarId, setGarageModalCarId] = useState(null);
       const [activeCarId, setActiveCarId] = useState(null);
 
-      // Стейт модального окна коммерческого автовоза (Этап 3B)
+      // Стейт модального окна коммерческого автовоза (Этап 3B / Этап 4)
       const [carrierModalCar, setCarrierModalCar] = useState(null);
       const [carrierTargetCityId, setCarrierTargetCityId] = useState('');
       const [carrierIsExpress, setCarrierIsExpress] = useState(false);
+      const [carrierIsInsured, setCarrierIsInsured] = useState(true);
 
       const openCarrierModal = (car) => {
         if (!car) return;
         setCarrierModalCar(car);
         setCarrierIsExpress(false);
+        setCarrierIsInsured(true);
         const curCity = resolveCityIdentity(car.currentCity || car.city || 'Москва');
         const availableBranches = Object.values(branchesRef.current || branches || {})
           .filter(b => b && b.cityId !== curCity.id);
@@ -11799,6 +12035,7 @@
         setCarrierModalCar(null);
         setCarrierTargetCityId('');
         setCarrierIsExpress(false);
+        setCarrierIsInsured(true);
       };
 
       const activeCar = useMemo(() => {
@@ -13122,48 +13359,52 @@
           addBankRecord('income', `Доход от блога (${player.subscribers || 0} подписчиков)`, overnight.blogIncome, 'other');
         }
 
+        // Обработка дорожных событий и прибытия автовозов (Этап 3A / 4)
+        const nextD = (playerRef.current?.day || player.day || 1) + 1;
+        const currentDeliveries = deliveriesRef.current || deliveries || [];
+        const currentGarage = garageRef.current || garage || [];
+        const transitResult = processCarrierTransitNight(currentDeliveries, currentGarage, player, nextD);
+
+        // Запись транзитных финансовых операций (выплаты КАСКО / штрафы ДПС)
+        if (Array.isArray(transitResult.bankRecords) && transitResult.bankRecords.length > 0) {
+          transitResult.bankRecords.forEach(rec => {
+            addBankRecord(rec.type, rec.desc, rec.amount, rec.category || 'other');
+          });
+        }
+
         // Обновление состояния игрока
+        const finalNetFlow = overnight.netFlow + (transitResult.cashDelta || 0);
         setPlayer(prev => ({
           ...prev,
-          cash: Math.max(0, prev.cash + overnight.netFlow),
+          cash: Math.max(0, prev.cash + finalNetFlow),
           energy: BALANCE_CONFIG.ENERGY.BASE_MAX,
           coffeeCountToday: 0,
           energyDrinksToday: 0
         }));
 
-        // Обработка прибытия автовозов (Этап 3A)
-        const nextD = (playerRef.current?.day || player.day || 1) + 1;
-        const currentDeliveries = deliveriesRef.current || deliveries || [];
-        const arrivingDeliveries = currentDeliveries.filter(d => d.status === 'in_carrier_delivery' && nextD >= d.arrivalDay);
+        // 1. Обновление гаража (разгрузка прибывших авто и повреждения ЛКП)
+        setGarage(transitResult.finalGarage);
 
-        if (arrivingDeliveries.length > 0) {
-          const arrivingMap = new Map(arrivingDeliveries.map(d => [d.carId, d]));
-          const arrivingIds = new Set(arrivingDeliveries.map(d => d.id));
+        // 2. Обновление реестра доставок (остаются задержанные и ещё не доехавшие)
+        setDeliveries(transitResult.remainingDeliveries);
 
-          // 1. Выгрузка в целевой филиал
-          setGarage(prev => prev.map(car => {
-            const delivery = arrivingMap.get(car.id);
-            if (delivery) {
-              return {
-                ...car,
-                currentCity: delivery.toCityName,
-                branchId: delivery.toBranchId,
-                logisticsStatus: 'at_branch',
-                deliveryId: null,
-                lockedReason: null
-              };
-            }
-            return car;
-          }));
+        // 3. Уведомления о прибытии
+        transitResult.arrivingDeliveries.forEach(d => {
+          showPush('🚛 Автовоз прибыл', `«${d.carSnapshot?.fullName || 'Автомобиль'}» доставлен в филиал г. ${d.toCityName}!`);
+        });
 
-          // 2. Очистка завершённых доставок
-          setDeliveries(prev => prev.filter(d => !arrivingIds.has(d.id)));
-
-          // 3. Уведомление
-          arrivingDeliveries.forEach(d => {
-            showPush('🚛 Автовоз прибыл', `«${d.carSnapshot?.fullName || 'Автомобиль'}» доставлен в филиал г. ${d.toCityName}!`);
-          });
-        }
+        // 4. Уведомления об инцидентах
+        transitResult.incidents.forEach(inc => {
+          if (inc.type === 'delay_weather') {
+            showPush('❄️ Задержка рейса', `${inc.carName}: ${inc.desc}`);
+          } else if (inc.type === 'road_chip_insured') {
+            showPush('🛡️ Страховая выплата', `${inc.carName}: +${inc.payout.toLocaleString()} ₽ за скол ЛКП.`);
+          } else if (inc.type === 'road_chip_uninsured') {
+            showPush('⚠️ Повреждение в пути', `${inc.carName}: скол ЛКП (деталь требует покраски).`);
+          } else if (inc.type === 'dps_dirty') {
+            showPush('🚨 Штраф ДПС', `${inc.carName}: штраф ${inc.fine.toLocaleString()} ₽ и задержка рейса.`);
+          }
+        });
 
         // Открытие подробного чека перекупа
         setDailyReportModal({
@@ -13172,7 +13413,8 @@
           overnight,
           stats: { ...dailyStats },
           summary: { totalIncome, totalExpenses, netDayProfit },
-          arrivedDeliveries: arrivingDeliveries
+          arrivedDeliveries: transitResult.arrivingDeliveries,
+          carrierIncidents: transitResult.incidents
         });
 
         // Очистка суточного счетчика
@@ -15637,7 +15879,7 @@
         showPush('Амнистия выполнена', `${car.fullName || 'Автомобиль'} успешно доставлен в ваш домашний бокс!`);
       };
 
-      const dispatchCarrierDelivery = (carId, targetCityLike, isExpress = false) => {
+      const dispatchCarrierDelivery = (carId, targetCityLike, isExpress = false, isInsured = false) => {
         if (!tryAcquireActionLock(1000)) return false;
         const currentGarage = garageRef.current || garage || [];
         const car = currentGarage.find(c => c.id === carId);
@@ -15650,7 +15892,7 @@
         const currentDeliveries = deliveriesRef.current || deliveries || [];
         const currentPlayer = playerRef.current || player;
 
-        const check = canDispatchCarrier(car, targetCityLike, currentPlayer, currentBranches, currentGarage, currentDeliveries, isExpress);
+        const check = canDispatchCarrier(car, targetCityLike, currentPlayer, currentBranches, currentGarage, currentDeliveries, isExpress, isInsured);
         if (!check.allowed) {
           showPush('Отказ отправки', check.reason);
           return false;
@@ -15665,7 +15907,8 @@
         }));
 
         // 2. Запись расхода в банк
-        addBankRecord('expense', `Автовоз: ${quote.fromCity.name} → ${quote.toCity.name}`, quote.cost, 'other');
+        const insTag = quote.isInsured ? ' [КАСКО]' : '';
+        addBankRecord('expense', `Автовоз: ${quote.fromCity.name} → ${quote.toCity.name}${insTag}`, quote.cost, 'other');
 
         // 3. Создание доставки в deliveries
         const deliveryId = 'del_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6);
@@ -15682,8 +15925,16 @@
           arrivalDay: depDay + quote.days,
           cost: quote.cost,
           isExpress: Boolean(isExpress),
+          isInsured: Boolean(quote.isInsured),
+          insuranceCost: quote.insuranceCost || 0,
+          events: [],
           status: 'in_carrier_delivery',
-          carSnapshot: { fullName: car.fullName, plateNumber: car.plateNumber }
+          carSnapshot: {
+            fullName: car.fullName,
+            plateNumber: car.plateNumber,
+            currentValue: car.currentValue || car.marketValue || car.buyPrice,
+            isInsured: Boolean(quote.isInsured)
+          }
         };
 
         setDeliveries(prev => [...prev, newDelivery]);
@@ -15693,13 +15944,14 @@
           ...c,
           logisticsStatus: 'in_carrier_delivery',
           deliveryId: deliveryId,
+          isInsured: Boolean(quote.isInsured),
           lockedReason: `На автовозе в г. ${quote.toCity.name} (прибытие: день ${newDelivery.arrivalDay})`
         } : c));
 
         if (sfx?.playCash) sfx.playCash();
         else if (sfx?.playSuccess) sfx.playSuccess();
 
-        showPush('Автовоз отправлен', `«${car.fullName || 'Автомобиль'}» отправлен в г. ${quote.toCity.name} (прибытие: день ${newDelivery.arrivalDay}).`);
+        showPush('Автовоз отправлен', `«${car.fullName || 'Автомобиль'}» отправлен в г. ${quote.toCity.name} (прибытие: день ${newDelivery.arrivalDay})${quote.isInsured ? ' 🛡️ КАСКО активно' : ''}.`);
         return true;
       };
 
@@ -15724,7 +15976,7 @@
             deliveriesRef.current || deliveries || [],
             selectedBranch.id
           );
-          quote = calculateCarrierQuote(car, curCity.name, selectedBranch.cityName || selectedBranch.cityId, carrierIsExpress);
+          quote = calculateCarrierQuote(car, curCity.name, selectedBranch.cityName || selectedBranch.cityId, carrierIsExpress, carrierIsInsured);
           dispatchCheck = canDispatchCarrier(
             car,
             selectedBranch.cityId,
@@ -15732,7 +15984,8 @@
             currentBranches,
             garageRef.current || garage || [],
             deliveriesRef.current || deliveries || [],
-            carrierIsExpress
+            carrierIsExpress,
+            carrierIsInsured
           );
         }
 
@@ -15741,7 +15994,9 @@
         const baseFee = BALANCE_CONFIG?.CARRIER?.BASE_FEE || 7000;
         const kmRate = BALANCE_CONFIG?.CARRIER?.KM_RATE || 18;
         const valueRate = BALANCE_CONFIG?.CARRIER?.VALUE_RATE || 0.0025;
-        const insuranceFee = Math.round(carVal * valueRate);
+        const insuranceRate = BALANCE_CONFIG?.CARRIER?.INSURANCE_RATE || 0.015;
+        const logisticsFee = Math.round(carVal * valueRate);
+        const kaskoFee = Math.round(carVal * insuranceRate);
         const kmFee = Math.round(distanceKm * kmRate);
         const arrivalDay = (Number(player.day) || 1) + (quote?.days || 1);
 
@@ -15906,6 +16161,63 @@
                     </div>
                   </div>
 
+                  {/* Выбор страховки КАСКО (Этап 4) */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-300 flex items-center justify-between">
+                      <span className="flex items-center gap-1.5">
+                        <i className="fa-solid fa-shield-halved text-emerald-400"></i>
+                        <span>Страхование рейса (КАСКО):</span>
+                      </span>
+                      <span className="text-[10px] font-mono text-emerald-400 font-bold">
+                        1.5% • +{kaskoFee.toLocaleString()} ₽
+                      </span>
+                    </label>
+
+                    <div
+                      onClick={() => {
+                        sfx?.playTap?.();
+                        setCarrierIsInsured(prev => !prev);
+                      }}
+                      className={`p-3 rounded-2xl border cursor-pointer transition flex items-center justify-between gap-3 ${carrierIsInsured
+                        ? 'bg-emerald-950/40 border-emerald-500 ring-1 ring-emerald-500/40'
+                        : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
+                        }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className={`w-5 h-5 rounded-lg border flex items-center justify-center transition shrink-0 ${carrierIsInsured
+                          ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                          : 'border-slate-600 bg-slate-900 text-transparent'
+                          }`}>
+                          <i className="fa-solid fa-check text-[11px]"></i>
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                            <span>Полное КАСКО на время рейса</span>
+                            {carrierIsInsured ? (
+                              <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-500/40">
+                                Защита активна
+                              </span>
+                            ) : (
+                              <span className="text-[9px] bg-slate-800 text-slate-400 px-1.5 py-0.2 rounded">
+                                Без страховки
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-slate-400 mt-0.5 leading-snug">
+                            {carrierIsInsured
+                              ? 'Выплата 7 500 ₽ при сколах ЛКП от встречного гравия'
+                              : 'Риск сколов ЛКП за ваш счёт (потребуется покраска детали)'}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-xs font-mono font-bold text-emerald-400">
+                          +{kaskoFee.toLocaleString()} ₽
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
                   {/* Сводка заказа */}
                   {quote && (
                     <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-2 text-xs">
@@ -15930,13 +16242,27 @@
                           <span className="font-mono text-slate-300">{kmFee.toLocaleString()} ₽</span>
                         </div>
                         <div className="flex justify-between">
-                          <span>Страховой сбор (0.25%):</span>
-                          <span className="font-mono text-slate-300">{insuranceFee.toLocaleString()} ₽</span>
+                          <span>Логистический сбор (0.25%):</span>
+                          <span className="font-mono text-slate-300">{logisticsFee.toLocaleString()} ₽</span>
                         </div>
                         {carrierIsExpress && (
                           <div className="flex justify-between text-amber-400 font-bold">
                             <span>Срочный тариф (Экспресс):</span>
                             <span>×1.5</span>
+                          </div>
+                        )}
+                        {carrierIsInsured ? (
+                          <div className="flex justify-between text-emerald-400 font-bold pt-0.5">
+                            <span className="flex items-center gap-1">
+                              <i className="fa-solid fa-shield-halved text-[10px]"></i>
+                              <span>КАСКО рейса (1.5%):</span>
+                            </span>
+                            <span className="font-mono">+{kaskoFee.toLocaleString()} ₽</span>
+                          </div>
+                        ) : (
+                          <div className="flex justify-between text-slate-500 pt-0.5">
+                            <span>КАСКО рейса:</span>
+                            <span>Не оформлено</span>
                           </div>
                         )}
                         <div className="flex justify-between text-slate-300 pt-1 border-t border-slate-800/80">
@@ -15959,7 +16285,7 @@
                       type="button"
                       disabled={!dispatchCheck.allowed}
                       onClick={() => {
-                        const ok = dispatchCarrierDelivery(car.id, selectedBranch.cityId, carrierIsExpress);
+                        const ok = dispatchCarrierDelivery(car.id, selectedBranch.cityId, carrierIsExpress, carrierIsInsured);
                         if (ok) {
                           closeCarrierModal();
                         }
@@ -22200,10 +22526,21 @@
                               {plateName}
                             </span>
                             {targetCar.logisticsStatus === 'in_carrier_delivery' ? (
-                              <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-blue-500/20 border border-blue-500/40 text-blue-300 flex items-center gap-1.5 animate-pulse">
-                                <span>🚛</span>
-                                <span>На автовозе в пути • {targetCar.lockedReason || 'Доставка в филиал'}</span>
-                              </span>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-blue-500/20 border border-blue-500/40 text-blue-300 flex items-center gap-1.5 animate-pulse">
+                                  <span>🚛</span>
+                                  <span>На автовозе в пути • {targetCar.lockedReason || 'Доставка в филиал'}</span>
+                                </span>
+                                {targetCar.isInsured ? (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-300">
+                                    🛡️ Застрахован
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-slate-400">
+                                    Без страховки
+                                  </span>
+                                )}
+                              </div>
                             ) : (
                               !isCarInCity(targetCar, player.currentCity) && (
                                 <>
@@ -23916,10 +24253,19 @@
                                           </div>
                                         </div>
                                       </div>
-                                      <div className="text-right">
+                                      <div className="text-right flex flex-col items-end gap-1">
                                         <span className="text-[10px] bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded border border-blue-500/30">
                                           Транзит
                                         </span>
+                                        {car.isInsured ? (
+                                          <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-500/40 font-bold">
+                                            🛡️ Застрахован
+                                          </span>
+                                        ) : (
+                                          <span className="text-[9px] bg-slate-800 text-slate-400 px-1.5 py-0.2 rounded border border-slate-700">
+                                            Без страховки
+                                          </span>
+                                        )}
                                       </div>
                                     </div>
                                   ) : (
@@ -28677,16 +29023,70 @@
                     </button>
                   </div>
 
-                  {/* Доставлено автовозами за ночь (Этап 3B) */}
+                  {/* Логистические дорожные происшествия (Этап 4) */}
+                  {dailyReportModal?.carrierIncidents && dailyReportModal.carrierIncidents.length > 0 && (
+                    <div className="mt-3 p-3 bg-amber-950/20 border border-amber-500/30 rounded-2xl space-y-2">
+                      <div className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                        <i className="fa-solid fa-triangle-exclamation text-amber-400"></i>
+                        <span>Дорожные происшествия автовозов ({dailyReportModal.carrierIncidents.length}):</span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {dailyReportModal.carrierIncidents.map((inc, idx) => {
+                          const isSuccess = inc.badgeType === 'success';
+                          const isDanger = inc.badgeType === 'danger';
+                          const isWarning = inc.badgeType === 'warning';
+
+                          const borderClass = isSuccess
+                            ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-300'
+                            : isDanger
+                            ? 'border-rose-500/40 bg-rose-950/40 text-rose-300'
+                            : isWarning
+                            ? 'border-amber-500/40 bg-amber-950/40 text-amber-300'
+                            : 'border-sky-500/40 bg-sky-950/40 text-sky-300';
+
+                          return (
+                            <div key={idx} className={`p-2.5 rounded-xl border text-xs flex flex-col gap-1 ${borderClass}`}>
+                              <div className="flex justify-between items-center font-bold">
+                                <span>{inc.badgeText}</span>
+                                {inc.delayDays ? (
+                                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900/60 border border-slate-700">
+                                    +{inc.delayDays} дн.
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="text-[10px] text-slate-300 leading-snug">
+                                {inc.desc}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Доставлено автовозами за ночь (Этап 3B / 4) */}
                   {dailyReportModal?.arrivedDeliveries && dailyReportModal.arrivedDeliveries.length > 0 && (
-                    <div className="mt-3 p-3 bg-blue-950/40 border border-blue-500/30 rounded-xl">
-                      <div className="text-xs font-bold text-blue-300 flex items-center gap-1.5 mb-2">
+                    <div className="mt-3 p-3 bg-blue-950/40 border border-blue-500/30 rounded-xl space-y-2">
+                      <div className="text-xs font-bold text-blue-300 flex items-center gap-1.5">
                         <span>🚛</span> Доставлено автовозами ({dailyReportModal.arrivedDeliveries.length}):
                       </div>
                       <div className="space-y-1.5">
                         {dailyReportModal.arrivedDeliveries.map((del, idx) => (
                           <div key={idx} className="flex justify-between items-center text-xs bg-slate-900/60 p-2 rounded-lg border border-slate-800">
-                            <div className="font-medium text-white">{del.carSnapshot?.fullName || 'Автомобиль'}</div>
+                            <div>
+                              <div className="font-medium text-white flex items-center gap-1.5">
+                                <span>{del.carSnapshot?.fullName || 'Автомобиль'}</span>
+                                {del.isInsured ? (
+                                  <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1 py-0.2 rounded border border-emerald-500/30">
+                                    🛡️ Застрахован
+                                  </span>
+                                ) : (
+                                  <span className="text-[9px] bg-slate-800 text-slate-400 px-1 py-0.2 rounded border border-slate-700">
+                                    Без страховки
+                                  </span>
+                                )}
+                              </div>
+                            </div>
                             <div className="text-emerald-400 font-semibold text-[11px]">
                               В филиале г. {del.toCityName} ✓
                             </div>

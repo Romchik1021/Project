@@ -61,6 +61,7 @@ const getDistance = vm.runInContext('getDistance', sandbox);
 const calculateCarrierQuote = vm.runInContext('calculateCarrierQuote', sandbox);
 const getBranchFreeSlotsWithIncoming = vm.runInContext('getBranchFreeSlotsWithIncoming', sandbox);
 const canDispatchCarrier = vm.runInContext('canDispatchCarrier', sandbox);
+const processCarrierTransitNight = vm.runInContext('processCarrierTransitNight', sandbox);
 
 function assert(condition, message) {
   if (!condition) {
@@ -1543,6 +1544,210 @@ assert(JSON.stringify(testBranchesNetwork) === branchesSnapshot, 'Test 23.4: bra
 assert(JSON.stringify(testGarageNetwork) === garageSnapshot, 'Test 23.4: garage state was not mutated by dashboard calculation');
 assert(JSON.stringify(testDeliveriesNetwork) === deliveriesSnapshot, 'Test 23.4: deliveries state was not mutated by dashboard calculation');
 
-console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B + 4 EXPANSION + 5 NETWORK) PASSED SUCCESSFULLY!\n');
+// =============================================================
+// Test 24: Этап 4 (КАСКО и дорожные события автовозов)
+// =============================================================
+console.log('\n▶ Test 24: Stage 4 Carrier Insurance & Night Transit Incidents Suite');
+
+// 24.1: Расчёт стоимости с КАСКО и без
+const testCarVal = 1000000;
+const testCarForQuote = {
+  id: 'car_ins_01',
+  fullName: 'Toyota Camry',
+  currentValue: testCarVal,
+  currentCity: 'Подольск',
+  city: 'Подольск'
+};
+
+const quoteNoIns = calculateCarrierQuote(testCarForQuote, 'Подольск', 'Москва', false, false);
+const quoteWithIns = calculateCarrierQuote(testCarForQuote, 'Подольск', 'Москва', false, true);
+const quoteExpressIns = calculateCarrierQuote(testCarForQuote, 'Подольск', 'Москва', true, true);
+
+assert(quoteNoIns.allowed === true, 'Test 24.1: standard quote without insurance allowed');
+assert(quoteNoIns.isInsured === false, 'Test 24.1: isInsured is false');
+assert(quoteNoIns.insuranceCost === 0, 'Test 24.1: insuranceCost is 0 when not insured');
+assert(quoteWithIns.allowed === true, 'Test 24.1: quote with insurance allowed');
+assert(quoteWithIns.isInsured === true, 'Test 24.1: isInsured is true');
+assert(quoteWithIns.insuranceCost === 15000, `Test 24.1: insuranceCost is 15,000 ₽ (1.5% of 1,000,000) (got ${quoteWithIns.insuranceCost})`);
+assert(quoteWithIns.cost === quoteNoIns.cost + 15000, `Test 24.1: total cost with insurance is base + 15,000 ₽ (${quoteWithIns.cost} === ${quoteNoIns.cost + 15000})`);
+
+// Экспресс тариф: база * 1.5 + страховка
+const baseWithoutIns = quoteNoIns.cost;
+const expectedExpress = Math.round(baseWithoutIns * 1.5) + 15000;
+assert(quoteExpressIns.cost === expectedExpress, `Test 24.1: express cost scales base by 1.5 and adds insurance (${quoteExpressIns.cost} === ${expectedExpress})`);
+
+// 24.2: Guard баланса игрока с учетом страховки
+const testBranches24 = {
+  branch_home_msk: { id: 'branch_home_msk', cityId: 'msk', cityName: 'Москва', capacity: 4, isHome: true }
+};
+const testGarage24 = [testCarForQuote];
+const testDeliveries24 = [];
+
+const poorPlayer24 = { cash: 15000, day: 2, currentCity: 'Подольск', homeCity: 'Москва' };
+const checkPoorNoIns = canDispatchCarrier(testCarForQuote, 'msk', poorPlayer24, testBranches24, testGarage24, testDeliveries24, false, false);
+const checkPoorWithIns = canDispatchCarrier(testCarForQuote, 'msk', poorPlayer24, testBranches24, testGarage24, testDeliveries24, false, true);
+
+assert(checkPoorNoIns.allowed === true, 'Test 24.2: player with 15,000 ₽ can afford uninsured carrier (10,256 ₽)');
+assert(checkPoorWithIns.allowed === false, 'Test 24.2: player with 15,000 ₽ cannot afford insured carrier (25,256 ₽)');
+assert(checkPoorWithIns.reason === 'Недостаточно средств для оплаты автовоза', 'Test 24.2: correct insufficient funds reason');
+
+// 24.3: Дорожное событие — Непогода и задержка рейса (DELAY_WEATHER)
+// Имитируем customRng: первый вызов (проверка шанса) = 0.05 (< 0.22), второй вызов (тип события) = 0.1 (DELAY_WEATHER)
+let rngCallsWeather = [0.05, 0.1];
+const mockRngWeather = () => rngCallsWeather.shift() ?? 0.5;
+
+const deliveryWeather = {
+  id: 'del_w01',
+  carId: 'car_w01',
+  fromCityName: 'Москва',
+  toCityName: 'Новосибирск',
+  toBranchId: 'branch_nsk',
+  departureDay: 1,
+  arrivalDay: 3,
+  status: 'in_carrier_delivery',
+  isInsured: false,
+  carSnapshot: { fullName: 'Audi A4' },
+  events: []
+};
+const carWeather = {
+  id: 'car_w01',
+  fullName: 'Audi A4',
+  logisticsStatus: 'in_carrier_delivery',
+  lockedReason: 'На автовозе в г. Новосибирск (прибытие: день 3)'
+};
+
+const resultWeather = processCarrierTransitNight([deliveryWeather], [carWeather], poorPlayer24, 3, mockRngWeather);
+assert(resultWeather.incidents.length === 1, 'Test 24.3: 1 incident generated');
+assert(resultWeather.incidents[0].type === 'delay_weather', 'Test 24.3: incident type is delay_weather');
+assert(resultWeather.updatedDeliveries[0].arrivalDay === 4, `Test 24.3: arrivalDay delayed from 3 to 4 (got ${resultWeather.updatedDeliveries[0].arrivalDay})`);
+assert(resultWeather.arrivingDeliveries.length === 0, 'Test 24.3: car did not arrive on Day 3 due to weather delay');
+assert(resultWeather.remainingDeliveries.length === 1, 'Test 24.3: delivery remains active in transit');
+
+// 24.4: Дорожное событие — Скол ЛКП со страховкой КАСКО (ROAD_CHIP INSURED)
+// rng: 1) chance = 0.05 (< 0.22), 2) type = 0.45 (ROAD_CHIP), 3) part = 0.1 (hood)
+let rngCallsChipIns = [0.05, 0.45, 0.1];
+const mockRngChipIns = () => rngCallsChipIns.shift() ?? 0.5;
+
+const deliveryChipIns = {
+  id: 'del_chip_ins',
+  carId: 'car_chip_ins',
+  fromCityName: 'Москва',
+  toCityName: 'Казань',
+  toBranchId: 'branch_kzn',
+  departureDay: 1,
+  arrivalDay: 2,
+  status: 'in_carrier_delivery',
+  isInsured: true,
+  carSnapshot: { fullName: 'Lexus RX' },
+  events: []
+};
+const carChipIns = {
+  id: 'car_chip_ins',
+  fullName: 'Lexus RX',
+  paint: { hood: 110 },
+  logisticsStatus: 'in_carrier_delivery'
+};
+
+const resultChipIns = processCarrierTransitNight([deliveryChipIns], [carChipIns], poorPlayer24, 2, mockRngChipIns);
+assert(resultChipIns.incidents.length === 1, 'Test 24.4: 1 incident generated');
+assert(resultChipIns.incidents[0].type === 'road_chip_insured', 'Test 24.4: incident type is road_chip_insured');
+assert(resultChipIns.cashDelta === 7500, `Test 24.4: cashDelta is +7,500 ₽ payout (got ${resultChipIns.cashDelta})`);
+assert(resultChipIns.bankRecords.length === 1 && resultChipIns.bankRecords[0].type === 'income', 'Test 24.4: income bank record added');
+assert(resultChipIns.finalGarage[0].paint.hood === 110, 'Test 24.4: insured car paint remained 110 (compensated)');
+assert(resultChipIns.arrivingDeliveries.length === 1, 'Test 24.4: delivery arrived on Day 2 without delay');
+
+// 24.5: Дорожное событие — Скол ЛКП БЕЗ страховки (ROAD_CHIP UNINSURED)
+let rngCallsChipUnins = [0.05, 0.45, 0.1];
+const mockRngChipUnins = () => rngCallsChipUnins.shift() ?? 0.5;
+
+const deliveryChipUnins = {
+  id: 'del_chip_unins',
+  carId: 'car_chip_unins',
+  fromCityName: 'Москва',
+  toCityName: 'Казань',
+  toBranchId: 'branch_kzn',
+  departureDay: 1,
+  arrivalDay: 2,
+  status: 'in_carrier_delivery',
+  isInsured: false,
+  carSnapshot: { fullName: 'Lada Granta' },
+  events: []
+};
+const carChipUnins = {
+  id: 'car_chip_unins',
+  fullName: 'Lada Granta',
+  paint: { hood: 110 },
+  logisticsStatus: 'in_carrier_delivery'
+};
+
+const resultChipUnins = processCarrierTransitNight([deliveryChipUnins], [carChipUnins], poorPlayer24, 2, mockRngChipUnins);
+assert(resultChipUnins.incidents.length === 1, 'Test 24.5: 1 incident generated');
+assert(resultChipUnins.incidents[0].type === 'road_chip_uninsured', 'Test 24.5: incident type is road_chip_uninsured');
+assert(resultChipUnins.cashDelta === 0, 'Test 24.5: cashDelta is 0 when uninsured');
+assert(resultChipUnins.finalGarage[0].paint.hood >= 220, `Test 24.5: uninsured car hood paint damaged to >= 220 (got ${resultChipUnins.finalGarage[0].paint.hood})`);
+
+// 24.6: Проверка ДПС (Сомнительный VIN vs Чистый)
+// 1) Сомнительный VIN: chance = 0.05, type = 0.85 (DPS_INSPECTION)
+let rngCallsDpsDirty = [0.05, 0.85];
+const mockRngDpsDirty = () => rngCallsDpsDirty.shift() ?? 0.5;
+
+const deliveryDpsDirty = {
+  id: 'del_dps_dirty',
+  carId: 'car_dps_dirty',
+  fromCityName: 'Москва',
+  toCityName: 'Казань',
+  toBranchId: 'branch_kzn',
+  departureDay: 1,
+  arrivalDay: 2,
+  status: 'in_carrier_delivery',
+  carSnapshot: { fullName: 'BMW M5' },
+  events: []
+};
+const carDpsDirty = {
+  id: 'car_dps_dirty',
+  fullName: 'BMW M5',
+  hidden: { hasAntifraudVin: true },
+  logisticsStatus: 'in_carrier_delivery'
+};
+
+const resultDpsDirty = processCarrierTransitNight([deliveryDpsDirty], [carDpsDirty], poorPlayer24, 2, mockRngDpsDirty);
+assert(resultDpsDirty.incidents.length === 1, 'Test 24.6: 1 incident generated');
+assert(resultDpsDirty.incidents[0].type === 'dps_dirty', 'Test 24.6: incident type is dps_dirty');
+assert(resultDpsDirty.cashDelta === -12000, `Test 24.6: cashDelta is -12,000 ₽ fine (got ${resultDpsDirty.cashDelta})`);
+assert(resultDpsDirty.bankRecords[0].type === 'expense', 'Test 24.6: expense bank record added');
+assert(resultDpsDirty.updatedDeliveries[0].arrivalDay === 3, 'Test 24.6: dirty VIN caused +1 day delay');
+assert(resultDpsDirty.arrivingDeliveries.length === 0, 'Test 24.6: delayed delivery did not arrive on Day 2');
+
+// 2) Чистый авто: chance = 0.05, type = 0.85 (DPS_INSPECTION)
+let rngCallsDpsClean = [0.05, 0.85];
+const mockRngDpsClean = () => rngCallsDpsClean.shift() ?? 0.5;
+
+const carDpsClean = {
+  id: 'car_dps_clean',
+  fullName: 'Solaris',
+  logisticsStatus: 'in_carrier_delivery'
+};
+const deliveryDpsClean = {
+  ...deliveryDpsDirty,
+  id: 'del_dps_clean',
+  carId: 'car_dps_clean'
+};
+
+const resultDpsClean = processCarrierTransitNight([deliveryDpsClean], [carDpsClean], poorPlayer24, 2, mockRngDpsClean);
+assert(resultDpsClean.incidents.length === 1, 'Test 24.6b: 1 incident generated');
+assert(resultDpsClean.incidents[0].type === 'dps_clean', 'Test 24.6b: incident type is dps_clean');
+assert(resultDpsClean.cashDelta === 0, 'Test 24.6b: clean car has 0 fine');
+assert(resultDpsClean.arrivingDeliveries.length === 1, 'Test 24.6b: clean car arrived on time on Day 2');
+
+// 24.7: Штатное прибытие без происшествий
+const mockRngNoIncident = () => 0.99; // > 0.22
+const resultNoInc = processCarrierTransitNight([deliveryDpsClean], [carDpsClean], poorPlayer24, 2, mockRngNoIncident);
+assert(resultNoInc.incidents.length === 0, 'Test 24.7: 0 incidents when roll > NIGHT_CHANCE');
+assert(resultNoInc.arrivingDeliveries.length === 1, 'Test 24.7: car arrived on schedule');
+assert(resultNoInc.finalGarage[0].logisticsStatus === 'at_branch', 'Test 24.7: arrived car status is at_branch');
+assert(resultNoInc.finalGarage[0].deliveryId === null, 'Test 24.7: deliveryId is null');
+assert(resultNoInc.finalGarage[0].lockedReason === null, 'Test 24.7: lockedReason is null');
+
+console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B + 4 CARRIER INSURANCE & ROAD EVENTS + EXPANSION + NETWORK) PASSED SUCCESSFULLY!\n');
 
 
