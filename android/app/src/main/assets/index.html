@@ -6735,8 +6735,8 @@
         deliveryId: typeof car.deliveryId === 'string' ? car.deliveryId : null,
         lockedReason: typeof car.lockedReason === 'string' ? car.lockedReason : null,
         logisticsStatus: existingStatus || defaultStatus,
-        legacyAmnestyEligible: car.legacyAmnestyEligible !== undefined 
-          ? car.legacyAmnestyEligible 
+        legacyAmnestyEligible: car.legacyAmnestyEligible !== undefined
+          ? car.legacyAmnestyEligible
           : (existingStatus === 'legacy_remote' ? true : defaultAmnesty)
       };
     }
@@ -11775,6 +11775,7 @@
       const [garageCityFilter, setGarageCityFilter] = useState('all'); // 'all' | cityId | 'in_carrier_delivery'
       const [garageViewMode, setGarageViewMode] = useState('fleet'); // 'fleet' (Автопарк) | 'network' (Сеть филиалов)
       const [garageSortBy, setGarageSortBy] = useState('date_added');
+      const [activeGarageDropdown, setActiveGarageDropdown] = useState(null); // null | 'status' | 'city' | 'sort'
       const [selectedGarageCarId, setSelectedGarageCarId] = useState(null);
       const [garageModalCarId, setGarageModalCarId] = useState(null);
       const [activeCarId, setActiveCarId] = useState(null);
@@ -15747,7 +15748,7 @@
         return (
           <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fade-in select-none overflow-y-auto">
             <div className="bg-slate-900 border border-blue-500/40 rounded-3xl max-w-md w-full p-4 sm:p-5 space-y-4 shadow-2xl relative my-auto max-h-[92dvh] overflow-y-auto custom-scrollbar">
-              
+
               {/* Шапка модалки */}
               <div className="flex justify-between items-start border-b border-slate-800 pb-3">
                 <div className="flex items-center gap-2.5">
@@ -22052,9 +22053,9 @@
             {/* ГАРАЖ (GARAGE): Master-Detail для планшетов, Fold и десктопа */}
             {activeApp === 'garage' && (() => {
               let filtered = garage;
-              if (garageFilter === 'listed') {
+              if (garageFilter === 'listed' || garageFilter === 'selling') {
                 filtered = garage.filter(c => c.isListed);
-              } else if (garageFilter === 'not_listed') {
+              } else if (garageFilter === 'not_listed' || garageFilter === 'not_selling') {
                 filtered = garage.filter(c => !c.isListed);
               } else if (garageFilter === 'problems') {
                 filtered = garage.filter(c => c.obdErrors && c.obdErrors.length > 0);
@@ -22079,6 +22080,14 @@
                 });
               } else if (garageSortBy === 'name_asc') {
                 filtered = [...filtered].sort((a, b) => a.fullName.localeCompare(b.fullName));
+              } else if (garageSortBy === 'margin_desc') {
+                filtered = [...filtered].sort((a, b) => {
+                  const costA = (a.buyPrice || 0) + (a.repairSpent || 0);
+                  const priceA = a.customSellingPrice !== undefined && a.customSellingPrice !== '' ? a.customSellingPrice : (a.currentValue || a.marketValue || costA);
+                  const costB = (b.buyPrice || 0) + (b.repairSpent || 0);
+                  const priceB = b.customSellingPrice !== undefined && b.customSellingPrice !== '' ? b.customSellingPrice : (b.currentValue || b.marketValue || costB);
+                  return (priceB - costB) - (priceA - costA);
+                });
               }
 
               const selectedCar = garage.find(c => c.id === selectedGarageCarId) || filtered[0] || garage[0] || null;
@@ -23404,763 +23413,903 @@
               };
 
               return (
-                <div className="flex-1 flex flex-col overflow-hidden min-h-0 h-full relative bg-slate-950">
-                  {/* Верхняя плашка */}
-                  <div className="p-3 bg-slate-950 border-b border-slate-800 flex justify-between items-center shrink-0 gap-2">
-                    <button onClick={navigateBack} className="font-bold text-xs text-slate-400 hover:text-white flex items-center gap-1.5 shrink-0 active:scale-95 transition">
-                      <i className="fa-solid fa-arrow-left"></i> Меню
+                <div className="flex-1 flex flex-col overflow-hidden min-h-0 h-full relative bg-slate-950 p-2 sm:p-3">
+                  {/* 1. Верхняя панель: Меню | Центрированный заголовок | Яркая энергия */}
+                  <div className="relative flex items-center justify-between bg-slate-900/90 border border-slate-800/80 rounded-2xl px-3.5 py-2.5 backdrop-blur-md shadow-lg mb-2 shrink-0">
+                    {/* Кнопка возврата */}
+                    <button
+                      type="button"
+                      onClick={() => { sfx.playTap?.(); navigateBack(); }}
+                      className="z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 border border-slate-700/70 text-xs font-semibold transition active:scale-95"
+                    >
+                      <i className="fa-solid fa-arrow-left text-[11px]"></i>
+                      <span className="hidden sm:inline">Меню</span>
                     </button>
-                    <div className="text-center hidden sm:block">
-                      <span className="font-bold text-xs text-white uppercase tracking-wider">Мой Гараж</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (garageCityFilter !== 'in_carrier_delivery') {
-                            handleExpandBranch(activeTargetBranchId);
-                          }
-                        }}
-                        title={garageCityFilter === 'in_carrier_delivery' ? 'Машины на автовозе в пути' : 'Докупить места в боксе'}
-                        className={`text-[10px] text-sky-400 hover:text-sky-300 font-mono flex items-center justify-center gap-1.5 transition active:scale-95 group ${garageCityFilter === 'in_carrier_delivery' ? 'cursor-default' : 'cursor-pointer'}`}
-                      >
-                        <span>Занято: {displayedCapLabel}</span>
-                        {garageCityFilter !== 'in_carrier_delivery' && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 group-hover:bg-sky-500/30 transition font-bold flex items-center gap-0.5">
-                            <i className="fa-solid fa-plus text-[8px]"></i> Места
-                          </span>
-                        )}
-                      </button>
+
+                    {/* Название: гарантированно по центру на всех экранах */}
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                      <div className="flex items-center gap-1.5 text-xs sm:text-sm font-black tracking-wider text-slate-100 uppercase">
+                        <i className="fa-solid fa-warehouse text-sky-400 text-xs"></i>
+                        <span>Мой гараж</span>
+                      </div>
                     </div>
-                    <EnergyWidget player={player} onBuyCoffee={handleBuyCoffee} energyLossEffect={energyLossEffect} onOpenStatement={() => setEnergyStatementState({ isOpen: true, day: 'all' })} />
+
+                    {/* Заметный виджет энергии */}
+                    <div className="z-10 flex items-center gap-2">
+                      <div
+                        onClick={() => setEnergyStatementState?.({ isOpen: true, day: 'all' })}
+                        className="flex flex-col items-end cursor-pointer group"
+                        title="Нажмите для просмотра выписки по энергии"
+                      >
+                        <div className="flex items-center gap-1 text-[11px] font-bold text-amber-300 font-mono">
+                          <i className="fa-solid fa-bolt text-amber-400 text-[10px] animate-pulse"></i>
+                          <span>{player.energy} / {player.maxEnergy || 100}</span>
+                        </div>
+                        <div className="w-16 sm:w-20 bg-slate-950 border border-slate-700/80 rounded-full h-2 p-0.5 overflow-hidden shadow-inner mt-0.5">
+                          <div
+                            className="bg-gradient-to-r from-amber-400 via-emerald-400 to-teal-300 h-full rounded-full transition-all duration-300 shadow-[0_0_8px_rgba(52,211,153,0.6)]"
+                            style={{ width: `${Math.min(100, Math.max(0, (player.energy / (player.maxEnergy || 100)) * 100))}%` }}
+                          ></div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Переключатель режимов: Автопарк / Сеть филиалов */}
-                  <div className="px-3 py-1.5 bg-slate-950/90 border-b border-slate-800/80 shrink-0">
-                    <div className="grid grid-cols-2 gap-1.5 max-w-xl mx-auto bg-slate-900/90 p-1.5 rounded-xl border border-slate-800/80 text-xs font-bold shadow-inner">
+                  {/* 2. Тулбар: Растянутый свитчер видов + Вместимость боксов */}
+                  <div className="flex items-center justify-between gap-2 mb-2 shrink-0">
+                    {/* Сегментный свитчер (занимает всё пространство слева) */}
+                    <div className="flex-1 min-w-0 bg-slate-950/80 border border-slate-800/80 rounded-xl p-1 flex items-center shadow-inner">
                       <button
                         type="button"
                         onClick={() => { sfx.playTap?.(); setGarageViewMode('fleet'); }}
-                        className={`py-2 rounded-lg flex items-center justify-center gap-2 transition active:scale-95 ${
-                          garageViewMode === 'fleet'
-                            ? 'bg-gradient-to-r from-sky-600 to-blue-600 text-white shadow-md shadow-sky-950'
+                        className={`flex-1 min-w-0 py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 truncate ${garageViewMode === 'fleet'
+                            ? 'bg-sky-600 text-white shadow-md shadow-sky-950'
                             : 'text-slate-400 hover:text-slate-200'
-                        }`}
+                          }`}
                       >
-                        <i className="fa-solid fa-car"></i>
-                        <span>Автопарк ({garage.length})</span>
+                        <i className="fa-solid fa-car text-[11px]"></i>
+                        <span className="truncate">Автопарк</span>
+                        <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${garageViewMode === 'fleet' ? 'bg-sky-700 text-sky-100' : 'bg-slate-800 text-slate-400'
+                          }`}>
+                          {garage.length}
+                        </span>
                       </button>
+
                       <button
                         type="button"
                         onClick={() => { sfx.playTap?.(); setGarageViewMode('network'); }}
-                        className={`py-2 rounded-lg flex items-center justify-center gap-2 transition active:scale-95 ${
-                          garageViewMode === 'network'
-                            ? 'bg-gradient-to-r from-sky-600 to-blue-600 text-white shadow-md shadow-sky-950'
+                        className={`flex-1 min-w-0 py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 truncate ${garageViewMode === 'network'
+                            ? 'bg-sky-600 text-white shadow-md shadow-sky-950'
                             : 'text-slate-400 hover:text-slate-200'
-                        }`}
+                          }`}
                       >
-                        <i className="fa-solid fa-warehouse"></i>
-                        <span>Сеть филиалов ({Object.keys(branches || {}).length})</span>
-                        <span className="bg-sky-400/20 text-sky-300 text-[9px] px-1.5 py-0.5 rounded-full border border-sky-400/30 font-bold">
-                          LIVE
+                        <i className="fa-solid fa-warehouse text-[11px]"></i>
+                        <span className="truncate">Сеть филиалов</span>
+                        <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${garageViewMode === 'network' ? 'bg-sky-700 text-sky-100' : 'bg-slate-800 text-slate-400'
+                          }`}>
+                          {Object.keys(branches || {}).length}
                         </span>
                       </button>
                     </div>
+
+                    {/* Плашка мест активного филиала справа */}
+                    <div className="shrink-0 flex items-center gap-1.5 bg-slate-900/90 border border-slate-800/80 px-2.5 py-1.5 rounded-xl shadow-sm">
+                      <i className="fa-solid fa-warehouse text-sky-400 text-xs"></i>
+                      <span className="text-xs font-mono font-bold text-slate-200">
+                        {displayedCapLabel}
+                      </span>
+                      {garageCityFilter !== 'in_carrier_delivery' && (
+                        <button
+                          type="button"
+                          onClick={() => handleExpandBranch(activeTargetBranchId || currentBranchId)}
+                          title="Докупить места в боксе"
+                          className="ml-0.5 px-1.5 py-0.5 bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 rounded-lg text-[10px] font-bold transition active:scale-95 flex items-center gap-0.5"
+                        >
+                          <i className="fa-solid fa-plus text-[8px]"></i> Места
+                        </button>
+                      )}
+                    </div>
                   </div>
+
+                  {/* 3. Фильтры автопарка: 3 компактных выпадающих списка с шевронами */}
+                  {garageViewMode === 'fleet' && (
+                    <div className="relative grid grid-cols-3 gap-1.5 mb-2.5 z-40 shrink-0">
+                      {/* Дропдаун 1: Статус авто */}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.playTap?.();
+                            setActiveGarageDropdown(prev => prev === 'status' ? null : 'status');
+                          }}
+                          className={`w-full py-1.5 px-2 rounded-xl border text-xs font-semibold flex items-center justify-between transition ${garageFilter !== 'all'
+                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                              : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700'
+                            }`}
+                        >
+                          <span className="truncate">
+                            {garageFilter === 'all' && 'Все статусы'}
+                            {(garageFilter === 'listed' || garageFilter === 'selling') && 'В продаже'}
+                            {(garageFilter === 'not_listed' || garageFilter === 'not_selling') && 'Не на продаже'}
+                            {garageFilter === 'problems' && 'С проблемами'}
+                          </span>
+                          <i className={`fa-solid fa-chevron-down text-[9px] ml-1 transition-transform duration-200 ${activeGarageDropdown === 'status' ? 'rotate-180' : ''}`}></i>
+                        </button>
+
+                        {activeGarageDropdown === 'status' && (
+                          <div className="absolute top-full left-0 mt-1 w-44 bg-slate-900/95 border border-slate-800 rounded-xl shadow-2xl p-1 z-50 backdrop-blur-md">
+                            {[
+                              { id: 'all', label: 'Все статусы' },
+                              { id: 'listed', label: 'В продаже' },
+                              { id: 'not_listed', label: 'Не на продаже' },
+                              { id: 'problems', label: 'С проблемами' },
+                            ].map(opt => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => {
+                                  sfx.playTap?.();
+                                  setGarageFilter(opt.id);
+                                  setActiveGarageDropdown(null);
+                                }}
+                                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between transition ${(garageFilter === opt.id || (opt.id === 'listed' && garageFilter === 'selling') || (opt.id === 'not_listed' && garageFilter === 'not_selling'))
+                                    ? 'bg-amber-500/20 text-amber-300'
+                                    : 'text-slate-300 hover:bg-slate-800'
+                                  }`}
+                              >
+                                <span>{opt.label}</span>
+                                {(garageFilter === opt.id || (opt.id === 'listed' && garageFilter === 'selling') || (opt.id === 'not_listed' && garageFilter === 'not_selling')) && (
+                                  <i className="fa-solid fa-check text-[10px]"></i>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Дропдаун 2: Регион / Транзит */}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.playTap?.();
+                            setActiveGarageDropdown(prev => prev === 'city' ? null : 'city');
+                          }}
+                          className={`w-full py-1.5 px-2 rounded-xl border text-xs font-semibold flex items-center justify-between transition ${garageCityFilter !== 'all'
+                              ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
+                              : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700'
+                            }`}
+                        >
+                          <span className="truncate">
+                            {garageCityFilter === 'all' && `Все регионы (${garage.length})`}
+                            {garageCityFilter === 'in_carrier_delivery' && `В пути (${cityCounts.in_carrier_delivery || 0})`}
+                            {garageCityFilter !== 'all' && garageCityFilter !== 'in_carrier_delivery' && (
+                              `г. ${garageFilterCities.find(c => c.cityId === garageCityFilter)?.cityName || garageCityFilter} (${cityCounts[garageCityFilter] || 0})`
+                            )}
+                          </span>
+                          <i className={`fa-solid fa-chevron-down text-[9px] ml-1 transition-transform duration-200 ${activeGarageDropdown === 'city' ? 'rotate-180' : ''}`}></i>
+                        </button>
+
+                        {activeGarageDropdown === 'city' && (
+                          <div className="absolute top-full left-0 mt-1 w-48 bg-slate-900/95 border border-slate-800 rounded-xl shadow-2xl p-1 z-50 backdrop-blur-md max-h-56 overflow-y-auto">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sfx.playTap?.();
+                                setGarageCityFilter('all');
+                                setActiveGarageDropdown(null);
+                              }}
+                              className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between transition ${garageCityFilter === 'all' ? 'bg-sky-500/20 text-sky-300' : 'text-slate-300 hover:bg-slate-800'
+                                }`}
+                            >
+                              <span>Все регионы</span>
+                              <span className="font-mono text-[10px] text-slate-400">{garage.length}</span>
+                            </button>
+
+                            {/* Филиалы игрока и города со стоянками */}
+                            {garageFilterCities.map(c => (
+                              <button
+                                key={c.cityId}
+                                type="button"
+                                onClick={() => {
+                                  sfx.playTap?.();
+                                  setGarageCityFilter(c.cityId);
+                                  setActiveGarageDropdown(null);
+                                }}
+                                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between transition ${garageCityFilter === c.cityId ? 'bg-sky-500/20 text-sky-300' : 'text-slate-300 hover:bg-slate-800'
+                                  }`}
+                              >
+                                <span className="truncate">📍 г. {c.cityName}</span>
+                                <span className="font-mono text-[10px] text-slate-400">{cityCounts[c.cityId] || 0}</span>
+                              </button>
+                            ))}
+
+                            {/* Транзит */}
+                            {(cityCounts.in_carrier_delivery > 0 || garageCityFilter === 'in_carrier_delivery') && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sfx.playTap?.();
+                                  setGarageCityFilter('in_carrier_delivery');
+                                  setActiveGarageDropdown(null);
+                                }}
+                                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between transition ${garageCityFilter === 'in_carrier_delivery' ? 'bg-sky-500/20 text-sky-300' : 'text-slate-300 hover:bg-slate-800'
+                                  }`}
+                              >
+                                <span className="flex items-center gap-1.5 text-blue-300">
+                                  <i className="fa-solid fa-truck-moving text-[10px]"></i> В пути
+                                </span>
+                                <span className="font-mono text-[10px] text-blue-300">{cityCounts.in_carrier_delivery || 0}</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Дропдаун 3: Сортировка */}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.playTap?.();
+                            setActiveGarageDropdown(prev => prev === 'sort' ? null : 'sort');
+                          }}
+                          className="w-full py-1.5 px-2 rounded-xl border bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700 text-xs font-semibold flex items-center justify-between transition"
+                        >
+                          <span className="truncate">
+                            {garageSortBy === 'date_added' && 'По дате'}
+                            {garageSortBy === 'price_desc' && 'Сначала дорогие'}
+                            {garageSortBy === 'price_asc' && 'Сначала дешёвые'}
+                            {garageSortBy === 'margin_desc' && 'По навару'}
+                            {garageSortBy === 'name_asc' && 'По названию А-Я'}
+                          </span>
+                          <i className={`fa-solid fa-chevron-down text-[9px] ml-1 transition-transform duration-200 ${activeGarageDropdown === 'sort' ? 'rotate-180' : ''}`}></i>
+                        </button>
+
+                        {activeGarageDropdown === 'sort' && (
+                          <div className="absolute top-full right-0 mt-1 w-44 bg-slate-900/95 border border-slate-800 rounded-xl shadow-2xl p-1 z-50 backdrop-blur-md">
+                            {[
+                              { id: 'date_added', label: 'По дате' },
+                              { id: 'price_desc', label: 'Сначала дорогие' },
+                              { id: 'price_asc', label: 'Сначала дешёвые' },
+                              { id: 'margin_desc', label: 'По навару' },
+                              { id: 'name_asc', label: 'По названию А-Я' },
+                            ].map(opt => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => {
+                                  sfx.playTap?.();
+                                  setGarageSortBy(opt.id);
+                                  setActiveGarageDropdown(null);
+                                }}
+                                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between transition ${garageSortBy === opt.id ? 'bg-sky-500/20 text-sky-300' : 'text-slate-300 hover:bg-slate-800'
+                                  }`}
+                              >
+                                <span>{opt.label}</span>
+                                {garageSortBy === opt.id && <i className="fa-solid fa-check text-[10px]"></i>}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Фоновая невидимая подложка для закрытия дропдаунов при клике вне их */}
+                  {activeGarageDropdown && (
+                    <div
+                      className="fixed inset-0 z-30 bg-transparent"
+                      onClick={() => setActiveGarageDropdown(null)}
+                    ></div>
+                  )}
 
                   {/* Тело раздела: Сеть филиалов ИЛИ Автопарк (Master-Detail) */}
                   {garageViewMode === 'network' ? (
                     renderNetworkDashboard()
                   ) : (
-                    <div className="flex-1 flex flex-col md:flex-row overflow-hidden fold-split-screen min-h-0 h-full relative">
-                      {/* ЛЕВАЯ КОЛОНКА (380-410px на широких экранах, 100% на мобилках) */}
-                      <div className="w-full md:w-[380px] lg:w-[410px] flex flex-col border-r border-slate-800 shrink-0 h-full overflow-hidden">
-                        {/* Фильтры и сортировка */}
-                    {garage.length > 0 && (
-                      <div className="px-3.5 py-2 bg-slate-900/90 border-b border-slate-800 space-y-2 shrink-0">
-                        {/* Ряд статусов продажи */}
-                        <div className="flex gap-1.5 overflow-x-auto pb-1 custom-scrollbar text-[10px]">
-                          {[
-                            { id: 'all', label: 'Все' },
-                            { id: 'listed', label: 'В продаже' },
-                            { id: 'not_listed', label: 'Не на продаже' },
-                            { id: 'problems', label: 'С проблемами' }
-                          ].map(f => (
-                            <button
-                              key={f.id}
-                              onClick={() => { sfx.playTap(); setGarageFilter(f.id); }}
-                              className={`px-2.5 py-1 rounded-lg border font-bold whitespace-nowrap transition ${garageFilter === f.id ? (f.id === 'problems' ? 'bg-rose-500/20 border-rose-500 text-rose-300' : f.id === 'listed' ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300' : 'bg-amber-500/20 border-amber-500 text-amber-300') : 'bg-slate-950 border-slate-800 text-slate-400'}`}
-                            >
-                              {f.label}
-                            </button>
-                          ))}
-                        </div>
-
-                        {/* Ряд региональных чипсов по городам и транзиту */}
-                        <div className="flex gap-1.5 overflow-x-auto pb-1 custom-scrollbar text-[10px] flex-nowrap no-scrollbar">
-                          {/* Все регионы */}
-                          <button
-                            type="button"
-                            onClick={() => { sfx.playTap?.(); setGarageCityFilter('all'); }}
-                            className={`px-2.5 py-1 rounded-lg border font-bold whitespace-nowrap transition active:scale-95 flex items-center gap-1 ${
-                              garageCityFilter === 'all'
-                                ? 'bg-sky-500/20 border-sky-500 text-sky-300 shadow-sm'
-                                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-300'
-                            }`}
-                          >
-                            <span>Все регионы</span>
-                            <span className={`text-[9px] px-1 rounded font-mono ${garageCityFilter === 'all' ? 'bg-sky-500/30 text-sky-200' : 'bg-slate-800/80 text-slate-400'}`}>
-                              {cityCounts.all || 0}
-                            </span>
-                          </button>
-
-                          {/* Чипсы городов */}
-                          {garageFilterCities.map(c => {
-                            const isSelected = garageCityFilter === c.cityId;
-                            const count = cityCounts[c.cityId] || 0;
-                            return (
-                              <button
-                                key={c.cityId}
-                                type="button"
-                                onClick={() => { sfx.playTap?.(); setGarageCityFilter(c.cityId); }}
-                                className={`px-2.5 py-1 rounded-lg border font-bold whitespace-nowrap transition active:scale-95 flex items-center gap-1 ${
-                                  isSelected
-                                    ? 'bg-sky-500/20 border-sky-500 text-sky-300 shadow-sm'
-                                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-300'
-                                }`}
-                              >
-                                <span>📍 {c.cityName}</span>
-                                <span className={`text-[9px] px-1 rounded font-mono ${isSelected ? 'bg-sky-500/30 text-sky-200' : 'bg-slate-800/80 text-slate-400'}`}>
-                                  {count}
-                                </span>
-                              </button>
-                            );
-                          })}
-
-                          {/* В пути */}
-                          {(cityCounts.in_carrier_delivery > 0 || garageCityFilter === 'in_carrier_delivery') && (
-                            <button
-                              type="button"
-                              onClick={() => { sfx.playTap?.(); setGarageCityFilter('in_carrier_delivery'); }}
-                              className={`px-2.5 py-1 rounded-lg border font-bold whitespace-nowrap transition active:scale-95 flex items-center gap-1 ${
-                                garageCityFilter === 'in_carrier_delivery'
-                                  ? 'bg-blue-600/30 border-blue-400 text-blue-200 shadow-sm'
-                                  : 'bg-slate-950 border-slate-800 text-blue-400 hover:text-blue-300'
-                              }`}
-                            >
-                              <span>🚛 В пути</span>
-                              <span className="text-[9px] px-1 rounded font-mono bg-blue-500/30 text-blue-200">
-                                {cityCounts.in_carrier_delivery || 0}
-                              </span>
-                            </button>
-                          )}
-                        </div>
-
-                        {/* Сортировка */}
-                        <div className="flex justify-between items-center text-[10px]">
-                          <span className="text-slate-400">Сортировка:</span>
-                          <select
-                            value={garageSortBy}
-                            onChange={(e) => setGarageSortBy(e.target.value)}
-                            className="bg-slate-950 border border-slate-800 py-1 px-2 rounded-lg text-slate-200 outline-none focus:border-amber-500"
-                          >
-                            <option value="date_added">По дате покупки</option>
-                            <option value="price_asc">Цена: дешёвые → дорогие</option>
-                            <option value="price_desc">Цена: дорогие → дешёвые</option>
-                            <option value="name_asc">По названию А-Я</option>
-                          </select>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Список карточек в гараже */}
-                    <div className="flex-1 overflow-y-auto p-3 space-y-3 custom-scrollbar">
-                      <div className="flex items-center justify-between px-1 mb-2.5 mt-2">
-                        <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                          <i className="fa-solid fa-car-side text-amber-500 text-xs"></i>
-                          <span>Автопарк гаража</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (garageCityFilter !== 'in_carrier_delivery') {
-                              handleExpandBranch(activeTargetBranchId);
-                            }
-                          }}
-                          title={garageCityFilter === 'in_carrier_delivery' ? 'Машины на автовозе в пути' : 'Докупить места в боксе'}
-                          className={`flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-slate-200 dark:bg-slate-800/80 hover:bg-slate-300 dark:hover:bg-slate-700/80 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition active:scale-95 ${garageCityFilter === 'in_carrier_delivery' ? 'cursor-default' : 'cursor-pointer'}`}
-                        >
-                          <i className={`fa-solid ${garageCityFilter === 'in_carrier_delivery' ? 'fa-truck-fast text-blue-400' : 'fa-warehouse text-slate-400'} text-[10px]`}></i>
-                          <span>{displayedCapLabel}</span>
-                          {garageCityFilter !== 'in_carrier_delivery' && (
-                            <span className="text-[9px] px-1 rounded bg-sky-500/20 text-sky-400 font-bold ml-0.5 border border-sky-500/30">+</span>
-                          )}
-                        </button>
-                      </div>
-                      {/* Стартовый квест: Курс молодого перекупа */}
-                      {!(player.hideStarterQuest || player.starterQuestCompleted || player.starterQuests?.rewardClaimed || (player.level || 1) >= 3) && (
-                        <div className={`rounded-2xl p-3.5 space-y-3 shadow-lg border ${settings.theme === 'light' ? 'bg-amber-50 border-amber-200' : 'bg-gradient-to-br from-amber-950/40 via-slate-900 to-slate-950 border-amber-500/50'}`}>
-                          <div className="flex justify-between items-center">
-                            <div className="flex items-center gap-2">
-                              <div className="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-500 text-xs">
-                                <i className="fa-solid fa-graduation-cap"></i>
-                              </div>
-                              <div>
-                                <div className={`text-xs font-black ${settings.theme === 'light' ? 'text-amber-950' : 'text-amber-200'}`}>Курс молодого перекупа</div>
-                                <div className={`text-[10px] font-medium ${settings.theme === 'light' ? 'text-amber-800/80' : 'text-amber-400/80'}`}>Стартовые шаги для новичка</div>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="px-2.5 py-1 rounded-xl bg-amber-500/20 text-amber-400 font-mono font-bold text-xs">
-                                +5 000 ₽
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setPlayer(prev => ({ ...prev, hideStarterQuest: true }));
-                                  if (typeof saveGame === 'function') saveGame();
-                                }}
-                                className="w-7 h-7 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition-colors"
-                                title="Скрыть обучение"
-                              >
-                                <i className="fa-solid fa-xmark text-xs"></i>
-                              </button>
+                    <div className="flex-1 flex flex-col md:flex-row overflow-hidden fold-split-screen min-h-0 h-full relative gap-2 sm:gap-3">
+                      {/* ЛЕВАЯ КОЛОНКА (список автопарка) */}
+                      <div className="w-full md:w-[440px] lg:w-[480px] xl:w-[520px] flex flex-col border-r border-slate-800 shrink-0 h-full overflow-hidden">
+                        {/* Список карточек в гараже */}
+                        <div className="flex-1 overflow-y-auto p-1 sm:p-2 space-y-3 custom-scrollbar">
+                          <div className="flex items-center justify-between px-1 mb-2.5 mt-1">
+                            <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-sky-400">
+                              <i className="fa-solid fa-car"></i>
+                              <span>АВТОПАРК ({filtered.length})</span>
                             </div>
                           </div>
-
-                          <div className="space-y-1.5 text-xs">
-                            <div className={`p-2 rounded-xl border flex items-center gap-2 ${player.starterQuests?.step1Completed ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300' : settings.theme === 'light' ? 'bg-white border-slate-200 text-slate-600' : 'bg-slate-950/60 border-slate-800 text-slate-400'}`}>
-                              <i className={`fa-solid ${player.starterQuests?.step1Completed ? 'fa-circle-check text-emerald-400' : 'fa-circle text-slate-600'} text-xs shrink-0`}></i>
-                              <span className="text-[11px] leading-tight">1. Купить первое авто до 75 000 ₽</span>
-                            </div>
-                            <div className={`p-2 rounded-xl border flex items-center gap-2 ${player.starterQuests?.step2Completed ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300' : settings.theme === 'light' ? 'bg-white border-slate-200 text-slate-600' : 'bg-slate-950/60 border-slate-800 text-slate-400'}`}>
-                              <i className={`fa-solid ${player.starterQuests?.step2Completed ? 'fa-circle-check text-emerald-400' : 'fa-circle text-slate-600'} text-xs shrink-0`}></i>
-                              <span className="text-[11px] leading-tight">2. Устранить дефект или сбросить чек в гараже</span>
-                            </div>
-                            <div className={`p-2 rounded-xl border flex items-center gap-2 ${player.starterQuests?.step3Completed ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300' : settings.theme === 'light' ? 'bg-white border-slate-200 text-slate-600' : 'bg-slate-950/60 border-slate-800 text-slate-400'}`}>
-                              <i className={`fa-solid ${player.starterQuests?.step3Completed ? 'fa-circle-check text-emerald-400' : 'fa-circle text-slate-600'} text-xs shrink-0`}></i>
-                              <span className="text-[11px] leading-tight">3. Продать автомобиль с наваром от +15%</span>
-                            </div>
-                          </div>
-
-
-                          {(player.starterQuests?.isCompleted || (player.starterQuests?.step1Completed && player.starterQuests?.step2Completed && player.starterQuests?.step3Completed)) && (
-                            <button
-                              onClick={claimStarterQuestReward}
-                              className="w-full py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 active:scale-95 transition animate-pulse"
-                            >
-                              <i className="fa-solid fa-gift text-sm"></i>
-                              <span>Забрать награду (+5 000 ₽ и ачивка)</span>
-                            </button>
-                          )}
-                        </div>
-                      )}
-
-                      {/* СВХ: Склад временного хранения в порту */}
-                      {player.svhStorage && player.svhStorage.length > 0 && (
-                        <div className="p-3.5 rounded-2xl bg-gradient-to-r from-blue-950/80 via-slate-900 to-indigo-950/80 border border-cyan-500/40 shadow-xl space-y-3 mb-2">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <div className="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-sm">
-                                <i className="fa-solid fa-boxes-stacked"></i>
-                              </div>
-                              <div>
-                                <div className="text-xs font-black text-white flex items-center gap-2">
-                                  <span>Склад СВХ (Порт)</span>
-                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                                    {player.svhStorage.length} авто
+                          {/* Стартовый квест: Курс молодого перекупа */}
+                          {!(player.hideStarterQuest || player.starterQuestCompleted || player.starterQuests?.rewardClaimed || (player.level || 1) >= 3) && (
+                            <div className={`rounded-2xl p-3.5 space-y-3 shadow-lg border ${settings.theme === 'light' ? 'bg-amber-50 border-amber-200' : 'bg-gradient-to-br from-amber-950/40 via-slate-900 to-slate-950 border-amber-500/50'}`}>
+                              <div className="flex justify-between items-center">
+                                <div className="flex items-center gap-2">
+                                  <div className="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-500 text-xs">
+                                    <i className="fa-solid fa-graduation-cap"></i>
+                                  </div>
+                                  <div>
+                                    <div className={`text-xs font-black ${settings.theme === 'light' ? 'text-amber-950' : 'text-amber-200'}`}>Курс молодого перекупа</div>
+                                    <div className={`text-[10px] font-medium ${settings.theme === 'light' ? 'text-amber-800/80' : 'text-amber-400/80'}`}>Стартовые шаги для новичка</div>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="px-2.5 py-1 rounded-xl bg-amber-500/20 text-amber-400 font-mono font-bold text-xs">
+                                    +5 000 ₽
                                   </span>
-                                </div>
-                                <div className="text-[10px] text-slate-400">
-                                  Аренда склада: <strong className="text-amber-400 font-mono">{(player.svhStorage.length * 3000).toLocaleString()} ₽/день</strong> (списывается посуточно)
-                                </div>
-                              </div>
-                            </div>
-                            <span className="text-[10px] text-slate-400 hidden sm:inline">Заберите авто после освобождения слота</span>
-                          </div>
-
-                          <div className="space-y-2">
-                            {player.svhStorage.map(c => (
-                              <div key={c.id} className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-between gap-3">
-                                <div className="min-w-0 flex-1">
-                                  <div className="text-xs font-bold text-white truncate">{c.fullName}</div>
-                                  <div className="text-[10px] text-slate-400 flex items-center gap-2 flex-wrap mt-0.5">
-                                    <span>Оценка: <strong className="text-emerald-400 font-mono">{(c.marketValue || c.currentValue).toLocaleString()} ₽</strong></span>
-                                    <span>• Состояние: {c.condition}%</span>
-                                    {c.trunkLoot && (
-                                      <span className="text-amber-300 font-medium truncate">🎁 {c.trunkLoot?.name || 'Предмет'} (+{(c.trunkLoot?.value || 0).toLocaleString()} ₽)</span>
-                                    )}
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <button
-                                    onClick={() => claimCarFromSvh(c.id)}
-                                    disabled={!hasFreeGarageSlotForPurchase(player, garage, branches, player.homeCity || player.city)}
-                                    className={`px-3 py-1.5 rounded-lg text-[10px] font-black transition flex items-center gap-1 ${hasFreeGarageSlotForPurchase(player, garage, branches, player.homeCity || player.city) ? 'bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-md active:scale-95' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}`}
-                                    title={!hasFreeGarageSlotForPurchase(player, garage, branches, player.homeCity || player.city) ? 'В гараже нет свободных мест!' : 'Перевезти авто в гараж'}
-                                  >
-                                    <i className="fa-solid fa-arrow-down-to-bracket"></i> В гараж
-                                  </button>
-                                  <button
-                                    onClick={() => sellCarFromSvh(c.id)}
-                                    className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 border border-slate-700 transition"
-                                    title="Сдать портовым перекупам за 75% стоимости"
-                                  >
-                                    Сдать (75%)
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {garage.length === 0 ? (
-                        <div className="text-center py-20 space-y-3">
-                          <i className="fa-solid fa-warehouse text-4xl text-slate-700"></i>
-                          <div className="text-sm font-bold text-slate-400">Гараж пока пуст</div>
-                          <p className="text-xs text-slate-500">Купите автомобили на авторынке для перепродажи</p>
-                          <button onClick={() => { sfx.playTap(); setActiveApp('market'); }} className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs shadow-md">
-                            Перейти на рынок →
-                          </button>
-                        </div>
-                      ) : filtered.length === 0 ? (
-                        <div className="text-center py-16 space-y-2">
-                          <i className="fa-solid fa-filter text-2xl text-slate-600"></i>
-                          <div className="text-xs font-bold text-slate-400">Нет авто в этом фильтре</div>
-                          <button onClick={() => { setGarageFilter('all'); setGarageCityFilter('all'); }} className="text-xs text-amber-400 underline">Показать все</button>
-                        </div>
-                      ) : (
-                        filtered.map(car => {
-                          const carBuy = (car.buyPrice !== undefined && car.buyPrice !== null)
-                            ? car.buyPrice
-                            : Math.round((car.currentValue || car.marketValue || car.govPrice || 50000) * 0.85);
-                          const baseCost = (carBuy || 0) + (car.repairSpent || 0);
-                          const carCurrentVal = car.currentValue || car.marketValue || car.govPrice || baseCost || 50000;
-                          const asking = car.customSellingPrice !== undefined && car.customSellingPrice !== '' ? car.customSellingPrice : carCurrentVal;
-                          const analysis = getMarkupAnalysis(car, asking, baseCost, player.level);
-                          const isSelected = selectedCar && selectedCar.id === car.id;
-                          const hasErrors = car.obdErrors && car.obdErrors.length > 0;
-
-                          const checkListing = canPerformCarAction(car, playerRef.current || player, 'listing', travelStateRef.current || travelState);
-                          const checkPrice = canPerformCarAction(car, playerRef.current || player, 'change_price', travelStateRef.current || travelState);
-                          const checkRepair = canPerformCarAction(car, playerRef.current || player, 'repair', travelStateRef.current || travelState);
-                          const checkPartOut = canPerformCarAction(car, playerRef.current || player, 'part_out', travelStateRef.current || travelState);
-                          const checkInspect = canPerformCarAction(car, playerRef.current || player, 'inspect', travelStateRef.current || travelState);
-                          const checkScrap = canPerformCarAction(car, playerRef.current || player, 'scrap', travelStateRef.current || travelState);
-
-                          return (
-                            <div
-                              key={car.id}
-                              onClick={() => {
-                                sfx.playTap();
-                                setSelectedGarageCarId(car.id);
-                              }}
-                              className={`bg-slate-900 border rounded-2xl p-3 space-y-2.5 transition shadow-lg relative cursor-pointer hover:border-slate-700 ${isSelected ? 'ring-2 ring-amber-400 border-amber-400 bg-slate-900/95 shadow-amber-400/20' : 'border-slate-800/90'} garage-car-card`}
-                            >
-                              <div className="flex justify-between items-start">
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="text-xs font-black text-white truncate">{car.fullName}</span>
-                                    <span className="text-[10px] text-slate-400 font-mono">({car.year})</span>
-                                  </div>
-                                  <div className="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
-                                    <span>Покупка: <strong className="text-slate-200 font-mono">{(car.buyPrice ?? car.currentValue ?? car.marketValue ?? 0).toLocaleString()} ₽</strong></span>
-                                    {car.repairSpent > 0 && <span>• Ремонт: <strong className="text-rose-400 font-mono">{car.repairSpent.toLocaleString()} ₽</strong></span>}
-                                  </div>
-                                </div>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (!checkListing.allowed) { showPush('Недоступно', checkListing.reason); return; }
-                                    toggleListing(car.id);
-                                  }}
-                                  style={!checkListing.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                  className={`px-2.5 py-1 rounded-lg text-[10px] font-black active:scale-95 transition shrink-0 ml-1.5 ${car.isListed ? 'bg-emerald-500 text-slate-950 ring-1 ring-emerald-400/40' : 'bg-slate-800 hover:bg-slate-700 text-slate-300'}`}
-                                >
-                                  {car.isListed ? '✓ В продаже' : 'Выставить'}
-                                </button>
-                              </div>
-
-                              {/* Бейджи удалённого местоположения / Транзит */}
-                              {car.logisticsStatus === 'in_carrier_delivery' ? (
-                                <div className="bg-blue-900/30 border border-blue-500/40 rounded-lg p-2.5 my-2 flex items-center justify-between">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xl animate-pulse">🚛</span>
-                                    <div>
-                                      <div className="text-xs font-bold text-blue-300">На автовозе в пути</div>
-                                      <div className="text-[11px] text-gray-300">
-                                        {car.lockedReason || 'Доставка в филиал'}
-                                      </div>
-                                    </div>
-                                  </div>
-                                  <div className="text-right">
-                                    <span className="text-[10px] bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded border border-blue-500/30">
-                                      Транзит
-                                    </span>
-                                  </div>
-                                </div>
-                              ) : (
-                                <>
-                                  {!isCarInCity(car, player.currentCity) && (
-                                    <div className="flex flex-wrap gap-1 items-center pt-0.5">
-                                      {car.logisticsStatus === 'legacy_remote' && (
-                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 inline-flex items-center gap-1">
-                                          <i className="fa-solid fa-location-dot text-amber-400 text-[9px]"></i>
-                                          <span>📍 {car.currentCity || car.city || 'Удалённый город'} • Удалённый бокс</span>
-                                        </span>
-                                      )}
-                                      {car.logisticsStatus === 'at_seller_lot' && (
-                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-300 inline-flex items-center gap-1">
-                                          <i className="fa-solid fa-location-dot text-rose-400 text-[9px]"></i>
-                                          <span>📍 {car.currentCity || car.city || 'Удалённый город'} • Стоянка продавца</span>
-                                        </span>
-                                      )}
-                                    </div>
-                                  )}
-                                  {car.legacyAmnestyEligible === true && (
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleLegacyAmnesty(car.id);
-                                      }}
-                                      className="w-full py-1.5 px-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black rounded-xl text-[11px] flex items-center justify-center gap-1.5 active:scale-95 transition shadow-sm"
-                                    >
-                                      <i className="fa-solid fa-truck-pickup text-xs"></i>
-                                      <span>Бесплатный эвакуатор домой (Амнистия)</span>
-                                    </button>
-                                  )}
-                                </>
-                              )}
-
-                              {/* Превью векторного рендера */}
-                              <div className="h-24 w-full car-card-preview-stage rounded-xl flex items-center justify-center p-1 relative overflow-hidden shadow-sm border">
-                                <CarVector car={car} svg={car.svg} color={car.color} className="w-full h-full drop-shadow-md" />
-                                {hasErrors && (
-                                  <div className="absolute top-1.5 left-1.5 bg-rose-500 text-white text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full shadow flex items-center gap-0.5">
-                                    <i className="fa-solid fa-triangle-exclamation"></i> Check Engine
-                                  </div>
-                                )}
-                                {car.reservedDeposit && (
-                                  <div className="absolute top-1.5 right-1.5 bg-sky-500 text-white text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full shadow flex items-center gap-0.5">
-                                    <i className="fa-solid fa-lock"></i> Бронь
-                                  </div>
-                                )}
-                              </div>
-
-                              {/* Бейджи статусов лота */}
-                              <div className="flex items-center justify-between text-[10px] pt-0.5 border-t border-slate-800/80">
-                                <div className="text-slate-400 flex items-center gap-1 font-mono">
-                                  <span>Продажа:</span>
-                                  <span className="font-bold text-amber-400">{Number(asking).toLocaleString()} ₽</span>
-                                </div>
-                                <div className="text-right">
-                                  <span className={`text-[9px] font-bold ${analysis.status === 'great' ? 'text-emerald-400' : analysis.status === 'overpriced' ? 'text-rose-400' : 'text-slate-400'}`}>
-                                    {analysis.label}
-                                  </span>
-                                </div>
-                              </div>
-
-                              {/* Действия и ценообразование для узких экранов (md:hidden) */}
-                              {car.logisticsStatus !== 'in_carrier_delivery' && (
-                                <div className="md:hidden space-y-2 pt-2 border-t border-slate-800">
-                                {/* Блок ништяков на мобилке */}
-                                <div className="bg-slate-950/80 p-2 rounded-xl text-[10px] space-y-1">
-                                  <div className="flex justify-between items-center text-slate-300">
-                                    <span>Диски: <strong className="text-white">{car.mods?.wheels?.name || 'Заводские диски'}</strong></span>
-                                    {car.mods?.hasWheels && (
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          if (!checkPartOut.allowed) { showPush('Недоступно', checkPartOut.reason); return; }
-                                          partOutItem(car.id, 'wheels', car.mods?.wheels?.value || 15000);
-                                        }}
-                                        style={!checkPartOut.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                        className="text-[9px] text-amber-400 underline font-bold"
-                                      >
-                                        Снять (+{(car.mods?.wheels?.value || 15000).toLocaleString()} ₽)
-                                      </button>
-                                    )}
-                                  </div>
-                                  <div className="flex justify-between items-center text-slate-300">
-                                    <span>Музыка: <strong className="text-white">{car.mods?.audio?.name || 'Штатные динамики'}</strong></span>
-                                    {car.mods?.hasSub && (
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          if (!checkPartOut.allowed) { showPush('Недоступно', checkPartOut.reason); return; }
-                                          partOutItem(car.id, 'sub', car.mods?.audio?.value || 12000);
-                                        }}
-                                        style={!checkPartOut.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                        className="text-[9px] text-amber-400 underline font-bold"
-                                      >
-                                        Снять (+{(car.mods?.audio?.value || 12000).toLocaleString()} ₽)
-                                      </button>
-                                    )}
-                                  </div>
-                                  <div className="flex justify-between items-center text-slate-300">
-                                    <span>Номер: <strong className="text-amber-400 font-mono">{car.mods?.plateNumber || car.plateNumber || 'А832УК154'}</strong></span>
-                                    {car.mods?.hasCoolPlate && (
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          if (!checkPartOut.allowed) { showPush('Недоступно', checkPartOut.reason); return; }
-                                          partOutItem(car.id, 'plate', car.mods?.coolPlateObj?.value || 35000);
-                                        }}
-                                        style={!checkPartOut.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                        className="text-[9px] text-amber-400 underline font-bold"
-                                      >
-                                        Продать (+{(car.mods?.coolPlateObj?.value || 35000).toLocaleString()} ₽)
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-
-                                {/* Чек энджин на мобилке */}
-                                {hasErrors && (
-                                  <div className="bg-rose-950/40 border border-rose-500/40 p-2 rounded-xl text-xs space-y-1.5">
-                                    <div className="text-rose-300 font-bold text-[10px] flex items-center gap-1">
-                                      <i className="fa-solid fa-triangle-exclamation"></i>
-                                      <span>[{car.obdErrors[0]?.code || 'Check'}] {car.obdErrors[0]?.name || 'Ошибка ЭБУ'}</span>
-                                    </div>
-                                    <div className="grid grid-cols-2 gap-1 text-[9px]">
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          if (!checkRepair.allowed) { showPush('Недоступно', checkRepair.reason); return; }
-                                          repairCheckEngine(car.id, false);
-                                        }}
-                                        style={!checkRepair.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                        className="p-1 bg-slate-900 border border-slate-700 rounded text-white font-bold"
-                                      >
-                                        Дубликат
-                                      </button>
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          if (!checkRepair.allowed) { showPush('Недоступно', checkRepair.reason); return; }
-                                          repairCheckEngine(car.id, true);
-                                        }}
-                                        style={!checkRepair.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                        className="p-1 bg-emerald-950 border border-emerald-500/50 rounded text-emerald-300 font-bold"
-                                      >
-                                        Оригинал
-                                      </button>
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          if (!checkRepair.allowed) { showPush('Недоступно', checkRepair.reason); return; }
-                                          tapeCheckEngine(car.id);
-                                        }}
-                                        style={!checkRepair.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                        className="p-1 bg-slate-900 border border-slate-700 rounded text-amber-300 font-bold"
-                                      >
-                                        Изолента
-                                      </button>
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          if (!checkRepair.allowed) { showPush('Недоступно', checkRepair.reason); return; }
-                                          clearWithELM(car.id);
-                                        }}
-                                        style={!checkRepair.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                        className="p-1 bg-slate-900 border border-slate-700 rounded text-sky-300 font-bold"
-                                      >
-                                        ELM 500₽
-                                      </button>
-                                    </div>
-                                  </div>
-                                )}
-
-                                {/* КНОПКИ ЦЕНЫ НА МОБИЛКЕ (КАК НА СКРИНЕ 2) */}
-                                <div className="space-y-1.5 pt-1">
-                                  <div className="flex items-center justify-between gap-1 flex-wrap mb-1">
-                                    <div className="flex items-center gap-1 text-[10px]">
-                                      <span className="text-slate-400 font-bold">Цена продажи:</span>
-                                      <span className={`font-bold px-1.5 py-0.2 rounded text-[9px] ${analysis.status === 'great' ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/50' : analysis.status === 'overpriced' ? 'bg-rose-950/80 text-rose-300 border border-rose-500/50' : 'bg-amber-950/80 text-amber-300 border border-amber-500/50'}`}>
-                                        {analysis.label}
-                                      </span>
-                                    </div>
-                                  </div>
-                                  <div className="grid grid-cols-4 gap-1.5 w-full">
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (!checkPrice.allowed) { showPush('Недоступно', checkPrice.reason); return; }
-                                        applyQuickMarkup(car, 'cost');
-                                      }}
-                                      style={!checkPrice.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                      className="min-h-[38px] py-2 px-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/80 rounded-xl text-[11px] font-bold active:scale-95 transition flex items-center justify-center shadow-sm"
-                                    >
-                                      Себест.
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (!checkPrice.allowed) { showPush('Недоступно', checkPrice.reason); return; }
-                                        applyQuickMarkup(car, 'plus20');
-                                      }}
-                                      style={!checkPrice.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                      className="min-h-[38px] py-2 px-1 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 rounded-xl text-[11px] font-bold active:scale-95 transition flex items-center justify-center shadow-sm"
-                                    >
-                                      +20%
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (!checkPrice.allowed) { showPush('Недоступно', checkPrice.reason); return; }
-                                        applyQuickMarkup(car, 'market');
-                                      }}
-                                      style={!checkPrice.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                      className="min-h-[38px] py-2 px-1 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 rounded-xl text-[11px] font-bold active:scale-95 transition flex items-center justify-center shadow-sm"
-                                    >
-                                      Рынок
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (!checkPrice.allowed) { showPush('Недоступно', checkPrice.reason); return; }
-                                        applyQuickMarkup(car, 'max');
-                                      }}
-                                      style={!checkPrice.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                      className="min-h-[38px] py-2 px-1 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 rounded-xl text-[11px] font-bold active:scale-95 transition flex items-center justify-center shadow-sm"
-                                    >
-                                      Макс.
-                                    </button>
-                                  </div>
-
-                                  <div className="flex items-center gap-1.5">
-                                    <input
-                                      type="number"
-                                      disabled={!checkPrice.allowed}
-                                      style={!checkPrice.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                      value={car.customSellingPrice !== undefined ? car.customSellingPrice : ''}
-                                      onChange={(e) => updateGarageCustomPrice(car.id, e.target.value)}
-                                      onClick={(e) => e.stopPropagation()}
-                                      placeholder="Цена продажи ₽"
-                                      className="flex-1 bg-slate-950 border border-slate-800 px-2.5 py-1.5 rounded-xl font-mono font-bold text-white text-xs outline-none focus:border-amber-400"
-                                    />
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (!checkPrice.allowed) { showPush('Недоступно', checkPrice.reason); return; }
-                                        sfx.playTap();
-                                        showPush('Цена сохранена', `${car.fullName}: ${Number(asking).toLocaleString()} ₽`);
-                                      }}
-                                      style={!checkPrice.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                      className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-[10px] flex items-center gap-1 active:scale-95 transition shrink-0"
-                                    >
-                                      <i className="fa-solid fa-check"></i>
-                                      <span>Сохранить</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (!checkInspect.allowed) { showPush('Недоступно', checkInspect.reason); return; }
-                                        handleInspectTrunkAndGlovebox(car);
-                                      }}
-                                      style={!checkInspect.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                      className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold flex items-center gap-1 active:scale-95 transition shrink-0 ${(car.interiorSearched || car.trunkInspected)
-                                        ? 'bg-slate-950 text-slate-500 border border-slate-800'
-                                        : 'bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300'
-                                        }`}
-                                      title={car.interiorSearched || car.trunkInspected ? 'Багажник и бардачок уже осмотрены' : 'Обыскать бардачок и багажник'}
-                                    >
-                                      <i className={`fa-solid ${(car.interiorSearched || car.trunkInspected) ? 'fa-check text-emerald-400' : 'fa-box-open text-amber-400'}`}></i>
-                                      <span>{(car.interiorSearched || car.trunkInspected) ? 'Обыскано' : 'Бардачок'}</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (!checkScrap.allowed) { showPush('Недоступно', checkScrap.reason); return; }
-                                        scrapGarageCar(car.id);
-                                      }}
-                                      style={!checkScrap.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-                                      className="px-2.5 py-1.5 bg-slate-950 hover:bg-rose-950/60 border border-slate-800 hover:border-rose-500/60 text-slate-400 hover:text-rose-300 rounded-xl text-[10px] active:scale-95 transition shrink-0"
-                                      title="Сдать в утиль"
-                                    >
-                                      <i className="fa-solid fa-recycle"></i>
-                                      <span>Утиль</span>
-                                    </button>
-                                  </div>
-                                </div>
-
-                                {/* КНОПКА "ОБ АВТО / ОТЧЁТ И ВЕРСТАК" (ОТКРЫВАЕТ ДОСЬЕ 3 СКРИНА В УЗКОМ РЕЖИМЕ) */}
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    sfx.playTap();
-                                    setSelectedGarageCarId(car.id);
-                                    setGarageModalCarId(car.id);
-                                  }}
-                                  className="w-full py-2.5 px-3 bg-gradient-to-r from-amber-500/15 via-indigo-600/20 to-sky-500/15 hover:from-amber-500/25 hover:to-indigo-600/30 border border-amber-500/40 hover:border-amber-400 text-amber-300 hover:text-white font-black rounded-xl text-xs flex items-center justify-between active:scale-95 transition shadow-sm mt-1"
-                                >
-                                  <div className="flex items-center gap-2">
-                                    <i className="fa-solid fa-file-invoice text-amber-400"></i>
-                                    <span>Об авто / Полный отчёт и верстак</span>
-                                  </div>
-                                  <div className="flex items-center gap-1 text-[10px] text-slate-400">
-                                    <span>Открыть</span>
-                                    <i className="fa-solid fa-arrow-right text-[9px] text-amber-400"></i>
-                                  </div>
-                                </button>
-
-                                {/* Кнопка заказа автовоза (Этап 3B) */}
-                                {(car.logisticsStatus === 'at_branch' || car.logisticsStatus === 'at_seller_lot' || !car.logisticsStatus) && (
                                   <button
                                     type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      openCarrierModal(car);
+                                    onClick={() => {
+                                      setPlayer(prev => ({ ...prev, hideStarterQuest: true }));
+                                      if (typeof saveGame === 'function') saveGame();
                                     }}
-                                    className="w-full mt-1.5 py-1.5 px-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold rounded-lg shadow flex items-center justify-center gap-1.5 transition active:scale-95"
+                                    className="w-7 h-7 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition-colors"
+                                    title="Скрыть обучение"
                                   >
-                                    <span>🚛</span> Заказать автовоз
+                                    <i className="fa-solid fa-xmark text-xs"></i>
                                   </button>
-                                )}
+                                </div>
                               </div>
-                            )}
-                          </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
 
-                  {/* ПРАВАЯ КОЛОНКА (MASTER-DETAIL): Интерактивный верстак и инспектор выбранного автомобиля в гараже */}
-                  <div className="hidden md:flex flex-1 flex-col bg-slate-950/40 overflow-y-auto p-4 custom-scrollbar">
-                    {selectedCar ? (
-                      renderGarageWorkstation(selectedCar, false)
-                    ) : (
-                      <div className="flex-1 flex flex-col items-center justify-center text-center p-8 space-y-3">
-                        <i className="fa-solid fa-warehouse text-4xl text-slate-700"></i>
-                        <div className="text-sm font-bold text-slate-400">Выберите автомобиль в гараже</div>
-                        <p className="text-xs text-slate-500 max-w-xs">
-                          Нажмите на любой автомобиль слева для управления ценой, предпродажной подготовки и ремонта
-                        </p>
-                      </div>
-                    )}
-                  </div>
+                              <div className="space-y-1.5 text-xs">
+                                <div className={`p-2 rounded-xl border flex items-center gap-2 ${player.starterQuests?.step1Completed ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300' : settings.theme === 'light' ? 'bg-white border-slate-200 text-slate-600' : 'bg-slate-950/60 border-slate-800 text-slate-400'}`}>
+                                  <i className={`fa-solid ${player.starterQuests?.step1Completed ? 'fa-circle-check text-emerald-400' : 'fa-circle text-slate-600'} text-xs shrink-0`}></i>
+                                  <span className="text-[11px] leading-tight">1. Купить первое авто до 75 000 ₽</span>
+                                </div>
+                                <div className={`p-2 rounded-xl border flex items-center gap-2 ${player.starterQuests?.step2Completed ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300' : settings.theme === 'light' ? 'bg-white border-slate-200 text-slate-600' : 'bg-slate-950/60 border-slate-800 text-slate-400'}`}>
+                                  <i className={`fa-solid ${player.starterQuests?.step2Completed ? 'fa-circle-check text-emerald-400' : 'fa-circle text-slate-600'} text-xs shrink-0`}></i>
+                                  <span className="text-[11px] leading-tight">2. Устранить дефект или сбросить чек в гараже</span>
+                                </div>
+                                <div className={`p-2 rounded-xl border flex items-center gap-2 ${player.starterQuests?.step3Completed ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300' : settings.theme === 'light' ? 'bg-white border-slate-200 text-slate-600' : 'bg-slate-950/60 border-slate-800 text-slate-400'}`}>
+                                  <i className={`fa-solid ${player.starterQuests?.step3Completed ? 'fa-circle-check text-emerald-400' : 'fa-circle text-slate-600'} text-xs shrink-0`}></i>
+                                  <span className="text-[11px] leading-tight">3. Продать автомобиль с наваром от +15%</span>
+                                </div>
+                              </div>
 
-                  {/* МОДАЛЬНОЕ ОКНО "ОБ АВТО / ОТЧЕТ И ВЕРСТАК" ДЛЯ УЗКИХ ЭКРАНОВ (MD:HIDDEN) */}
-                  {garageModalCarId && (() => {
-                    const modalCar = garage.find(c => c.id === garageModalCarId);
-                    if (!modalCar) return null;
-                    return (
-                      <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col md:hidden overflow-hidden">
-                        <div className="flex-1 overflow-y-auto p-3.5 custom-scrollbar">
-                          {renderGarageWorkstation(modalCar, true, () => setGarageModalCarId(null))}
+
+                              {(player.starterQuests?.isCompleted || (player.starterQuests?.step1Completed && player.starterQuests?.step2Completed && player.starterQuests?.step3Completed)) && (
+                                <button
+                                  onClick={claimStarterQuestReward}
+                                  className="w-full py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 active:scale-95 transition animate-pulse"
+                                >
+                                  <i className="fa-solid fa-gift text-sm"></i>
+                                  <span>Забрать награду (+5 000 ₽ и ачивка)</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
+
+                          {/* СВХ: Склад временного хранения в порту */}
+                          {player.svhStorage && player.svhStorage.length > 0 && (
+                            <div className="p-3.5 rounded-2xl bg-gradient-to-r from-blue-950/80 via-slate-900 to-indigo-950/80 border border-cyan-500/40 shadow-xl space-y-3 mb-2">
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                  <div className="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-sm">
+                                    <i className="fa-solid fa-boxes-stacked"></i>
+                                  </div>
+                                  <div>
+                                    <div className="text-xs font-black text-white flex items-center gap-2">
+                                      <span>Склад СВХ (Порт)</span>
+                                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                                        {player.svhStorage.length} авто
+                                      </span>
+                                    </div>
+                                    <div className="text-[10px] text-slate-400">
+                                      Аренда склада: <strong className="text-amber-400 font-mono">{(player.svhStorage.length * 3000).toLocaleString()} ₽/день</strong> (списывается посуточно)
+                                    </div>
+                                  </div>
+                                </div>
+                                <span className="text-[10px] text-slate-400 hidden sm:inline">Заберите авто после освобождения слота</span>
+                              </div>
+
+                              <div className="space-y-2">
+                                {player.svhStorage.map(c => (
+                                  <div key={c.id} className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-between gap-3">
+                                    <div className="min-w-0 flex-1">
+                                      <div className="text-xs font-bold text-white truncate">{c.fullName}</div>
+                                      <div className="text-[10px] text-slate-400 flex items-center gap-2 flex-wrap mt-0.5">
+                                        <span>Оценка: <strong className="text-emerald-400 font-mono">{(c.marketValue || c.currentValue).toLocaleString()} ₽</strong></span>
+                                        <span>• Состояние: {c.condition}%</span>
+                                        {c.trunkLoot && (
+                                          <span className="text-amber-300 font-medium truncate">🎁 {c.trunkLoot?.name || 'Предмет'} (+{(c.trunkLoot?.value || 0).toLocaleString()} ₽)</span>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      <button
+                                        onClick={() => claimCarFromSvh(c.id)}
+                                        disabled={!hasFreeGarageSlotForPurchase(player, garage, branches, player.homeCity || player.city)}
+                                        className={`px-3 py-1.5 rounded-lg text-[10px] font-black transition flex items-center gap-1 ${hasFreeGarageSlotForPurchase(player, garage, branches, player.homeCity || player.city) ? 'bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-md active:scale-95' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}`}
+                                        title={!hasFreeGarageSlotForPurchase(player, garage, branches, player.homeCity || player.city) ? 'В гараже нет свободных мест!' : 'Перевезти авто в гараж'}
+                                      >
+                                        <i className="fa-solid fa-arrow-down-to-bracket"></i> В гараж
+                                      </button>
+                                      <button
+                                        onClick={() => sellCarFromSvh(c.id)}
+                                        className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 border border-slate-700 transition"
+                                        title="Сдать портовым перекупам за 75% стоимости"
+                                      >
+                                        Сдать (75%)
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {garage.length === 0 ? (
+                            <div className="text-center py-20 space-y-3">
+                              <i className="fa-solid fa-warehouse text-4xl text-slate-700"></i>
+                              <div className="text-sm font-bold text-slate-400">Гараж пока пуст</div>
+                              <p className="text-xs text-slate-500">Купите автомобили на авторынке для перепродажи</p>
+                              <button onClick={() => { sfx.playTap(); setActiveApp('market'); }} className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs shadow-md">
+                                Перейти на рынок →
+                              </button>
+                            </div>
+                          ) : filtered.length === 0 ? (
+                            <div className="text-center py-16 space-y-2">
+                              <i className="fa-solid fa-filter text-2xl text-slate-600"></i>
+                              <div className="text-xs font-bold text-slate-400">Нет авто в этом фильтре</div>
+                              <button onClick={() => { setGarageFilter('all'); setGarageCityFilter('all'); }} className="text-xs text-amber-400 underline">Показать все</button>
+                            </div>
+                          ) : (
+                            filtered.map(car => {
+                              const carBuy = (car.buyPrice !== undefined && car.buyPrice !== null)
+                                ? car.buyPrice
+                                : Math.round((car.currentValue || car.marketValue || car.govPrice || 50000) * 0.85);
+                              const baseCost = (carBuy || 0) + (car.repairSpent || 0);
+                              const carCurrentVal = car.currentValue || car.marketValue || car.govPrice || baseCost || 50000;
+                              const asking = car.customSellingPrice !== undefined && car.customSellingPrice !== '' ? car.customSellingPrice : carCurrentVal;
+                              const analysis = getMarkupAnalysis(car, asking, baseCost, player.level);
+                              const isSelected = selectedCar && selectedCar.id === car.id;
+                              const hasErrors = car.obdErrors && car.obdErrors.length > 0;
+
+                              const checkListing = canPerformCarAction(car, playerRef.current || player, 'listing', travelStateRef.current || travelState);
+                              const checkPrice = canPerformCarAction(car, playerRef.current || player, 'change_price', travelStateRef.current || travelState);
+                              const checkRepair = canPerformCarAction(car, playerRef.current || player, 'repair', travelStateRef.current || travelState);
+                              const checkPartOut = canPerformCarAction(car, playerRef.current || player, 'part_out', travelStateRef.current || travelState);
+                              const checkInspect = canPerformCarAction(car, playerRef.current || player, 'inspect', travelStateRef.current || travelState);
+                              const checkScrap = canPerformCarAction(car, playerRef.current || player, 'scrap', travelStateRef.current || travelState);
+
+                              return (
+                                <div
+                                  key={car.id}
+                                  onClick={() => {
+                                    sfx.playTap();
+                                    setSelectedGarageCarId(car.id);
+                                  }}
+                                  className={`bg-slate-900 border rounded-2xl p-3 space-y-2.5 transition shadow-lg relative cursor-pointer hover:border-slate-700 ${isSelected ? 'ring-2 ring-amber-400 border-amber-400 bg-slate-900/95 shadow-amber-400/20' : 'border-slate-800/90'} garage-car-card`}
+                                >
+                                  <div className="flex justify-between items-start">
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="text-xs font-black text-white truncate">{car.fullName}</span>
+                                        <span className="text-[10px] text-slate-400 font-mono">({car.year})</span>
+                                      </div>
+                                      <div className="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
+                                        <span>Покупка: <strong className="text-slate-200 font-mono">{(car.buyPrice ?? car.currentValue ?? car.marketValue ?? 0).toLocaleString()} ₽</strong></span>
+                                        {car.repairSpent > 0 && <span>• Ремонт: <strong className="text-rose-400 font-mono">{car.repairSpent.toLocaleString()} ₽</strong></span>}
+                                      </div>
+                                    </div>
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (!checkListing.allowed) { showPush('Недоступно', checkListing.reason); return; }
+                                        toggleListing(car.id);
+                                      }}
+                                      style={!checkListing.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black active:scale-95 transition shrink-0 ml-1.5 ${car.isListed ? 'bg-emerald-500 text-slate-950 ring-1 ring-emerald-400/40' : 'bg-slate-800 hover:bg-slate-700 text-slate-300'}`}
+                                    >
+                                      {car.isListed ? '✓ В продаже' : 'Выставить'}
+                                    </button>
+                                  </div>
+
+                                  {/* Бейджи удалённого местоположения / Транзит */}
+                                  {car.logisticsStatus === 'in_carrier_delivery' ? (
+                                    <div className="bg-blue-900/30 border border-blue-500/40 rounded-lg p-2.5 my-2 flex items-center justify-between">
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-xl animate-pulse">🚛</span>
+                                        <div>
+                                          <div className="text-xs font-bold text-blue-300">На автовозе в пути</div>
+                                          <div className="text-[11px] text-gray-300">
+                                            {car.lockedReason || 'Доставка в филиал'}
+                                          </div>
+                                        </div>
+                                      </div>
+                                      <div className="text-right">
+                                        <span className="text-[10px] bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded border border-blue-500/30">
+                                          Транзит
+                                        </span>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <>
+                                      {!isCarInCity(car, player.currentCity) && (
+                                        <div className="flex flex-wrap gap-1 items-center pt-0.5">
+                                          {car.logisticsStatus === 'legacy_remote' && (
+                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 inline-flex items-center gap-1">
+                                              <i className="fa-solid fa-location-dot text-amber-400 text-[9px]"></i>
+                                              <span>📍 {car.currentCity || car.city || 'Удалённый город'} • Удалённый бокс</span>
+                                            </span>
+                                          )}
+                                          {car.logisticsStatus === 'at_seller_lot' && (
+                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-300 inline-flex items-center gap-1">
+                                              <i className="fa-solid fa-location-dot text-rose-400 text-[9px]"></i>
+                                              <span>📍 {car.currentCity || car.city || 'Удалённый город'} • Стоянка продавца</span>
+                                            </span>
+                                          )}
+                                        </div>
+                                      )}
+                                      {car.legacyAmnestyEligible === true && (
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleLegacyAmnesty(car.id);
+                                          }}
+                                          className="w-full py-1.5 px-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black rounded-xl text-[11px] flex items-center justify-center gap-1.5 active:scale-95 transition shadow-sm"
+                                        >
+                                          <i className="fa-solid fa-truck-pickup text-xs"></i>
+                                          <span>Бесплатный эвакуатор домой (Амнистия)</span>
+                                        </button>
+                                      )}
+                                    </>
+                                  )}
+
+                                  {/* Превью векторного рендера */}
+                                  <div className="h-24 w-full car-card-preview-stage rounded-xl flex items-center justify-center p-1 relative overflow-hidden shadow-sm border">
+                                    <CarVector car={car} svg={car.svg} color={car.color} className="w-full h-full drop-shadow-md" />
+                                    {hasErrors && (
+                                      <div className="absolute top-1.5 left-1.5 bg-rose-500 text-white text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full shadow flex items-center gap-0.5">
+                                        <i className="fa-solid fa-triangle-exclamation"></i> Check Engine
+                                      </div>
+                                    )}
+                                    {car.reservedDeposit && (
+                                      <div className="absolute top-1.5 right-1.5 bg-sky-500 text-white text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full shadow flex items-center gap-0.5">
+                                        <i className="fa-solid fa-lock"></i> Бронь
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* Бейджи статусов лота и кнопки действий (как в утвержденном дизайне) */}
+                                  <div className="flex items-center justify-between pt-1.5 border-t border-slate-800/80">
+                                    <div className="text-xs font-mono font-bold text-amber-400 flex items-center gap-1">
+                                      <span className="text-slate-400 font-sans text-[11px] font-medium">Продажа:</span>
+                                      <span>{Number(asking).toLocaleString()} ₽</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      {/* Кнопка автовоза */}
+                                      {(car.logisticsStatus === 'at_branch' || car.logisticsStatus === 'at_seller_lot' || !car.logisticsStatus) && (
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            openCarrierModal(car);
+                                          }}
+                                          className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-sky-300 hover:text-white text-xs font-bold rounded-xl border border-slate-700 flex items-center gap-1.5 transition active:scale-95 shadow-sm"
+                                        >
+                                          <i className="fa-solid fa-truck text-[11px] text-sky-400"></i>
+                                          <span>Автовоз</span>
+                                        </button>
+                                      )}
+                                      {/* Кнопка верстака */}
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          sfx.playTap?.();
+                                          setSelectedGarageCarId(car.id);
+                                          setGarageModalCarId(car.id);
+                                        }}
+                                        className="px-2.5 py-1.5 bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white text-xs font-bold rounded-xl shadow-md flex items-center gap-1.5 transition active:scale-95"
+                                      >
+                                        <i className="fa-solid fa-wrench text-[11px]"></i>
+                                        <span>Верстак</span>
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {/* Действия и ценообразование для узких экранов (md:hidden) */}
+                                  {car.logisticsStatus !== 'in_carrier_delivery' && (
+                                    <div className="md:hidden space-y-2 pt-2 border-t border-slate-800">
+                                      {/* Блок ништяков на мобилке */}
+                                      <div className="bg-slate-950/80 p-2 rounded-xl text-[10px] space-y-1">
+                                        <div className="flex justify-between items-center text-slate-300">
+                                          <span>Диски: <strong className="text-white">{car.mods?.wheels?.name || 'Заводские диски'}</strong></span>
+                                          {car.mods?.hasWheels && (
+                                            <button
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                if (!checkPartOut.allowed) { showPush('Недоступно', checkPartOut.reason); return; }
+                                                partOutItem(car.id, 'wheels', car.mods?.wheels?.value || 15000);
+                                              }}
+                                              style={!checkPartOut.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                              className="text-[9px] text-amber-400 underline font-bold"
+                                            >
+                                              Снять (+{(car.mods?.wheels?.value || 15000).toLocaleString()} ₽)
+                                            </button>
+                                          )}
+                                        </div>
+                                        <div className="flex justify-between items-center text-slate-300">
+                                          <span>Музыка: <strong className="text-white">{car.mods?.audio?.name || 'Штатные динамики'}</strong></span>
+                                          {car.mods?.hasSub && (
+                                            <button
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                if (!checkPartOut.allowed) { showPush('Недоступно', checkPartOut.reason); return; }
+                                                partOutItem(car.id, 'sub', car.mods?.audio?.value || 12000);
+                                              }}
+                                              style={!checkPartOut.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                              className="text-[9px] text-amber-400 underline font-bold"
+                                            >
+                                              Снять (+{(car.mods?.audio?.value || 12000).toLocaleString()} ₽)
+                                            </button>
+                                          )}
+                                        </div>
+                                        <div className="flex justify-between items-center text-slate-300">
+                                          <span>Номер: <strong className="text-amber-400 font-mono">{car.mods?.plateNumber || car.plateNumber || 'А832УК154'}</strong></span>
+                                          {car.mods?.hasCoolPlate && (
+                                            <button
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                if (!checkPartOut.allowed) { showPush('Недоступно', checkPartOut.reason); return; }
+                                                partOutItem(car.id, 'plate', car.mods?.coolPlateObj?.value || 35000);
+                                              }}
+                                              style={!checkPartOut.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                              className="text-[9px] text-amber-400 underline font-bold"
+                                            >
+                                              Продать (+{(car.mods?.coolPlateObj?.value || 35000).toLocaleString()} ₽)
+                                            </button>
+                                          )}
+                                        </div>
+                                      </div>
+
+                                      {/* Чек энджин на мобилке */}
+                                      {hasErrors && (
+                                        <div className="bg-rose-950/40 border border-rose-500/40 p-2 rounded-xl text-xs space-y-1.5">
+                                          <div className="text-rose-300 font-bold text-[10px] flex items-center gap-1">
+                                            <i className="fa-solid fa-triangle-exclamation"></i>
+                                            <span>[{car.obdErrors[0]?.code || 'Check'}] {car.obdErrors[0]?.name || 'Ошибка ЭБУ'}</span>
+                                          </div>
+                                          <div className="grid grid-cols-2 gap-1 text-[9px]">
+                                            <button
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                if (!checkRepair.allowed) { showPush('Недоступно', checkRepair.reason); return; }
+                                                repairCheckEngine(car.id, false);
+                                              }}
+                                              style={!checkRepair.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                              className="p-1 bg-slate-900 border border-slate-700 rounded text-white font-bold"
+                                            >
+                                              Дубликат
+                                            </button>
+                                            <button
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                if (!checkRepair.allowed) { showPush('Недоступно', checkRepair.reason); return; }
+                                                repairCheckEngine(car.id, true);
+                                              }}
+                                              style={!checkRepair.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                              className="p-1 bg-emerald-950 border border-emerald-500/50 rounded text-emerald-300 font-bold"
+                                            >
+                                              Оригинал
+                                            </button>
+                                            <button
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                if (!checkRepair.allowed) { showPush('Недоступно', checkRepair.reason); return; }
+                                                tapeCheckEngine(car.id);
+                                              }}
+                                              style={!checkRepair.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                              className="p-1 bg-slate-900 border border-slate-700 rounded text-amber-300 font-bold"
+                                            >
+                                              Изолента
+                                            </button>
+                                            <button
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                if (!checkRepair.allowed) { showPush('Недоступно', checkRepair.reason); return; }
+                                                clearWithELM(car.id);
+                                              }}
+                                              style={!checkRepair.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                              className="p-1 bg-slate-900 border border-slate-700 rounded text-sky-300 font-bold"
+                                            >
+                                              ELM 500₽
+                                            </button>
+                                          </div>
+                                        </div>
+                                      )}
+
+                                      {/* КНОПКИ ЦЕНЫ НА МОБИЛКЕ (КАК НА СКРИНЕ 2) */}
+                                      <div className="space-y-1.5 pt-1">
+                                        <div className="flex items-center justify-between gap-1 flex-wrap mb-1">
+                                          <div className="flex items-center gap-1 text-[10px]">
+                                            <span className="text-slate-400 font-bold">Цена продажи:</span>
+                                            <span className={`font-bold px-1.5 py-0.2 rounded text-[9px] ${analysis.status === 'great' ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/50' : analysis.status === 'overpriced' ? 'bg-rose-950/80 text-rose-300 border border-rose-500/50' : 'bg-amber-950/80 text-amber-300 border border-amber-500/50'}`}>
+                                              {analysis.label}
+                                            </span>
+                                          </div>
+                                        </div>
+                                        <div className="grid grid-cols-4 gap-1.5 w-full">
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              if (!checkPrice.allowed) { showPush('Недоступно', checkPrice.reason); return; }
+                                              applyQuickMarkup(car, 'cost');
+                                            }}
+                                            style={!checkPrice.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                            className="min-h-[38px] py-2 px-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/80 rounded-xl text-[11px] font-bold active:scale-95 transition flex items-center justify-center shadow-sm"
+                                          >
+                                            Себест.
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              if (!checkPrice.allowed) { showPush('Недоступно', checkPrice.reason); return; }
+                                              applyQuickMarkup(car, 'plus20');
+                                            }}
+                                            style={!checkPrice.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                            className="min-h-[38px] py-2 px-1 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 rounded-xl text-[11px] font-bold active:scale-95 transition flex items-center justify-center shadow-sm"
+                                          >
+                                            +20%
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              if (!checkPrice.allowed) { showPush('Недоступно', checkPrice.reason); return; }
+                                              applyQuickMarkup(car, 'market');
+                                            }}
+                                            style={!checkPrice.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                            className="min-h-[38px] py-2 px-1 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 rounded-xl text-[11px] font-bold active:scale-95 transition flex items-center justify-center shadow-sm"
+                                          >
+                                            Рынок
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              if (!checkPrice.allowed) { showPush('Недоступно', checkPrice.reason); return; }
+                                              applyQuickMarkup(car, 'max');
+                                            }}
+                                            style={!checkPrice.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                            className="min-h-[38px] py-2 px-1 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 rounded-xl text-[11px] font-bold active:scale-95 transition flex items-center justify-center shadow-sm"
+                                          >
+                                            Макс.
+                                          </button>
+                                        </div>
+
+                                        <div className="flex items-center gap-1.5">
+                                          <input
+                                            type="number"
+                                            disabled={!checkPrice.allowed}
+                                            style={!checkPrice.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                            value={car.customSellingPrice !== undefined ? car.customSellingPrice : ''}
+                                            onChange={(e) => updateGarageCustomPrice(car.id, e.target.value)}
+                                            onClick={(e) => e.stopPropagation()}
+                                            placeholder="Цена продажи ₽"
+                                            className="flex-1 bg-slate-950 border border-slate-800 px-2.5 py-1.5 rounded-xl font-mono font-bold text-white text-xs outline-none focus:border-amber-400"
+                                          />
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              if (!checkPrice.allowed) { showPush('Недоступно', checkPrice.reason); return; }
+                                              sfx.playTap();
+                                              showPush('Цена сохранена', `${car.fullName}: ${Number(asking).toLocaleString()} ₽`);
+                                            }}
+                                            style={!checkPrice.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                            className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-[10px] flex items-center gap-1 active:scale-95 transition shrink-0"
+                                          >
+                                            <i className="fa-solid fa-check"></i>
+                                            <span>Сохранить</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              if (!checkInspect.allowed) { showPush('Недоступно', checkInspect.reason); return; }
+                                              handleInspectTrunkAndGlovebox(car);
+                                            }}
+                                            style={!checkInspect.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                            className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold flex items-center gap-1 active:scale-95 transition shrink-0 ${(car.interiorSearched || car.trunkInspected)
+                                              ? 'bg-slate-950 text-slate-500 border border-slate-800'
+                                              : 'bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300'
+                                              }`}
+                                            title={car.interiorSearched || car.trunkInspected ? 'Багажник и бардачок уже осмотрены' : 'Обыскать бардачок и багажник'}
+                                          >
+                                            <i className={`fa-solid ${(car.interiorSearched || car.trunkInspected) ? 'fa-check text-emerald-400' : 'fa-box-open text-amber-400'}`}></i>
+                                            <span>{(car.interiorSearched || car.trunkInspected) ? 'Обыскано' : 'Бардачок'}</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              if (!checkScrap.allowed) { showPush('Недоступно', checkScrap.reason); return; }
+                                              scrapGarageCar(car.id);
+                                            }}
+                                            style={!checkScrap.allowed ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                                            className="px-2.5 py-1.5 bg-slate-950 hover:bg-rose-950/60 border border-slate-800 hover:border-rose-500/60 text-slate-400 hover:text-rose-300 rounded-xl text-[10px] active:scale-95 transition shrink-0"
+                                            title="Сдать в утиль"
+                                          >
+                                            <i className="fa-solid fa-recycle"></i>
+                                            <span>Утиль</span>
+                                          </button>
+                                        </div>
+                                      </div>
+
+                                      {/* КНОПКА "ОБ АВТО / ОТЧЁТ И ВЕРСТАК" (ОТКРЫВАЕТ ДОСЬЕ 3 СКРИНА В УЗКОМ РЕЖИМЕ) */}
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          sfx.playTap();
+                                          setSelectedGarageCarId(car.id);
+                                          setGarageModalCarId(car.id);
+                                        }}
+                                        className="w-full py-2.5 px-3 bg-gradient-to-r from-amber-500/15 via-indigo-600/20 to-sky-500/15 hover:from-amber-500/25 hover:to-indigo-600/30 border border-amber-500/40 hover:border-amber-400 text-amber-300 hover:text-white font-black rounded-xl text-xs flex items-center justify-between active:scale-95 transition shadow-sm mt-1"
+                                      >
+                                        <div className="flex items-center gap-2">
+                                          <i className="fa-solid fa-file-invoice text-amber-400"></i>
+                                          <span>Об авто / Полный отчёт и верстак</span>
+                                        </div>
+                                        <div className="flex items-center gap-1 text-[10px] text-slate-400">
+                                          <span>Открыть</span>
+                                          <i className="fa-solid fa-arrow-right text-[9px] text-amber-400"></i>
+                                        </div>
+                                      </button>
+
+                                      {/* Кнопка заказа автовоза (Этап 3B) */}
+                                      {(car.logisticsStatus === 'at_branch' || car.logisticsStatus === 'at_seller_lot' || !car.logisticsStatus) && (
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            openCarrierModal(car);
+                                          }}
+                                          className="w-full mt-1.5 py-1.5 px-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold rounded-lg shadow flex items-center justify-center gap-1.5 transition active:scale-95"
+                                        >
+                                          <span>🚛</span> Заказать автовоз
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })
+                          )}
                         </div>
                       </div>
-                    );
-                  })()}
+
+                      {/* ПРАВАЯ КОЛОНКА (MASTER-DETAIL): Интерактивный верстак и инспектор выбранного автомобиля в гараже */}
+                      <div className="hidden md:flex flex-1 flex-col bg-slate-950/40 overflow-y-auto p-4 custom-scrollbar">
+                        {selectedCar ? (
+                          renderGarageWorkstation(selectedCar, false)
+                        ) : (
+                          <div className="flex-1 flex flex-col items-center justify-center text-center p-8 space-y-3">
+                            <i className="fa-solid fa-warehouse text-4xl text-slate-700"></i>
+                            <div className="text-sm font-bold text-slate-400">Выберите автомобиль в гараже</div>
+                            <p className="text-xs text-slate-500 max-w-xs">
+                              Нажмите на любой автомобиль слева для управления ценой, предпродажной подготовки и ремонта
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* МОДАЛЬНОЕ ОКНО "ОБ АВТО / ОТЧЕТ И ВЕРСТАК" ДЛЯ УЗКИХ ЭКРАНОВ (MD:HIDDEN) */}
+                      {garageModalCarId && (() => {
+                        const modalCar = garage.find(c => c.id === garageModalCarId);
+                        if (!modalCar) return null;
+                        return (
+                          <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col md:hidden overflow-hidden">
+                            <div className="flex-1 overflow-y-auto p-3.5 custom-scrollbar">
+                              {renderGarageWorkstation(modalCar, true, () => setGarageModalCarId(null))}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
                   )}
                 </div>
