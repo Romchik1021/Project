@@ -24297,8 +24297,9 @@
                         </div>
                       </div>
                     ) : (
-                      <div className="mt-4 p-2.5 bg-slate-900/95 border border-slate-800 rounded-2xl shadow-xl">
-                        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2">
+                      <div className="mt-4 p-3 bg-slate-900/95 border border-slate-800 rounded-2xl shadow-xl space-y-2.5">
+                        {/* Верхний ряд: 4 основных действия с автомобилем (просторно, ровно, без среза текста) */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
 
                           {/* 1. Осмотр у капота / СТО */}
                           <button
@@ -24308,9 +24309,10 @@
                               handleOpenHoodInspection(car);
                             }}
                             className="h-12 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 border border-slate-700 font-bold text-xs transition flex items-center justify-center gap-2 shadow active:scale-95"
+                            title="Открыть капот и провести детальный осмотр / диагностику"
                           >
                             <i className="fa-solid fa-magnifying-glass text-amber-400 text-sm shrink-0"></i>
-                            <span className="truncate">Осмотр / СТО</span>
+                            <span className="whitespace-nowrap">Осмотр / СТО</span>
                           </button>
 
                           {/* 2. Бардачок / Багажник */}
@@ -24325,9 +24327,10 @@
                                 ? 'bg-slate-950/60 border-slate-800 text-slate-500 cursor-default'
                                 : 'bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 border-slate-700'
                             }`}
+                            title="Обыскать салон, бардачок и багажник в поисках забытых вещей"
                           >
                             <i className={`fa-solid ${(car.isLooted || isCarLooted) ? 'fa-check text-emerald-500' : 'fa-box-open text-sky-400'} text-sm shrink-0`}></i>
-                            <span className="truncate">{(car.isLooted || isCarLooted) ? 'Обыскан' : 'Бардачок'}</span>
+                            <span className="whitespace-nowrap">{(car.isLooted || isCarLooted) ? 'Салон обыскан' : 'Обыскать салон'}</span>
                           </button>
 
                           {/* 3. Заказ автовоза */}
@@ -24338,12 +24341,13 @@
                               handleOpenCarrierModal(car);
                             }}
                             className="h-12 px-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-blue-900/30 active:scale-95"
+                            title="Заказать доставку машины коммерческим автовозом в любой филиал"
                           >
                             <i className="fa-solid fa-truck-ramp-box text-sm shrink-0"></i>
-                            <span className="truncate">Автовоз</span>
+                            <span className="whitespace-nowrap">Заказать автовоз</span>
                           </button>
 
-                          {/* 4. Перегон своим ходом (Новое!) */}
+                          {/* 4. Перегон своим ходом */}
                           <button
                             type="button"
                             onClick={() => handleDriveCarSelf(car)}
@@ -24351,21 +24355,26 @@
                             title="Сесть за руль и лично перегнать авто в другой город (расход бензина и энергии)"
                           >
                             <i className="fa-solid fa-car-side text-sm shrink-0"></i>
-                            <span className="truncate">Своим ходом</span>
-                          </button>
-
-                          {/* 5. В утиль / разборку (Аккуратная кнопка справа) */}
-                          <button
-                            type="button"
-                            onClick={() => handleScrapCar(car)}
-                            className="col-span-2 sm:col-span-4 lg:col-span-1 h-12 px-3 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 text-rose-300 border border-rose-800/50 font-bold text-xs transition flex items-center justify-center gap-2 active:scale-95"
-                            title="Сдать машину в утиль или на запчасти"
-                          >
-                            <i className="fa-solid fa-recycle text-rose-400 text-sm shrink-0"></i>
-                            <span className="truncate">Утиль (~{formatCompactNumber(car.scrapValue || scrapValue || car.currentValue * 0.35)} ₽)</span>
+                            <span className="whitespace-nowrap">Своим ходом</span>
                           </button>
 
                         </div>
+
+                        {/* 5. В утиль / разборку (Полноразмерная аккуратная панель без среза текста) */}
+                        <button
+                          type="button"
+                          onClick={() => handleScrapCar(car)}
+                          className="w-full h-11 px-4 rounded-xl bg-rose-950/30 hover:bg-rose-900/40 text-rose-300 border border-rose-800/40 hover:border-rose-600/60 font-bold text-xs transition flex items-center justify-between shadow-sm active:scale-[0.99] group"
+                          title="Сдать машину в утиль или на запчасти"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <i className="fa-solid fa-recycle text-rose-400 text-sm group-hover:rotate-180 transition-transform duration-500"></i>
+                            <span className="text-rose-200">Сдать в утиль / на запчасти</span>
+                          </div>
+                          <span className="font-mono font-bold text-rose-300 text-xs bg-rose-950/80 px-2.5 py-1 rounded-lg border border-rose-800/50">
+                            ~{scrapValue.toLocaleString()} ₽
+                          </span>
+                        </button>
                       </div>
                     )}
                   </div>
