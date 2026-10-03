@@ -11772,6 +11772,7 @@
       }, [deliveries]);
 
       const [garageFilter, setGarageFilter] = useState('all');
+      const [garageCityFilter, setGarageCityFilter] = useState('all'); // 'all' | cityId | 'in_carrier_delivery'
       const [garageSortBy, setGarageSortBy] = useState('date_added');
       const [selectedGarageCarId, setSelectedGarageCarId] = useState(null);
       const [garageModalCarId, setGarageModalCarId] = useState(null);
@@ -22058,6 +22059,15 @@
                 filtered = garage.filter(c => c.obdErrors && c.obdErrors.length > 0);
               }
 
+              if (garageCityFilter === 'in_carrier_delivery') {
+                filtered = filtered.filter(c => c.logisticsStatus === 'in_carrier_delivery');
+              } else if (garageCityFilter !== 'all') {
+                filtered = filtered.filter(c => {
+                  if (c.logisticsStatus === 'in_carrier_delivery') return false;
+                  return resolveCityIdentity(c.currentCity || c.city).id === garageCityFilter;
+                });
+              }
+
               if (garageSortBy === 'price_asc') {
                 filtered = [...filtered].sort((a, b) => (a.buyPrice || a.currentValue) - (b.buyPrice || b.currentValue));
               } else if (garageSortBy === 'price_desc') {
@@ -23044,6 +23054,52 @@
               const currentBranch = branches?.[currentBranchId];
               const currentBranchCap = currentBranch?.capacity || player.garageCapacity || 2;
 
+              const isCityFilterSelected = garageCityFilter !== 'all' && garageCityFilter !== 'in_carrier_delivery';
+              const selectedFilterBranchId = isCityFilterSelected ? getBranchIdForCity(branches, garageCityFilter) : null;
+              const selectedFilterBranch = selectedFilterBranchId ? branches?.[selectedFilterBranchId] : null;
+              const activeTargetBranchId = selectedFilterBranchId || currentBranchId;
+              const activeTargetCap = selectedFilterBranch ? selectedFilterBranch.capacity : currentBranchCap;
+
+              const totalEmpireCap = Object.values(branches || {}).reduce((sum, b) => sum + (Number(b?.capacity) || 0), 0) || player.garageCapacity || 2;
+
+              const inTransitCount = garage.filter(c => c.logisticsStatus === 'in_carrier_delivery').length;
+              const selectedCityCarsCount = isCityFilterSelected
+                ? garage.filter(c => c.logisticsStatus !== 'in_carrier_delivery' && resolveCityIdentity(c.currentCity || c.city || player.currentCity).id === garageCityFilter).length
+                : 0;
+
+              const displayedCapLabel = garageCityFilter === 'all'
+                ? `${garage.length} / ${totalEmpireCap} мест`
+                : garageCityFilter === 'in_carrier_delivery'
+                  ? `${inTransitCount} авто в пути`
+                  : `${selectedCityCarsCount} / ${activeTargetCap} мест`;
+
+              const cityCounts = { all: garage.length, in_carrier_delivery: 0 };
+              garage.forEach(c => {
+                if (c.logisticsStatus === 'in_carrier_delivery') {
+                  cityCounts.in_carrier_delivery = (cityCounts.in_carrier_delivery || 0) + 1;
+                } else {
+                  const cId = resolveCityIdentity(c.currentCity || c.city || player.currentCity).id;
+                  cityCounts[cId] = (cityCounts[cId] || 0) + 1;
+                }
+              });
+
+              const filterCityMap = new Map();
+              Object.values(branches || {}).forEach(b => {
+                if (b && b.cityId) {
+                  filterCityMap.set(b.cityId, { cityId: b.cityId, cityName: b.cityName || b.cityId });
+                }
+              });
+              garage.forEach(c => {
+                if (c.logisticsStatus !== 'in_carrier_delivery') {
+                  const cId = resolveCityIdentity(c.currentCity || c.city || player.currentCity).id;
+                  if (!filterCityMap.has(cId)) {
+                    const cityObj = CITIES_DB.find(cd => cd.id === cId);
+                    filterCityMap.set(cId, { cityId: cId, cityName: cityObj?.name || c.currentCity || c.city || cId });
+                  }
+                }
+              });
+              const garageFilterCities = Array.from(filterCityMap.values());
+
               return (
                 <div className="flex-1 flex flex-col md:flex-row overflow-hidden fold-split-screen min-h-0 h-full relative">
                   {/* ЛЕВАЯ КОЛОНКА (380-410px на широких экранах, 100% на мобилках) */}
@@ -23057,14 +23113,20 @@
                         <span className="font-bold text-xs text-white uppercase tracking-wider">Мой Гараж</span>
                         <button
                           type="button"
-                          onClick={() => handleExpandBranch(currentBranchId)}
-                          title="Докупить места в боксе"
-                          className="text-[10px] text-sky-400 hover:text-sky-300 font-mono flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95 group"
+                          onClick={() => {
+                            if (garageCityFilter !== 'in_carrier_delivery') {
+                              handleExpandBranch(activeTargetBranchId);
+                            }
+                          }}
+                          title={garageCityFilter === 'in_carrier_delivery' ? 'Машины на автовозе в пути' : 'Докупить места в боксе'}
+                          className={`text-[10px] text-sky-400 hover:text-sky-300 font-mono flex items-center justify-center gap-1.5 transition active:scale-95 group ${garageCityFilter === 'in_carrier_delivery' ? 'cursor-default' : 'cursor-pointer'}`}
                         >
-                          <span>Занято: {garage.length} / {currentBranchCap} мест</span>
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 group-hover:bg-sky-500/30 transition font-bold flex items-center gap-0.5">
-                            <i className="fa-solid fa-plus text-[8px]"></i> Места
-                          </span>
+                          <span>Занято: {displayedCapLabel}</span>
+                          {garageCityFilter !== 'in_carrier_delivery' && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 group-hover:bg-sky-500/30 transition font-bold flex items-center gap-0.5">
+                              <i className="fa-solid fa-plus text-[8px]"></i> Места
+                            </span>
+                          )}
                         </button>
                       </div>
                       <EnergyWidget player={player} onBuyCoffee={handleBuyCoffee} energyLossEffect={energyLossEffect} onOpenStatement={() => setEnergyStatementState({ isOpen: true, day: 'all' })} />
@@ -23073,6 +23135,7 @@
                     {/* Фильтры и сортировка */}
                     {garage.length > 0 && (
                       <div className="px-3.5 py-2 bg-slate-900/90 border-b border-slate-800 space-y-2 shrink-0">
+                        {/* Ряд статусов продажи */}
                         <div className="flex gap-1.5 overflow-x-auto pb-1 custom-scrollbar text-[10px]">
                           {[
                             { id: 'all', label: 'Все' },
@@ -23089,6 +23152,68 @@
                             </button>
                           ))}
                         </div>
+
+                        {/* Ряд региональных чипсов по городам и транзиту */}
+                        <div className="flex gap-1.5 overflow-x-auto pb-1 custom-scrollbar text-[10px] flex-nowrap no-scrollbar">
+                          {/* Все регионы */}
+                          <button
+                            type="button"
+                            onClick={() => { sfx.playTap?.(); setGarageCityFilter('all'); }}
+                            className={`px-2.5 py-1 rounded-lg border font-bold whitespace-nowrap transition active:scale-95 flex items-center gap-1 ${
+                              garageCityFilter === 'all'
+                                ? 'bg-sky-500/20 border-sky-500 text-sky-300 shadow-sm'
+                                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-300'
+                            }`}
+                          >
+                            <span>Все регионы</span>
+                            <span className={`text-[9px] px-1 rounded font-mono ${garageCityFilter === 'all' ? 'bg-sky-500/30 text-sky-200' : 'bg-slate-800/80 text-slate-400'}`}>
+                              {cityCounts.all || 0}
+                            </span>
+                          </button>
+
+                          {/* Чипсы городов */}
+                          {garageFilterCities.map(c => {
+                            const isSelected = garageCityFilter === c.cityId;
+                            const count = cityCounts[c.cityId] || 0;
+                            return (
+                              <button
+                                key={c.cityId}
+                                type="button"
+                                onClick={() => { sfx.playTap?.(); setGarageCityFilter(c.cityId); }}
+                                className={`px-2.5 py-1 rounded-lg border font-bold whitespace-nowrap transition active:scale-95 flex items-center gap-1 ${
+                                  isSelected
+                                    ? 'bg-sky-500/20 border-sky-500 text-sky-300 shadow-sm'
+                                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-300'
+                                }`}
+                              >
+                                <span>📍 {c.cityName}</span>
+                                <span className={`text-[9px] px-1 rounded font-mono ${isSelected ? 'bg-sky-500/30 text-sky-200' : 'bg-slate-800/80 text-slate-400'}`}>
+                                  {count}
+                                </span>
+                              </button>
+                            );
+                          })}
+
+                          {/* В пути */}
+                          {(cityCounts.in_carrier_delivery > 0 || garageCityFilter === 'in_carrier_delivery') && (
+                            <button
+                              type="button"
+                              onClick={() => { sfx.playTap?.(); setGarageCityFilter('in_carrier_delivery'); }}
+                              className={`px-2.5 py-1 rounded-lg border font-bold whitespace-nowrap transition active:scale-95 flex items-center gap-1 ${
+                                garageCityFilter === 'in_carrier_delivery'
+                                  ? 'bg-blue-600/30 border-blue-400 text-blue-200 shadow-sm'
+                                  : 'bg-slate-950 border-slate-800 text-blue-400 hover:text-blue-300'
+                              }`}
+                            >
+                              <span>🚛 В пути</span>
+                              <span className="text-[9px] px-1 rounded font-mono bg-blue-500/30 text-blue-200">
+                                {cityCounts.in_carrier_delivery || 0}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Сортировка */}
                         <div className="flex justify-between items-center text-[10px]">
                           <span className="text-slate-400">Сортировка:</span>
                           <select
@@ -23114,13 +23239,19 @@
                         </div>
                         <button
                           type="button"
-                          onClick={() => handleExpandBranch(currentBranchId)}
-                          title="Докупить места в боксе"
-                          className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-slate-200 dark:bg-slate-800/80 hover:bg-slate-300 dark:hover:bg-slate-700/80 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition active:scale-95 cursor-pointer"
+                          onClick={() => {
+                            if (garageCityFilter !== 'in_carrier_delivery') {
+                              handleExpandBranch(activeTargetBranchId);
+                            }
+                          }}
+                          title={garageCityFilter === 'in_carrier_delivery' ? 'Машины на автовозе в пути' : 'Докупить места в боксе'}
+                          className={`flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-slate-200 dark:bg-slate-800/80 hover:bg-slate-300 dark:hover:bg-slate-700/80 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition active:scale-95 ${garageCityFilter === 'in_carrier_delivery' ? 'cursor-default' : 'cursor-pointer'}`}
                         >
-                          <i className="fa-solid fa-warehouse text-[10px] text-slate-400"></i>
-                          <span>{(player.garage || []).length} / {currentBranchCap} мест</span>
-                          <span className="text-[9px] px-1 rounded bg-sky-500/20 text-sky-400 font-bold ml-0.5 border border-sky-500/30">+</span>
+                          <i className={`fa-solid ${garageCityFilter === 'in_carrier_delivery' ? 'fa-truck-fast text-blue-400' : 'fa-warehouse text-slate-400'} text-[10px]`}></i>
+                          <span>{displayedCapLabel}</span>
+                          {garageCityFilter !== 'in_carrier_delivery' && (
+                            <span className="text-[9px] px-1 rounded bg-sky-500/20 text-sky-400 font-bold ml-0.5 border border-sky-500/30">+</span>
+                          )}
                         </button>
                       </div>
                       {/* Стартовый квест: Курс молодого перекупа */}
@@ -23254,7 +23385,7 @@
                         <div className="text-center py-16 space-y-2">
                           <i className="fa-solid fa-filter text-2xl text-slate-600"></i>
                           <div className="text-xs font-bold text-slate-400">Нет авто в этом фильтре</div>
-                          <button onClick={() => setGarageFilter('all')} className="text-xs text-amber-400 underline">Показать все</button>
+                          <button onClick={() => { setGarageFilter('all'); setGarageCityFilter('all'); }} className="text-xs text-amber-400 underline">Показать все</button>
                         </div>
                       ) : (
                         filtered.map(car => {
