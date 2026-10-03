@@ -1377,6 +1377,100 @@ assert(simulatedDailyReport.arrivedDeliveries.length === 1, `Test 21.3: exactly 
 assert(simulatedDailyReport.arrivedDeliveries[0].carSnapshot.fullName === 'ГАЗ 24 Волга', 'Test 21.3: correct car snapshot in morning report');
 assert(simulatedDailyReport.arrivedDeliveries[0].toCityName === 'Санкт-Петербург', 'Test 21.3: correct target city in morning report');
 
-console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B CARRIER LOGISTICS) PASSED SUCCESSFULLY!\n');
+// -------------------------------------------------------------
+// Test 22: Расширение вместимости филиалов (Branch Capacity Expansion)
+// -------------------------------------------------------------
+console.log('\n▶ Test 22: Branch Capacity Expansion Suite');
+
+// 1. Проверка конфигурации расширения в BALANCE_CONFIG
+const expCfg = BALANCE_CONFIG.BRANCHES?.EXPANSION;
+assert(expCfg !== undefined, 'Test 22.1: BALANCE_CONFIG.BRANCHES.EXPANSION exists');
+assert(expCfg.STEP_SLOTS === 2, `Test 22.1: STEP_SLOTS is 2 (got ${expCfg.STEP_SLOTS})`);
+assert(expCfg.MAX_CAPACITY === 10, `Test 22.1: MAX_CAPACITY is 10 (got ${expCfg.MAX_CAPACITY})`);
+assert(expCfg.COSTS.ekb === 65000, `Test 22.1: Ekaterinburg expansion cost is 65,000 ₽ (got ${expCfg.COSTS.ekb})`);
+assert(expCfg.COSTS.podolsk === 40000, `Test 22.1: Podolsk expansion cost is 40,000 ₽ (got ${expCfg.COSTS.podolsk})`);
+assert(expCfg.DEFAULT_COST === 80000, `Test 22.1: DEFAULT_COST is 80,000 ₽ (got ${expCfg.DEFAULT_COST})`);
+
+// 2. Проверка блокировки расширения при нехватке денег
+let testBranchEkb = {
+  id: 'branch_ekb',
+  cityId: 'ekb',
+  cityName: 'Екатеринбург',
+  capacity: 2,
+  isHome: false
+};
+
+const simulateExpandBranch = (branch, playerCash) => {
+  const step = expCfg.STEP_SLOTS || 2;
+  const maxCap = expCfg.MAX_CAPACITY || 10;
+  const currentCap = Number(branch.capacity) || 2;
+
+  if (currentCap >= maxCap) {
+    return { success: false, reason: 'MAX_CAPACITY_REACHED', newCapacity: currentCap, newCash: playerCash };
+  }
+
+  const cost = expCfg.COSTS?.[branch.cityId] || expCfg.DEFAULT_COST || 80000;
+  if (playerCash < cost) {
+    return { success: false, reason: 'INSUFFICIENT_FUNDS', newCapacity: currentCap, newCash: playerCash, cost };
+  }
+
+  return {
+    success: true,
+    newCapacity: currentCap + step,
+    newCash: playerCash - cost,
+    cost,
+    step
+  };
+};
+
+const poorResult = simulateExpandBranch(testBranchEkb, 50000);
+assert(poorResult.success === false, 'Test 22.2: expansion blocked when player cash < cost');
+assert(poorResult.reason === 'INSUFFICIENT_FUNDS', 'Test 22.2: reason is INSUFFICIENT_FUNDS');
+assert(poorResult.newCapacity === 2, 'Test 22.2: capacity remains 2 on failure');
+
+// 3. Проверка успешного расширения: списание баланса, рост capacity с 2 до 4
+const richResult = simulateExpandBranch(testBranchEkb, 100000);
+assert(richResult.success === true, 'Test 22.3: expansion succeeds when player has enough funds');
+assert(richResult.newCash === 35000, `Test 22.3: 65,000 ₽ deducted from cash (100,000 -> ${richResult.newCash})`);
+assert(richResult.newCapacity === 4, `Test 22.3: capacity increased from 2 to 4 (got ${richResult.newCapacity})`);
+
+testBranchEkb.capacity = richResult.newCapacity;
+
+// 4. Проверка лимита MAX_CAPACITY
+testBranchEkb.capacity = 10;
+const atMaxResult = simulateExpandBranch(testBranchEkb, 200000);
+assert(atMaxResult.success === false, 'Test 22.4: expansion blocked at MAX_CAPACITY');
+assert(atMaxResult.reason === 'MAX_CAPACITY_REACHED', 'Test 22.4: reason is MAX_CAPACITY_REACHED');
+assert(atMaxResult.newCapacity === 10, 'Test 22.4: capacity capped at 10');
+
+// 5. Проверка синхронного роста ночной аренды за удалённые филиалы после расширения
+const playerBeforeExp = {
+  currentCity: 'Москва',
+  homeCity: 'Москва',
+  garageTier: 'yard',
+  garage: [],
+  branches: {
+    branch_home_msk: { id: 'branch_home_msk', cityId: 'msk', capacity: 2, isHome: true },
+    branch_ekb: { id: 'branch_ekb', cityId: 'ekb', capacity: 2, isHome: false }
+  }
+};
+
+const dedBefore = BALANCE_CONFIG.calculateOvernightDeductions(playerBeforeExp);
+assert(dedBefore.remoteBranchesRent === 300, `Test 22.5: remote rent with 2 slots is 300 ₽ (got ${dedBefore.remoteBranchesRent})`);
+
+const playerAfterExp = {
+  ...playerBeforeExp,
+  branches: {
+    ...playerBeforeExp.branches,
+    branch_ekb: { ...playerBeforeExp.branches.branch_ekb, capacity: 4 }
+  }
+};
+
+const dedAfter = BALANCE_CONFIG.calculateOvernightDeductions(playerAfterExp);
+assert(dedAfter.remoteBranchesRent === 600, `Test 22.5: remote rent with 4 slots is 600 ₽ (got ${dedAfter.remoteBranchesRent})`);
+assert(dedAfter.remoteBranchesRent === dedBefore.remoteBranchesRent + 2 * BALANCE_CONFIG.BRANCHES.DAILY_RENT_PER_SLOT,
+  'Test 22.5: remote rent scaled synchronously by +2 slots * DAILY_RENT_PER_SLOT');
+
+console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B + 4 EXPANSION) PASSED SUCCESSFULLY!\n');
 
 

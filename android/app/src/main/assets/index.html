@@ -3384,7 +3384,19 @@
         },
         DEFAULT_COST: 150000,
         DAILY_RENT_PER_SLOT: 150, // 300 ₽/сут за 2-местный бокс
-        DEFAULT_CAPACITY: 2
+        DEFAULT_CAPACITY: 2,
+        EXPANSION: {
+          STEP_SLOTS: 2,         // Докупаем по +2 места за раз
+          MAX_CAPACITY: 10,       // Максимальная вместимость одного филиала
+          // Стоимость докупки +2 мест (примерно 50% от базовой цены филиала)
+          COSTS: {
+            podolsk: 40000,
+            msk: 130000,
+            ekb: 65000,
+            nsk: 75000
+          },
+          DEFAULT_COST: 80000
+        }
       },
 
       CARRIER: {
@@ -16802,6 +16814,64 @@
         showPush('Новый филиал', `Вы арендовали бокс на 2 места в г. ${city.name}!`);
       };
 
+      const handleExpandBranch = (branchId) => {
+        if (!tryAcquireActionLock(800)) return;
+        const branch = (branchesRef.current || branches)[branchId];
+        if (!branch) return;
+
+        // Если это домашний филиал — вызываем существующую механику expandGarage()
+        if (branch.isHome) {
+          expandGarage();
+          return;
+        }
+
+        const expCfg = BALANCE_CONFIG.BRANCHES?.EXPANSION;
+        const step = expCfg?.STEP_SLOTS || 2;
+        const maxCap = expCfg?.MAX_CAPACITY || 10;
+        const currentCap = Number(branch.capacity) || 2;
+
+        if (currentCap >= maxCap) {
+          showPush('Максимальный уровень', `Этот бокс уже расширен до максимума (${maxCap} мест).`);
+          return;
+        }
+
+        const cost = expCfg?.COSTS?.[branch.cityId] || expCfg?.DEFAULT_COST || 80000;
+
+        if ((playerRef.current?.cash ?? player.cash) < cost) {
+          showPush('Недостаточно средств', `Для расширения бокса требуется ${cost.toLocaleString()} ₽.`);
+          return;
+        }
+
+        if (sfx?.playCash) sfx.playCash();
+
+        // 1. Списание средств игрока
+        setPlayer(p => ({ ...p, cash: p.cash - cost }));
+        addBankRecord('expense', `Расширение бокса: г. ${branch.cityName} (+${step} мест)`, cost, 'other');
+
+        // 2. Увеличение вместимости филиала
+        const newCapacity = currentCap + step;
+        setBranches(prev => ({
+          ...prev,
+          [branchId]: {
+            ...prev[branchId],
+            capacity: newCapacity
+          }
+        }));
+
+        setGarage(prev => {
+          let adopted = 0;
+          return prev.map(c => {
+            if (c.logisticsStatus === 'at_seller_lot' && isCarInCity(c, branch.cityId) && adopted < step) {
+              adopted++;
+              return { ...c, branchId, logisticsStatus: 'at_branch' };
+            }
+            return c;
+          });
+        });
+
+        showPush('Бокс расширен!', `Вместимость филиала в г. ${branch.cityName} увеличена до ${newCapacity} мест.`);
+      };
+
       const sortedCitiesForTravel = useMemo(() => {
         return CITIES_DB.filter(c => c.name !== player.currentCity).map(city => {
           const dist = getDistance(player.currentCity, city.name);
@@ -22970,6 +23040,10 @@
                 );
               };
 
+              const currentBranchId = getBranchIdForCity(branches, player.currentCity) || getHomeBranchInfo(player).homeBranchId;
+              const currentBranch = branches?.[currentBranchId];
+              const currentBranchCap = currentBranch?.capacity || player.garageCapacity || 2;
+
               return (
                 <div className="flex-1 flex flex-col md:flex-row overflow-hidden fold-split-screen min-h-0 h-full relative">
                   {/* ЛЕВАЯ КОЛОНКА (380-410px на широких экранах, 100% на мобилках) */}
@@ -22981,7 +23055,17 @@
                       </button>
                       <div className="text-center hidden sm:block">
                         <span className="font-bold text-xs text-white uppercase tracking-wider">Мой Гараж</span>
-                        <div className="text-[10px] text-sky-400 font-mono">Занято: {garage.length} / {player.garageCapacity} мест</div>
+                        <button
+                          type="button"
+                          onClick={() => handleExpandBranch(currentBranchId)}
+                          title="Докупить места в боксе"
+                          className="text-[10px] text-sky-400 hover:text-sky-300 font-mono flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95 group"
+                        >
+                          <span>Занято: {garage.length} / {currentBranchCap} мест</span>
+                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 group-hover:bg-sky-500/30 transition font-bold flex items-center gap-0.5">
+                            <i className="fa-solid fa-plus text-[8px]"></i> Места
+                          </span>
+                        </button>
                       </div>
                       <EnergyWidget player={player} onBuyCoffee={handleBuyCoffee} energyLossEffect={energyLossEffect} onOpenStatement={() => setEnergyStatementState({ isOpen: true, day: 'all' })} />
                     </div>
@@ -23028,10 +23112,16 @@
                           <i className="fa-solid fa-car-side text-amber-500 text-xs"></i>
                           <span>Автопарк гаража</span>
                         </div>
-                        <div className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-slate-200 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300">
+                        <button
+                          type="button"
+                          onClick={() => handleExpandBranch(currentBranchId)}
+                          title="Докупить места в боксе"
+                          className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-slate-200 dark:bg-slate-800/80 hover:bg-slate-300 dark:hover:bg-slate-700/80 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition active:scale-95 cursor-pointer"
+                        >
                           <i className="fa-solid fa-warehouse text-[10px] text-slate-400"></i>
-                          <span>{(player.garage || []).length} / {player.garageCapacity || 2} мест</span>
-                        </div>
+                          <span>{(player.garage || []).length} / {currentBranchCap} мест</span>
+                          <span className="text-[9px] px-1 rounded bg-sky-500/20 text-sky-400 font-bold ml-0.5 border border-sky-500/30">+</span>
+                        </button>
                       </div>
                       {/* Стартовый квест: Курс молодого перекупа */}
                       {!(player.hideStarterQuest || player.starterQuestCompleted || player.starterQuests?.rewardClaimed || (player.level || 1) >= 3) && (
@@ -24436,10 +24526,19 @@
                           const curCityStrict = resolveCityIdentityStrict(player.currentCity);
                           const curBranchId = curCityStrict ? getBranchIdForCity(branches, curCityStrict.id) : null;
                           if (curBranchId && branches[curBranchId]) {
+                            const curBranch = branches[curBranchId];
+                            const curExpCfg = BALANCE_CONFIG.BRANCHES?.EXPANSION;
+                            const curMaxCap = curBranch.isHome ? 105 : (curExpCfg?.MAX_CAPACITY || 10);
                             return (
-                              <span className="text-[10px] text-sky-400 font-bold bg-sky-950/70 border border-sky-500/40 px-2 py-0.5 rounded-full">
-                                ✓ Бокс ({branches[curBranchId].capacity} мест)
-                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleExpandBranch(curBranchId)}
+                                title="Докупить места в боксе"
+                                className="text-[10px] text-sky-300 font-bold bg-sky-950/70 hover:bg-sky-900/80 border border-sky-500/40 hover:border-sky-400 px-2.5 py-0.5 rounded-full flex items-center gap-1 transition active:scale-95 cursor-pointer"
+                              >
+                                <span>✓ Бокс ({curBranch.capacity} мест)</span>
+                                {curBranch.capacity < curMaxCap && <span className="text-sky-400 font-black">+</span>}
+                              </button>
                             );
                           }
                           return null;
@@ -24460,15 +24559,41 @@
                           {(() => {
                             const branchId = getBranchIdForCity(branches, c.id);
                             if (branchId && branches[branchId]) {
+                              const branch = branches[branchId];
+                              const expCfg = BALANCE_CONFIG.BRANCHES?.EXPANSION;
+                              const maxCap = branch.isHome ? 105 : (expCfg?.MAX_CAPACITY || 10);
+                              const step = branch.isHome ? 1 : (expCfg?.STEP_SLOTS || 2);
+                              const expandCost = branch.isHome
+                                ? nextExpandCost
+                                : ((c?.id && expCfg?.COSTS?.[c.id]) || expCfg?.DEFAULT_COST || 80000);
+
                               return (
-                                <div className="flex items-center justify-between py-1.5 px-3 rounded-xl bg-sky-950/40 border border-sky-500/30 text-sky-300 text-xs">
-                                  <span className="flex items-center gap-1.5 font-bold">
-                                    <i className="fa-solid fa-warehouse text-sky-400 text-[11px]"></i>
-                                    <span>✓ Свой бокс ({branches[branchId].capacity} мест)</span>
-                                  </span>
-                                  <span className="text-[10px] text-slate-400 font-mono">
-                                    {getBranchOccupancy(garage, branchId, branches)} / {branches[branchId].capacity} занято
-                                  </span>
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 px-3 rounded-xl bg-sky-950/40 border border-sky-500/30 text-sky-300 text-xs">
+                                  <div className="flex items-center justify-between sm:justify-start gap-2">
+                                    <span className="flex items-center gap-1.5 font-bold">
+                                      <i className="fa-solid fa-warehouse text-sky-400 text-[11px]"></i>
+                                      <span>✓ Свой бокс ({branch.capacity} мест)</span>
+                                    </span>
+                                    <span className="text-[10px] text-slate-400 font-mono">
+                                      ({getBranchOccupancy(garage, branchId, branches)} / {branch.capacity} занято)
+                                    </span>
+                                  </div>
+                                  <div>
+                                    {branch.capacity >= maxCap ? (
+                                      <span className="text-[10px] px-2 py-0.5 rounded-lg bg-slate-800/80 text-slate-400 font-bold border border-slate-700">
+                                        Макс. вместимость
+                                      </span>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleExpandBranch(branch.id)}
+                                        className="w-full sm:w-auto px-2.5 py-1 bg-gradient-to-r from-sky-600/30 to-blue-600/30 hover:from-sky-600/50 hover:to-blue-600/50 border border-sky-500/50 hover:border-sky-400 text-sky-200 font-bold rounded-lg text-[11px] transition active:scale-95 flex items-center justify-center gap-1"
+                                      >
+                                        <i className="fa-solid fa-plus text-[9px] text-sky-400"></i>
+                                        <span>+{step} {step === 1 ? 'место' : 'места'} • {expandCost.toLocaleString()} ₽</span>
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
                               );
                             }
