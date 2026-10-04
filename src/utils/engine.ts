@@ -358,17 +358,125 @@ export function getMaxMarkupForTier(tier: string, playerLevel = 1): number {
   return Math.min(levelLimit + (tierBonus[tier] || 0), 75);
 }
 
+export function getCarMarketEstimate(car: any): {
+  estimate: number;
+  baseMarket: number;
+  conditionFactor: number;
+  breakdown: string[];
+} {
+  if (!car) {
+    return { estimate: 100000, baseMarket: 100000, conditionFactor: 1, breakdown: [] };
+  }
+
+  const baseMarket = Number(car.marketValue || car.govPrice || car.currentValue) || 100000;
+  const breakdown: string[] = [];
+  let totalPenalty = 0;
+
+  const bodyParts = car.bodyParts || {};
+  let dentCount = 0;
+  let repaintCount = 0;
+  let scratchCount = 0;
+
+  Object.values(bodyParts).forEach((part: any) => {
+    if (!part) return;
+    const paint = Number(part.paint || part.thickness || 0);
+    const status = String(part.status || '').toLowerCase();
+
+    if (paint > 400 || status === 'dent' || status === 'bondo') {
+      dentCount++;
+    } else if ((paint >= 180 && paint <= 400) || status === 'painted') {
+      repaintCount++;
+    } else if (status === 'scratch') {
+      scratchCount++;
+    }
+  });
+
+  if (dentCount > 0) {
+    const penalty = dentCount * 0.03;
+    totalPenalty += penalty;
+    breakdown.push(`Вмятины/шпаклёвка (${dentCount} дет.): -${(penalty * 100).toFixed(1)}%`);
+  }
+  if (repaintCount > 0) {
+    const penalty = repaintCount * 0.015;
+    totalPenalty += penalty;
+    breakdown.push(`Вторичный окрас (${repaintCount} дет.): -${(penalty * 100).toFixed(1)}%`);
+  }
+  if (scratchCount > 0) {
+    const penalty = scratchCount * 0.005;
+    totalPenalty += penalty;
+    breakdown.push(`Царапины (${scratchCount} дет.): -${(penalty * 100).toFixed(1)}%`);
+  }
+
+  const hasMechDefect = Boolean(
+    car.hasCylinderScuffs ||
+    car.hasEmulsion ||
+    car.hasValveDefect ||
+    car.mechanicalDefect ||
+    (Array.isArray(car.knownDefects) && (
+      car.knownDefects.includes('mechanical_defect') ||
+      car.knownDefects.includes('cylinders') ||
+      car.knownDefects.includes('cylinder_scuffs') ||
+      car.knownDefects.includes('gbc_emulsion') ||
+      car.knownDefects.includes('valve_defect') ||
+      car.knownDefects.includes('fuel_injection') ||
+      car.knownDefects.includes('carb_jets')
+    ))
+  );
+
+  if (hasMechDefect) {
+    totalPenalty += 0.08;
+    breakdown.push(`Механический дефект ДВС: -8.0%`);
+  }
+
+  const obdCount = Array.isArray(car.obdErrors) ? car.obdErrors.length : 0;
+  if (obdCount > 0) {
+    const penalty = obdCount * 0.02;
+    totalPenalty += penalty;
+    breakdown.push(`Ошибки ЭБУ (${obdCount} шт.): -${(penalty * 100).toFixed(1)}%`);
+  }
+
+  const conditionFactor = Math.max(0.70, 1 - totalPenalty);
+
+  let multiplier = conditionFactor;
+  if (car.isDetailed) {
+    multiplier *= 1.06;
+    breakdown.push('Детейлинг-полировка: +6.0%');
+  }
+  if (car.isCodedExtra) {
+    multiplier *= 1.08;
+    breakdown.push('Кодирование ЭБУ: +8.0%');
+  }
+
+  const plateBonus = (car.mods?.hasCoolPlate && car.mods?.coolPlateObj?.value)
+    ? Number(car.mods.coolPlateObj.value)
+    : 0;
+
+  if (plateBonus > 0) {
+    breakdown.push(`Блатные номера: +${plateBonus.toLocaleString()} ₽`);
+  }
+
+  const estimate = Math.round(baseMarket * multiplier + plateBonus);
+
+  return {
+    estimate,
+    baseMarket,
+    conditionFactor,
+    breakdown
+  };
+}
+
 export function getMarkupAnalysis(
   car: any,
   sellingPrice: number,
   baseCost: number,
   playerLevel = 1
 ): MarkupAnalysis {
-  const govPrice = car?.govPrice || car?.marketValue || car?.currentValue || Math.round((baseCost || 50000) * 1.2);
+  const estInfo = getCarMarketEstimate(car);
+  const effectiveMarket = estInfo.estimate;
+  const govPrice = effectiveMarket;
   const minSellFloor = Math.round((govPrice * 0.40) / 1000) * 1000;
   const maxAllowedPct = getMaxMarkupForTier(car?.tier || 'budget', playerLevel);
-  const marketVal = car?.currentValue || car?.marketValue || govPrice || baseCost;
-  const markupBase = Math.max(baseCost > 0 ? baseCost : 0, marketVal);
+  const markupBase = Math.max(baseCost > 0 ? baseCost : 0, effectiveMarket);
   const maxByMarkup = Math.round((markupBase * (1 + maxAllowedPct / 100)) / 1000) * 1000;
   const maxAllowedRub = Math.max(minSellFloor, maxByMarkup);
 

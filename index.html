@@ -3325,6 +3325,18 @@
         LOAN_DAILY_INTEREST_RATE: 0.008 // 0.8% в день
       },
 
+      MARKET_CONDITION: {
+        DENT_BONDO_PENALTY: 0.03,     // -3% за деталь с вмятиной/шпатлёвкой (paint > 400 или status dent/bondo)
+        REPAINT_PENALTY: 0.015,       // -1.5% за деталь со вторичным окрасом (paint 180-400 или status painted)
+        SCRATCH_PENALTY: 0.005,       // -0.5% за царапину (status scratch)
+        MECHANICAL_PENALTY: 0.08,     // -8% за механический дефект (ЦПГ / эмульсия / клапаны / карбюратор)
+        OBD_ERROR_PENALTY: 0.02,      // -2% за каждую ошибку ЭБУ
+        MIN_FACTOR: 0.70,             // итог не ниже 0.70
+        DETAILING_BONUS: 0.06,        // +6% детейлинг (флаг car.isDetailed)
+        PRO_CODING_BONUS: 0.08,       // +8% кодирование блоков ЭБУ (car.isCodedExtra)
+        ORIGINAL_HISTORY_BONUS: 0.04  // +4% белая история запчастей (car.isOriginalServiced)
+      },
+
       calculateTravel: (type, distanceKm) => {
         switch (type) {
           case 'plane':
@@ -5573,13 +5585,137 @@
       return base + levelBonus;
     }
 
-    function getMarkupAnalysis(car, sellingPrice, baseCost, playerLevel = 1) {
-      // Базовый рынок берется строго из паспортной стоимости авто БЕЗ прибавления затрат на покупку и ремонт
-      const baseMarket = Number(car?.marketValue || car?.govPrice || car?.currentValue) || 100000;
-      const plateBonus = (car?.mods?.hasCoolPlate && car?.mods?.coolPlateObj?.value)
+    function getCarMarketEstimate(car) {
+      if (!car) {
+        return {
+          estimate: 100000,
+          baseMarket: 100000,
+          conditionFactor: 1.0,
+          totalPenalty: 0,
+          breakdown: [],
+          plateBonus: 0,
+          bonusMultiplier: 1.0,
+          isDetailed: false
+        };
+      }
+
+      const cfg = (typeof BALANCE_CONFIG !== 'undefined' && BALANCE_CONFIG.MARKET_CONDITION)
+        ? BALANCE_CONFIG.MARKET_CONDITION
+        : {
+            DENT_BONDO_PENALTY: 0.03,
+            REPAINT_PENALTY: 0.015,
+            SCRATCH_PENALTY: 0.005,
+            MECHANICAL_PENALTY: 0.08,
+            OBD_ERROR_PENALTY: 0.02,
+            MIN_FACTOR: 0.70,
+            DETAILING_BONUS: 0.06,
+            PRO_CODING_BONUS: 0.08,
+            ORIGINAL_HISTORY_BONUS: 0.04
+          };
+
+      const baseMarket = Number(car.marketValue || car.govPrice || car.currentValue) || 100000;
+      const breakdown = [];
+      let totalPenalty = 0;
+
+      // 1. Дефекты кузова по фактическому состоянию деталей
+      const bodyParts = car.bodyParts || (typeof getCarBodyParts === 'function' ? getCarBodyParts(car) : {});
+      const partEntries = Object.values(bodyParts || {});
+
+      partEntries.forEach(part => {
+        const thickness = Number(part?.thickness) || 115;
+        const status = part?.status || 'factory';
+        const partName = part?.name || (typeof BODY_ZONE_LABELS !== 'undefined' && BODY_ZONE_LABELS[part?.id]) || part?.id || 'Элемент кузова';
+
+        if (thickness > 400 || status === 'bondo' || status === 'dent') {
+          totalPenalty += cfg.DENT_BONDO_PENALTY;
+          const defectType = (thickness > 400 || status === 'bondo') ? 'Шпатлёвка' : 'Вмятина';
+          breakdown.push(`${defectType}: ${partName} −${(cfg.DENT_BONDO_PENALTY * 100).toFixed(1).replace('.0', '')}%`);
+        } else if ((thickness >= 180 && thickness <= 400) || status === 'painted') {
+          totalPenalty += cfg.REPAINT_PENALTY;
+          breakdown.push(`Вторичный окрас: ${partName} −${(cfg.REPAINT_PENALTY * 100).toFixed(1).replace('.0', '')}%`);
+        } else if (status === 'scratch') {
+          totalPenalty += cfg.SCRATCH_PENALTY;
+          breakdown.push(`Царапина: ${partName} −${(cfg.SCRATCH_PENALTY * 100).toFixed(1).replace('.0', '')}%`);
+        }
+      });
+
+      // 2. Механические дефекты узлов ДВС и систем (-8% за дефект)
+      const mechDefects = [];
+      if (car.hasCylinderScuffs || (car.hidden?.cylinderScoring?.some?.(Boolean))) {
+        mechDefects.push('ЦПГ (задиры в цилиндрах)');
+      }
+      if (car.hasEmulsion || car.hidden?.engineSmoke) {
+        mechDefects.push('ГБЦ (эмульсия в масле)');
+      }
+      if (car.hasValveDefect || (car.hidden?.valveDefects?.some?.(Boolean))) {
+        mechDefects.push('Клапанный механизм (цокот / зазоры)');
+      }
+      if (car.hasInjectorClog) {
+        mechDefects.push('Топливная система (засор форсунок)');
+      }
+      if (car.mechanicalDefect) {
+        const defName = typeof car.mechanicalDefect === 'object' ? (car.mechanicalDefect.name || 'Карбюратор') : 'Карбюратор';
+        mechDefects.push(`Механика (${defName})`);
+      }
+
+      mechDefects.forEach(mechName => {
+        totalPenalty += cfg.MECHANICAL_PENALTY;
+        breakdown.push(`Механический дефект: ${mechName} −${(cfg.MECHANICAL_PENALTY * 100).toFixed(1).replace('.0', '')}%`);
+      });
+
+      // 3. Ошибки ЭБУ (-2% за каждую ошибку)
+      const obdErrors = Array.isArray(car.obdErrors) ? car.obdErrors : [];
+      obdErrors.forEach(err => {
+        totalPenalty += cfg.OBD_ERROR_PENALTY;
+        const errCode = (typeof err === 'object' && err?.code) ? err.code : (typeof err === 'string' ? err : 'OBD');
+        const errName = (typeof err === 'object' && err?.name) ? ` (${err.name})` : '';
+        breakdown.push(`Ошибка ЭБУ: ${errCode}${errName} −${(cfg.OBD_ERROR_PENALTY * 100).toFixed(1).replace('.0', '')}%`);
+      });
+
+      // Коэффициент состояния не ниже MIN_FACTOR (0.70)
+      const conditionFactor = Math.max(cfg.MIN_FACTOR, 1 - totalPenalty);
+
+      // 4. Бонусы (детейлинг, адаптация ЭБУ, белая история)
+      let bonusMultiplier = 1.0;
+      const isDetailed = Boolean(car.isDetailed || car.isPolished || car.polished);
+      if (isDetailed) {
+        bonusMultiplier += cfg.DETAILING_BONUS;
+        breakdown.push(`Детейлинг и зеркальный глянец +${(cfg.DETAILING_BONUS * 100).toFixed(1).replace('.0', '')}%`);
+      }
+      if (car.isCodedExtra) {
+        bonusMultiplier += (cfg.PRO_CODING_BONUS || 0.08);
+        breakdown.push(`PROS адаптация ЭБУ +${((cfg.PRO_CODING_BONUS || 0.08) * 100).toFixed(1).replace('.0', '')}%`);
+      }
+      if (car.isOriginalServiced) {
+        bonusMultiplier += (cfg.ORIGINAL_HISTORY_BONUS || 0.04);
+        breakdown.push(`Белая история (оригинальные запчасти) +${((cfg.ORIGINAL_HISTORY_BONUS || 0.04) * 100).toFixed(1).replace('.0', '')}%`);
+      }
+
+      // 5. Аддитивный бонус красивого номера
+      const plateBonus = (car.mods?.hasCoolPlate && car.mods?.coolPlateObj?.value)
         ? Number(car.mods.coolPlateObj.value)
         : 0;
-      const effectiveMarket = baseMarket + plateBonus;
+      if (plateBonus > 0) {
+        breakdown.push(`Коллекционный госномер: +${plateBonus.toLocaleString()} ₽`);
+      }
+
+      const estimate = Math.round(baseMarket * conditionFactor * bonusMultiplier + plateBonus);
+
+      return {
+        estimate,
+        baseMarket,
+        conditionFactor,
+        totalPenalty,
+        breakdown,
+        plateBonus,
+        bonusMultiplier,
+        isDetailed
+      };
+    }
+
+    function getMarkupAnalysis(car, sellingPrice, baseCost, playerLevel = 1) {
+      const marketEstimate = getCarMarketEstimate(car);
+      const effectiveMarket = marketEstimate.estimate;
       const effectiveCost = Math.max(1000, Number(baseCost) || Number(car?.buyPrice) || Number(car?.agreedPrice) || Number(car?.askingPrice) || 50000);
       const maxMarkupPct = getMaxMarkupForTier(car?.tier || car?.category || 'budget', playerLevel);
 
@@ -5588,32 +5724,78 @@
       const maxAllowedRub = Math.round((effectiveMarket * (1 + maxMarkupPct / 100)) / 1000) * 1000;
 
       if (!sellingPrice || sellingPrice <= 0) {
-        return { pct: 0, marketDiffPct: 0, status: 'empty', label: 'Укажите цену', maxAllowed: maxMarkupPct, maxAllowedRub, minSellFloor, effectiveMarket };
+        return {
+          pct: 0,
+          marketDiffPct: 0,
+          status: 'empty',
+          label: 'Укажите цену',
+          maxAllowed: maxMarkupPct,
+          maxAllowedRub,
+          minSellFloor,
+          effectiveMarket,
+          baseMarket: marketEstimate.baseMarket,
+          conditionFactor: marketEstimate.conditionFactor,
+          breakdown: marketEstimate.breakdown
+        };
       }
 
       const costRoiPct = Math.round(((sellingPrice - effectiveCost) / effectiveCost) * 100);
       const marketDiffPct = Math.round(((sellingPrice - effectiveMarket) / effectiveMarket) * 100);
 
+      let status = 'market';
+      let label = `Рыночная цена (${marketDiffPct}%)`;
+
       if (sellingPrice < minSellFloor) {
-        return { pct: costRoiPct, marketDiffPct, status: 'below_floor', label: 'Слишком дешево (подозрение в утиле)', maxAllowed: maxMarkupPct, maxAllowedRub, minSellFloor, effectiveMarket };
-      }
-      if (sellingPrice > maxAllowedRub) {
-        return { pct: costRoiPct, marketDiffPct, status: 'overpriced', label: `⚠️ Завышена (>+${maxMarkupPct}% к рынку) — лот зависнет`, maxAllowed: maxMarkupPct, maxAllowedRub, minSellFloor, effectiveMarket };
-      }
-      if (sellingPrice < effectiveCost) {
-        return { pct: costRoiPct, marketDiffPct, status: 'loss', label: `В минус (${costRoiPct}%) / Быстрый сброс`, maxAllowed: maxMarkupPct, maxAllowedRub, minSellFloor, effectiveMarket };
+        status = 'below_floor';
+        label = 'Слишком дешево (подозрение в утиле)';
+      } else if (sellingPrice > maxAllowedRub) {
+        status = 'overpriced';
+        label = `⚠️ Завышена (>+${maxMarkupPct}% к рынку) — лот зависнет`;
+      } else if (sellingPrice < effectiveCost) {
+        status = 'loss';
+        label = `В минус (${costRoiPct}%) / Быстрый сброс`;
+      } else if (marketDiffPct <= -25) {
+        status = 'fast';
+        label = `Горячий сброс ниже рынка (${marketDiffPct}%)`;
+      } else if (marketDiffPct <= 0) {
+        status = 'market';
+        label = `Рыночная цена (${marketDiffPct}%)`;
+      } else if (marketDiffPct <= maxMarkupPct * 0.6) {
+        status = 'great';
+        label = `Навар к рынку (+${marketDiffPct}%)`;
+      } else {
+        status = 'great';
+        label = `Максимальный навар (+${marketDiffPct}% к рынку)`;
       }
 
-      if (marketDiffPct <= -25) {
-        return { pct: costRoiPct, marketDiffPct, status: 'fast', label: `Горячий сброс ниже рынка (${marketDiffPct}%)`, maxAllowed: maxMarkupPct, maxAllowedRub, minSellFloor, effectiveMarket };
+      return {
+        pct: costRoiPct,
+        marketDiffPct,
+        status,
+        label,
+        maxAllowed: maxMarkupPct,
+        maxAllowedRub,
+        minSellFloor,
+        effectiveMarket,
+        baseMarket: marketEstimate.baseMarket,
+        conditionFactor: marketEstimate.conditionFactor,
+        breakdown: marketEstimate.breakdown
+      };
+    }
+
+    function syncCarPriceAfterRepair(car, playerLevel = 1) {
+      if (!car) return car;
+      const estInfo = getCarMarketEstimate(car);
+      car.currentValue = estInfo.estimate;
+      const baseCost = (car.buyPrice || Math.round(estInfo.estimate * 0.85)) + (car.repairSpent || 0);
+      const maxRub = getMarkupAnalysis(car, 0, baseCost, playerLevel).maxAllowedRub;
+      if (car.customSellingPrice !== undefined && car.customSellingPrice !== '') {
+        const customNum = Number(car.customSellingPrice);
+        if (!isNaN(customNum) && customNum > maxRub) {
+          car.customSellingPrice = maxRub;
+        }
       }
-      if (marketDiffPct <= 0) {
-        return { pct: costRoiPct, marketDiffPct, status: 'market', label: `Рыночная цена (${marketDiffPct}%)`, maxAllowed: maxMarkupPct, maxAllowedRub, minSellFloor, effectiveMarket };
-      }
-      if (marketDiffPct <= maxMarkupPct * 0.6) {
-        return { pct: costRoiPct, marketDiffPct, status: 'great', label: `Навар к рынку (+${marketDiffPct}%)`, maxAllowed: maxMarkupPct, maxAllowedRub, minSellFloor, effectiveMarket };
-      }
-      return { pct: costRoiPct, marketDiffPct, status: 'great', label: `Максимальный навар (+${marketDiffPct}% к рынку)`, maxAllowed: maxMarkupPct, maxAllowedRub, minSellFloor, effectiveMarket };
+      return car;
     }
 
     function calculateSellerFloors(baseAsking, archetype) {
@@ -5633,11 +5815,7 @@
     }
 
     function calculateDealExposure(car, sellingPrice, baseCost) {
-      const baseMarket = Number(car?.marketValue || car?.govPrice || car?.currentValue) || 100000;
-      const plateBonus = (car?.mods?.hasCoolPlate && car?.mods?.coolPlateObj?.value)
-        ? Number(car.mods.coolPlateObj.value)
-        : 0;
-      const effectiveMarket = baseMarket + plateBonus;
+      const { estimate: effectiveMarket } = getCarMarketEstimate(car);
       const cost = Math.max(1000, Number(baseCost) || Number(car?.agreedPrice) || 50000);
 
       // Покупатели оценивают наценку относительно честного рынка автомобиля
@@ -7206,6 +7384,10 @@
               }
               car.knownDefects = (car.knownDefects || []).filter(d => d !== scratchedPartKey);
               car.condition = Math.min(100, (car.condition || 80) + 8);
+              car.isDetailed = true;
+              if (typeof getCarMarketEstimate === 'function') {
+                car.currentValue = getCarMarketEstimate(car).estimate;
+              }
 
               detailingActions.push({
                 branchId: branch.id,
@@ -13548,11 +13730,12 @@
         }
 
         const car = targetList[Math.floor(Math.random() * targetList.length)];
-        const asking = car.customSellingPrice || car.currentValue;
-        const baseCost = (car.buyPrice || Math.round(car.currentValue * 0.85)) + (car.repairSpent || 0);
+        const marketInfo = getCarMarketEstimate(car);
+        const asking = (car.customSellingPrice !== undefined && car.customSellingPrice !== '') ? Number(car.customSellingPrice) : marketInfo.estimate;
+        const baseCost = (car.buyPrice || Math.round(marketInfo.estimate * 0.85)) + (car.repairSpent || 0);
         const analysis = getMarkupAnalysis(car, asking, baseCost, playerRef.current.level);
 
-        const safeAskingBase = Math.min(asking, analysis.maxAllowedRub || car.currentValue);
+        const safeAskingBase = Math.min(asking, analysis.maxAllowedRub || marketInfo.estimate);
 
         const buyerArchetypes = [
           {
@@ -16087,13 +16270,10 @@
 
           setGarage(prev => prev.map(c => {
             if (c.id !== carId) return c;
-            const nextVal = c.currentValue + Math.round(cost * 1.35);
-            return {
+            const updated = {
               ...c,
               hasCylinderScuffs: false,
               endoscopeChecked: true,
-              currentValue: nextVal,
-              customSellingPrice: Math.max(c.customSellingPrice || 0, nextVal),
               repairSpent: (c.repairSpent || 0) + cost,
               knownDefects: (c.knownDefects || []).filter(d => d !== 'cylinder_scoring'),
               hidden: {
@@ -16101,6 +16281,7 @@
                 cylinderScoring: [false, false, false, false]
               }
             };
+            return syncCarPriceAfterRepair(updated, player.level);
           }));
           showPush('ЦПГ восстановлена!', 'Задиры гильз устранены. Блок загильзован, мотор шепчет!');
         });
@@ -16144,13 +16325,10 @@
 
           setGarage(prev => prev.map(c => {
             if (c.id !== carId) return c;
-            const nextVal = c.currentValue + Math.round(cost * 1.35);
-            return {
+            const updated = {
               ...c,
               hasEmulsion: false,
               dipstickChecked: true,
-              currentValue: nextVal,
-              customSellingPrice: Math.max(c.customSellingPrice || 0, nextVal),
               repairSpent: (c.repairSpent || 0) + cost,
               knownDefects: (c.knownDefects || []).filter(d => d !== 'smoke' && d !== 'emulsion'),
               hidden: {
@@ -16158,6 +16336,7 @@
                 engineSmoke: false
               }
             };
+            return syncCarPriceAfterRepair(updated, player.level);
           }));
           showPush('ГБЦ восстановлена!', 'Прокладка ГБЦ заменена, плоскость отшлифована, масло и антифриз свежие!');
         });
@@ -16201,13 +16380,10 @@
 
           setGarage(prev => prev.map(c => {
             if (c.id !== carId) return c;
-            const nextVal = c.currentValue + Math.round(cost * 1.3);
-            return {
+            const updated = {
               ...c,
               hasValveDefect: false,
               engineChecked: true,
-              currentValue: nextVal,
-              customSellingPrice: Math.max(c.customSellingPrice || 0, nextVal),
               repairSpent: (c.repairSpent || 0) + cost,
               knownDefects: (c.knownDefects || []).filter(d => d !== 'burnt_valve' && d !== 'carbon_deposit' && d !== 'valves_slack' && d !== 'lifters'),
               hidden: {
@@ -16216,6 +16392,7 @@
                 engineFault: (c.hidden?.engineFault === 'lifters') ? 'normal' : c.hidden?.engineFault
               }
             };
+            return syncCarPriceAfterRepair(updated, player.level);
           }));
           showPush('ГБЦ обслужена!', 'Клапаны отрегулированы и притёрты, нагар удалён, цокот устранён!');
         });
@@ -16292,20 +16469,17 @@
 
           setGarage(prev => prev.map(c => {
             if (c.id !== carId) return c;
-            const valueBoost = Math.round(totalCost * 1.38);
-            const nextVal = c.currentValue + valueBoost;
-            return {
+            const updated = {
               ...c,
               paint: cleanPaint,
               probedParts: cleanProbed,
               bodyParts: newBodyParts,
-              currentValue: nextVal,
-              customSellingPrice: Math.max(c.customSellingPrice || 0, nextVal),
               repairSpent: (c.repairSpent || 0) + totalCost,
               knownDefects: remainingDamaged.length === 0
                 ? (c.knownDefects || []).filter(d => !bodyKeys.includes(d))
                 : c.knownDefects
             };
+            return syncCarPriceAfterRepair(updated, player.level);
           }));
 
           showPush(
@@ -16355,15 +16529,13 @@
 
           setGarage(prev => prev.map(c => {
             if (c.id !== carId) return c;
-            const nextVal = c.currentValue + Math.round(cost * 1.35);
-            return {
+            const updated = {
               ...c,
               hasInjectorClog: false,
-              currentValue: nextVal,
-              customSellingPrice: Math.max(c.customSellingPrice || 0, nextVal),
               repairSpent: (c.repairSpent || 0) + cost,
               knownDefects: (c.knownDefects || []).filter(d => d !== 'fuel_system' && d !== 'injectors')
             };
+            return syncCarPriceAfterRepair(updated, player.level);
           }));
           showPush(
             'Топливная система очищена!',
@@ -16530,33 +16702,23 @@
           setGarage(prev => prev.map(c => {
             if (c.id === carId) {
               if (isCarbRepair) {
-                const def = c.mechanicalDefect || { cost: 4200 };
-                const origBonus = isOriginal ? (0.35 + player.perks.garage_boss * 0.15) : 0.20;
-                const nextVal = c.currentValue + Math.round((def?.cost || 4200) * (1 + origBonus));
-                return {
+                const updated = {
                   ...c,
                   mechanicalDefect: null,
-                  currentValue: nextVal,
                   isOriginalServiced: isOriginal,
                   repairSpent: (c.repairSpent || 0) + cost,
-                  customSellingPrice: Math.max(c.customSellingPrice || 0, nextVal),
                   knownDefects: (c.knownDefects || []).filter(d => d !== 'obd' && d !== 'mechanical_defect' && d !== 'carb_jets')
                 };
+                return syncCarPriceAfterRepair(updated, player.level);
               } else {
-                const err = (c.obdErrors && c.obdErrors[0]) || { cost: 7500 };
-                const tierMultipliers = { budget: 0.8, comfort: 1.3, business: 2.2, premium: 3.5, sport: 5.0, luxury: 6.0 };
-                const multiplier = tierMultipliers[c.tier] || 1.0;
-                const origBonus = isOriginal ? (0.35 + player.perks.garage_boss * 0.15) : 0.20;
-                const nextVal = c.currentValue + Math.round((err?.cost || 7500) * multiplier * (1 + origBonus));
-                return {
+                const updated = {
                   ...c,
                   obdErrors: [],
-                  currentValue: nextVal,
                   isOriginalServiced: isOriginal,
                   repairSpent: (c.repairSpent || 0) + cost,
-                  customSellingPrice: Math.max(c.customSellingPrice || 0, nextVal),
                   knownDefects: (c.knownDefects || []).filter(d => d !== 'obd')
                 };
+                return syncCarPriceAfterRepair(updated, player.level);
               }
             }
             return c;
@@ -16593,30 +16755,19 @@
         setGarage(prev => prev.map(c => {
           if (c.id === carId) {
             const newMods = { ...c.mods };
-            let newCustomPrice = c.customSellingPrice || c.currentValue;
-            let newValue = c.currentValue;
             if (itemKey === 'sub') {
               newMods.hasSub = false;
               newMods.audio = { name: 'Штатные динамики', value: 0 };
-              const deduction = Math.round(income * 0.65);
-              newCustomPrice = Math.max(1000, newCustomPrice - deduction);
-              newValue = Math.max(1000, newValue - deduction);
             }
             if (itemKey === 'wheels') {
               newMods.hasWheels = false;
               newMods.wheels = { name: 'R14 Заводские штампы', value: 0 };
-              const deduction = Math.round(income * 0.65);
-              newCustomPrice = Math.max(1000, newCustomPrice - deduction);
-              newValue = Math.max(1000, newValue - deduction);
             }
             if (itemKey === 'plate') {
               newMods.hasCoolPlate = false;
               newMods.coolPlateObj = null;
               const stdPlate = generateRandomPlateNumber(c.city || 'Новосибирск');
               newMods.plateNumber = stdPlate;
-              const deduction = Math.round(income * 0.80);
-              newCustomPrice = Math.max(1000, newCustomPrice - deduction);
-              newValue = Math.max(1000, newValue - deduction);
             }
 
             const strippedList = [...(c.strippedMods || [])];
@@ -16626,7 +16777,13 @@
               checkAchievements('stripped_car');
             }
 
-            return { ...c, plateNumber: newMods.plateNumber, mods: newMods, currentValue: newValue, customSellingPrice: newCustomPrice, strippedMods: strippedList };
+            const updated = {
+              ...c,
+              plateNumber: newMods.plateNumber || c.plateNumber,
+              mods: newMods,
+              strippedMods: strippedList
+            };
+            return syncCarPriceAfterRepair(updated, player.level);
           }
           return c;
         }));
@@ -16658,15 +16815,12 @@
         sfx.playAiChime();
         setGarage(prev => prev.map(c => {
           if (c.id === carId) {
-            const bonusPct = 0.08 + (player.perks.it_diagnostic * 0.035);
-            const bonus = Math.round(c.currentValue * bonusPct);
-            return {
+            const updated = {
               ...c,
               isCodedExtra: true,
-              hasProCertificate: true,
-              currentValue: c.currentValue + bonus,
-              customSellingPrice: (c.customSellingPrice || c.currentValue) + bonus
+              hasProCertificate: true
             };
+            return syncCarPriceAfterRepair(updated, player.level);
           }
           return c;
         }));
@@ -17492,11 +17646,8 @@
         }
         const val = parseInt(newPrice, 10);
         const parsed = isNaN(val) ? 0 : Math.max(0, val);
-        const baseMarket = Number(car.marketValue || car.govPrice || car.currentValue) || 100000;
-        const plateBonus = (car.mods?.hasCoolPlate && car.mods?.coolPlateObj?.value)
-          ? Number(car.mods.coolPlateObj.value)
-          : 0;
-        const effectiveMarket = baseMarket + plateBonus;
+        const marketInfo = getCarMarketEstimate(car);
+        const effectiveMarket = marketInfo.estimate;
         const baseCost = (car.buyPrice || Math.round(effectiveMarket * 0.85)) + (car.repairSpent || 0);
         const analysis = getMarkupAnalysis(car, parsed, baseCost, player.level);
         setGarage(prev => prev.map(c => c.id === carId ? { ...c, customSellingPrice: Math.min(parsed, analysis.maxAllowedRub) } : c));
@@ -17507,11 +17658,8 @@
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'change_price', travelStateRef.current || travelState);
         if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
         sfx.playTap();
-        const baseMarket = Number(car?.marketValue || car?.govPrice || car?.currentValue) || 100000;
-        const plateBonus = (car?.mods?.hasCoolPlate && car?.mods?.coolPlateObj?.value)
-          ? Number(car.mods.coolPlateObj.value)
-          : 0;
-        const effectiveMarket = baseMarket + plateBonus;
+        const marketInfo = getCarMarketEstimate(car);
+        const effectiveMarket = marketInfo.estimate;
         const base = (car.buyPrice || Math.round(effectiveMarket * 0.85)) + (car.repairSpent || 0);
         const analysis = getMarkupAnalysis(car, effectiveMarket, base, player.level);
         const maxRub = analysis.maxAllowedRub;
@@ -17535,10 +17683,11 @@
         sfx.playTap();
         const { car, buyer, currentOffer } = incomingCall;
 
-        const askingPrice = car.customSellingPrice || car.currentValue;
-        const baseCost = (car.buyPrice || Math.round(car.currentValue * 0.85)) + (car.repairSpent || 0);
+        const marketInfo = getCarMarketEstimate(car);
+        const askingPrice = (car.customSellingPrice !== undefined && car.customSellingPrice !== '') ? Number(car.customSellingPrice) : marketInfo.estimate;
+        const baseCost = (car.buyPrice || Math.round(marketInfo.estimate * 0.85)) + (car.repairSpent || 0);
         const carAnalysis = getMarkupAnalysis(car, askingPrice, baseCost, player.level);
-        const maxOfferCap = carAnalysis.maxAllowedRub || Math.round(car.currentValue * 1.25);
+        const maxOfferCap = carAnalysis.maxAllowedRub || Math.round(marketInfo.estimate * 1.25);
         const effectiveCap = Math.min(askingPrice, maxOfferCap);
 
         const isTunnelGlitch = travelState?.inTransit && travelState?.mode === 'train';
@@ -18947,14 +19096,15 @@
 
         sfx.playCash();
         const offerPrice = Number(currentOffer) || 0;
-        const baseCost = (Number(car.buyPrice) || Math.round(Number(car.currentValue || 0) * 0.85)) + (Number(car.repairSpent) || 0);
+        const marketInfo = getCarMarketEstimate(car);
+        const baseCost = (Number(car.buyPrice) || Math.round(Number(marketInfo.estimate) * 0.85)) + (Number(car.repairSpent) || 0);
         const analysis = getMarkupAnalysis(car, offerPrice, baseCost, player.level);
 
         const reservedDep = Number(car.reservedDeposit) || 0;
         const finalSafeOffer = reservedDep > 0 ? Math.max(0, offerPrice - reservedDep) : offerPrice;
         const calculatedProfit = Math.max(0, offerPrice - baseCost);
         const thisSalePrice = offerPrice;
-        const thisBuyPrice = Number(car.buyPrice) || Math.round(Number(car.currentValue || 0) * 0.85);
+        const thisBuyPrice = Number(car.buyPrice) || Math.round(Number(marketInfo.estimate) * 0.85);
 
         // Суточный учет продаж и MVP-сделки
         const thisDeal = {
@@ -19189,13 +19339,15 @@
         performAction('DETAILING', () => {
           sfx?.playCash?.();
           setPlayer(p => ({ ...p, cash: p.cash - detailingPrice }));
-          setGarage(prev => prev.map(c => c.id === carId ? {
-            ...c,
-            isDetailed: true,
-            currentValue: Math.round(c.currentValue * 1.06),
-            customSellingPrice: Math.round((c.customSellingPrice || c.currentValue) * 1.06),
-            repairSpent: (c.repairSpent || 0) + detailingPrice
-          } : c));
+          setGarage(prev => prev.map(c => {
+            if (c.id !== carId) return c;
+            const updated = {
+              ...c,
+              isDetailed: true,
+              repairSpent: (c.repairSpent || 0) + detailingPrice
+            };
+            return syncCarPriceAfterRepair(updated, player.level);
+          }));
           addBankRecord('expense', `Детейлинг и полировка: ${car.fullName}`, detailingPrice, 'repair');
           setDailyStats(prev => ({ ...prev, repairCosts: prev.repairCosts + detailingPrice }));
           showPush('✨ Детейлинг завершен!', `${car.fullName} отполирован до зеркального блеска (+6% к оценке)!`);
@@ -23714,11 +23866,9 @@
 
                 const isCarLooted = Boolean(car.isLooted || car.interiorSearched || car.trunkInspected);
 
-                const baseMarket = Number(targetCar.marketValue || targetCar.govPrice || targetCar.currentValue) || 100000;
-                const plateBonus = (targetCar.mods?.hasCoolPlate && targetCar.mods?.coolPlateObj?.value)
-                  ? Number(targetCar.mods.coolPlateObj.value)
-                  : 0;
-                const effectiveMarket = baseMarket + plateBonus;
+                const marketInfo = getCarMarketEstimate(targetCar);
+                const baseMarket = marketInfo.baseMarket;
+                const effectiveMarket = marketInfo.estimate;
                 const carBuyPrice = (targetCar.buyPrice !== undefined && targetCar.buyPrice !== null)
                   ? targetCar.buyPrice
                   : Math.round(effectiveMarket * 0.85);
@@ -23987,7 +24137,22 @@
                             <div className="text-[9px] sm:text-[10px] text-slate-400 uppercase font-bold tracking-wider truncate">Рыночная оценка</div>
                             <div className="text-sm sm:text-base lg:text-lg font-black text-amber-400 font-mono mt-0.5">{effectiveMarket.toLocaleString()} ₽</div>
                           </div>
-                          <div className="text-[9px] leading-tight text-slate-400 break-words mt-0.5 font-medium">Рыночный коридор аналогов</div>
+                          <div className="text-[9px] leading-tight text-slate-400 break-words mt-0.5 font-medium">
+                            Паспорт {marketInfo.baseMarket.toLocaleString()} ₽ • {marketInfo.conditionFactor < 0.999 ? `состояние -${Math.round((1 - marketInfo.conditionFactor) * 100)}%` : (targetCar.isDetailed ? 'детейлинг +6%' : 'идеал')}
+                          </div>
+                          {marketInfo.breakdown && marketInfo.breakdown.length > 0 && (
+                            <details className="mt-1 text-[9px] text-slate-400 group">
+                              <summary className="cursor-pointer text-amber-400/90 hover:text-amber-300 font-semibold select-none list-none flex items-center gap-1">
+                                <span>Расчёт ({marketInfo.breakdown.length})</span>
+                                <i className="fa-solid fa-chevron-down text-[7px] transition-transform group-open:rotate-180"></i>
+                              </summary>
+                              <div className="mt-1 space-y-0.5 text-[8.5px] max-h-24 overflow-y-auto pr-0.5 font-mono text-slate-300">
+                                {marketInfo.breakdown.map((item, idx) => (
+                                  <div key={idx} className="leading-tight">• {item}</div>
+                                ))}
+                              </div>
+                            </details>
+                          )}
                         </div>
                         <div className="min-w-0 bg-slate-950 p-2 sm:p-2.5 rounded-2xl border border-emerald-500/40 shadow-inner flex flex-col justify-between">
                           <div>
