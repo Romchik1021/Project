@@ -1,0 +1,4 @@
+[TOKEN ECONOMY MODE]
+1. No conversational filler, intros or summaries.
+2. Use direct search/replace without reading whole files.
+3. Max output length: 3 lines.

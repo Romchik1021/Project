@@ -3625,7 +3625,7 @@
       const rate = perkRates[perk.id] || perkRates[perk.type] || perk.percent || perkRates.default;
       const dynamicBonus = Math.round(market * rate);
       const minBonus = perk.minBonus || perk.bonusPrice || 1500;
-      return Math.max(minBonus, Math.round(dynamicBonus / 500) * 500);
+      return Math.min(25000, Math.max(minBonus, Math.round(dynamicBonus / 500) * 500));
     };
 
     const PLAYER_RANKS = [
@@ -12605,7 +12605,7 @@
           }
           expandGarage();
           const { homeBranchId } = getHomeBranchInfo(player);
-          const carWithLogistics = withLogisticsDefaults(car, player, homeBranchId);
+          const carWithLogistics = withLogisticsDefaults({ ...car, pricingModel: car.pricingModel ?? 2 }, player, homeBranchId);
           setGarage(g => [...g, carWithLogistics]);
           setSelectedGarageCarId(car.id);
           showPush('Машина в гараже!', `${car.fullName} припаркован в новый купленный бокс!`);
@@ -12650,7 +12650,7 @@
           svhStorage: (p.svhStorage || []).filter(c => c.id !== carId)
         }));
         const { homeBranchId } = getHomeBranchInfo(player);
-        const carWithLogistics = withLogisticsDefaults(svhCar, player, homeBranchId, branches);
+        const carWithLogistics = withLogisticsDefaults({ ...svhCar, pricingModel: svhCar.pricingModel ?? 2 }, player, homeBranchId, branches);
         setGarage(g => [...g, carWithLogistics]);
         setSelectedGarageCarId(svhCar.id);
         sfx.playCash?.();
@@ -12952,7 +12952,7 @@
           showPush('🎁 Бонус из багажника!', `В багажнике найден «${car.trunkLoot.name}» стоимостью +${car.trunkLoot.value.toLocaleString()} ₽!`);
         }
         const { homeBranchId } = getHomeBranchInfo(player);
-        const ownedCar = withLogisticsDefaults({ ...car, isOwned: true }, player, homeBranchId, branches);
+        const ownedCar = withLogisticsDefaults({ ...car, isOwned: true, pricingModel: car.pricingModel ?? 2 }, player, homeBranchId, branches);
         setSelectedGarageCarId(ownedCar.id);
         setGarage(prev => [...prev, ownedCar]);
         showPush('Машина в гараже!', `${ownedCar.fullName} успешно доставлена в ваш личный бокс.`);
@@ -19374,7 +19374,7 @@
           }]);
         }
 
-        const eggBonus = car.easterEgg ? (Number(car.easterEgg.bonusPrice) || 0) : 0;
+        const eggBonus = car.easterEgg ? getPerkBonusValue(car, car.easterEgg) : 0;
         const finalPrice = finalSafeOffer + eggBonus;
         const totalDealProfit = calculatedProfit + eggBonus;
         const prevBestProfit = Number(player.bestDealProfit) || 0;
@@ -24091,7 +24091,8 @@
 
                 const isCarLooted = Boolean(car.isLooted || car.interiorSearched || car.trunkInspected);
 
-                const marketInfo = getCarMarketEstimate(targetCar);
+                const isDiagnosed = Boolean(targetCar.obdChecked && (targetCar.engineChecked || targetCar.endoscopeChecked));
+                const marketInfo = getCarMarketEstimate(targetCar, { onlyKnownDefects: !isDiagnosed });
                 const baseMarket = marketInfo.baseMarket;
                 const effectiveMarket = marketInfo.estimate;
                 const carBuyPrice = (targetCar.buyPrice !== undefined && targetCar.buyPrice !== null)
@@ -24378,6 +24379,7 @@
                               </div>
                             </details>
                           )}
+                          {!isDiagnosed && (<div className="mt-1 text-[9px] text-slate-500">• Скрытые дефекты: не исследованы (нужна диагностика)</div>)}
                         </div>
                         <div className="min-w-0 bg-slate-950 p-2 sm:p-2.5 rounded-2xl border border-emerald-500/40 shadow-inner flex flex-col justify-between">
                           <div>
