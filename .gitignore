@@ -4,3 +4,4 @@ node_modules
 *.bak
 .expo/
 .antigravity/
+scratch/compiled_bundle.js

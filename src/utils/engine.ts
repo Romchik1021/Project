@@ -339,7 +339,21 @@ export function getZoneSvgColors(val: any, isActive = false): { fill: string; st
   return { fill, stroke: isActive ? '#38bdf8' : stroke, strokeWidth: isActive ? 2.5 : 1.8 };
 }
 
-export function getMaxMarkupForTier(tier: string, playerLevel = 1): number {
+export function getMaxMarkupForTier(tier: string, playerLevel = 1, pricingModel?: number): number {
+  if (pricingModel === undefined || pricingModel < 2) {
+    const legacyByTier: Record<string, number> = {
+      budget: 25,
+      comfort: 25,
+      business: 20,
+      premium: 20,
+      sport: 22,
+      luxury: 20
+    };
+    const base = legacyByTier[tier] || 20;
+    const levelBonus = Math.min(5, Math.floor(playerLevel * 0.5));
+    return base + levelBonus;
+  }
+
   const baseMarkupByTier: Record<string, number> = {
     budget: 5,
     comfort: 4,
@@ -349,8 +363,8 @@ export function getMaxMarkupForTier(tier: string, playerLevel = 1): number {
     luxury: 3
   };
   const base = baseMarkupByTier[tier] || 4;
-  const levelBonus = Math.min(3, Math.floor(playerLevel * 0.25));
-  return base + levelBonus;
+  const levelBonus = Math.min(5, Math.round((playerLevel || 1) * 0.25 * 100) / 100);
+  return Math.round((base + levelBonus) * 100) / 100;
 }
 
 export function calculateSellerFloors(
@@ -361,12 +375,12 @@ export function calculateSellerFloors(
   const luck = 0.98 + Math.random() * 0.04; // 0.98 - 1.02
   const tier = car?.tier || car?.category || 'budget';
   const minFloorByTier: Record<string, number> = {
-    budget: 0.69,
-    comfort: 0.89,
-    business: 0.93,
-    premium: 0.95,
-    sport: 0.93,
-    luxury: 0.95
+    budget: 0.75,
+    comfort: 0.88,
+    business: 0.90,
+    premium: 0.91,
+    sport: 0.92,
+    luxury: 0.93
   };
   const minFloorTier = minFloorByTier[tier] || 0.88;
   const archDiscount = archetype?.minFloorPct ? (0.88 - archetype.minFloorPct) : 0;
@@ -380,14 +394,14 @@ export function calculateSellerFloors(
     const fullEst = getCarMarketEstimate(car, { onlyKnownDefects: false });
     const defectLoss = Math.max(0, knownEst.estimate - fullEst.estimate);
     const maxDiscountByTier: Record<string, number> = {
-      budget: 0.22,
+      budget: 0.20,
       comfort: 0.05,
-      business: 0.03,
-      premium: 0.03,
+      business: 0.04,
+      premium: 0.04,
       sport: 0.04,
       luxury: 0.03
     };
-    const maxDiscountPct = maxDiscountByTier[tier] || 0.06;
+    const maxDiscountPct = maxDiscountByTier[tier] || 0.05;
     const defectDiscount = Math.min(defectLoss, Math.round(baseAsking * maxDiscountPct));
     absoluteFloor = Math.max(Math.round(baseAsking * 0.55), initialFloor - defectDiscount);
   }
@@ -411,12 +425,21 @@ export function getCarMarketEstimate(car: any, options: { onlyKnownDefects?: boo
 
   const baseMarket = Number(car.marketValue || car.govPrice || car.currentValue) || 100000;
   const breakdown: string[] = [];
-  let totalPenalty = 0;
+  let totalPenaltyRub = 0;
+
+  const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, val));
 
   const bodyParts = car.bodyParts || {};
   let dentCount = 0;
   let repaintCount = 0;
   let scratchCount = 0;
+
+  const DENT_REPAIR_BASE = 9500;
+  const PAINT_REPAIR_BASE = 8000;
+  const SCRATCH_POLISH_BASE = 1500;
+  const MECH_REPAIR_BASE = 45000;
+  const OBD_CLEAR_BASE = 7500;
+  const DEFECT_PENALTY_MULT = 1.6;
 
   Object.values(bodyParts).forEach((part: any) => {
     if (!part) return;
@@ -433,19 +456,28 @@ export function getCarMarketEstimate(car: any, options: { onlyKnownDefects?: boo
   });
 
   if (dentCount > 0) {
-    const penalty = dentCount * 0.03;
-    totalPenalty += penalty;
-    breakdown.push(`Вмятины/шпаклёвка (${dentCount} дет.): -${(penalty * 100).toFixed(1)}%`);
+    const rawCost = dentCount * DENT_REPAIR_BASE * DEFECT_PENALTY_MULT;
+    const minRub = dentCount * (0.003 * baseMarket);
+    const maxRub = dentCount * (0.03 * baseMarket);
+    const penaltyRub = clamp(rawCost, minRub, maxRub);
+    totalPenaltyRub += penaltyRub;
+    breakdown.push(`Вмятины/шпаклёвка (${dentCount} дет.): -${Math.round(penaltyRub).toLocaleString('ru-RU')} ₽`);
   }
   if (repaintCount > 0) {
-    const penalty = repaintCount * 0.015;
-    totalPenalty += penalty;
-    breakdown.push(`Вторичный окрас (${repaintCount} дет.): -${(penalty * 100).toFixed(1)}%`);
+    const rawCost = repaintCount * PAINT_REPAIR_BASE * DEFECT_PENALTY_MULT;
+    const minRub = repaintCount * (0.002 * baseMarket);
+    const maxRub = repaintCount * (0.015 * baseMarket);
+    const penaltyRub = clamp(rawCost, minRub, maxRub);
+    totalPenaltyRub += penaltyRub;
+    breakdown.push(`Вторичный окрас (${repaintCount} дет.): -${Math.round(penaltyRub).toLocaleString('ru-RU')} ₽`);
   }
   if (scratchCount > 0) {
-    const penalty = scratchCount * 0.005;
-    totalPenalty += penalty;
-    breakdown.push(`Царапины (${scratchCount} дет.): -${(penalty * 100).toFixed(1)}%`);
+    const rawCost = scratchCount * SCRATCH_POLISH_BASE * DEFECT_PENALTY_MULT;
+    const minRub = scratchCount * (0.0005 * baseMarket);
+    const maxRub = scratchCount * (0.005 * baseMarket);
+    const penaltyRub = clamp(rawCost, minRub, maxRub);
+    totalPenaltyRub += penaltyRub;
+    breakdown.push(`Царапины (${scratchCount} дет.): -${Math.round(penaltyRub).toLocaleString('ru-RU')} ₽`);
   }
 
   if (!onlyKnownDefects) {
@@ -466,27 +498,36 @@ export function getCarMarketEstimate(car: any, options: { onlyKnownDefects?: boo
     );
 
     if (hasMechDefect) {
-      totalPenalty += 0.08;
-      breakdown.push(`Механический дефект ДВС: -8.0%`);
+      const rawCost = MECH_REPAIR_BASE * DEFECT_PENALTY_MULT;
+      const minRub = 0.01 * baseMarket;
+      const maxRub = 0.08 * baseMarket;
+      const penaltyRub = clamp(rawCost, minRub, maxRub);
+      totalPenaltyRub += penaltyRub;
+      breakdown.push(`Механический дефект ДВС: -${Math.round(penaltyRub).toLocaleString('ru-RU')} ₽`);
     }
 
     const obdCount = Array.isArray(car.obdErrors) ? car.obdErrors.length : 0;
     if (obdCount > 0) {
-      const penalty = obdCount * 0.02;
-      totalPenalty += penalty;
-      breakdown.push(`Ошибки ЭБУ (${obdCount} шт.): -${(penalty * 100).toFixed(1)}%`);
+      const rawCost = obdCount * OBD_CLEAR_BASE * DEFECT_PENALTY_MULT;
+      const minRub = obdCount * (0.002 * baseMarket);
+      const maxRub = obdCount * (0.02 * baseMarket);
+      const penaltyRub = clamp(rawCost, minRub, maxRub);
+      totalPenaltyRub += penaltyRub;
+      breakdown.push(`Ошибки ЭБУ (${obdCount} шт.): -${Math.round(penaltyRub).toLocaleString('ru-RU')} ₽`);
     }
   }
 
-  const conditionFactor = Math.max(0.70, 1 - totalPenalty);
+  const maxTotalPenaltyRub = baseMarket * (1 - 0.70);
+  const effectivePenaltyRub = Math.min(totalPenaltyRub, maxTotalPenaltyRub);
+  const conditionFactor = Math.max(0.70, (baseMarket - effectivePenaltyRub) / baseMarket);
 
-  let multiplier = conditionFactor;
+  let conditionedBase = baseMarket - effectivePenaltyRub;
   if (car.isDetailed) {
-    multiplier *= 1.06;
+    conditionedBase *= 1.06;
     breakdown.push('Детейлинг-полировка: +6.0%');
   }
   if (car.isCodedExtra) {
-    multiplier *= 1.08;
+    conditionedBase *= 1.08;
     breakdown.push('Кодирование ЭБУ: +8.0%');
   }
 
@@ -498,7 +539,7 @@ export function getCarMarketEstimate(car: any, options: { onlyKnownDefects?: boo
     breakdown.push(`Блатные номера: +${plateBonus.toLocaleString()} ₽`);
   }
 
-  const estimate = Math.round(baseMarket * multiplier + plateBonus);
+  const estimate = Math.round(conditionedBase + plateBonus);
 
   return {
     estimate,
@@ -517,7 +558,7 @@ export function getMarkupAnalysis(
   const estInfo = getCarMarketEstimate(car);
   const effectiveMarket = estInfo.estimate;
   const effectiveCost = Math.max(1000, Number(baseCost) || Number(car?.buyPrice) || Number(car?.agreedPrice) || Number(car?.askingPrice) || 50000);
-  const maxAllowedPct = getMaxMarkupForTier(car?.tier || 'budget', playerLevel);
+  const maxAllowedPct = getMaxMarkupForTier(car?.tier || 'budget', playerLevel, car?.pricingModel);
   const minSellFloor = Math.round((effectiveMarket * 0.70) / 1000) * 1000;
   const maxAllowedRub = Math.round((effectiveMarket * (1 + maxAllowedPct / 100)) / 1000) * 1000;
 
@@ -638,6 +679,8 @@ export function generateCarLot(
   const isClassicCarb = !specs.hasEcu;
   const isEV = specs.engineType === 'electric';
 
+  const isBudgetCar = tmpl.category === 'budget';
+
   const hidden = {
     hasLegalBan: Math.random() < 0.15,
     hasPledge: !!arch.tricks?.hasPledge || Math.random() < 0.18,
@@ -649,10 +692,10 @@ export function generateCarLot(
     towerVinAltered: Math.random() < 0.07,
     engineNumberAltered: isEV ? false : Math.random() < 0.08,
     ownerMatches: Math.random() >= 0.14,
-    engineSmoke: (isEV || isClassicCarb) ? false : Math.random() < 0.22,
+    engineSmoke: (isEV || isClassicCarb) ? false : (isBudgetCar ? Math.random() < 0.04 : Math.random() < 0.22),
     engineFault: (isEV || isClassicCarb) ? 'normal' : (Math.random() < 0.22 ? ['lifters', 'chain', 'bearing', 'rod_knock'][Math.floor(Math.random() * 4)] : 'normal'),
-    cylinderScoring: isEV ? [false, false, false, false] : Array.from({ length: 4 }, () => Math.random() < 0.16),
-    valveDefects: isEV ? [null, null, null, null] : Array.from({ length: 4 }, () => (Math.random() < 0.20 ? (Math.random() < 0.5 ? 'burnt_valve' : 'carbon_deposit') : null)),
+    cylinderScoring: isEV ? [false, false, false, false] : (isBudgetCar ? [Math.random() < 0.03, false, false, false] : Array.from({ length: 4 }, () => Math.random() < 0.16)),
+    valveDefects: isEV ? [null, null, null, null] : (isBudgetCar ? Array.from({ length: 4 }, () => (Math.random() < 0.05 ? 'burnt_valve' : null)) : Array.from({ length: 4 }, () => (Math.random() < 0.20 ? (Math.random() < 0.5 ? 'burnt_valve' : 'carbon_deposit') : null))),
     pistonCarbon: isEV ? [0, 0, 0, 0] : Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 4)),
     hasFoamSill: !!arch.tricks?.hiddenFoam,
     hasTwistedOdo: isClassicCarb ? false : !!arch.tricks?.twistedOdo,
@@ -782,6 +825,7 @@ export function generateCarLot(
 
   return {
     id: 'car_' + Math.random().toString(36).substring(2, 9),
+    pricingModel: 2,
     adNumber: index || Math.floor(10 + Math.random() * 900),
     viewsCount: Math.floor(150 + Math.random() * 2400),
     make: tmpl.make,

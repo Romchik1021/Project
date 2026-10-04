@@ -232,6 +232,8 @@ export interface Car {
   reservedOffer?: number;
   reservedDay?: number;
   listedAt?: number | null;
+  pricingModel?: number;
+  isDetailed?: boolean;
   strippedMods?: string[];
   isListed?: boolean;
   owners?: number;
