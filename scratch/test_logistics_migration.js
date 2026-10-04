@@ -2004,7 +2004,7 @@ const scratchedCarKazan = {
     quarter_r: { status: 'scratch', cost: 14000 }
   },
   paint: {
-    quarter_r: 260
+    quarter_r: 115
   },
   knownDefects: ['quarter_r']
 };
@@ -2188,6 +2188,151 @@ assert(execResult27.updatedCar.condition === 90, `Test 27.8: Condition preserved
 assert(execResult27.bankRecord !== null, 'Test 27.8: Bank expense record created');
 assert(execResult27.bankRecord.amount === validCheck27.fuelCost, 'Test 27.8: Bank expense record matches fuel cost');
 
-console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B + 4 + 5 + 6 + 7 SELF-DRIVE & UI WORKBENCH) PASSED SUCCESSFULLY!\n');
+// -------------------------------------------------------------
+// Test 28: FIX-L1 Critical Logistics Bugs Test Suite
+// -------------------------------------------------------------
+console.log('\n▶ Test 28: FIX-L1 Critical Logistics Bugs Suite');
+
+// 28.1: canDispatchCarrier / dispatchCarrierDelivery logic:
+// car isListed -> dispatching carrier allowed (will delist on dispatch)
+const carForDispatch = {
+  id: 'car_disp_01',
+  fullName: 'Lada Vesta',
+  city: 'Москва',
+  currentCity: 'Москва',
+  branchId: 'branch_moscow',
+  logisticsStatus: 'at_branch',
+  isListed: true,
+  listedAt: Date.now() - 10000
+};
+const dispatchQuote = calculateCarrierQuote('Москва', 'Санкт-Петербург');
+const branches28 = {
+  branch_moscow: { id: 'branch_moscow', cityId: 'msk', cityName: 'Москва', capacity: 3 },
+  branch_spb: { id: 'branch_spb', cityId: 'spb', cityName: 'Санкт-Петербург', capacity: 3 }
+};
+const player28 = { cash: 100000, currentCity: 'Москва', homeCity: 'Москва' };
+const canDisp = canDispatchCarrier(carForDispatch, 'Санкт-Петербург', player28, branches28, [carForDispatch], []);
+assert(canDisp.allowed === true, 'Test 28.1: canDispatchCarrier allowed for listed car (will delist)');
+
+// 28.2: Active reservation / contract blocks carrier dispatch
+const reservedCar = {
+  ...carForDispatch,
+  reservedDeposit: 15000
+};
+const canDispReserved = canDispatchCarrier(reservedCar, 'Санкт-Петербург', player28, branches28, [reservedCar], []);
+assert(canDispReserved.allowed === false, 'Test 28.2: Carrier dispatch blocked if car has reserved deposit');
+assert(canDispReserved.reason.includes('забронирован') || canDispReserved.reason === 'CAR_RESERVED', 'Test 28.2: Reason reflects active reservation');
+
+// 28.3: Same city carrier dispatch blocked
+const sameCityQuote = calculateCarrierQuote('Москва', 'Москва');
+assert(sameCityQuote.allowed === false, 'Test 28.3: calculateCarrierQuote blocked for same city');
+const canDispSameCity = canDispatchCarrier(carForDispatch, 'Москва', player28, branches28, [carForDispatch], []);
+assert(canDispSameCity.allowed === false, 'Test 28.3: Carrier dispatch blocked when fromCity === toCity');
+
+// 28.4: canPerformCarAction('buyer_call') rejects car with deliveryId or in transit
+const transitCarForBuyer = {
+  id: 'car_transit_01',
+  fullName: 'BMW X5',
+  deliveryId: 'del_123',
+  logisticsStatus: 'in_carrier_delivery',
+  isListed: true
+};
+const buyerCallCheck = canPerformCarAction(transitCarForBuyer, player28, 'buyer_call');
+assert(buyerCallCheck.allowed === false, 'Test 28.4: buyer_call blocked for car in carrier delivery');
+assert(buyerCallCheck.reason.includes('в пути') || buyerCallCheck.reason === 'CAR_IN_TRANSIT', 'Test 28.4: Reason indicates car in transit');
+
+// 28.5: Purchase into branch with all slots reserved by incoming deliveries -> rejected
+const garageForBranch = [];
+const incomingDeliveries = [
+  { id: 'del_1', toBranchId: 'branch_spb', status: 'in_transit' },
+  { id: 'del_2', toBranchId: 'branch_spb', status: 'in_transit' },
+  { id: 'del_3', toBranchId: 'branch_spb', status: 'in_transit' }
+];
+const freeSlotsSpb = getBranchFreeSlotsWithIncoming('branch_spb', branches28, garageForBranch, incomingDeliveries);
+assert(freeSlotsSpb === 0, 'Test 28.5: Free slots with incoming deliveries is 0');
+const hasSlotForBuy = hasFreeGarageSlotForPurchase(player28, garageForBranch, branches28, 'Санкт-Петербург', incomingDeliveries);
+assert(hasSlotForBuy === false, 'Test 28.5: Purchase rejected when branch slots reserved by incoming deliveries');
+
+// 28.6: Self-drive with isListed or deliveryId -> rejected
+const listedCarForDrive = {
+  id: 'car_drive_listed',
+  fullName: 'Kia Rio',
+  city: 'Москва',
+  currentCity: 'Москва',
+  branchId: 'branch_moscow',
+  logisticsStatus: 'at_branch',
+  isListed: true
+};
+const selfDriveListedCheck = validateSelfDrive(listedCarForDrive, player28, 'Санкт-Петербург', branches28, [listedCarForDrive], [], { inTransit: false });
+assert(selfDriveListedCheck.allowed === false, 'Test 28.6a: Self-drive rejected when car is listed for sale');
+assert(selfDriveListedCheck.reason === 'CAR_IS_LISTED' || selfDriveListedCheck.reason === 'CAR_LISTED', 'Test 28.6a: Reason is CAR_IS_LISTED');
+
+const deliveryCarForDrive = {
+  id: 'car_drive_del',
+  fullName: 'Kia Rio',
+  city: 'Москва',
+  currentCity: 'Москва',
+  branchId: 'branch_moscow',
+  logisticsStatus: 'in_carrier_delivery',
+  deliveryId: 'del_456'
+};
+const selfDriveDelCheck = validateSelfDrive(deliveryCarForDrive, player28, 'Санкт-Петербург', branches28, [deliveryCarForDrive], [], { inTransit: false });
+assert(selfDriveDelCheck.allowed === false, 'Test 28.6b: Self-drive rejected when car has active carrier delivery');
+assert(selfDriveDelCheck.reason === 'CAR_IN_TRANSIT', 'Test 28.6b: Reason is CAR_IN_TRANSIT');
+
+// 28.7: Detailing: part with paint: 350 does not become 115 (preserves paint, does not launder)
+const repaintedScratchedCar = {
+  id: 'car_repainted_01',
+  fullName: 'Audi A4',
+  branchId: 'branch_kazan',
+  logisticsStatus: 'at_branch',
+  condition: 70,
+  bodyParts: {
+    fender_l: { status: 'scratch', cost: 12000 }
+  },
+  paint: {
+    fender_l: 350
+  },
+  knownDefects: ['fender_l']
+};
+const detailingResRepainted = processBranchDetailingNight(
+  { branch_kazan: { id: 'branch_kazan', cityName: 'Казань', autoDetailing: true } },
+  [repaintedScratchedCar],
+  { cash: 100000 }
+);
+assert(detailingResRepainted.detailingActions.length === 1, 'Test 28.7: Detailing action executed on scratched fender');
+const detailedRepaintedCar = detailingResRepainted.updatedGarage[0];
+assert(detailedRepaintedCar.bodyParts.fender_l.status === 'factory', 'Test 28.7: Status restored to factory');
+assert(detailedRepaintedCar.paint.fender_l === 350, `Test 28.7: Repainted 350 µm thickness PRESERVED, not laundered to 115 (got ${detailedRepaintedCar.paint.fender_l})`);
+
+// 28.8: Delivery with sold/missing car removed at night without throwing
+const ghostDelivery = {
+  id: 'del_ghost_01',
+  carId: 'car_sold_01',
+  fromBranchId: 'branch_moscow',
+  toBranchId: 'branch_spb',
+  daysRemaining: 1,
+  carrierType: 'standard',
+  carrierCost: 15000,
+  distanceKm: 700,
+  status: 'in_transit'
+};
+const soldCar = {
+  id: 'car_sold_01',
+  isSold: true,
+  fullName: 'Sold Car'
+};
+const transitNightResult = processCarrierTransitNight(
+  [ghostDelivery],
+  [soldCar],
+  branches28,
+  1,
+  () => 0.5
+);
+assert(transitNightResult.remainingDeliveries.length === 0, 'Test 28.8: Sold car delivery pruned from remainingDeliveries');
+assert(transitNightResult.arrivingDeliveries.length === 0, 'Test 28.8: Sold car delivery not marked as arriving in garage');
+assert(transitNightResult.incidents.length === 0, 'Test 28.8: No transit incidents triggered for sold car');
+
+console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B + 4 + 5 + 6 + 7 + FIX-L1) PASSED SUCCESSFULLY!\n');
 
 

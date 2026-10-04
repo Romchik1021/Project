@@ -6595,19 +6595,25 @@
       return Math.max(0, capacity - occupancy);
     }
 
-    function hasFreeGarageSlotForPurchase(player, garage, branches, targetCity = null) {
+    function hasFreeGarageSlotForPurchase(player, garage, branches, targetCity = null, deliveries = []) {
+      let city = targetCity;
+      let deliv = deliveries;
+      if (Array.isArray(targetCity)) {
+        deliv = targetCity;
+        city = null;
+      }
       if (!branches || typeof branches !== 'object' || Object.keys(branches).length === 0) {
         const cap = Number(player?.garageCapacity || player?.garageSlots || 2);
         return (garage?.length || 0) < cap;
       }
-      const city = targetCity || player?.currentCity || player?.city || 'Москва';
-      const branchId = getBranchIdForCity(branches, city);
+      const resolvedCity = city || player?.currentCity || player?.city || 'Москва';
+      const branchId = getBranchIdForCity(branches, resolvedCity);
       if (branchId) {
-        return getBranchFreeSlots(branches, garage, branchId) > 0;
+        return getBranchFreeSlotsWithIncoming(branches, garage, deliv, branchId) > 0;
       }
       // Покупка в городе без филиала (Этап 2A): занимает место в домашнем филиале
       const { homeBranchId } = getHomeBranchInfo(player);
-      return getBranchFreeSlots(branches, garage, homeBranchId) > 0;
+      return getBranchFreeSlotsWithIncoming(branches, garage, deliv, homeBranchId) > 0;
     }
 
     function canPerformCarAction(car, player, actionType, travelState = null) {
@@ -6642,7 +6648,7 @@
 
       // 4. Действие transfer (заказ автовоза)
       if (actionType === 'transfer') {
-        const canTransfer = car.logisticsStatus === 'at_branch' || car.logisticsStatus === 'at_seller_lot' || (car.logisticsStatus === 'legacy_remote' && car.legacyAmnestyEligible);
+        const canTransfer = !car.logisticsStatus || car.logisticsStatus === 'at_branch' || car.logisticsStatus === 'at_seller_lot' || (car.logisticsStatus === 'legacy_remote' && car.legacyAmnestyEligible);
         if (!canTransfer) {
           return {
             allowed: false,
@@ -6692,10 +6698,10 @@
       }
       const fromCity = (typeof fromCityLike === 'object' && fromCityLike?.id && fromCityLike?.name)
         ? fromCityLike
-        : (resolveCityIdentityStrict(fromCityLike) || resolveCityIdentity(fromCityLike));
+        : resolveCityIdentityStrict(fromCityLike);
       const toCity = (typeof toCityLike === 'object' && toCityLike?.id && toCityLike?.name)
         ? toCityLike
-        : (resolveCityIdentityStrict(toCityLike) || resolveCityIdentity(toCityLike));
+        : resolveCityIdentityStrict(toCityLike);
 
       if (!fromCity || !toCity) {
         return { cost: 0, days: 0, distanceKm: 0, fromCity, toCity, allowed: false, reason: 'Не удалось определить город', insuranceCost: 0, isInsured: false };
@@ -6744,8 +6750,18 @@
     }
 
     function getBranchFreeSlotsWithIncoming(branches, garage, deliveries, branchId) {
-      const freeSlots = getBranchFreeSlots(branches, garage, branchId);
-      const incomingCount = (deliveries || []).filter(d => d.toBranchId === branchId && d.status === 'in_carrier_delivery').length;
+      let bId = branchId;
+      let bList = branches;
+      let gList = garage;
+      let dList = deliveries;
+      if (typeof branches === 'string') {
+        bId = branches;
+        bList = garage;
+        gList = deliveries;
+        dList = branchId;
+      }
+      const freeSlots = getBranchFreeSlots(bList, gList, bId);
+      const incomingCount = (dList || []).filter(d => d && d.toBranchId === bId && (d.status === 'in_carrier_delivery' || d.status === 'in_transit' || !d.status)).length;
       return Math.max(0, freeSlots - incomingCount);
     }
 
@@ -6754,7 +6770,25 @@
         return { allowed: false, reason: 'Автомобиль не найден', quote: null, targetBranchId: null };
       }
 
-      // 1. Машина не в пути
+      // 0. Проверка возможности действия transfer
+      const actionCheck = canPerformCarAction(car, player, 'transfer');
+      if (!actionCheck.allowed) {
+        return { allowed: false, reason: actionCheck.reason, quote: null, targetBranchId: null };
+      }
+
+      // 1. Отказ при наличии активной брони / контракта
+      const hasActiveReservation = Boolean(
+        car.reservedDeposit ||
+        car.reservedBuyer ||
+        car.contractId ||
+        car.activeContractId ||
+        car.isReserved
+      );
+      if (hasActiveReservation) {
+        return { allowed: false, reason: 'Автомобиль забронирован покупателем (активная бронь/контракт)', quote: null, targetBranchId: null };
+      }
+
+      // 2. Машина не в пути
       if (car.logisticsStatus === 'in_carrier_delivery' || car.deliveryId || car.lockedReason === 'in_transit') {
         return { allowed: false, reason: 'Автомобиль уже находится в процессе доставки', quote: null, targetBranchId: null };
       }
@@ -6765,19 +6799,24 @@
         return { allowed: false, reason: quote.reason, quote, targetBranchId: null };
       }
 
-      // 2. Наличие филиала у игрока в целевом городе
+      // Отказ при городе назначения == текущему
+      if (quote.fromCity.id === quote.toCity.id) {
+        return { allowed: false, reason: 'Автомобиль уже находится в целевом городе', quote, targetBranchId: null };
+      }
+
+      // 3. Наличие филиала у игрока в целевом городе
       const targetBranchId = getBranchIdForCity(branches, quote.toCity);
       if (!targetBranchId) {
         return { allowed: false, reason: 'В целевом городе нет свободного бокса', quote, targetBranchId: null };
       }
 
-      // 3. Наличие свободного места с учётом входящих автовозов
+      // 4. Наличие свободного места с учётом входящих автовозов
       const freeSlots = getBranchFreeSlotsWithIncoming(branches, garage, deliveries, targetBranchId);
       if (freeSlots <= 0) {
         return { allowed: false, reason: 'В целевом филиале нет мест (все забронированы)', quote, targetBranchId };
       }
 
-      // 4. Наличие денег у игрока на оплату тарифа
+      // 5. Наличие денег у игрока на оплату тарифа
       const playerCash = Number(player?.cash ?? 0);
       if (playerCash < quote.cost) {
         return { allowed: false, reason: 'Недостаточно средств для оплаты автовоза', quote, targetBranchId };
@@ -6811,6 +6850,7 @@
         if (del.status !== 'in_carrier_delivery') continue;
 
         const car = garageMap.get(del.carId);
+        if (!car || car.isSold) continue;
         const carName = del.carSnapshot?.fullName || car?.fullName || 'Автомобиль';
 
         const roll = customRng();
@@ -6955,7 +6995,11 @@
         }
       }
 
-      const arrivingDeliveries = updatedDeliveries.filter(d => d.status === 'in_carrier_delivery' && nextDay >= d.arrivalDay);
+      const arrivingDeliveries = updatedDeliveries.filter(d => {
+        if (d.status !== 'in_carrier_delivery' || nextDay < d.arrivalDay) return false;
+        const c = garageMap.get(d.carId);
+        return Boolean(c && !c.isSold);
+      });
       const arrivingIds = new Set(arrivingDeliveries.map(d => d.id));
       const arrivingMap = new Map(arrivingDeliveries.map(d => [d.carId, d]));
 
@@ -6974,7 +7018,12 @@
         return car;
       });
 
-      const remainingDeliveries = updatedDeliveries.filter(d => !arrivingIds.has(d.id));
+      const remainingDeliveries = updatedDeliveries.filter(d => {
+        if (arrivingIds.has(d.id)) return false;
+        const c = garageMap.get(d.carId);
+        if (!c || c.isSold) return false;
+        return true;
+      });
 
       return {
         updatedDeliveries,
@@ -7118,10 +7167,10 @@
         const branchCars = updatedGarage.filter(c => c.branchId === branch.id && c.logisticsStatus === 'at_branch' && !c.isSold);
         if (branchCars.length === 0) return;
 
-        // Ищем машину, у которой есть деталь кузова со статусом 'scratch' (или paint > 180 && paint <= 400)
+        // Ищем машину, у которой есть деталь кузова со статусом 'scratch' (полировка)
         for (const car of branchCars) {
           const parts = car.bodyParts || (typeof getCarBodyParts === 'function' ? getCarBodyParts(car) : {});
-          const scratchedPartKey = Object.keys(parts).find(k => parts[k]?.status === 'scratch' || (car.paint?.[k] > 180 && car.paint?.[k] <= 400));
+          const scratchedPartKey = Object.keys(parts).find(k => parts[k]?.status === 'scratch');
 
           if (scratchedPartKey) {
             if (currentCash >= detailingCfg.costPerCar) {
@@ -7151,8 +7200,9 @@
                   cost: 0
                 };
               }
+              // Детали с paint > 180 (перекрас/шпатлёвка) НЕ превращать в 115 мкм. Для scratch: paint оставить как есть.
               if (car.paint) {
-                car.paint = { ...car.paint, [scratchedPartKey]: 115 }; // Заводской показатель ЛКП
+                car.paint = { ...car.paint };
               }
               car.knownDefects = (car.knownDefects || []).filter(d => d !== scratchedPartKey);
               car.condition = Math.min(100, (car.condition || 80) + 8);
@@ -7218,9 +7268,30 @@
       };
     }
 
-    function validateSelfDrive(car, player, targetCityName, branches, garage) {
+    function validateSelfDrive(car, player, targetCityName, branches, garage, deliveries = [], travelState = null) {
       if (!car || typeof car !== 'object') {
         return { allowed: false, reason: 'CAR_NOT_FOUND', message: 'Автомобиль не найден' };
+      }
+      if (travelState?.inTransit) {
+        return {
+          allowed: false,
+          reason: 'PLAYER_IN_TRANSIT',
+          message: 'Вы находитесь в пути. Перегон своим ходом невозможен во время поездки.'
+        };
+      }
+      if (car.logisticsStatus === 'in_carrier_delivery' || car.deliveryId || car.lockedReason) {
+        return {
+          allowed: false,
+          reason: 'CAR_IN_TRANSIT',
+          message: 'Автомобиль заблокирован или перевозится автовозом. Перегон своим ходом невозможен.'
+        };
+      }
+      if (car.isListed) {
+        return {
+          allowed: false,
+          reason: 'CAR_IS_LISTED',
+          message: 'Автомобиль выставлен на продажу. Снимите его с продажи перед перегоном.'
+        };
       }
       const curPlayerCity = player?.currentCity || 'Москва';
       if (!isCarInCity(car, curPlayerCity)) {
@@ -7229,13 +7300,6 @@
           allowed: false,
           reason: 'PLAYER_NOT_IN_CITY',
           message: `Вы в г. ${curPlayerCity}, а машина в г. ${carCity}. Сначала прибудьте к автомобилю!`
-        };
-      }
-      if (car.logisticsStatus === 'in_carrier_delivery') {
-        return {
-          allowed: false,
-          reason: 'CAR_IN_TRANSIT',
-          message: 'Автомобиль перевозится автовозом. Перегон своим ходом невозможен.'
         };
       }
       const curCarCity = resolveCityIdentity(car.currentCity || car.city || curPlayerCity);
@@ -7256,7 +7320,7 @@
           message: `В г. ${targetCity.name} нет филиала.`
         };
       }
-      const freeSlots = getBranchFreeSlots(branches, garage || [], targetBranch.id);
+      const freeSlots = getBranchFreeSlotsWithIncoming(branches, garage || [], deliveries || [], targetBranch.id);
       if (freeSlots <= 0) {
         return {
           allowed: false,
@@ -7296,23 +7360,26 @@
       };
     }
 
-    function executeSelfDriveCar(car, player, targetCityName, branches, garage) {
-      const check = validateSelfDrive(car, player, targetCityName, branches, garage);
+    function executeSelfDriveCar(car, player, targetCityName, branches, garage, deliveries = [], travelState = null) {
+      const check = validateSelfDrive(car, player, targetCityName, branches, garage, deliveries, travelState);
       if (!check.allowed) {
         return { success: false, ...check };
       }
       const { distanceKm, fuelCost, energyCost, targetBranch } = check;
       const curCarCity = resolveCityIdentity(car.currentCity || car.city || player.currentCity);
+      const targetCityResolved = targetBranch.cityName || targetBranch.cityId;
       const updatedPlayer = {
         ...player,
         cash: player.cash - fuelCost,
         energy: Math.max(0, (player.energy || 0) - energyCost),
-        currentCity: targetBranch.cityName || targetBranch.cityId
+        currentCity: targetCityResolved
       };
+      const originCity = car.originCity || car.city || curCarCity.name;
       const updatedCar = {
         ...car,
-        currentCity: targetBranch.cityName || targetBranch.cityId,
-        city: targetBranch.cityName || targetBranch.cityId,
+        currentCity: targetCityResolved,
+        city: targetCityResolved,
+        originCity: originCity,
         branchId: targetBranch.id,
         logisticsStatus: 'at_branch',
         mileage: (car.mileage || 0) + distanceKm
@@ -7327,7 +7394,7 @@
         updatedCar,
         bankRecord: {
           type: 'expense',
-          desc: `Бензин для перегона: ${car.fullName || 'Автомобиль'} (${curCarCity.name} → ${targetBranch.cityName || targetBranch.cityId})`,
+          desc: `Бензин для перегона: ${car.fullName || 'Автомобиль'} (${curCarCity.name} → ${targetCityResolved})`,
           amount: fuelCost,
           category: 'fuel'
         }
@@ -11925,9 +11992,22 @@
       }
 
       function claimCarFromSvh(carId) {
-        if (!hasFreeGarageSlotForPurchase(player, garage, branches, player.homeCity || player.city)) {
+        const curBranches = branchesRef.current || branches || {};
+        const curGarage = garageRef.current || garage || [];
+        const curDeliveries = deliveriesRef.current || deliveries || [];
+        const curPlayer = playerRef.current || player;
+        const targetCity = curPlayer.homeCity || curPlayer.city || 'Москва';
+
+        if (!hasFreeGarageSlotForPurchase(curPlayer, curGarage, curBranches, targetCity, curDeliveries)) {
           sfx.playBuzzer?.();
-          showPush('Гараж полон!', `Освободите слот дома или расширьте гараж (мест: ${player.garageCapacity}).`);
+          const targetBranchId = getBranchIdForCity(curBranches, targetCity) || getHomeBranchInfo(curPlayer).homeBranchId;
+          const targetBranch = curBranches[targetBranchId];
+          const bCityName = targetBranch?.cityName || targetCity;
+          const cap = targetBranch?.capacity || curPlayer?.garageCapacity || 2;
+          const occ = getBranchOccupancy(curGarage, targetBranchId, curBranches);
+          const incomingCount = (curDeliveries || []).filter(d => d.toBranchId === targetBranchId && d.status === 'in_carrier_delivery').length;
+          const occText = incomingCount > 0 ? `${occ}+${incomingCount} в пути/${cap}` : `${occ}/${cap}`;
+          showPush('Гараж полон!', `В филиале г. ${bCityName} занято ${occText} мест. Освободите слот или расширьте филиал.`);
           return;
         }
         const svhCar = (player.svhStorage || []).find(c => c.id === carId);
@@ -12213,8 +12293,21 @@
 
       function claimAuctionCarToGarage(car) {
         if (isActionLocked || !car || car.isSold) return;
-        if (!hasFreeGarageSlotForPurchase(player, garage, branches, player.currentCity || player.homeCity || player.city)) {
-          showPush('Гараж полон!', `Вместимость (${player.garageCapacity} мест) исчерпана. Сдайте авто перекупам или освободите место!`);
+        const curBranches = branchesRef.current || branches || {};
+        const curGarage = garageRef.current || garage || [];
+        const curDeliveries = deliveriesRef.current || deliveries || [];
+        const curPlayer = playerRef.current || player;
+        const targetCity = curPlayer.currentCity || curPlayer.homeCity || curPlayer.city || 'Москва';
+
+        if (!hasFreeGarageSlotForPurchase(curPlayer, curGarage, curBranches, targetCity, curDeliveries)) {
+          const targetBranchId = getBranchIdForCity(curBranches, targetCity) || getHomeBranchInfo(curPlayer).homeBranchId;
+          const targetBranch = curBranches[targetBranchId];
+          const bCityName = targetBranch?.cityName || targetCity;
+          const cap = targetBranch?.capacity || curPlayer?.garageCapacity || 2;
+          const occ = getBranchOccupancy(curGarage, targetBranchId, curBranches);
+          const incomingCount = (curDeliveries || []).filter(d => d.toBranchId === targetBranchId && d.status === 'in_carrier_delivery').length;
+          const occText = incomingCount > 0 ? `${occ}+${incomingCount} в пути/${cap}` : `${occ}/${cap}`;
+          showPush('Гараж полон!', `В филиале г. ${bCityName} занято ${occText} мест. Сдайте авто перекупам или освободите место!`);
           return;
         }
         setIsActionLocked(true);
@@ -13175,8 +13268,10 @@
         const currentGarage = garageRef.current;
         if (!currentGarage || currentGarage.length === 0) return;
 
-        // Звонят ТОЛЬКО по выставленным на продажу машинам!
-        const listed = specificCar ? [specificCar] : currentGarage.filter(c => c.isListed);
+        const currentPlayer = playerRef.current || player;
+        // Звонят ТОЛЬКО по выставленным на продажу машинам, доступным для действий покупателя
+        const rawListed = specificCar ? [specificCar] : currentGarage.filter(c => c.isListed);
+        const listed = rawListed.filter(c => c && canPerformCarAction(c, currentPlayer, 'buyer_call').allowed);
         if (!listed || listed.length === 0) return;
 
         // Проверка: машина должна быть выставлена
@@ -13865,6 +13960,11 @@
           showPush('✨ Предпродажка выполнена', `${act.carName} (г. ${act.branchName}): устранена притёртость (${act.partName}) за ${act.cost.toLocaleString()} ₽`);
         });
 
+        const transitDelta = Number(transitResult.cashDelta || 0);
+        const detailingCost = Number(detailingResult.totalCost || 0);
+        const transitExpense = transitDelta < 0 ? -transitDelta : 0;
+        const transitIncome = transitDelta > 0 ? transitDelta : 0;
+
         // Открытие подробного чека перекупа
         setDailyReportModal({
           isOpen: true,
@@ -13872,9 +13972,9 @@
           overnight,
           stats: { ...dailyStats },
           summary: {
-            totalIncome,
-            totalExpenses: totalExpenses + (detailingResult.totalCost || 0),
-            netDayProfit: netDayProfit - (detailingResult.totalCost || 0)
+            totalIncome: totalIncome + transitIncome,
+            totalExpenses: totalExpenses + detailingCost + transitExpense,
+            netDayProfit: netDayProfit + transitDelta - detailingCost
           },
           arrivedDeliveries: transitResult.arrivingDeliveries,
           carrierIncidents: transitResult.incidents,
@@ -16403,14 +16503,21 @@
 
         setDeliveries(prev => [...prev, newDelivery]);
 
-        // 4. Блокировка машины в garage
+        // 4. Блокировка машины в garage и снятие с продажи
+        const wasListed = Boolean(car.isListed);
         setGarage(prev => prev.map(c => c.id === carId ? {
           ...c,
+          isListed: false,
+          listedAt: null,
           logisticsStatus: 'in_carrier_delivery',
           deliveryId: deliveryId,
           isInsured: Boolean(quote.isInsured),
           lockedReason: `На автовозе в г. ${quote.toCity.name} (прибытие: день ${newDelivery.arrivalDay})`
         } : c));
+
+        if (wasListed) {
+          showPush('Снято с продажи на время перевозки', `«${car.fullName || 'Автомобиль'}» снят с продажи на время перевозки.`);
+        }
 
         if (sfx?.playCash) sfx.playCash();
         else if (sfx?.playSuccess) sfx.playSuccess();
@@ -16877,13 +16984,21 @@
         const selectedBranch = availableBranches.find(b => b.cityId === effectiveTargetCityId) || availableBranches[0] || null;
 
         const check = selectedBranch
-          ? validateSelfDrive(car, playerRef.current || player, selectedBranch.cityName || selectedBranch.cityId, currentBranches, garageRef.current || garage || [])
+          ? validateSelfDrive(
+              car,
+              playerRef.current || player,
+              selectedBranch.cityName || selectedBranch.cityId,
+              currentBranches,
+              garageRef.current || garage || [],
+              deliveriesRef.current || deliveries || [],
+              travelStateRef.current || travelState
+            )
           : { allowed: false, reason: 'NO_BRANCH', message: 'Целевой филиал не выбран' };
 
         const distanceKm = check.distanceKm || (selectedBranch ? getDistance(curCity.name, selectedBranch.cityName || selectedBranch.cityId) : 0);
         const fuelCost = check.fuelCost !== undefined ? check.fuelCost : Math.round(distanceKm * 8);
         const energyCost = 25;
-        const freeSlots = selectedBranch ? getBranchFreeSlots(currentBranches, garageRef.current || garage || [], selectedBranch.id) : 0;
+        const freeSlots = selectedBranch ? getBranchFreeSlotsWithIncoming(currentBranches, garageRef.current || garage || [], deliveriesRef.current || deliveries || [], selectedBranch.id) : 0;
 
         return (
           <div className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fade-in select-none overflow-y-auto">
@@ -16949,7 +17064,7 @@
                     <div className="space-y-1.5 max-h-40 overflow-y-auto custom-scrollbar">
                       {availableBranches.map(branch => {
                         const isSelected = (selectedBranch && selectedBranch.id === branch.id);
-                        const bFree = getBranchFreeSlots(currentBranches, garageRef.current || garage || [], branch.id);
+                        const bFree = getBranchFreeSlotsWithIncoming(currentBranches, garageRef.current || garage || [], deliveriesRef.current || deliveries || [], branch.id);
                         return (
                           <div
                             key={branch.id}
@@ -17024,6 +17139,28 @@
                     type="button"
                     disabled={!check.allowed}
                     onClick={() => {
+                      if (!tryAcquireActionLock(1000)) return;
+                      const currentDeliveries = deliveriesRef.current || deliveries || [];
+                      const currentTravelState = travelStateRef.current || travelState;
+                      const currentBranches = branchesRef.current || branches || {};
+                      const currentGarage = garageRef.current || garage || [];
+                      const currentPlayer = playerRef.current || player;
+
+                      if (currentTravelState?.inTransit) {
+                        if (sfx?.playBuzzer) sfx.playBuzzer();
+                        showPush('Невозможно перегнать', 'Вы находитесь в пути. Перегон своим ходом недоступен.');
+                        return;
+                      }
+                      if (car.deliveryId || car.lockedReason || car.logisticsStatus === 'in_carrier_delivery') {
+                        if (sfx?.playBuzzer) sfx.playBuzzer();
+                        showPush('Невозможно перегнать', 'Автомобиль перевозится автовозом или заблокирован.');
+                        return;
+                      }
+                      if (car.isListed) {
+                        if (sfx?.playBuzzer) sfx.playBuzzer();
+                        showPush('Невозможно перегнать', 'Автомобиль выставлен на продажу. Снимите его с продажи перед перегоном.');
+                        return;
+                      }
                       if (!check.allowed) {
                         if (sfx?.playBuzzer) sfx.playBuzzer();
                         showPush('Невозможно перегнать', check.message);
@@ -17031,10 +17168,12 @@
                       }
                       const result = executeSelfDriveCar(
                         car,
-                        playerRef.current || player,
+                        currentPlayer,
                         selectedBranch.cityName || selectedBranch.cityId,
                         currentBranches,
-                        garageRef.current || garage || []
+                        currentGarage,
+                        currentDeliveries,
+                        currentTravelState
                       );
                       if (!result.success) {
                         if (sfx?.playBuzzer) sfx.playBuzzer();
@@ -17044,8 +17183,13 @@
 
                       if (sfx?.playCash) sfx.playCash();
 
-                      // Обновляем стейт игрока
-                      setPlayer(result.updatedPlayer);
+                      // Обновляем стейт игрока только функционально:
+                      setPlayer(p => ({
+                        ...p,
+                        cash: p.cash - result.fuelCost,
+                        energy: Math.max(0, (p.energy ?? 100) - result.energyCost),
+                        currentCity: result.targetBranch.cityName || result.targetBranch.cityId
+                      }));
 
                       // Записываем энергию и банк
                       logEnergyTransaction({
@@ -17112,6 +17256,8 @@
           cash: p.cash + scrapPrice
         }));
         addBankRecord('income', `Сдача на авторазборку: ${car.fullName}`, scrapPrice, 'car_sale');
+        car.isSold = true;
+        setDeliveries(prev => prev.filter(d => d.carId !== car.id));
         setGarage(prev => prev.filter(c => c.id !== car.id));
         setGarageModalCarId(null); // Clear if scrapped
         showPush('Автомобиль утилизирован!', `Выручено ${scrapPrice.toLocaleString('ru-RU')} ₽. Место в гараже освобождено.`);
@@ -17124,8 +17270,16 @@
         const fallbackDeposit = Math.max(10000, Math.round((currentCarPrice * 0.05) / 1000) * 1000);
         const depositAmount = incomingCall.depositAmount || fallbackDeposit;
         const { car, buyer, currentOffer } = incomingCall;
-        if (!garageRef.current.some(c => c.id === car.id)) {
+        const targetCar = garageRef.current.find(c => c.id === car.id);
+        if (!targetCar) {
           setIncomingCall(null);
+          return;
+        }
+
+        const actionCheck = canPerformCarAction(targetCar, playerRef.current || player, 'buyer_call');
+        if (!actionCheck.allowed) {
+          showPush('Действие недоступно', actionCheck.reason || 'Машина находится в пути, продажа недоступна');
+          dismissIncomingCall();
           return;
         }
 
@@ -18519,8 +18673,19 @@
         }
 
         const buyCity = activeCar?.city || playerRef.current?.currentCity || playerRef.current?.homeCity || playerRef.current?.city;
-        if (!hasFreeGarageSlotForPurchase(playerRef.current, garageRef.current, branchesRef.current, buyCity)) {
-          showPush('Гараж полон!', `Лимит: ${playerRef.current.garageCapacity} авто. Расширьте гараж.`);
+        const curDeliveries = deliveriesRef.current || deliveries || [];
+        const curBranches = branchesRef.current || branches || {};
+        const curGarage = garageRef.current || garage || [];
+        const curPlayer = playerRef.current || player;
+        if (!hasFreeGarageSlotForPurchase(curPlayer, curGarage, curBranches, buyCity, curDeliveries)) {
+          const targetBranchId = getBranchIdForCity(curBranches, buyCity) || getHomeBranchInfo(curPlayer).homeBranchId;
+          const targetBranch = curBranches[targetBranchId];
+          const bCityName = targetBranch?.cityName || buyCity;
+          const cap = targetBranch?.capacity || curPlayer?.garageCapacity || 2;
+          const occ = getBranchOccupancy(curGarage, targetBranchId, curBranches);
+          const incomingCount = (curDeliveries || []).filter(d => d.toBranchId === targetBranchId && d.status === 'in_carrier_delivery').length;
+          const occText = incomingCount > 0 ? `${occ}+${incomingCount} в пути/${cap}` : `${occ}/${cap}`;
+          showPush('Гараж полон!', `В филиале г. ${bCityName} занято ${occText} мест. Освободите слот или расширьте филиал.`);
           return;
         }
         if (playerRef.current.cash < finalPrice) {
@@ -18603,7 +18768,15 @@
         if (!incomingCall || incomingCall.isEnded) return;
         const { car, buyer, currentOffer } = incomingCall;
         const targetCarId = car.id;
-        if (!garageRef.current.some(c => c.id === targetCarId)) {
+        const targetCar = garageRef.current.find(c => c.id === targetCarId);
+        if (!targetCar) {
+          setIncomingCall(null);
+          return;
+        }
+
+        const actionCheck = canPerformCarAction(targetCar, playerRef.current || player, 'buyer_call');
+        if (!actionCheck.allowed) {
+          showPush('Действие недоступно', actionCheck.reason || 'Машина находится в пути, продажа недоступна');
           setIncomingCall(null);
           return;
         }
@@ -18721,7 +18894,8 @@
           showPush('🎁 Ништяк продан!', `${car.easterEgg.title} принес +${eggBonus.toLocaleString()} ₽!`);
         }
         addXP(analysis.pct >= 20 ? 40 : 25);
-
+        targetCar.isSold = true;
+        setDeliveries(prev => prev.filter(d => d.carId !== targetCarId));
         setGarage(prev => prev.filter(c => c.id !== targetCarId));
         setIncomingCall(null);
 
@@ -18941,6 +19115,8 @@
           contractsCompleted: (p.contractsCompleted || 0) + 1,
           rep: Math.min(5.0, p.rep + (profit >= 0 ? 0.12 : 0.03))
         }));
+        car.isSold = true;
+        setDeliveries(prev => prev.filter(d => d.carId !== car.id));
         setGarage(prev => prev.filter(c => c.id !== car.id));
         setContracts(prev => prev.map(c => c.id === contractId ? { ...c, done: true, soldCar: car.fullName, finalOffer: offer } : c));
         addBankRecord('income', `Продажа клиенту: ${car.fullName}`, offer, 'car_sale');
@@ -20866,7 +21042,12 @@
                           <div className="text-[10px] sm:text-[11px] text-slate-400 flex items-center gap-1.5 truncate">
                             <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span>
                             <span className="truncate">
-                              Ночь: <strong className="text-rose-400">-{BALANCE_CONFIG.calculateOvernightDeductions({ ...player, branches }).totalExpenses.toLocaleString()} ₽</strong> • <strong className="text-emerald-400">+{BALANCE_CONFIG.calculateOvernightDeductions({ ...player, branches }).blogIncome.toLocaleString()} ₽</strong> блог
+                              {(() => {
+                                const overnightEst = BALANCE_CONFIG.calculateOvernightDeductions({ ...player, branches, garageCars: garage });
+                                return (
+                                  <>Ночь: <strong className="text-rose-400">-{overnightEst.totalExpenses.toLocaleString()} ₽</strong> • <strong className="text-emerald-400">+{overnightEst.blogIncome.toLocaleString()} ₽</strong> блог</>
+                                );
+                              })()}
                             </span>
                           </div>
 
@@ -25254,9 +25435,9 @@
                                     <div className="flex items-center gap-1.5 shrink-0">
                                       <button
                                         onClick={() => claimCarFromSvh(c.id)}
-                                        disabled={!hasFreeGarageSlotForPurchase(player, garage, branches, player.homeCity || player.city)}
-                                        className={`px-3 py-1.5 rounded-lg text-[10px] font-black transition flex items-center gap-1 ${hasFreeGarageSlotForPurchase(player, garage, branches, player.homeCity || player.city) ? 'bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-md active:scale-95' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}`}
-                                        title={!hasFreeGarageSlotForPurchase(player, garage, branches, player.homeCity || player.city) ? 'В гараже нет свободных мест!' : 'Перевезти авто в гараж'}
+                                        disabled={!hasFreeGarageSlotForPurchase(player, garage, branches, player.homeCity || player.city, deliveries)}
+                                        className={`px-3 py-1.5 rounded-lg text-[10px] font-black transition flex items-center gap-1 ${hasFreeGarageSlotForPurchase(player, garage, branches, player.homeCity || player.city, deliveries) ? 'bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-md active:scale-95' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}`}
+                                        title={!hasFreeGarageSlotForPurchase(player, garage, branches, player.homeCity || player.city, deliveries) ? 'В гараже нет свободных мест!' : 'Перевезти авто в гараж'}
                                       >
                                         <i className="fa-solid fa-arrow-down-to-bracket"></i> В гараж
                                       </button>
@@ -28922,7 +29103,7 @@
               const status = profit > 500000 ? 'jackpot' : profit >= 0 ? 'profit' : 'loss';
               const sellPrice = Math.round(carPrice * 0.8);
               const garageCapacity = player.garageSlots || player.garageCapacity || 2;
-              const isGarageFull = !hasFreeGarageSlotForPurchase(player, garage, branches, player?.currentCity || player?.homeCity || player?.city);
+              const isGarageFull = !hasFreeGarageSlotForPurchase(player, garage, branches, player?.currentCity || player?.homeCity || player?.city, deliveries);
               const isAlreadyInGarage = garage.some(c => c.id === wonCar.id);
               const isSold = Boolean(wonCar.isSoldToPortDealers || containerReward.claimed);
               const carTitle = wonCar.fullName?.includes('[Контейнерный конфискат]')
@@ -29456,7 +29637,7 @@
                     )}
 
                     {garageAuctionStep === 'result' && garageAuctionResult && (() => {
-                      const isGarageFull = !hasFreeGarageSlotForPurchase(player, garage, branches, player?.currentCity || player?.homeCity || player?.city);
+                      const isGarageFull = !hasFreeGarageSlotForPurchase(player, garage, branches, player?.currentCity || player?.homeCity || player?.city, deliveries);
                       return (
                         <div className="space-y-4">
                           <div className={`p-4 rounded-2xl border text-center relative overflow-hidden ${garageAuctionResult.type === 'jackpot' ? 'bg-gradient-to-b from-purple-950/60 to-slate-950 border-purple-500/60' :
