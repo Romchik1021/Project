@@ -5841,7 +5841,7 @@
       const marketEstimate = getCarMarketEstimate(car);
       const effectiveMarket = marketEstimate.estimate;
       const effectiveCost = Math.max(1000, Number(baseCost) || Number(car?.buyPrice) || Number(car?.agreedPrice) || Number(car?.askingPrice) || 50000);
-      const maxMarkupPct = getMaxMarkupForTier(car?.tier || car?.category || 'budget', playerLevel, car?.pricingModel ?? 2);
+      const maxMarkupPct = getMaxMarkupForTier(car?.tier || car?.category || 'budget', playerLevel, car?.pricingModel ?? 1);
 
       // Пол и потолок рассчитываются строго от effectiveMarket
       const minSellFloor = Math.round((effectiveMarket * 0.70) / 1000) * 1000;
@@ -5998,7 +5998,7 @@
         callChancePerTick = Math.min(0.95, callChancePerTick * 2.2);
       }
 
-      const maxMarkupPct = getMaxMarkupForTier(tier, 1, car?.pricingModel ?? 2);
+      const maxMarkupPct = getMaxMarkupForTier(tier, 1, car?.pricingModel ?? 1);
 
       return {
         estimatedSeconds,
@@ -6490,6 +6490,7 @@
         year: choice.year,
         mileage: 12000 + Math.floor(Math.random() * 6000),
         tier: 'budget',
+        pricingModel: 2,
         color: choice.color,
         engine: choice.engine,
         askingPrice: choice.ask,
@@ -6550,6 +6551,7 @@
         year: choice.year,
         mileage: 38000 + Math.floor(Math.random() * 20000),
         tier: 'luxury',
+        pricingModel: 2,
         color: choice.color,
         engine: choice.engine,
         askingPrice: choice.ask,
@@ -10056,6 +10058,7 @@
         mileage: mileage,
         realMileage: mileage,
         tier: template.tier,
+        pricingModel: 2,
         category: template.tier || 'budget',
         color: template.color || '#3b82f6',
         shape: template.shape || 'sedan',
@@ -11699,6 +11702,7 @@
           mileage: mileage,
           realMileage: mileage,
           tier: resolvedCategory,
+          pricingModel: 2,
           color: color,
           body: body,
           bodyType: body,
