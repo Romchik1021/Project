@@ -257,7 +257,7 @@ function runEconomySimulation(carsPerTier = 5000, seed = 42) {
 
       // Strategy C («торг»): buy initialFloor, repair all defects, sell at Market
       {
-        const floors = calculateSellerFloors(car.askingPrice, car.seller);
+        const floors = calculateSellerFloors(car.askingPrice, car.seller, car);
         const buyPrice = car.minFloorPrice || floors.initialFloor;
         const repairInfo = calculateTotalRepairCost(car, getCarBodyParts);
         const totalCost = buyPrice + repairInfo.total;
@@ -271,7 +271,7 @@ function runEconomySimulation(carsPerTier = 5000, seed = 42) {
 
       // Strategy D («профи»): inspect -> absoluteFloor -> repair -> detailing -> sell maxAllowedRub
       {
-        const floors = calculateSellerFloors(car.askingPrice, car.seller);
+        const floors = calculateSellerFloors(car.askingPrice, car.seller, car);
         const buyPrice = car.absoluteFloor || floors.absoluteFloor;
         const repairInfo = calculateTotalRepairCost(car, getCarBodyParts);
         const detailingPrice = 2500;
@@ -315,13 +315,27 @@ function formatReportTable(summary, title = 'Simulation Results') {
   return md;
 }
 
+const baselineReport = `### Отчёт симулятора экономики (Baseline ДО изменений)
+
+| Tier | Стратегия A (Вслепую) [p10 / med / p90] | Стратегия B (Вслепую на Макс) [p10 / med / p90] | Стратегия C (Торг + Ремонт) [p10 / med / p90] | Стратегия D (Профи + Детейл) [p10 / med / p90] |
+|---|---|---|---|---|
+| **budget** | +11.5% / **+30.7%** / +54.3% | +39.4% / **+63.4%** / +93.1% | +2.3% / **+30.3%** / +55.3% | +42.4% / **+87.7%** / +126.6% |
+| **comfort** | +4.9% / **+19.4%** / +34.9% | +28.0% / **+45.7%** / +64.5% | +38.2% / **+51.2%** / +65.7% | +101.6% / **+121.6%** / +144.2% |
+| **business** | -1.5% / **+11.5%** / +26.1% | +18.1% / **+33.8%** / +51.4% | +38.6% / **+49.4%** / +65.1% | +102.3% / **+117.6%** / +144.0% |
+| **premium** | -1.3% / **+12.2%** / +26.9% | +18.4% / **+34.6%** / +52.3% | +43.3% / **+54.5%** / +69.6% | +110.5% / **+126.2%** / +151.5% |
+| **sport** | -1.1% / **+12.0%** / +26.7% | +20.7% / **+36.6%** / +54.6% | +42.1% / **+56.2%** / +69.3% | +109.9% / **+133.9%** / +153.1% |
+| **luxury** | -20.6% / **-3.0%** / +18.8% | -4.7% / **+16.4%** / +42.6% | +14.2% / **+36.9%** / +58.9% | +67.9% / **+101.8%** / +135.7% |
+`;
+
 if (require.main === module) {
   const { summary } = runEconomySimulation(5000, 42);
-  const formatted = formatReportTable(summary, 'Отчёт симулятора экономики (Baseline ДО изменений)');
-  console.log('\n' + formatted);
+  const afterReport = formatReportTable(summary, 'Отчёт симулятора экономики (ПОСЛЕ FIX-P2: привязка к рыночной оценке)');
+  
+  const fullReport = `${baselineReport}\n${afterReport}\n`;
+  console.log('\n' + fullReport);
 
   const reportPath = path.resolve(__dirname, 'sim_economy_report.md');
-  fs.writeFileSync(reportPath, formatted + '\n', 'utf8');
+  fs.writeFileSync(reportPath, fullReport, 'utf8');
   console.log(`Saved report to ${reportPath}`);
 }
 

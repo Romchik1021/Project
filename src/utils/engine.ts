@@ -340,30 +340,71 @@ export function getZoneSvgColors(val: any, isActive = false): { fill: string; st
 }
 
 export function getMaxMarkupForTier(tier: string, playerLevel = 1): number {
-  const levelLimit = playerLevel <= 1 ? 18 :
-    (playerLevel === 2 ? 21 :
-      (playerLevel === 3 ? 24 :
-        (playerLevel === 4 ? 28 :
-          (playerLevel === 5 ? 32 :
-            (playerLevel <= 8 ? 38 :
-              (playerLevel <= 11 ? 44 : (playerLevel <= 15 ? 52 : 60)))))));
-  const tierBonus: Record<string, number> = {
-    budget: 0,
-    comfort: 2,
-    business: 4,
-    suv: 6,
-    sport: 8,
-    luxury: 10
+  const baseMarkupByTier: Record<string, number> = {
+    budget: 5,
+    comfort: 4,
+    business: 3,
+    premium: 3,
+    sport: 4,
+    luxury: 3
   };
-  return Math.min(levelLimit + (tierBonus[tier] || 0), 75);
+  const base = baseMarkupByTier[tier] || 4;
+  const levelBonus = Math.min(3, Math.floor(playerLevel * 0.25));
+  return base + levelBonus;
 }
 
-export function getCarMarketEstimate(car: any): {
+export function calculateSellerFloors(
+  baseAsking: number,
+  archetype: any,
+  car: any = null
+): { initialFloor: number; absoluteFloor: number } {
+  const luck = 0.98 + Math.random() * 0.04; // 0.98 - 1.02
+  const tier = car?.tier || car?.category || 'budget';
+  const minFloorByTier: Record<string, number> = {
+    budget: 0.69,
+    comfort: 0.89,
+    business: 0.93,
+    premium: 0.95,
+    sport: 0.93,
+    luxury: 0.95
+  };
+  const minFloorTier = minFloorByTier[tier] || 0.88;
+  const archDiscount = archetype?.minFloorPct ? (0.88 - archetype.minFloorPct) : 0;
+  const minFloorPct = Math.max(0.60, minFloorTier - archDiscount);
+
+  const initialFloor = Math.round((baseAsking * minFloorPct * luck) / 500) * 500;
+
+  let absoluteFloor = initialFloor;
+  if (car) {
+    const knownEst = getCarMarketEstimate(car, { onlyKnownDefects: true });
+    const fullEst = getCarMarketEstimate(car, { onlyKnownDefects: false });
+    const defectLoss = Math.max(0, knownEst.estimate - fullEst.estimate);
+    const maxDiscountByTier: Record<string, number> = {
+      budget: 0.22,
+      comfort: 0.05,
+      business: 0.03,
+      premium: 0.03,
+      sport: 0.04,
+      luxury: 0.03
+    };
+    const maxDiscountPct = maxDiscountByTier[tier] || 0.06;
+    const defectDiscount = Math.min(defectLoss, Math.round(baseAsking * maxDiscountPct));
+    absoluteFloor = Math.max(Math.round(baseAsking * 0.55), initialFloor - defectDiscount);
+  }
+
+  return {
+    initialFloor: Math.min(baseAsking, initialFloor),
+    absoluteFloor: Math.min(initialFloor, absoluteFloor)
+  };
+}
+
+export function getCarMarketEstimate(car: any, options: { onlyKnownDefects?: boolean } = {}): {
   estimate: number;
   baseMarket: number;
   conditionFactor: number;
   breakdown: string[];
 } {
+  const { onlyKnownDefects = false } = (options || {});
   if (!car) {
     return { estimate: 100000, baseMarket: 100000, conditionFactor: 1, breakdown: [] };
   }
@@ -407,32 +448,34 @@ export function getCarMarketEstimate(car: any): {
     breakdown.push(`Царапины (${scratchCount} дет.): -${(penalty * 100).toFixed(1)}%`);
   }
 
-  const hasMechDefect = Boolean(
-    car.hasCylinderScuffs ||
-    car.hasEmulsion ||
-    car.hasValveDefect ||
-    car.mechanicalDefect ||
-    (Array.isArray(car.knownDefects) && (
-      car.knownDefects.includes('mechanical_defect') ||
-      car.knownDefects.includes('cylinders') ||
-      car.knownDefects.includes('cylinder_scuffs') ||
-      car.knownDefects.includes('gbc_emulsion') ||
-      car.knownDefects.includes('valve_defect') ||
-      car.knownDefects.includes('fuel_injection') ||
-      car.knownDefects.includes('carb_jets')
-    ))
-  );
+  if (!onlyKnownDefects) {
+    const hasMechDefect = Boolean(
+      car.hasCylinderScuffs ||
+      car.hasEmulsion ||
+      car.hasValveDefect ||
+      car.mechanicalDefect ||
+      (Array.isArray(car.knownDefects) && (
+        car.knownDefects.includes('mechanical_defect') ||
+        car.knownDefects.includes('cylinders') ||
+        car.knownDefects.includes('cylinder_scuffs') ||
+        car.knownDefects.includes('gbc_emulsion') ||
+        car.knownDefects.includes('valve_defect') ||
+        car.knownDefects.includes('fuel_injection') ||
+        car.knownDefects.includes('carb_jets')
+      ))
+    );
 
-  if (hasMechDefect) {
-    totalPenalty += 0.08;
-    breakdown.push(`Механический дефект ДВС: -8.0%`);
-  }
+    if (hasMechDefect) {
+      totalPenalty += 0.08;
+      breakdown.push(`Механический дефект ДВС: -8.0%`);
+    }
 
-  const obdCount = Array.isArray(car.obdErrors) ? car.obdErrors.length : 0;
-  if (obdCount > 0) {
-    const penalty = obdCount * 0.02;
-    totalPenalty += penalty;
-    breakdown.push(`Ошибки ЭБУ (${obdCount} шт.): -${(penalty * 100).toFixed(1)}%`);
+    const obdCount = Array.isArray(car.obdErrors) ? car.obdErrors.length : 0;
+    if (obdCount > 0) {
+      const penalty = obdCount * 0.02;
+      totalPenalty += penalty;
+      breakdown.push(`Ошибки ЭБУ (${obdCount} шт.): -${(penalty * 100).toFixed(1)}%`);
+    }
   }
 
   const conditionFactor = Math.max(0.70, 1 - totalPenalty);
@@ -473,38 +516,34 @@ export function getMarkupAnalysis(
 ): MarkupAnalysis {
   const estInfo = getCarMarketEstimate(car);
   const effectiveMarket = estInfo.estimate;
-  const govPrice = effectiveMarket;
-  const minSellFloor = Math.round((govPrice * 0.40) / 1000) * 1000;
+  const effectiveCost = Math.max(1000, Number(baseCost) || Number(car?.buyPrice) || Number(car?.agreedPrice) || Number(car?.askingPrice) || 50000);
   const maxAllowedPct = getMaxMarkupForTier(car?.tier || 'budget', playerLevel);
-  const markupBase = Math.max(baseCost > 0 ? baseCost : 0, effectiveMarket);
-  const maxByMarkup = Math.round((markupBase * (1 + maxAllowedPct / 100)) / 1000) * 1000;
-  const maxAllowedRub = Math.max(minSellFloor, maxByMarkup);
+  const minSellFloor = Math.round((effectiveMarket * 0.70) / 1000) * 1000;
+  const maxAllowedRub = Math.round((effectiveMarket * (1 + maxAllowedPct / 100)) / 1000) * 1000;
 
   if (!sellingPrice || sellingPrice <= 0) {
     return { pct: 0, status: 'empty', label: 'Укажите цену', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
   }
-  if (!baseCost || baseCost <= 0) {
-    return { pct: 0, status: 'normal', label: 'Обычная цена', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
-  }
 
-  const pct = Math.round(((sellingPrice - baseCost) / baseCost) * 100);
+  const costRoiPct = Math.round(((sellingPrice - effectiveCost) / effectiveCost) * 100);
+  const marketDiffPct = Math.round(((sellingPrice - effectiveMarket) / effectiveMarket) * 100);
 
   if (sellingPrice < minSellFloor) {
-    return { pct, status: 'below_floor', label: 'Ниже гос. минимума (40%)', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
+    return { pct: costRoiPct, status: 'below_floor', label: 'Слишком дешево (подозрение в утиле)', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
   }
   if (sellingPrice > maxAllowedRub) {
-    return { pct, status: 'overpriced', label: `⚠️ Сверх лимита навара (>+${maxAllowedPct}%)`, maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
+    return { pct: costRoiPct, status: 'overpriced', label: `⚠️ Завышена (>+${maxAllowedPct}% к рынку) — лот зависнет`, maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
   }
-  if (pct < 0) {
-    return { pct, status: 'loss', label: 'В минус / Слив', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
+  if (sellingPrice < effectiveCost) {
+    return { pct: costRoiPct, status: 'loss', label: `В минус (${costRoiPct}%)`, maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
   }
-  if (sellingPrice <= govPrice * 0.95) {
-    return { pct, status: 'fast', label: 'Ниже гос. оценки (Быстрый сброс)', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
+  if (sellingPrice <= effectiveMarket * 0.95) {
+    return { pct: costRoiPct, status: 'fast', label: `Срочная продажа (${marketDiffPct}%)`, maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
   }
-  if (sellingPrice <= govPrice * 1.05) {
-    return { pct, status: 'market', label: 'По гос. оценке', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
+  if (sellingPrice <= effectiveMarket * 1.05) {
+    return { pct: costRoiPct, status: 'market', label: `Рыночная цена (${marketDiffPct}%)`, maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
   }
-  return { pct, status: 'great', label: `Хороший навар (+${pct}%)`, maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
+  return { pct: costRoiPct, status: 'great', label: `Высокая наценка (+${marketDiffPct}%)`, maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
 }
 
 export function getSearchKeyword(make: string, model: string): string {
@@ -652,8 +691,11 @@ export function generateCarLot(
     }
   }
 
-  const displayedMileage = Math.floor(45000 + Math.random() * 195000);
-  let baseAsking = Math.round((tmpl.basePrice * (0.97 + Math.random() * 0.13)) / 5000) * 5000;
+  const maxSpread = 1.10;
+  const spreadUpper = Math.min(maxSpread, (tmpl.maxPrice || tmpl.basePrice) / (tmpl.basePrice || 1));
+  const spread = 1.00 + Math.random() * Math.max(0, spreadUpper - 1.00);
+  const marketValue = Math.round((tmpl.basePrice * spread) / 5000) * 5000;
+  const govPrice = tmpl.govPrice || marketValue;
 
   const isBudget = tmpl.category === 'budget';
   const poolType = (isBudget || tmpl.category === 'comfort') ? MOD_POOLS.budget : MOD_POOLS.suv;
@@ -692,11 +734,50 @@ export function generateCarLot(
   }
 
   const plateExtra = coolPlateObj ? Math.round(coolPlateObj.value * 0.75) : 0;
+
+  const partialCar = {
+    ...tmpl,
+    tier: tmpl.category,
+    marketValue,
+    govPrice,
+    paint,
+    bodyParts: {},
+    mods: { hasCoolPlate: false }
+  };
+  const sellerView = getCarMarketEstimate(partialCar, { onlyKnownDefects: true });
+
+  let archKey = 'regular';
+  if (arch.type === 'Срочник (Ипотека / Долги)') {
+    archKey = 'urgent';
+  } else if (arch.type === 'Опытный перекуп') {
+    archKey = 'flipper';
+  }
+
+  const markupRanges: Record<string, [number, number]> = {
+    urgent: [0.88, 0.93],
+    regular: [0.93, 0.98],
+    flipper: [0.98, 1.03]
+  };
+  const markupRange = markupRanges[archKey] || [0.93, 0.98];
+  const markupFactor = markupRange[0] + Math.random() * (markupRange[1] - markupRange[0]);
+  let baseAsking = Math.round((sellerView.estimate * markupFactor) / 5000) * 5000;
   baseAsking += plateExtra;
 
-  const govBuyFloor = Math.round(govPrice * 0.55);
+  const fullCarProto = {
+    ...partialCar,
+    hasCylinderScuffs: Boolean(hidden.cylinderScoring?.some(Boolean)),
+    hasEmulsion: Boolean(hidden.engineSmoke),
+    hasValveDefect: Boolean(hidden.valveDefects?.some(Boolean) || hidden.engineFault === 'lifters'),
+    mechanicalDefect,
+    obdErrors,
+    hidden,
+    askingPrice: baseAsking
+  };
+
   const sellerFlexibility = 0.94 + Math.random() * 0.12;
-  const initialSellerFloor = Math.max(govBuyFloor, Math.round(baseAsking * arch.minFloorPct * sellerFlexibility));
+  const floors = calculateSellerFloors(baseAsking, arch, fullCarProto);
+  const initialSellerFloor = floors.initialFloor;
+  const absoluteFloor = floors.absoluteFloor;
   const plateNumber = (coolPlateObj && coolPlateObj.plate) ? coolPlateObj.plate : `А${Math.floor(100 + Math.random() * 899)}УК154`;
 
   return {
@@ -722,7 +803,7 @@ export function generateCarLot(
     realMileage: displayedMileage + hidden.realMileageDelta,
     askingPrice: baseAsking,
     agreedPrice: baseAsking,
-    marketValue: tmpl.maxPrice,
+    marketValue: marketValue,
     govPrice: govPrice,
     city,
     color: tmpl.color,
@@ -736,6 +817,7 @@ export function generateCarLot(
     usedDefectArgs: [],
     minFloorPrice: initialSellerFloor,
     currentFloor: initialSellerFloor,
+    absoluteFloor: absoluteFloor,
     paint,
     hidden,
     obdErrors,

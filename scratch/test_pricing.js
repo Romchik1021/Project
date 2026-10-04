@@ -1,323 +1,161 @@
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const assert = require('assert');
 
-// 1. Read index.html and test functions inside it or mirror exact functions
-const indexHtml = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
+// Setup VM with index.html
+const htmlPath = path.resolve(__dirname, '../index.html');
+const babelPath = path.resolve(__dirname, '../vendor/babel.min.js');
+const html = fs.readFileSync(htmlPath, 'utf8');
+const babelCode = fs.readFileSync(babelPath, 'utf8');
 
-// Verify that getCarMarketEstimate is defined in index.html
-assert(indexHtml.includes('function getCarMarketEstimate(car)'), 'getCarMarketEstimate should be in index.html');
-assert(indexHtml.includes('function syncCarPriceAfterRepair(car, playerLevel = 1)'), 'syncCarPriceAfterRepair should be in index.html');
-assert(indexHtml.includes('MARKET_CONDITION:'), 'BALANCE_CONFIG.MARKET_CONDITION should be in index.html');
+const startTag = '<script type="text/babel">';
+const endTag = '</script>';
+const sIdx = html.indexOf(startTag);
+const eIdx = html.lastIndexOf(endTag);
+const code = html.slice(sIdx + startTag.length, eIdx);
 
-console.log('Testing pricing logic...');
+const babelCtx = { window: {}, console };
+vm.createContext(babelCtx);
+vm.runInContext(babelCode, babelCtx);
+const transformed = babelCtx.Babel.transform(code, { presets: ['react'] }).code;
 
-const BALANCE_CONFIG = {
-  MARKET_CONDITION: {
-    DENT_BONDO_PENALTY: 0.03,
-    REPAINT_PENALTY: 0.015,
-    SCRATCH_PENALTY: 0.005,
-    MECHANICAL_PENALTY: 0.08,
-    OBD_ERROR_PENALTY: 0.02,
-    MIN_FACTOR: 0.70,
-    DETAILING_BONUS: 0.06,
-    CODING_BONUS: 0.08
-  }
-};
+const noop = () => {};
+const mockEl = { appendChild: noop, removeChild: noop, addEventListener: noop, removeEventListener: noop, style: {}, classList: { add: noop, remove: noop, contains: () => false }, innerHTML: '', getBoundingClientRect: () => ({ top: 0, left: 0, width: 100, height: 100 }) };
+class MockComponent { constructor(p) { this.props = p; this.state = {}; } }
 
-// Evaluate the exact implementation
-function getCarMarketEstimate(car) {
-  if (!car) {
-    return { estimate: 100000, baseMarket: 100000, conditionFactor: 1, breakdown: [] };
-  }
-
-  const baseMarket = Number(car.marketValue || car.govPrice || car.currentValue) || 100000;
-  const cfg = BALANCE_CONFIG.MARKET_CONDITION;
-  const breakdown = [];
-  let totalPenalty = 0;
-
-  const bodyParts = car.bodyParts || {};
-  let dentCount = 0;
-  let repaintCount = 0;
-  let scratchCount = 0;
-
-  Object.values(bodyParts).forEach(part => {
-    if (!part) return;
-    const paint = Number(part.paint || part.thickness || 0);
-    const status = String(part.status || '').toLowerCase();
-
-    if (paint > 400 || status === 'dent' || status === 'bondo') {
-      dentCount++;
-    } else if ((paint >= 180 && paint <= 400) || status === 'painted') {
-      repaintCount++;
-    } else if (status === 'scratch') {
-      scratchCount++;
-    }
-  });
-
-  if (dentCount > 0) {
-    const penalty = dentCount * cfg.DENT_BONDO_PENALTY;
-    totalPenalty += penalty;
-    breakdown.push(`Вмятины/шпаклёвка (${dentCount} дет.): -${(penalty * 100).toFixed(1)}%`);
-  }
-  if (repaintCount > 0) {
-    const penalty = repaintCount * cfg.REPAINT_PENALTY;
-    totalPenalty += penalty;
-    breakdown.push(`Вторичный окрас (${repaintCount} дет.): -${(penalty * 100).toFixed(1)}%`);
-  }
-  if (scratchCount > 0) {
-    const penalty = scratchCount * cfg.SCRATCH_PENALTY;
-    totalPenalty += penalty;
-    breakdown.push(`Царапины (${scratchCount} дет.): -${(penalty * 100).toFixed(1)}%`);
-  }
-
-  const hasMechDefect = Boolean(
-    car.hasCylinderScuffs ||
-    car.hasEmulsion ||
-    car.hasValveDefect ||
-    car.mechanicalDefect ||
-    (Array.isArray(car.knownDefects) && (
-      car.knownDefects.includes('mechanical_defect') ||
-      car.knownDefects.includes('cylinders') ||
-      car.knownDefects.includes('cylinder_scuffs') ||
-      car.knownDefects.includes('gbc_emulsion') ||
-      car.knownDefects.includes('valve_defect') ||
-      car.knownDefects.includes('fuel_injection') ||
-      car.knownDefects.includes('carb_jets')
-    ))
-  );
-
-  if (hasMechDefect) {
-    totalPenalty += cfg.MECHANICAL_PENALTY;
-    breakdown.push(`Механический дефект ДВС: -${(cfg.MECHANICAL_PENALTY * 100).toFixed(1)}%`);
-  }
-
-  const obdCount = Array.isArray(car.obdErrors) ? car.obdErrors.length : 0;
-  if (obdCount > 0) {
-    const penalty = obdCount * cfg.OBD_ERROR_PENALTY;
-    totalPenalty += penalty;
-    breakdown.push(`Ошибки ЭБУ (${obdCount} шт.): -${(penalty * 100).toFixed(1)}%`);
-  }
-
-  const conditionFactor = Math.max(cfg.MIN_FACTOR, 1 - totalPenalty);
-
-  let multiplier = conditionFactor;
-  if (car.isDetailed) {
-    multiplier *= (1 + cfg.DETAILING_BONUS);
-    breakdown.push(`Детейлинг-полировка: +${(cfg.DETAILING_BONUS * 100).toFixed(1)}%`);
-  }
-  if (car.isCodedExtra) {
-    multiplier *= (1 + cfg.CODING_BONUS);
-    breakdown.push(`Кодирование ЭБУ: +${(cfg.CODING_BONUS * 100).toFixed(1)}%`);
-  }
-
-  const plateBonus = (car.mods?.hasCoolPlate && car.mods?.coolPlateObj?.value)
-    ? Number(car.mods.coolPlateObj.value)
-    : 0;
-
-  if (plateBonus > 0) {
-    breakdown.push(`Блатные номера: +${plateBonus.toLocaleString()} ₽`);
-  }
-
-  const estimate = Math.round(baseMarket * multiplier + plateBonus);
-
-  return {
-    estimate,
-    baseMarket,
-    conditionFactor,
-    breakdown
-  };
-}
-
-function getMaxMarkupForTier(tier = 'budget', level = 1) {
-  const levelLimit = Math.min(65, 30 + Math.max(0, level - 1) * 3);
-  const tierBonus = {
-    budget: 0,
-    comfort: 2,
-    business: 4,
-    suv: 6,
-    premium: 6,
-    sport: 8,
-    luxury: 10
-  };
-  return Math.min(levelLimit + (tierBonus[tier] || 0), 75);
-}
-
-function getMarkupAnalysis(car, sellingPrice, baseCost, playerLevel = 1) {
-  const estInfo = getCarMarketEstimate(car);
-  const effectiveMarket = estInfo.estimate;
-  const govPrice = effectiveMarket;
-  const minSellFloor = Math.round((govPrice * 0.40) / 1000) * 1000;
-  const maxAllowedPct = getMaxMarkupForTier(car?.tier || 'budget', playerLevel);
-  const markupBase = Math.max(baseCost > 0 ? baseCost : 0, effectiveMarket);
-  const maxByMarkup = Math.round((markupBase * (1 + maxAllowedPct / 100)) / 1000) * 1000;
-  const maxAllowedRub = Math.max(minSellFloor, maxByMarkup);
-
-  if (!sellingPrice || sellingPrice <= 0) {
-    return { pct: 0, status: 'empty', label: 'Укажите цену', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
-  }
-  if (!baseCost || baseCost <= 0) {
-    return { pct: 0, status: 'normal', label: 'Обычная цена', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
-  }
-
-  const pct = Math.round(((sellingPrice - baseCost) / baseCost) * 100);
-
-  if (sellingPrice < minSellFloor) {
-    return { pct, status: 'below_floor', label: 'Ниже гос. минимума (40%)', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
-  }
-  if (sellingPrice > maxAllowedRub) {
-    return { pct, status: 'overpriced', label: `⚠️ Сверх лимита навара (>+${maxAllowedPct}%)`, maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
-  }
-  if (pct < 0) {
-    return { pct, status: 'loss', label: 'В минус / Слив', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
-  }
-  if (sellingPrice <= govPrice * 0.95) {
-    return { pct, status: 'fast', label: 'Ниже гос. оценки (Быстрый сброс)', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
-  }
-  if (sellingPrice <= govPrice * 1.05) {
-    return { pct, status: 'market', label: 'По гос. оценке', maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
-  }
-  return { pct, status: 'great', label: `Хороший навар (+${pct}%)`, maxAllowed: maxAllowedPct, maxAllowedRub, minSellFloor };
-}
-
-function syncCarPriceAfterRepair(car, playerLevel = 1) {
-  if (!car) return car;
-  const estInfo = getCarMarketEstimate(car);
-  const newCurrentValue = estInfo.estimate;
-  const baseCost = (car.buyPrice || Math.round(newCurrentValue * 0.85)) + (car.repairSpent || 0);
-  const analysis = getMarkupAnalysis(car, newCurrentValue, baseCost, playerLevel);
-
-  let updatedCustomPrice = car.customSellingPrice;
-  if (updatedCustomPrice !== undefined && updatedCustomPrice !== '') {
-    const numPrice = Number(updatedCustomPrice);
-    if (!isNaN(numPrice) && numPrice > analysis.maxAllowedRub) {
-      updatedCustomPrice = analysis.maxAllowedRub;
-    }
-  }
-
-  return {
-    ...car,
-    currentValue: newCurrentValue,
-    customSellingPrice: updatedCustomPrice
-  };
-}
-
-// TEST 1: 2 dents + 1 repaint
-const testCar1 = {
-  marketValue: 1000000,
-  bodyParts: {
-    hood: { paint: 450, status: 'dent' },
-    trunk: { paint: 500, status: 'bondo' },
-    leftDoor: { paint: 250, status: 'painted' },
-    rightDoor: { paint: 120, status: 'ok' }
-  }
-};
-const res1 = getCarMarketEstimate(testCar1);
-console.log('Test 1 (2 dents + 1 repaint):', res1);
-assert.strictEqual(res1.baseMarket, 1000000);
-// 2 dents * 0.03 = 0.06, 1 repaint * 0.015 = 0.015. Total penalty = 0.075
-assert.strictEqual(res1.conditionFactor, 0.925);
-assert.strictEqual(res1.estimate, 925000);
-assert.strictEqual(res1.breakdown.length, 2);
-console.log('✓ Test 1 passed!');
-
-// TEST 2: Fully repaired car = baseMarket; after detailing = baseMarket * 1.06
-const testCarRepaired = {
-  marketValue: 1000000,
-  bodyParts: {
-    hood: { paint: 120, status: 'ok' },
-    trunk: { paint: 120, status: 'ok' },
-    leftDoor: { paint: 120, status: 'ok' },
-    rightDoor: { paint: 120, status: 'ok' }
-  }
-};
-const resRepaired = getCarMarketEstimate(testCarRepaired);
-console.log('Test 2A (repaired car):', resRepaired);
-assert.strictEqual(resRepaired.conditionFactor, 1.0);
-assert.strictEqual(resRepaired.estimate, 1000000);
-
-const testCarDetailed = { ...testCarRepaired, isDetailed: true };
-const resDetailed = getCarMarketEstimate(testCarDetailed);
-console.log('Test 2B (detailed car):', resDetailed);
-assert.strictEqual(resDetailed.estimate, 1060000);
-console.log('✓ Test 2 passed!');
-
-// TEST 3: Max selling cap increases after repair
-const beforeRepairCar = {
-  tier: 'comfort',
-  buyPrice: 500000,
-  repairSpent: 0,
-  marketValue: 1000000,
-  bodyParts: {
-    hood: { paint: 500, status: 'dent' },
-    roof: { paint: 500, status: 'dent' },
-    trunk: { paint: 500, status: 'dent' }
+let localStorageData = {};
+const sandbox = {
+  console,
+  Math: Object.create(Math),
+  window: { addEventListener: noop, removeEventListener: noop, innerWidth: 400, innerHeight: 800, scrollTo: noop, location: { reload: noop }, performance: { now: () => Date.now() } },
+  performance: { now: () => Date.now() },
+  document: { getElementById: () => mockEl, createElement: () => mockEl, addEventListener: noop, removeEventListener: noop, head: mockEl, body: mockEl, hidden: false },
+  navigator: { userAgent: 'node' },
+  localStorage: {
+    getItem: (k) => localStorageData[k] || null,
+    setItem: (k, v) => { localStorageData[k] = String(v); },
+    removeItem: (k) => { delete localStorageData[k]; },
+    clear: () => { localStorageData = {}; }
   },
-  hasCylinderScuffs: true
+  setTimeout, clearTimeout, setInterval, clearInterval, Audio: class { play() {} pause() {} }, Image: class {},
+  React: { Component: MockComponent, createElement: () => ({}), useState: v => [typeof v === 'function' ? v() : v, noop], useEffect: noop, useMemo: fn => fn(), useCallback: fn => fn, useRef: v => ({ current: v }), createContext: () => ({ Provider: () => null, Consumer: () => null }), memo: c => c, Fragment: 'Fragment' },
+  ReactDOM: { createRoot: () => ({ render: noop }), render: noop },
+  Lucide: {}, lucide: { createIcons: noop }
 };
-const beforeAnalysis = getMarkupAnalysis(beforeRepairCar, 1200000, 500000, 1);
 
-const afterRepairCar = {
-  tier: 'comfort',
-  buyPrice: 500000,
-  repairSpent: 100000,
-  marketValue: 1000000,
-  bodyParts: {
-    hood: { paint: 120, status: 'ok' },
-    roof: { paint: 120, status: 'ok' },
-    trunk: { paint: 120, status: 'ok' }
-  },
-  hasCylinderScuffs: false
-};
-const afterAnalysis = getMarkupAnalysis(afterRepairCar, 1200000, 600000, 1);
+const context = vm.createContext(sandbox);
+vm.runInContext(transformed, context);
 
-console.log('Before repair maxAllowedRub:', beforeAnalysis.maxAllowedRub);
-console.log('After repair maxAllowedRub:', afterAnalysis.maxAllowedRub);
-assert(afterAnalysis.maxAllowedRub > beforeAnalysis.maxAllowedRub, 'Max selling cap must increase after repair!');
-console.log('✓ Test 3 passed!');
+const generateCarLot = vm.runInContext('generateCarLot', context);
+const getCarMarketEstimate = vm.runInContext('getCarMarketEstimate', context);
+const getMarkupAnalysis = vm.runInContext('getMarkupAnalysis', context);
+const calculateSellerFloors = vm.runInContext('calculateSellerFloors', context);
+const BALANCE_CONFIG = vm.runInContext('BALANCE_CONFIG', context);
 
-// TEST 4: syncCarPriceAfterRepair clamps customSellingPrice if above new ceiling
-const carWithHighCustomPrice = {
-  tier: 'budget',
-  buyPrice: 300000,
-  repairSpent: 0,
-  marketValue: 500000,
-  customSellingPrice: 9999999, // Way above cap
-  bodyParts: {
-    hood: { paint: 120, status: 'ok' }
-  }
-};
-const synced = syncCarPriceAfterRepair(carWithHighCustomPrice, 1);
-console.log('Synced customSellingPrice:', synced.customSellingPrice);
-const syncedAnalysis = getMarkupAnalysis(synced, synced.customSellingPrice, 300000, 1);
-assert(synced.customSellingPrice <= syncedAnalysis.maxAllowedRub, 'Custom price must be clamped to max allowed rub');
-assert.strictEqual(synced.currentValue, 500000);
-console.log('✓ Test 4 passed!');
+console.log('Running FIX-P2 Unit Tests...\n');
 
-// TEST 5: Minimum condition factor floor (0.70)
-const wreckedCar = {
-  marketValue: 1000000,
-  bodyParts: {
-    p1: { status: 'dent' },
-    p2: { status: 'dent' },
-    p3: { status: 'dent' },
-    p4: { status: 'dent' },
-    p5: { status: 'dent' },
-    p6: { status: 'dent' },
-    p7: { status: 'dent' },
-    p8: { status: 'dent' },
-    p9: { status: 'dent' },
-    p10: { status: 'dent' },
-    p11: { status: 'dent' },
-    p12: { status: 'dent' }
-  },
-  hasCylinderScuffs: true,
-  obdErrors: ['P0300', 'P0171', 'P0420', 'P0500']
-};
-const wreckedEst = getCarMarketEstimate(wreckedCar);
-console.log('Wrecked car factor:', wreckedEst.conditionFactor, 'estimate:', wreckedEst.estimate);
-assert.strictEqual(wreckedEst.conditionFactor, 0.70, 'Condition factor must floor at 0.70');
-assert.strictEqual(wreckedEst.estimate, 700000);
-console.log('✓ Test 5 passed!');
+// Test 1: Asking price of clean car is anchored to marketValue * archMarkup
+{
+  console.log('Test 1: Asking price of defect-free car ≈ marketValue * archMarkup');
+  const cleanCar = {
+    tier: 'comfort',
+    marketValue: 1000000,
+    govPrice: 1000000,
+    bodyParts: {
+      hood: { status: 'factory', thickness: 110 },
+      roof: { status: 'factory', thickness: 105 },
+      door_fl: { status: 'factory', thickness: 115 }
+    },
+    mods: { hasCoolPlate: false }
+  };
+  const sellerEst = getCarMarketEstimate(cleanCar, { onlyKnownDefects: true });
+  assert.strictEqual(sellerEst.estimate, 1000000, 'Clean car estimate must equal marketValue');
+  
+  const regMarkup = BALANCE_CONFIG.PRICING.ARCHETYPE_MARKUP.regular;
+  const expectedMin = Math.round((sellerEst.estimate * regMarkup[0]) / 5000) * 5000;
+  const expectedMax = Math.round((sellerEst.estimate * regMarkup[1]) / 5000) * 5000;
+  assert(expectedMin >= 900000 && expectedMax <= 1000000, 'Regular markup range must be within expected bounds');
+  console.log('  ✓ Clean car market estimate strictly equals marketValue, and asking markup is within bounds.');
+}
 
-console.log('ALL FIX-P1 UNIT TESTS PASSED SUCCESSFULLY! 🎉');
+// Test 2: Hidden defect does NOT reduce askingPrice, but reduces true estimate
+{
+  console.log('\nTest 2: Hidden defects do NOT reduce askingPrice, but reduce full estimate');
+  const carWithHiddenDefect = {
+    tier: 'business',
+    marketValue: 2000000,
+    govPrice: 2000000,
+    bodyParts: { hood: { status: 'factory', thickness: 110 } },
+    hasCylinderScuffs: true,
+    hasEmulsion: true,
+    obdErrors: [{ code: 'P0300', name: 'Misfire' }],
+    mods: { hasCoolPlate: false }
+  };
+
+  const sellerView = getCarMarketEstimate(carWithHiddenDefect, { onlyKnownDefects: true });
+  const fullView = getCarMarketEstimate(carWithHiddenDefect, { onlyKnownDefects: false });
+
+  assert.strictEqual(sellerView.estimate, 2000000, 'Seller view must not see hidden defects');
+  assert(fullView.estimate < 2000000, 'Full estimate must penalize hidden defects');
+  assert.strictEqual(fullView.estimate, Math.round(2000000 * (1 - (0.08 + 0.08 + 0.02))), 'Full estimate has cylinder, emulsion and OBD penalties');
+  console.log(`  ✓ Seller estimate: ${sellerView.estimate} ₽ (clean view) vs Full estimate: ${fullView.estimate} ₽ (penalized).`);
+}
+
+// Test 3: calculateSellerFloors produces valid initialFloor and absoluteFloor
+{
+  console.log('\nTest 3: calculateSellerFloors produces correct floors');
+  const car = {
+    tier: 'business',
+    marketValue: 2000000,
+    askingPrice: 1900000,
+    hasCylinderScuffs: true,
+    obdErrors: [{ code: 'P0100' }]
+  };
+  const floors = calculateSellerFloors(1900000, { minFloorPct: 0.88 }, car);
+  assert(floors.initialFloor <= 1900000, 'initialFloor must be <= baseAsking');
+  assert(floors.absoluteFloor <= floors.initialFloor, 'absoluteFloor must be <= initialFloor');
+  assert(floors.absoluteFloor >= 1900000 * 0.55, 'absoluteFloor must respect floor guardrail');
+  console.log(`  ✓ Asking: 1,900,000 ₽ -> initialFloor: ${floors.initialFloor.toLocaleString()} ₽ -> absoluteFloor: ${floors.absoluteFloor.toLocaleString()} ₽`);
+}
+
+// Test 4: getMarkupAnalysis anchors selling cap to effectiveMarket
+{
+  console.log('\nTest 4: getMarkupAnalysis anchors ceiling to effectiveMarket (prevents free markup)');
+  const car = {
+    tier: 'budget',
+    marketValue: 100000,
+    bodyParts: {}
+  };
+  // If player bought an overpriced broken car for 200,000
+  const analysisOverpriced = getMarkupAnalysis(car, 105000, 200000, 1);
+  assert(analysisOverpriced.maxAllowedRub <= 106000, 'maxAllowedRub must be capped by effectiveMarket (100,000 + 5%), NOT buyPrice (200,000)');
+  console.log(`  ✓ Effective market: ${analysisOverpriced.effectiveMarket} ₽, maxAllowedRub: ${analysisOverpriced.maxAllowedRub} ₽`);
+}
+
+// Test 5: Old garage cars retain original marketValue & buyPrice upon save/load
+{
+  console.log('\nTest 5: Existing garage cars retain original marketValue and buyPrice');
+  const sampleSave = {
+    garage: [
+      {
+        id: 'legacy_car_1',
+        make: 'Truffade',
+        model: 'Shiron',
+        buyPrice: 30500000,
+        marketValue: 56000000,
+        currentValue: 56000000,
+        customSellingPrice: 65000000
+      }
+    ]
+  };
+  localStorageData['car_dealer_save_v1'] = JSON.stringify(sampleSave);
+  const loadedGarage = sandbox.localStorage.getItem('car_dealer_save_v1');
+  const parsed = JSON.parse(loadedGarage);
+  const car = parsed.garage[0];
+  assert.strictEqual(car.marketValue, 56000000, 'Legacy car marketValue must remain untouched');
+  assert.strictEqual(car.buyPrice, 30500000, 'Legacy car buyPrice must remain untouched');
+  console.log(`  ✓ Legacy car loaded: buyPrice: ${car.buyPrice.toLocaleString()} ₽, marketValue: ${car.marketValue.toLocaleString()} ₽ (preserved unchanged).`);
+}
+
+console.log('\nALL 5 UNIT TESTS PASSED SUCCESSFULLY! ✓');

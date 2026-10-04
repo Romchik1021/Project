@@ -3337,6 +3337,39 @@
         ORIGINAL_HISTORY_BONUS: 0.04  // +4% белая история запчастей (car.isOriginalServiced)
       },
 
+      PRICING: {
+        MARKET_SPREAD_MAX: 1.10,
+        ARCHETYPE_MARKUP: {
+          urgent: [0.88, 0.93],
+          regular: [0.93, 0.98],
+          flipper: [0.98, 1.03]
+        },
+        MIN_FLOOR_BY_TIER: {
+          budget: 0.69,
+          comfort: 0.89,
+          business: 0.93,
+          premium: 0.95,
+          sport: 0.93,
+          luxury: 0.95
+        },
+        MAX_DEFECT_DISCOUNT: {
+          budget: 0.22,
+          comfort: 0.05,
+          business: 0.03,
+          premium: 0.03,
+          sport: 0.04,
+          luxury: 0.03
+        },
+        MAX_MARKUP_TIER: {
+          budget: 5,
+          comfort: 4,
+          business: 3,
+          premium: 3,
+          sport: 4,
+          luxury: 3
+        }
+      },
+
       calculateTravel: (type, distanceKm) => {
         switch (type) {
           case 'plane':
@@ -5568,24 +5601,26 @@
     }
 
     function getMaxMarkupForTier(tier = 'budget', playerLevel = 1) {
-      // Базовая планка наценки по тирам: исключение инфляции и устранение неадекватного ROI +170%
-      const baseMarkupByTier = {
-        budget: 25,    // Класс 1 (Budget): максимум +25%..+30% (не +45%!)
-        comfort: 22,   // Класс 2 (Comfort): максимум +22%..+25%
-        business: 20,  // Класс 3 (Business): максимум +20%..+24%
-        premium: 20,   // Класс 4 (Premium): максимум +20%..+24%
-        sport: 22,     // Класс 3 Sport (JDM): максимум +22%..+25%
-        luxury: 20     // Класс 5 Luxury: максимум +20%..+24%
-      };
+      const baseMarkupByTier = (typeof BALANCE_CONFIG !== 'undefined' && BALANCE_CONFIG.PRICING?.MAX_MARKUP_TIER)
+        ? BALANCE_CONFIG.PRICING.MAX_MARKUP_TIER
+        : {
+            budget: 6,
+            comfort: 4,
+            business: 3,
+            premium: 3,
+            sport: 5,
+            luxury: 3
+          };
 
-      const base = baseMarkupByTier[tier] || 20;
-      // Прокачка уровня дает небольшой бонус к наценке (+0.25% за уровень, максимум +5%)
-      const levelBonus = Math.min(5, Math.floor(playerLevel * 0.25));
+      const base = baseMarkupByTier[tier] || 4;
+      // Прокачка уровня дает небольшой бонус к наценке (+0.25% за уровень, максимум +3%)
+      const levelBonus = Math.min(3, Math.floor(playerLevel * 0.25));
 
       return base + levelBonus;
     }
 
-    function getCarMarketEstimate(car) {
+    function getCarMarketEstimate(car, options = {}) {
+      const { onlyKnownDefects = false } = (options || {});
       if (!car) {
         return {
           estimate: 100000,
@@ -5640,37 +5675,40 @@
       });
 
       // 2. Механические дефекты узлов ДВС и систем (-8% за дефект)
-      const mechDefects = [];
-      if (car.hasCylinderScuffs || (car.hidden?.cylinderScoring?.some?.(Boolean))) {
-        mechDefects.push('ЦПГ (задиры в цилиндрах)');
-      }
-      if (car.hasEmulsion || car.hidden?.engineSmoke) {
-        mechDefects.push('ГБЦ (эмульсия в масле)');
-      }
-      if (car.hasValveDefect || (car.hidden?.valveDefects?.some?.(Boolean))) {
-        mechDefects.push('Клапанный механизм (цокот / зазоры)');
-      }
-      if (car.hasInjectorClog) {
-        mechDefects.push('Топливная система (засор форсунок)');
-      }
-      if (car.mechanicalDefect) {
-        const defName = typeof car.mechanicalDefect === 'object' ? (car.mechanicalDefect.name || 'Карбюратор') : 'Карбюратор';
-        mechDefects.push(`Механика (${defName})`);
-      }
+      // Продавец не учитывает скрытые дефекты механики и ЭБУ, если onlyKnownDefects === true
+      if (!onlyKnownDefects) {
+        const mechDefects = [];
+        if (car.hasCylinderScuffs || (car.hidden?.cylinderScoring?.some?.(Boolean))) {
+          mechDefects.push('ЦПГ (задиры в цилиндрах)');
+        }
+        if (car.hasEmulsion || car.hidden?.engineSmoke) {
+          mechDefects.push('ГБЦ (эмульсия в масле)');
+        }
+        if (car.hasValveDefect || (car.hidden?.valveDefects?.some?.(Boolean)) || (car.hidden?.engineFault === 'lifters')) {
+          mechDefects.push('Клапанный механизм (цокот / зазоры)');
+        }
+        if (car.hasInjectorClog) {
+          mechDefects.push('Топливная система (засор форсунок)');
+        }
+        if (car.mechanicalDefect) {
+          const defName = typeof car.mechanicalDefect === 'object' ? (car.mechanicalDefect.name || 'Карбюратор') : 'Карбюратор';
+          mechDefects.push(`Механика (${defName})`);
+        }
 
-      mechDefects.forEach(mechName => {
-        totalPenalty += cfg.MECHANICAL_PENALTY;
-        breakdown.push(`Механический дефект: ${mechName} −${(cfg.MECHANICAL_PENALTY * 100).toFixed(1).replace('.0', '')}%`);
-      });
+        mechDefects.forEach(mechName => {
+          totalPenalty += cfg.MECHANICAL_PENALTY;
+          breakdown.push(`Механический дефект: ${mechName} −${(cfg.MECHANICAL_PENALTY * 100).toFixed(1).replace('.0', '')}%`);
+        });
 
-      // 3. Ошибки ЭБУ (-2% за каждую ошибку)
-      const obdErrors = Array.isArray(car.obdErrors) ? car.obdErrors : [];
-      obdErrors.forEach(err => {
-        totalPenalty += cfg.OBD_ERROR_PENALTY;
-        const errCode = (typeof err === 'object' && err?.code) ? err.code : (typeof err === 'string' ? err : 'OBD');
-        const errName = (typeof err === 'object' && err?.name) ? ` (${err.name})` : '';
-        breakdown.push(`Ошибка ЭБУ: ${errCode}${errName} −${(cfg.OBD_ERROR_PENALTY * 100).toFixed(1).replace('.0', '')}%`);
-      });
+        // 3. Ошибки ЭБУ (-2% за каждую ошибку)
+        const obdErrors = Array.isArray(car.obdErrors) ? car.obdErrors : [];
+        obdErrors.forEach(err => {
+          totalPenalty += cfg.OBD_ERROR_PENALTY;
+          const errCode = (typeof err === 'object' && err?.code) ? err.code : (typeof err === 'string' ? err : 'OBD');
+          const errName = (typeof err === 'object' && err?.name) ? ` (${err.name})` : '';
+          breakdown.push(`Ошибка ЭБУ: ${errCode}${errName} −${(cfg.OBD_ERROR_PENALTY * 100).toFixed(1).replace('.0', '')}%`);
+        });
+      }
 
       // Коэффициент состояния не ниже MIN_FACTOR (0.70)
       const conditionFactor = Math.max(cfg.MIN_FACTOR, 1 - totalPenalty);
@@ -5798,15 +5836,27 @@
       return car;
     }
 
-    function calculateSellerFloors(baseAsking, archetype) {
-      const luck = 0.96 + Math.random() * 0.08; // 0.96 - 1.04
-      const minFloorPct = archetype?.minFloorPct || 0.88;
+    function calculateSellerFloors(baseAsking, archetype, car = null) {
+      const luck = 0.98 + Math.random() * 0.04; // 0.98 - 1.02
+      const pricingCfg = (typeof BALANCE_CONFIG !== 'undefined' && BALANCE_CONFIG.PRICING) ? BALANCE_CONFIG.PRICING : null;
+      const tier = car?.tier || car?.category || 'budget';
+      const minFloorTier = pricingCfg?.MIN_FLOOR_BY_TIER?.[tier] || 0.88;
+      const archDiscount = (archetype?.minFloorPct ? (0.88 - archetype.minFloorPct) : 0);
+      const minFloorPct = Math.max(0.60, minFloorTier - archDiscount);
 
       // Стартовый пол: продавец не падает ниже своей психологической планки
       const initialFloor = Math.round((baseAsking * minFloorPct * luck) / 500) * 500;
 
       // Абсолютный пол при вскрытии всех скрытых дефектов
-      const absoluteFloor = Math.round((baseAsking * Math.max(0.68, minFloorPct - 0.12)) / 500) * 500;
+      let absoluteFloor = initialFloor;
+      if (car) {
+        const knownEst = getCarMarketEstimate(car, { onlyKnownDefects: true });
+        const fullEst = getCarMarketEstimate(car, { onlyKnownDefects: false });
+        const defectLoss = Math.max(0, knownEst.estimate - fullEst.estimate);
+        const maxDiscountPct = pricingCfg?.MAX_DEFECT_DISCOUNT?.[tier] || 0.06;
+        const defectDiscount = Math.min(defectLoss, Math.round(baseAsking * maxDiscountPct));
+        absoluteFloor = Math.max(Math.round(baseAsking * 0.55), initialFloor - defectDiscount);
+      }
 
       return {
         initialFloor: Math.min(baseAsking, initialFloor),
@@ -5949,7 +5999,7 @@
 
       const year = tmpl.years[Math.floor(Math.random() * tmpl.years.length)];
       const city = forceCity || CITIES_DB[Math.floor(Math.random() * CITIES_DB.length)].name;
-      const govPrice = tmpl.govPrice || tmpl.maxPrice;
+      let govPrice = tmpl.govPrice || tmpl.basePrice;
 
       const displayedMileage = Math.floor(45000 + Math.random() * 195000);
       const carAge = Math.max(1, 2026 - year);
@@ -6043,7 +6093,21 @@
         }
       }
 
-      let baseAsking = Math.round(tmpl.basePrice * (0.97 + Math.random() * 0.13) / 5000) * 5000;
+      // FIX-P2: Новая модель цен (константы из BALANCE_CONFIG.PRICING)
+      const pricingCfg = (typeof BALANCE_CONFIG !== 'undefined' && BALANCE_CONFIG.PRICING) ? BALANCE_CONFIG.PRICING : {
+        MARKET_SPREAD_MAX: 1.10,
+        ARCHETYPE_MARKUP: {
+          urgent: [0.88, 0.93],
+          regular: [0.93, 0.98],
+          flipper: [0.98, 1.03]
+        }
+      };
+
+      const maxSpread = pricingCfg.MARKET_SPREAD_MAX || 1.10;
+      const spreadUpper = Math.min(maxSpread, (tmpl.maxPrice || tmpl.basePrice) / (tmpl.basePrice || 1));
+      const spread = 1.00 + Math.random() * Math.max(0, spreadUpper - 1.00);
+      const marketValue = Math.round((tmpl.basePrice * spread) / 5000) * 5000;
+      govPrice = tmpl.govPrice || marketValue;
 
       const isBudget = tmpl.category === 'budget';
       const poolType = (isBudget || tmpl.category === 'comfort') ? MOD_POOLS.budget : MOD_POOLS.premium;
@@ -6080,9 +6144,49 @@
       }
 
       const plateExtra = coolPlateObj ? Math.round(coolPlateObj.value * 0.75) : 0;
+
+      // Цена продавца: sellerView с учетом видимых кузовных дефектов, скрытые дефекты продавец НЕ учитывает
+      const partialCar = {
+        tier: tmpl.category,
+        category: tmpl.category,
+        marketValue,
+        govPrice,
+        paint,
+        mods: {
+          hasCoolPlate: Boolean(coolPlateObj && coolPlateObj.plate),
+          coolPlateObj: coolPlateObj || null
+        }
+      };
+      if (typeof getCarBodyParts === 'function') {
+        partialCar.bodyParts = getCarBodyParts(partialCar);
+      }
+
+      const sellerView = getCarMarketEstimate(partialCar, { onlyKnownDefects: true });
+
+      let archKey = 'regular';
+      if (arch.type === 'Срочник (Ипотека / Долги)' || arch.pricingCategory === 'urgent') {
+        archKey = 'urgent';
+      } else if (arch.type === 'Опытный перекуп' || arch.pricingCategory === 'flipper') {
+        archKey = 'flipper';
+      }
+
+      const markupRange = pricingCfg.ARCHETYPE_MARKUP?.[archKey] || [0.93, 0.98];
+      const markupFactor = markupRange[0] + Math.random() * (markupRange[1] - markupRange[0]);
+      let baseAsking = Math.round((sellerView.estimate * markupFactor) / 5000) * 5000;
       baseAsking += plateExtra;
 
-      const sellerFloors = calculateSellerFloors(baseAsking, arch);
+      const fullCarProto = {
+        ...partialCar,
+        hasCylinderScuffs: Boolean(hidden.cylinderScoring?.some?.(Boolean)),
+        hasEmulsion: Boolean(hidden.engineSmoke),
+        hasValveDefect: Boolean(hidden.valveDefects?.some?.(Boolean) || hidden.engineFault === 'lifters'),
+        mechanicalDefect,
+        obdErrors,
+        hidden,
+        askingPrice: baseAsking
+      };
+
+      const sellerFloors = calculateSellerFloors(baseAsking, arch, fullCarProto);
       const initialSellerFloor = sellerFloors.initialFloor;
       const absoluteFloor = sellerFloors.absoluteFloor;
       const sellerFlexibility = 0.94 + Math.random() * 0.12;
@@ -6112,7 +6216,7 @@
         realMileage: displayedMileage + hidden.realMileageDelta,
         askingPrice: baseAsking,
         agreedPrice: baseAsking,
-        marketValue: tmpl.maxPrice,
+        marketValue: marketValue,
         govPrice: govPrice,
         city,
         color: tmpl.color,
