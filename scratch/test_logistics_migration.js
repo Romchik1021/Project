@@ -73,6 +73,10 @@ const promoteCarListing = vm.runInContext('promoteCarListing', sandbox);
 const validateSelfDrive = vm.runInContext('validateSelfDrive', sandbox);
 const executeSelfDriveCar = vm.runInContext('executeSelfDriveCar', sandbox);
 
+const defaultBranchCode = extractBlock('function getDefaultDestinationBranch(', 'function BranchDestinationPicker(');
+vm.runInContext(defaultBranchCode, sandbox);
+const getDefaultDestinationBranch = vm.runInContext('getDefaultDestinationBranch', sandbox);
+
 // Evaluate getMaxMarkupForTier and calculateDealExposure
 const dealExposureCode = extractBlock("function getMaxMarkupForTier(tier = 'budget', playerLevel = 1) {", "function getSearchKeyword(make, model) {");
 vm.runInContext(dealExposureCode, sandbox);
@@ -2333,6 +2337,70 @@ assert(transitNightResult.remainingDeliveries.length === 0, 'Test 28.8: Sold car
 assert(transitNightResult.arrivingDeliveries.length === 0, 'Test 28.8: Sold car delivery not marked as arriving in garage');
 assert(transitNightResult.incidents.length === 0, 'Test 28.8: No transit incidents triggered for sold car');
 
-console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B + 4 + 5 + 6 + 7 + FIX-L1) PASSED SUCCESSFULLY!\n');
+// ==========================================
+// TEST 29: UI-1 Shared BranchDestinationPicker & Default Selection Suite
+// ==========================================
+console.log('\n▶ Test 29: UI-1 Shared BranchDestinationPicker & Default Selection Suite');
+
+// Setup: 3 branches (Moscow, SPb, Kazan)
+const branches29 = {
+  branch_moscow: { id: 'branch_moscow', cityId: 'moscow', cityName: 'Москва', capacity: 2 },
+  branch_spb: { id: 'branch_spb', cityId: 'spb', cityName: 'Санкт-Петербург', capacity: 2 },
+  branch_kazan: { id: 'branch_kazan', cityId: 'kazan', cityName: 'Казань', capacity: 2 }
+};
+
+const carInMoscow = {
+  id: 'car_moscow_01',
+  fullName: 'BMW 320i',
+  city: 'Москва',
+  currentCity: 'Москва',
+  branchId: 'branch_moscow'
+};
+
+// 29.1: When both SPb and Kazan have free slots, select SPb because it is closer to Moscow (~706 km vs ~816 km)
+const emptyGarage29 = [carInMoscow];
+const defaultNearest = getDefaultDestinationBranch(carInMoscow, branches29, emptyGarage29, [], { currentCity: 'Москва' });
+assert(defaultNearest !== null, 'Test 29.1: Default destination branch found');
+assert(defaultNearest.id === 'branch_spb', 'Test 29.1: Nearest branch (SPb) chosen by default over Kazan');
+
+// 29.2: When nearest branch (SPb) is full (capacity 2, occupancy 2), select next nearest available branch (Kazan)
+const garageSpbFull = [
+  carInMoscow,
+  { id: 'spb_car_1', branchId: 'branch_spb' },
+  { id: 'spb_car_2', branchId: 'branch_spb' }
+];
+const defaultWithSpbFull = getDefaultDestinationBranch(carInMoscow, branches29, garageSpbFull, [], { currentCity: 'Москва' });
+assert(defaultWithSpbFull !== null, 'Test 29.2: Branch found when SPb full');
+assert(defaultWithSpbFull.id === 'branch_kazan', 'Test 29.2: Full SPb skipped in favor of available Kazan');
+
+// 29.3: When SPb has incoming carrier delivery that takes last slot, it is also treated as full
+const incomingDelivSpb = [
+  { id: 'del_spb_1', toBranchId: 'branch_spb', arrivalDay: 3, status: 'in_carrier_delivery' },
+  { id: 'del_spb_2', toBranchId: 'branch_spb', arrivalDay: 3, status: 'in_carrier_delivery' }
+];
+const defaultWithIncomingFull = getDefaultDestinationBranch(carInMoscow, branches29, emptyGarage29, incomingDelivSpb, { currentCity: 'Москва' });
+assert(defaultWithIncomingFull.id === 'branch_kazan', 'Test 29.3: SPb with incoming deliveries taking all slots is skipped');
+
+// 29.4: When all external branches are full, fallback returns nearest external branch
+const garageAllFull = [
+  carInMoscow,
+  { id: 'spb_car_1', branchId: 'branch_spb' },
+  { id: 'spb_car_2', branchId: 'branch_spb' },
+  { id: 'kaz_car_1', branchId: 'branch_kazan' },
+  { id: 'kaz_car_2', branchId: 'branch_kazan' }
+];
+const defaultAllFull = getDefaultDestinationBranch(carInMoscow, branches29, garageAllFull, [], { currentCity: 'Москва' });
+assert(defaultAllFull !== null, 'Test 29.4: Returns nearest branch even if full as fallback for display');
+assert(defaultAllFull.id === 'branch_spb', 'Test 29.4: Nearest fallback is SPb');
+
+// 29.5: When player has no branches in other cities, returns null
+const branchesOnlyMoscow = {
+  branch_moscow: { id: 'branch_moscow', cityId: 'moscow', cityName: 'Москва', capacity: 2 }
+};
+const defaultNoOtherBranches = getDefaultDestinationBranch(carInMoscow, branchesOnlyMoscow, emptyGarage29, [], { currentCity: 'Москва' });
+assert(defaultNoOtherBranches === null, 'Test 29.5: Returns null when no other city branches exist');
+
+console.log('\n🎉 ALL FIXTURE TESTS (STAGE 1A + 1B + 1B.3 + 2A + 2B + 3A + 3B + 4 + 5 + 6 + 7 + FIX-L1 + UI-1) PASSED SUCCESSFULLY!\n');
+
 
 
