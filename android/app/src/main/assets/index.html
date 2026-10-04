@@ -18109,7 +18109,7 @@
           if (result.reason === 'INSUFFICIENT_FUNDS' || result.reason === 'INSUFFICIENT_ENERGY') {
             sfx?.playBuzzer?.();
           }
-          showToast(result.message, result.reason === 'INSUFFICIENT_FUNDS' ? 'error' : 'warning');
+          showToast('Выездная экспертиза', result.message, result.reason === 'INSUFFICIENT_FUNDS' ? 'error' : 'warning');
           return;
         }
 
@@ -18209,7 +18209,7 @@
         const curLevel = playerRef.current?.level || player.level || 1;
         const minLevel = BALANCE_CONFIG?.BRANCHES?.SERVICES?.MIN_LEVEL || 15;
         if (curLevel < minLevel) {
-          showToast('Доступно с 15 уровня (ранг «Легенда Рынка»)', 'warning');
+          showToast('Недоступно', 'Доступно с 15 уровня (ранг «Легенда Рынка»)', 'warning');
           return;
         }
         sfx?.playTap?.();
@@ -18220,7 +18220,7 @@
           const msg = nextVal
             ? `Авто-детейлинг включён в г. ${b.cityName} (20 000 ₽ по факту работы)`
             : `Авто-детейлинг отключён в г. ${b.cityName}`;
-          showToast(msg, nextVal ? 'success' : 'info');
+          showToast(nextVal ? 'Детейлинг включён' : 'Детейлинг отключён', msg, nextVal ? 'success' : 'info');
           return {
             ...prev,
             [branchId]: { ...b, autoDetailing: nextVal }
@@ -18235,7 +18235,7 @@
         const result = promoteCarListing(target, playerRef.current || player);
         if (!result.success) {
           if (result.reason === 'INSUFFICIENT_FUNDS') sfx?.playBuzzer?.();
-          showToast(result.message, result.reason === 'INSUFFICIENT_FUNDS' ? 'error' : 'warning');
+          showToast('Продвижение авто', result.message, result.reason === 'INSUFFICIENT_FUNDS' ? 'error' : 'warning');
           return;
         }
 
