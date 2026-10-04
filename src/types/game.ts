@@ -196,6 +196,7 @@ export interface Car {
   usedDefectArgs?: string[];
   minFloorPrice?: number;
   currentFloor?: number;
+  absoluteFloor?: number;
   paint: PaintThickness;
   hidden: CarHiddenDefects;
   obdErrors: ObdError[];

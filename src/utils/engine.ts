@@ -658,7 +658,8 @@ export function generateCarLot(
 
   const year = tmpl.years[Math.floor(Math.random() * tmpl.years.length)];
   const city = forceCity || CITIES_DB[Math.floor(Math.random() * CITIES_DB.length)].name;
-  const govPrice = tmpl.govPrice || tmpl.maxPrice;
+  let govPrice = tmpl.govPrice || tmpl.maxPrice;
+  const displayedMileage = Math.floor(45000 + Math.random() * 195000);
 
   const paint = {
     hood: Math.random() < 0.15 ? 580 : (Math.random() < 0.20 ? 220 : 115),
@@ -738,7 +739,7 @@ export function generateCarLot(
   const spreadUpper = Math.min(maxSpread, (tmpl.maxPrice || tmpl.basePrice) / (tmpl.basePrice || 1));
   const spread = 1.00 + Math.random() * Math.max(0, spreadUpper - 1.00);
   const marketValue = Math.round((tmpl.basePrice * spread) / 5000) * 5000;
-  const govPrice = tmpl.govPrice || marketValue;
+  govPrice = tmpl.govPrice || marketValue;
 
   const isBudget = tmpl.category === 'budget';
   const poolType = (isBudget || tmpl.category === 'comfort') ? MOD_POOLS.budget : MOD_POOLS.suv;
@@ -1061,20 +1062,20 @@ export function generateContainerAuctionCar(cityName: string): Car {
   // Исключаем класс 1 (бюджет/автохлам) из дропа контейнеров
   const eligibleTiers = ['comfort', 'business', 'suv', 'sport', 'luxury'];
   const eligibleTemplates = CAR_TEMPLATES.filter(t => eligibleTiers.includes(t.category));
-  
+
   if (eligibleTemplates.length === 0) {
     // Fallback to comfort if no eligible templates
     const fallbackTemplates = CAR_TEMPLATES.filter(t => t.category === 'comfort');
     const tmpl = fallbackTemplates[Math.floor(Math.random() * fallbackTemplates.length)];
     return generateCarLot(1, cityName, tmpl.category);
   }
-  
+
   const tmpl = eligibleTemplates[Math.floor(Math.random() * eligibleTemplates.length)];
   const specs = getCarSpecs(tmpl);
-  
+
   const year = tmpl.years[Math.floor(Math.random() * tmpl.years.length)];
   const govPrice = tmpl.govPrice || tmpl.maxPrice;
-  
+
   // Контейнерные авто обычно в лучшем состоянии
   const paint = {
     hood: Math.random() < 0.05 ? 180 : 110,
@@ -1091,10 +1092,10 @@ export function generateContainerAuctionCar(cityName: string): Car {
     pillar_l: Math.random() < 0.01 ? 300 : 100,
     pillar_r: Math.random() < 0.01 ? 290 : 105,
   };
-  
+
   const isClassicCarb = !specs.hasEcu;
   const isEV = specs.engineType === 'electric';
-  
+
   // Контейнерные авто имеют меньше скрытых проблем
   const hidden = {
     hasLegalBan: Math.random() < 0.05,
@@ -1119,10 +1120,10 @@ export function generateContainerAuctionCar(cityName: string): Car {
     realMileageDelta: 0,
     obdModuleDelta: 0
   };
-  
+
   let obdErrors: any[] = [];
   let mechanicalDefect: any = null;
-  
+
   if (isClassicCarb) {
     obdErrors = [];
     if (Math.random() < 0.15) {
@@ -1144,17 +1145,17 @@ export function generateContainerAuctionCar(cityName: string): Car {
       obdErrors = [eligibleErrors[Math.floor(Math.random() * eligibleErrors.length)]];
     }
   }
-  
+
   const displayedMileage = Math.floor(15000 + Math.random() * 80000);
   const baseAsking = Math.round((tmpl.basePrice * 0.75) / 5000) * 5000;
-  
+
   const poolType = tmpl.category === 'comfort' ? MOD_POOLS.budget : MOD_POOLS.suv;
-  
+
   let audio: ModItem, radio: ModItem, wheels: ModItem;
   audio = poolType.audio[Math.floor(Math.random() * poolType.audio.length)];
   radio = poolType.radio[Math.floor(Math.random() * poolType.radio.length)];
   wheels = poolType.wheels[Math.floor(Math.random() * poolType.wheels.length)];
-  
+
   const isPlateTierEligible = (tmpl.category === 'luxury' || tmpl.category === 'suv' || tmpl.category === 'sport') && tmpl.basePrice >= 1200000;
   const hasCoolPlate = isPlateTierEligible && Math.random() < 0.08;
   let coolPlateObj: ModItem | null = null;
@@ -1173,12 +1174,12 @@ export function generateContainerAuctionCar(cityName: string): Car {
       if (!coolPlateObj) coolPlateObj = eligiblePlates[0];
     }
   }
-  
+
   const plateExtra = coolPlateObj ? Math.round(coolPlateObj.value * 0.75) : 0;
   const finalAsking = baseAsking + plateExtra;
-  
+
   const plateNumber = (coolPlateObj && coolPlateObj.plate) ? coolPlateObj.plate : `А${Math.floor(100 + Math.random() * 899)}УК154`;
-  
+
   return {
     id: 'container_' + Math.random().toString(36).substring(2, 9),
     adNumber: Math.floor(1000 + Math.random() * 9000),

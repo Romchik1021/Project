@@ -5,7 +5,7 @@
   "description": "Baryga Autoempire Mobile Game",
   "main": "expo/AppEntry.js",
   "scripts": {
-    "sync": "node scratch/sync_assets.js",
+    "sync": "node scratch/check_undeclared.js && node scratch/sync_assets.js",
     "prestart": "node scratch/sync_assets.js",
     "preandroid": "node scratch/sync_assets.js",
     "start": "expo start",

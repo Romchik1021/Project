@@ -14,7 +14,7 @@
     }
   </script>
   <script src="vendor/tailwind.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="vendor/html2canvas.min.js"></script>
   <script src="vendor/react.production.min.js"></script>
   <script src="vendor/react-dom.production.min.js"></script>
   <script src="vendor/babel.min.js"></script>
@@ -7828,7 +7828,7 @@
       }
       const rawSave = localStorage.getItem(SAVE_KEY);
       if (rawSave) {
-        const parsedSave = JSON.parse(rawSave);
+        let parsedSave = JSON.parse(rawSave);
         let changed = false;
         if (parsedSave?.player) {
           if (parsedSave.player.currentCity === 'Подмосковье') { parsedSave.player.currentCity = 'Подольск'; changed = true; }
@@ -13638,6 +13638,26 @@
         generateContractData('c3', 2),
       ]);
 
+      const contractsRef = useRef(contracts);
+      contractsRef.current = contracts;
+      useEffect(() => { contractsRef.current = contracts; }, [contracts]);
+
+      const freelanceOrdersRef = useRef(freelanceOrders);
+      freelanceOrdersRef.current = freelanceOrders;
+      useEffect(() => { freelanceOrdersRef.current = freelanceOrders; }, [freelanceOrders]);
+
+      const pendingScandalsRef = useRef(pendingScandals);
+      pendingScandalsRef.current = pendingScandals;
+      useEffect(() => { pendingScandalsRef.current = pendingScandals; }, [pendingScandals]);
+
+      const bankHistoryRef = useRef(bankHistory);
+      bankHistoryRef.current = bankHistory;
+      useEffect(() => { bankHistoryRef.current = bankHistory; }, [bankHistory]);
+
+      const settingsRef = useRef(settings);
+      settingsRef.current = settings;
+      useEffect(() => { settingsRef.current = settings; }, [settings]);
+
       useEffect(() => {
         sfx.setEnabled(settings.soundEnabled);
         sfx.setVol(settings.soundVolume);
@@ -13858,49 +13878,54 @@
         }
       }, []);
 
+      const saveNow = useCallback(() => {
+        const curPlayer = playerRef.current || player;
+        if (!curPlayer?.hasCompletedIntro) return;
+        try {
+          // Ограничиваем срез истории в сохранении 60 записями для экономии квоты
+          const trimmedHistory = (bankHistoryRef.current || bankHistory || []).slice(0, 60);
+
+          const payload = {
+            version: SAVE_VERSION,
+            savedAt: Date.now(),
+            player: curPlayer,
+            settings: settingsRef.current || settings,
+            garage: garageRef.current || garage,
+            marketCars: marketCarsRef.current || marketCars,
+            contracts: contractsRef.current || contracts,
+            freelanceOrders: freelanceOrdersRef.current || freelanceOrders,
+            pendingScandals: pendingScandalsRef.current || pendingScandals,
+            bankHistory: trimmedHistory,
+            branches: branchesRef.current || branches || {},
+            deliveries: deliveriesRef.current || deliveries || []
+          };
+
+          const nextSave = JSON.stringify(payload);
+
+          // Сравниваем в оперативной памяти, избегая тяжелого синхронного чтения localStorage.getItem
+          if (lastSavedPayloadRef.current && lastSavedPayloadRef.current !== nextSave) {
+            localStorage.setItem(SAVE_BACKUP_KEY, lastSavedPayloadRef.current);
+          }
+
+          if (lastSavedPayloadRef.current !== nextSave) {
+            localStorage.setItem(SAVE_KEY, nextSave);
+            lastSavedPayloadRef.current = nextSave;
+          }
+        } catch (e) {
+          console.warn('Ошибка записи сохранения:', e);
+        }
+      }, [player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries]);
+
       useEffect(() => {
         if (!player?.hasCompletedIntro) return;
         const timer = setTimeout(() => {
-          try {
-            // Ограничиваем срез истории в сохранении 60 записями для экономии квоты
-            const trimmedHistory = (bankHistory || []).slice(0, 60);
-
-            const payload = {
-              version: SAVE_VERSION,
-              savedAt: Date.now(),
-              player,
-              settings,
-              garage,
-              marketCars,
-              contracts,
-              freelanceOrders,
-              pendingScandals,
-              bankHistory: trimmedHistory,
-              branches: branchesRef.current || {},
-              deliveries: deliveriesRef.current || []
-            };
-
-            const nextSave = JSON.stringify(payload);
-
-            // Сравниваем в оперативной памяти, избегая тяжелого синхронного чтения localStorage.getItem
-            if (lastSavedPayloadRef.current && lastSavedPayloadRef.current !== nextSave) {
-              localStorage.setItem(SAVE_BACKUP_KEY, lastSavedPayloadRef.current);
-            }
-
-            if (lastSavedPayloadRef.current !== nextSave) {
-              localStorage.setItem(SAVE_KEY, nextSave);
-              lastSavedPayloadRef.current = nextSave;
-            }
-          } catch (e) {
-            console.warn('Ошибка записи сохранения:', e);
-          }
+          saveNow();
         }, 1000);
         return () => clearTimeout(timer);
-      }, [player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries]);
+      }, [saveNow, player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries]);
 
       const triggerBuyerCallForCar = (specificCar = null) => {
         const isBusyScreen = activeApp === 'settings' ||
-          (typeof settingsOpen !== 'undefined' && settingsOpen) ||
           activeApp === 'inspect' ||
           Boolean(activeInspectingPart || paintGame || diagnosticGame) ||
           Boolean(tutorialActive) ||
@@ -14184,7 +14209,6 @@
 
         // Если открыт экран настроек, осмотр авто или обучение — звонок не должен планироваться
         const isBusyScreen = activeApp === 'settings' ||
-          (typeof settingsOpen !== 'undefined' && settingsOpen) ||
           activeApp === 'inspect' ||
           Boolean(activeInspectingPart || paintGame || diagnosticGame) ||
           Boolean(tutorialActive) ||
@@ -14226,7 +14250,6 @@
         nextCallScheduleTimerRef.current = setTimeout(() => {
           const currentListed = garageRef.current.filter(c => c.isListed);
           const isCurrentlyBusy = activeApp === 'settings' ||
-            (typeof settingsOpen !== 'undefined' && settingsOpen) ||
             activeApp === 'inspect' ||
             Boolean(activeInspectingPart || paintGame || diagnosticGame) ||
             Boolean(tutorialActive) ||
@@ -14646,6 +14669,8 @@
       const nextDay = () => {
         sfx.playCash();
 
+        const nextD = (playerRef.current?.day ?? player.day) + 1;
+
         // 1. Очистка активных таймеров звонков и сброс окна вызова
         if (incomingCallTimerRef.current) {
           clearTimeout(incomingCallTimerRef.current);
@@ -14666,20 +14691,20 @@
         }
 
         setPlayer(p => {
-          const nextD = p.day + 1;
+          const nextDayVal = p.day + 1;
           const seasons = ['Зима ❄️', 'Весна 🌱', 'Лето ☀️', 'Осень 🍂'];
-          const seasonIndex = (Math.floor((nextD - 1) / 7) + 2) % seasons.length;
+          const seasonIndex = (Math.floor((nextDayVal - 1) / 7) + 2) % seasons.length;
           const curSeason = seasons[seasonIndex];
           return {
             ...p,
-            day: nextD,
+            day: nextDayVal,
             season: curSeason,
             cash: p.cash + emergencyGrant
           };
         });
 
         // 2.5. Разрешение броней: покупатель забирает авто за вычетом задатка
-        const nextDayNum = player.day + 1;
+        const nextDayNum = nextD;
         setGarage(prev => {
           const remainingGarage = [];
           prev.forEach(car => {
@@ -16330,15 +16355,12 @@
 
         // Проверка: машина находится в гараже игрока
         const isOwned = Boolean(car.isOwned || (garage && garage.some(g => g.id === car.id)));
-        if (!isOwned) {
-          showToast('Доступ закрыт', 'Заглянуть в салон можно только после покупки авто!', 'warning');
-          return;
-        }
-
-        const actionCheck = canPerformCarAction(car, playerRef.current || player, 'inspect', travelStateRef.current || travelState);
-        if (!actionCheck.allowed) {
-          showPush('Недоступно', actionCheck.reason);
-          return;
+        if (isOwned) {
+          const actionCheck = canPerformCarAction(car, playerRef.current || player, 'inspect', travelStateRef.current || travelState);
+          if (!actionCheck.allowed) {
+            showPush('Недоступно', actionCheck.reason);
+            return;
+          }
         }
 
         if (car.interiorSearched || car.trunkInspected) {
@@ -16349,28 +16371,33 @@
         // Логика обнаружения пасхалки/предмета
         const drop = EASTER_EGGS_POOL[Math.floor(Math.random() * EASTER_EGGS_POOL.length)];
 
-        // Обновляем автомобиль в гараже
-        setGarage(prev => prev.map(c => {
-          if (c.id === car.id) {
-            return {
-              ...c,
-              interiorSearched: true,
-              trunkInspected: true,
-              discoveredEasterEgg: drop,
-              easterEgg: drop
-            };
-          }
-          return c;
-        }));
-
-        if (activeCar && activeCar.id === car.id) {
-          setActiveCar(prev => prev ? ({
-            ...prev,
-            interiorSearched: true,
-            trunkInspected: true,
-            discoveredEasterEgg: drop,
-            easterEgg: drop
-          }) : null);
+        // Обновляем автомобиль в источнике (гараж или рынок)
+        if (isOwned) {
+          setGarage(prev => prev.map(c => {
+            if (c.id === car.id) {
+              return {
+                ...c,
+                interiorSearched: true,
+                trunkInspected: true,
+                discoveredEasterEgg: drop,
+                easterEgg: drop
+              };
+            }
+            return c;
+          }));
+        } else {
+          setMarketCars(prev => prev.map(c => {
+            if (c.id === car.id) {
+              return {
+                ...c,
+                interiorSearched: true,
+                trunkInspected: true,
+                discoveredEasterEgg: drop,
+                easterEgg: drop
+              };
+            }
+            return c;
+          }));
         }
 
         if (drop.type === 'cash' || drop.cash) {
@@ -18082,11 +18109,7 @@
           if (result.reason === 'INSUFFICIENT_FUNDS' || result.reason === 'INSUFFICIENT_ENERGY') {
             sfx?.playBuzzer?.();
           }
-          if (typeof showNotification === 'function') {
-            showNotification(result.message, result.reason === 'INSUFFICIENT_FUNDS' ? 'error' : 'warning');
-          } else {
-            showPush('Выездная экспертиза', result.message);
-          }
+          showToast(result.message, result.reason === 'INSUFFICIENT_FUNDS' ? 'error' : 'warning');
           return;
         }
 
@@ -18103,11 +18126,7 @@
           ? `🔍 Экспертиза готова! Получен инсайд: порог торга снижен на -${result.insiderInfo.discountRub.toLocaleString()} ₽!`
           : `🔍 Акт выездной экспертизы по ${car.fullName || car.model || 'авто'} готов! Все дефекты вскрыты.`;
 
-        if (typeof showNotification === 'function') {
-          showNotification(notificationMsg, 'success');
-        } else {
-          showPush('Экспертиза проведена', notificationMsg);
-        }
+        showPush('Экспертиза проведена', notificationMsg);
       };
 
       const renderRemoteInspectorBlock = (car) => {
@@ -18190,11 +18209,7 @@
         const curLevel = playerRef.current?.level || player.level || 1;
         const minLevel = BALANCE_CONFIG?.BRANCHES?.SERVICES?.MIN_LEVEL || 15;
         if (curLevel < minLevel) {
-          if (typeof showNotification === 'function') {
-            showNotification('Доступно с 15 уровня (ранг «Легенда Рынка»)', 'warning');
-          } else {
-            showPush('Недоступно', 'Доступно с 15 уровня (ранг «Легенда Рынка»)');
-          }
+          showToast('Доступно с 15 уровня (ранг «Легенда Рынка»)', 'warning');
           return;
         }
         sfx?.playTap?.();
@@ -18205,11 +18220,7 @@
           const msg = nextVal
             ? `Авто-детейлинг включён в г. ${b.cityName} (20 000 ₽ по факту работы)`
             : `Авто-детейлинг отключён в г. ${b.cityName}`;
-          if (typeof showNotification === 'function') {
-            showNotification(msg, nextVal ? 'success' : 'info');
-          } else {
-            showPush(nextVal ? 'Детейлинг включён' : 'Детейлинг отключён', msg);
-          }
+          showToast(msg, nextVal ? 'success' : 'info');
           return {
             ...prev,
             [branchId]: { ...b, autoDetailing: nextVal }
@@ -18224,11 +18235,7 @@
         const result = promoteCarListing(target, playerRef.current || player);
         if (!result.success) {
           if (result.reason === 'INSUFFICIENT_FUNDS') sfx?.playBuzzer?.();
-          if (typeof showNotification === 'function') {
-            showNotification(result.message, result.reason === 'INSUFFICIENT_FUNDS' ? 'error' : 'warning');
-          } else {
-            showPush('Продвижение авто', result.message);
-          }
+          showToast(result.message, result.reason === 'INSUFFICIENT_FUNDS' ? 'error' : 'warning');
           return;
         }
 
@@ -18240,11 +18247,7 @@
         setGarage(prev => prev.map(c => c.id === carId ? result.updatedCar : c));
 
         const msg = `📢 Локальное продвижение подключено для «${target.fullName || target.model}»! Звонки местных покупателей ускорены в ${result.speedMultiplier} раза.`;
-        if (typeof showNotification === 'function') {
-          showNotification(msg, 'success');
-        } else {
-          showPush('Продвижение активно', msg);
-        }
+        showPush('Продвижение активно', msg);
       };
 
       const triggerRoadEvent = (mode, targetCity, focusCarId) => {
@@ -19756,7 +19759,7 @@
         addXP(50);
         checkAchievements('baptism_by_fire');
         showPush('🎉 КУРС ЗАВЕРШЁН!', 'Получена награда: +5 000 ₽, +50 XP, +1 очко навыков и достижение «Боевое крещение»!');
-        if (typeof saveGame === 'function') saveGame();
+        saveNow();
       };
 
       const hashPin = (s) => {
@@ -25875,7 +25878,7 @@
                                     type="button"
                                     onClick={() => {
                                       setPlayer(prev => ({ ...prev, hideStarterQuest: true }));
-                                      if (typeof saveGame === 'function') saveGame();
+                                      saveNow();
                                     }}
                                     className="w-7 h-7 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition-colors"
                                     title="Скрыть обучение"
