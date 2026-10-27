@@ -5447,19 +5447,19 @@
 
     // --- ИНТЕРАКТИВНАЯ ВЕКТОРНАЯ СХЕМА-РАЗВЁРТКА КУЗОВА АВТО.РУ (6 ПРОЕКЦИЙ, 4 ТИПА КУЗОВА, VIEWBOX 0 0 380 500) ---
     const BLUEPRINT_ZONES = [
-      { id: 'bumper_f', name: 'Передний бампер', x: 400, y: 74 },
-      { id: 'hood', name: 'Капот', x: 400, y: 210 },
-      { id: 'roof', name: 'Крыша', x: 400, y: 450 },
-      { id: 'trunk', name: 'Багажник', x: 400, y: 652 },
-      { id: 'bumper_r', name: 'Задний бампер', x: 400, y: 752 },
-      { id: 'fender_fl', name: 'Переднее левое крыло', x: 236, y: 206 },
-      { id: 'door_fl', name: 'Передняя левая дверь', x: 244, y: 348 },
-      { id: 'door_rl', name: 'Задняя левая дверь', x: 244, y: 486 },
-      { id: 'fender_rl', name: 'Заднее левое крыло', x: 236, y: 620 },
-      { id: 'fender_fr', name: 'Переднее правое крыло', x: 564, y: 206 },
-      { id: 'door_fr', name: 'Передняя правая дверь', x: 556, y: 348 },
-      { id: 'door_rr', name: 'Задняя правая дверь', x: 556, y: 486 },
-      { id: 'fender_rr', name: 'Заднее правое крыло', x: 564, y: 620 }
+      { id: 'bumper_f',  name: 'Передний бампер',       x: 400, y: 76 },
+      { id: 'hood',      name: 'Капот',                 x: 400, y: 195 },
+      { id: 'roof',      name: 'Крыша',                 x: 400, y: 415 },
+      { id: 'trunk',     name: 'Багажник',              x: 400, y: 595 },
+      { id: 'bumper_r',  name: 'Задний бампер',         x: 400, y: 752 },
+      { id: 'fender_fl', name: 'Переднее левое крыло',  x: 210, y: 205 },
+      { id: 'door_fl',   name: 'Передняя левая дверь',  x: 214, y: 320 },
+      { id: 'door_rl',   name: 'Задняя левая дверь',    x: 214, y: 440 },
+      { id: 'fender_rl', name: 'Заднее левое крыло',   x: 210, y: 560 },
+      { id: 'fender_fr', name: 'Переднее правое крыло', x: 590, y: 205 },
+      { id: 'door_fr',   name: 'Передняя правая дверь', x: 586, y: 320 },
+      { id: 'door_rr',   name: 'Задняя правая дверь',   x: 586, y: 440 },
+      { id: 'fender_rr', name: 'Заднее правое крыло',  x: 590, y: 560 }
     ];
 
     function getBodyProfile(car) {
@@ -5481,64 +5481,64 @@
 
     const BLUEPRINT_PIN_COORDS = {
       sedan: {
-        bumper_f:  { x: 400, y: 74 },
-        hood:      { x: 400, y: 210 },
-        roof:      { x: 400, y: 450 },
-        trunk:     { x: 400, y: 652 },
+        bumper_f:  { x: 400, y: 76 },
+        hood:      { x: 400, y: 195 },
+        roof:      { x: 400, y: 415 },
+        trunk:     { x: 400, y: 595 },
         bumper_r:  { x: 400, y: 752 },
-        fender_fl: { x: 236, y: 206 },
-        door_fl:   { x: 244, y: 348 },
-        door_rl:   { x: 244, y: 486 },
-        fender_rl: { x: 236, y: 620 },
-        fender_fr: { x: 564, y: 206 },
-        door_fr:   { x: 556, y: 348 },
-        door_rr:   { x: 556, y: 486 },
-        fender_rr: { x: 564, y: 620 }
+        fender_fl: { x: 210, y: 205 },
+        door_fl:   { x: 214, y: 320 },
+        door_rl:   { x: 214, y: 440 },
+        fender_rl: { x: 210, y: 560 },
+        fender_fr: { x: 590, y: 205 },
+        door_fr:   { x: 586, y: 320 },
+        door_rr:   { x: 586, y: 440 },
+        fender_rr: { x: 590, y: 560 }
       },
       coupe: {
-        bumper_f:  { x: 400, y: 74 },
-        hood:      { x: 400, y: 210 },
-        roof:      { x: 400, y: 450 },
-        trunk:     { x: 400, y: 652 },
+        bumper_f:  { x: 400, y: 76 },
+        hood:      { x: 400, y: 195 },
+        roof:      { x: 400, y: 415 },
+        trunk:     { x: 400, y: 595 },
         bumper_r:  { x: 400, y: 752 },
-        fender_fl: { x: 236, y: 206 },
-        door_fl:   { x: 244, y: 417 }, // В купе одна удлинённая дверь
-        door_rl:   { x: 244, y: 486 },
-        fender_rl: { x: 236, y: 620 },
-        fender_fr: { x: 564, y: 206 },
-        door_fr:   { x: 556, y: 417 },
-        door_rr:   { x: 556, y: 486 },
-        fender_rr: { x: 564, y: 620 }
+        fender_fl: { x: 210, y: 205 },
+        door_fl:   { x: 214, y: 380 },
+        door_rl:   { x: 214, y: 440 },
+        fender_rl: { x: 210, y: 560 },
+        fender_fr: { x: 590, y: 205 },
+        door_fr:   { x: 586, y: 380 },
+        door_rr:   { x: 586, y: 440 },
+        fender_rr: { x: 590, y: 560 }
       },
       suv: {
-        bumper_f:  { x: 400, y: 74 },
-        hood:      { x: 400, y: 210 },
-        roof:      { x: 400, y: 450 },
-        trunk:     { x: 400, y: 652 },
+        bumper_f:  { x: 400, y: 76 },
+        hood:      { x: 400, y: 195 },
+        roof:      { x: 400, y: 415 },
+        trunk:     { x: 400, y: 595 },
         bumper_r:  { x: 400, y: 752 },
-        fender_fl: { x: 236, y: 206 },
-        door_fl:   { x: 244, y: 348 },
-        door_rl:   { x: 244, y: 486 },
-        fender_rl: { x: 236, y: 620 },
-        fender_fr: { x: 564, y: 206 },
-        door_fr:   { x: 556, y: 348 },
-        door_rr:   { x: 556, y: 486 },
-        fender_rr: { x: 564, y: 620 }
+        fender_fl: { x: 210, y: 205 },
+        door_fl:   { x: 214, y: 320 },
+        door_rl:   { x: 214, y: 440 },
+        fender_rl: { x: 210, y: 560 },
+        fender_fr: { x: 590, y: 205 },
+        door_fr:   { x: 586, y: 320 },
+        door_rr:   { x: 586, y: 440 },
+        fender_rr: { x: 590, y: 560 }
       },
       hatch: {
-        bumper_f:  { x: 400, y: 74 },
-        hood:      { x: 400, y: 210 },
-        roof:      { x: 400, y: 450 },
-        trunk:     { x: 400, y: 652 },
+        bumper_f:  { x: 400, y: 76 },
+        hood:      { x: 400, y: 195 },
+        roof:      { x: 400, y: 415 },
+        trunk:     { x: 400, y: 595 },
         bumper_r:  { x: 400, y: 752 },
-        fender_fl: { x: 236, y: 206 },
-        door_fl:   { x: 244, y: 348 },
-        door_rl:   { x: 244, y: 486 },
-        fender_rl: { x: 236, y: 620 },
-        fender_fr: { x: 564, y: 206 },
-        door_fr:   { x: 556, y: 348 },
-        door_rr:   { x: 556, y: 486 },
-        fender_rr: { x: 564, y: 620 }
+        fender_fl: { x: 210, y: 205 },
+        door_fl:   { x: 214, y: 320 },
+        door_rl:   { x: 214, y: 440 },
+        fender_rl: { x: 210, y: 560 },
+        fender_fr: { x: 590, y: 205 },
+        door_fr:   { x: 586, y: 320 },
+        door_rr:   { x: 586, y: 440 },
+        fender_rr: { x: 590, y: 560 }
       }
     };
 
@@ -5638,7 +5638,6 @@
       const profile = getBodyProfile(car);
       const isCoupe = profile === 'coupe';
       const isSuv = profile === 'suv';
-      const isHatch = profile === 'hatch';
 
       const getZoneStyle = React.useCallback((zoneId) => {
         const evalInfo = evaluateCarZoneStatus(car, zoneId);
@@ -5667,272 +5666,289 @@
 
       return (
         <svg
-          viewBox="0 0 800 820"
+          viewBox="0 0 800 860"
           className="w-full max-w-[420px] mx-auto select-none"
         >
-          {/* Фон / габаритный контур чертежа */}
-          <rect x="8" y="8" width="784" height="804" rx="16" fill="#020617" fillOpacity="0.4" stroke="#1e293b" strokeWidth="1.5" strokeDasharray="4 4" />
+          {/* Фоновый габаритный контур чертежа */}
+          <rect x="8" y="8" width="784" height="844" rx="18" fill="#020617" fillOpacity="0.5" stroke="#1e293b" strokeWidth="1.5" strokeDasharray="4 4" />
 
           {/* ========================================================================= */}
-          {/* 1. ПЕРЕДНИЙ БАМПЕР, ФАРЫ И РЕШЁТКА (bumper_f)                            */}
+          {/* 1. ПЕРЕДНЯЯ ПРОЕКЦИЯ: Бампер, Оптика, Решётка, ПТФ (bumper_f)             */}
           {/* ========================================================================= */}
           <g id="proj-front">
-            {/* Передний бампер (#bumper-front / bumper_f) */}
+            {/* Передний бампер (bumper_f) */}
             <path
               id="bumper-front"
               data-zone="bumper_f"
-              d="M 268,60 C 290,44 510,44 532,60 C 538,88 534,120 528,136 C 504,130 296,130 272,136 C 266,120 262,88 268,60 Z"
+              d="M 276,54 C 314,40 486,40 524,54 C 540,74 536,104 522,112 C 492,106 308,106 278,112 C 264,104 260,74 276,54 Z"
               style={getZoneStyle('bumper_f')}
               className="cursor-pointer transition-colors duration-200"
               onClick={() => handlePartClick('bumper_f')}
             />
 
-            {/* Передние фары */}
+            {/* Двухсекционные передние фары */}
             {/* Левая фара */}
-            <path
-              d="M 276,78 C 290,72 322,72 328,86 C 322,98 290,100 274,94 Z"
-              fill="#0f172a"
-              stroke={decoStroke}
-              strokeWidth="1.2"
-            />
-            <circle cx="298" cy="85" r="4" fill="#38bdf8" fillOpacity="0.7" stroke="#0284c7" strokeWidth="1" />
+            <path d="M 284,68 C 298,62 330,62 336,78 C 330,90 298,92 282,86 Z" fill="#0f172a" stroke={decoStroke} strokeWidth="1.2" />
+            <circle cx="298" cy="76" r="4.5" fill="#38bdf8" fillOpacity="0.75" stroke="#0284c7" strokeWidth="1" />
+            <circle cx="318" cy="76" r="3.5" fill="#f59e0b" fillOpacity="0.6" stroke="#d97706" strokeWidth="0.8" />
 
             {/* Правая фара */}
-            <path
-              d="M 524,78 C 510,72 478,72 472,86 C 478,98 510,100 526,94 Z"
-              fill="#0f172a"
-              stroke={decoStroke}
-              strokeWidth="1.2"
-            />
-            <circle cx="502" cy="85" r="4" fill="#38bdf8" fillOpacity="0.7" stroke="#0284c7" strokeWidth="1" />
+            <path d="M 516,68 C 502,62 470,62 464,78 C 470,90 502,92 518,86 Z" fill="#0f172a" stroke={decoStroke} strokeWidth="1.2" />
+            <circle cx="502" cy="76" r="4.5" fill="#38bdf8" fillOpacity="0.75" stroke="#0284c7" strokeWidth="1" />
+            <circle cx="482" cy="76" r="3.5" fill="#f59e0b" fillOpacity="0.6" stroke="#d97706" strokeWidth="0.8" />
 
             {/* Решётка радиатора с вертикальными ламелями */}
-            <rect x="350" y="66" width="100" height="32" rx="4" fill="#090d16" stroke={decoStroke} strokeWidth="1.2" />
-            <line x1="362" y1="68" x2="362" y2="96" stroke={decoStroke} strokeWidth="0.8" />
-            <line x1="374" y1="68" x2="374" y2="96" stroke={decoStroke} strokeWidth="0.8" />
-            <line x1="386" y1="68" x2="386" y2="96" stroke={decoStroke} strokeWidth="0.8" />
-            <line x1="400" y1="68" x2="400" y2="96" stroke={decoStroke} strokeWidth="1.2" />
-            <line x1="414" y1="68" x2="414" y2="96" stroke={decoStroke} strokeWidth="0.8" />
-            <line x1="426" y1="68" x2="426" y2="96" stroke={decoStroke} strokeWidth="0.8" />
-            <line x1="438" y1="68" x2="438" y2="96" stroke={decoStroke} strokeWidth="0.8" />
-            <circle cx="400" cy="82" r="6" fill="#1e293b" stroke="#64748b" strokeWidth="1" />
+            <rect x="348" y="58" width="104" height="36" rx="4" fill="#090d16" stroke={decoStroke} strokeWidth="1.2" />
+            <line x1="360" y1="60" x2="360" y2="92" stroke={decoStroke} strokeWidth="0.8" />
+            <line x1="372" y1="60" x2="372" y2="92" stroke={decoStroke} strokeWidth="0.8" />
+            <line x1="384" y1="60" x2="384" y2="92" stroke={decoStroke} strokeWidth="0.8" />
+            <line x1="400" y1="60" x2="400" y2="92" stroke={decoStroke} strokeWidth="1.4" />
+            <line x1="416" y1="60" x2="416" y2="92" stroke={decoStroke} strokeWidth="0.8" />
+            <line x1="428" y1="60" x2="428" y2="92" stroke={decoStroke} strokeWidth="0.8" />
+            <line x1="440" y1="60" x2="440" y2="92" stroke={decoStroke} strokeWidth="0.8" />
+            <circle cx="400" cy="76" r="7" fill="#1e293b" stroke="#64748b" strokeWidth="1" />
+
+            {/* Воздухозаборники ПТФ */}
+            <rect x="288" y="94" width="34" height="10" rx="2" fill="#090d16" stroke={decoStroke} strokeWidth="0.8" />
+            <circle cx="305" cy="99" r="3" fill="#fef08a" fillOpacity="0.8" stroke="#ca8a04" strokeWidth="0.8" />
+            <rect x="478" y="94" width="34" height="10" rx="2" fill="#090d16" stroke={decoStroke} strokeWidth="0.8" />
+            <circle cx="495" cy="99" r="3" fill="#fef08a" fillOpacity="0.8" stroke="#ca8a04" strokeWidth="0.8" />
           </g>
 
           {/* ========================================================================= */}
-          {/* 2. ЦЕНТРАЛЬНАЯ ЧАСТЬ (Капот, Лобовое стекло, Крыша, Заднее стекло, Багажник) */}
+          {/* 2. ЦЕНТРАЛЬНАЯ ОСЬ: Капот, Лобовое стекло, Крыша, Заднее стекло, Багажник */}
           {/* ========================================================================= */}
           <g id="proj-center">
-            {/* Капот (#hood / hood) */}
+            {/* Капот (hood) - анатомическая трапеция с сужением к носу */}
             <path
               id="hood"
               data-zone="hood"
-              d="M 314,138 C 342,134 458,134 486,138 C 484,184 482,236 480,280 C 450,284 350,284 320,280 C 318,236 316,184 314,138 Z"
+              d="M 324,120 C 352,116 448,116 476,120 C 472,170 468,220 464,270 C 438,276 362,276 336,270 C 332,220 328,170 324,120 Z"
               style={getZoneStyle('hood')}
               className="cursor-pointer transition-colors duration-200"
               onClick={() => handlePartClick('hood')}
             />
-            {/* Рельефные выштамповки капота */}
-            <path d="M 350,146 C 352,190 354,236 356,276" stroke={decoStroke} strokeWidth="1.2" fill="none" opacity="0.6" />
-            <path d="M 450,146 C 448,190 446,236 444,276" stroke={decoStroke} strokeWidth="1.2" fill="none" opacity="0.6" />
+            {/* Продольные рёбра жесткости капота */}
+            <path d="M 358,128 C 362,172 364,218 366,264" stroke={decoStroke} strokeWidth="1.2" fill="none" opacity="0.6" />
+            <path d="M 442,128 C 438,172 436,218 434,264" stroke={decoStroke} strokeWidth="1.2" fill="none" opacity="0.6" />
+            <line x1="400" y1="124" x2="400" y2="266" stroke={decoStroke} strokeWidth="0.8" strokeDasharray="3 3" opacity="0.4" />
 
-            {/* Лобовое стекло (windshield) */}
+            {/* Лобовое стекло с A-стойками */}
             <path
-              d="M 320,280 C 350,284 450,284 480,280 C 478,304 476,334 474,356 C 440,350 360,350 326,356 C 324,334 322,304 320,280 Z"
+              d="M 336,270 C 362,276 438,276 464,270 C 462,296 458,324 454,346 C 430,342 370,342 346,346 C 342,324 338,296 336,270 Z"
               fill="#0a101d"
               stroke={decoStroke}
               strokeWidth="1.2"
             />
-            {/* Стеклоочистители */}
-            <line x1="344" y1="302" x2="394" y2="288" stroke="#334155" strokeWidth="1.5" strokeLinecap="round" />
-            <line x1="406" y1="302" x2="456" y2="288" stroke="#334155" strokeWidth="1.5" strokeLinecap="round" />
+            {/* Стеклоочистители (дворники) */}
+            <line x1="354" y1="300" x2="402" y2="284" stroke="#334155" strokeWidth="1.6" strokeLinecap="round" />
+            <line x1="416" y1="300" x2="462" y2="284" stroke="#334155" strokeWidth="1.6" strokeLinecap="round" />
 
             {/* Боковые зеркала заднего вида */}
-            <path d="M 296,288 C 274,282 270,298 286,306 Z" fill="#0f172a" stroke={decoStroke} strokeWidth="1.2" />
-            <path d="M 504,288 C 526,282 530,298 514,306 Z" fill="#0f172a" stroke={decoStroke} strokeWidth="1.2" />
+            <path d="M 314,282 C 292,276 288,292 304,300 Z" fill="#0f172a" stroke={decoStroke} strokeWidth="1.2" />
+            <path d="M 486,282 C 508,276 512,292 496,300 Z" fill="#0f172a" stroke={decoStroke} strokeWidth="1.2" />
 
-            {/* Крыша (#roof / roof) */}
+            {/* Крыша (roof) с рейлингами и панорамным люком */}
             <path
               id="roof"
               data-zone="roof"
-              d="M 326,356 C 360,350 440,350 474,356 C 474,420 474,490 474,550 C 440,554 360,554 326,550 C 326,490 326,420 326,356 Z"
+              d="M 346,346 C 370,342 430,342 454,346 C 454,404 454,462 454,516 C 430,520 370,520 346,516 C 346,462 346,404 346,346 Z"
               style={getZoneStyle('roof')}
               className="cursor-pointer transition-colors duration-200"
               onClick={() => handlePartClick('roof')}
             />
-            {/* Люк / Панорама */}
-            <rect x="354" y="380" width="92" height="60" rx="6" fill="#070c18" stroke="#334155" strokeWidth="1.2" strokeDasharray="3 2" />
-            {isSuv && (
-              <>
-                <rect x="330" y="362" width="6" height="182" rx="3" fill="#334155" stroke="#64748b" strokeWidth="1" />
-                <rect x="464" y="362" width="6" height="182" rx="3" fill="#334155" stroke="#64748b" strokeWidth="1" />
-              </>
-            )}
+            {/* Люк / Панорамная крыша */}
+            <rect x="368" y="370" width="64" height="54" rx="6" fill="#070c18" stroke="#334155" strokeWidth="1.2" strokeDasharray="3 2" />
+            {/* Продольные рейлинги */}
+            <rect x="349" y="354" width="5" height="154" rx="2.5" fill="#1e293b" stroke="#475569" strokeWidth="0.8" />
+            <rect x="446" y="354" width="5" height="154" rx="2.5" fill="#1e293b" stroke="#475569" strokeWidth="0.8" />
 
-            {/* Заднее стекло */}
+            {/* Заднее стекло с нитями обогрева */}
             <path
-              d="M 326,550 C 360,554 440,554 474,550 C 476,574 478,598 480,620 C 450,616 350,616 320,620 C 322,598 324,574 326,550 Z"
+              d="M 346,516 C 370,520 430,520 454,516 C 458,538 460,558 462,576 C 438,572 362,572 338,576 C 340,558 342,538 346,516 Z"
               fill="#0a101d"
               stroke={decoStroke}
               strokeWidth="1.2"
             />
-            <line x1="336" y1="570" x2="464" y2="570" stroke="#334155" strokeWidth="0.8" opacity="0.6" />
-            <line x1="332" y1="585" x2="468" y2="585" stroke="#334155" strokeWidth="0.8" opacity="0.6" />
-            <line x1="328" y1="600" x2="472" y2="600" stroke="#334155" strokeWidth="0.8" opacity="0.6" />
+            <line x1="348" y1="534" x2="452" y2="534" stroke="#334155" strokeWidth="0.8" opacity="0.6" />
+            <line x1="344" y1="548" x2="456" y2="548" stroke="#334155" strokeWidth="0.8" opacity="0.6" />
+            <line x1="340" y1="562" x2="460" y2="562" stroke="#334155" strokeWidth="0.8" opacity="0.6" />
 
-            {/* Багажник (#trunk / trunk) */}
+            {/* Багажник (trunk) с выштамповкой под госномер */}
             <path
               id="trunk"
               data-zone="trunk"
-              d="M 320,620 C 350,616 450,616 480,620 C 484,644 484,670 486,696 C 458,700 342,700 314,696 C 316,670 316,644 320,620 Z"
+              d="M 338,576 C 362,572 438,572 462,576 C 466,600 468,624 470,646 C 444,650 356,650 330,646 C 332,624 334,600 338,576 Z"
               style={getZoneStyle('trunk')}
               className="cursor-pointer transition-colors duration-200"
               onClick={() => handlePartClick('trunk')}
             />
-            {isCoupe && (
-              <path d="M 310,684 C 350,678 450,678 490,684 L 492,692 C 450,686 350,686 308,692 Z" fill="#1e293b" stroke="#cbd5e1" strokeWidth="1.2" />
-            )}
-            <rect x="364" y="660" width="72" height="20" rx="3" fill="#090d16" stroke={decoStroke} strokeWidth="1" />
+            {/* Выштамповка и ниша под госномер */}
+            <rect x="368" y="612" width="64" height="18" rx="3" fill="#090d16" stroke={decoStroke} strokeWidth="1" />
+            <line x1="346" y1="634" x2="454" y2="634" stroke={decoStroke} strokeWidth="1" opacity="0.5" />
           </g>
 
           {/* ========================================================================= */}
-          {/* 3. ЗАДНИЙ БАМПЕР (#bumper-rear / bumper_r)                                */}
+          {/* 3. ЗАДНЯЯ ПРОЕКЦИЯ: Бампер, Фонари, Катафоты, Патрубки выхлопа (bumper_r) */}
           {/* ========================================================================= */}
           <g id="proj-rear">
+            {/* Задний бампер (bumper_r) */}
             <path
               id="bumper-rear"
               data-zone="bumper_r"
-              d="M 272,696 C 310,690 490,690 528,696 C 536,730 534,772 522,796 C 480,804 320,804 278,796 C 266,772 264,730 272,696 Z"
+              d="M 284,650 C 324,644 476,644 516,650 C 528,684 526,734 512,760 C 476,770 324,770 288,760 C 274,734 272,684 284,650 Z"
               style={getZoneStyle('bumper_r')}
               className="cursor-pointer transition-colors duration-200"
               onClick={() => handlePartClick('bumper_r')}
             />
-            {/* Задние фонари */}
-            <path d="M 276,708 C 290,704 320,706 326,718 C 318,728 290,726 274,722 Z" fill="#991b1b" stroke="#ef4444" strokeWidth="1.2" />
-            <path d="M 524,708 C 510,704 480,706 474,718 C 482,728 510,726 526,722 Z" fill="#991b1b" stroke="#ef4444" strokeWidth="1.2" />
+
+            {/* Задние фонари с секциями поворотников */}
+            {/* Левый фонарь */}
+            <path d="M 288,664 C 302,660 334,662 340,674 C 332,684 304,682 286,678 Z" fill="#991b1b" stroke="#ef4444" strokeWidth="1.2" />
+            <rect x="324" y="666" width="10" height="8" rx="1" fill="#f59e0b" fillOpacity="0.8" stroke="#d97706" strokeWidth="0.8" />
+
+            {/* Правый фонарь */}
+            <path d="M 512,664 C 498,660 466,662 460,674 C 468,684 496,682 514,678 Z" fill="#991b1b" stroke="#ef4444" strokeWidth="1.2" />
+            <rect x="466" y="666" width="10" height="8" rx="1" fill="#f59e0b" fillOpacity="0.8" stroke="#d97706" strokeWidth="0.8" />
+
+            {/* Катафоты */}
+            <rect x="306" y="732" width="28" height="6" rx="2" fill="#ef4444" stroke="#b91c1c" strokeWidth="0.8" />
+            <rect x="466" y="732" width="28" height="6" rx="2" fill="#ef4444" stroke="#b91c1c" strokeWidth="0.8" />
 
             {/* Патрубки выхлопа */}
-            <rect x="300" y="792" width="22" height="10" rx="3" fill="#1e293b" stroke="#94a3b8" strokeWidth="1.2" />
-            <rect x="478" y="792" width="22" height="10" rx="3" fill="#1e293b" stroke="#94a3b8" strokeWidth="1.2" />
+            <rect x="306" y="756" width="22" height="10" rx="3" fill="#1e293b" stroke="#94a3b8" strokeWidth="1.2" />
+            <rect x="472" y="756" width="22" height="10" rx="3" fill="#1e293b" stroke="#94a3b8" strokeWidth="1.2" />
           </g>
 
           {/* ========================================================================= */}
-          {/* 4. ЛЕВЫЙ БОРТ (Крылья, Двери, Колёса)                                     */}
+          {/* 4. ЛЕВЫЙ БОРТ: Переднее/Заднее крыло, Двери, Колёса в арках                */}
           {/* ========================================================================= */}
           <g id="proj-left">
-            {/* Переднее левое колесо */}
-            <circle cx="128" cy="204" r="34" className="wheel-panel" fill="#0f172a" stroke="#475569" strokeWidth="3" />
-            <circle cx="128" cy="204" r="18" fill="#1e293b" stroke="#94a3b8" strokeWidth="1.5" />
-            <line x1="128" y1="188" x2="128" y2="220" stroke="#64748b" strokeWidth="1.5" />
-            <line x1="112" y1="204" x2="144" y2="204" stroke="#64748b" strokeWidth="1.5" />
+            {/* Переднее левое колесо (вписано строго внутрь арки X: 152, Y: 205) */}
+            <circle cx="152" cy="205" r="26" className="wheel-panel" fill="#090d16" stroke="#334155" strokeWidth="2.5" />
+            <circle cx="152" cy="205" r="16" fill="#1e293b" stroke="#64748b" strokeWidth="1.2" />
+            <line x1="152" y1="193" x2="152" y2="217" stroke="#94a3b8" strokeWidth="1.2" />
+            <line x1="140" y1="205" x2="164" y2="205" stroke="#94a3b8" strokeWidth="1.2" />
+            <line x1="144" y1="197" x2="160" y2="213" stroke="#64748b" strokeWidth="1" />
+            <line x1="144" y1="213" x2="160" y2="197" stroke="#64748b" strokeWidth="1" />
+            <circle cx="152" cy="205" r="5" fill="#475569" stroke="#cbd5e1" strokeWidth="0.8" />
 
-            {/* Переднее левое крыло (#fender-front-left / fender_fl) */}
+            {/* Переднее левое крыло (fender_fl) */}
             <path
               id="fender-front-left"
               data-zone="fender_fl"
-              d="M 268,60 L 268,136 L 272,136 C 296,130 314,138 314,138 C 316,184 318,236 320,280 L 304,278 C 300,278 220,278 184,278 C 176,240 176,170 216,140 C 236,136 256,136 268,136 Z"
+              d="M 276,54 L 278,112 C 264,116 236,128 226,146 C 218,160 216,174 214,180 C 182,180 162,192 152,205 C 162,218 182,230 214,230 C 216,242 220,258 226,268 L 256,268 C 254,232 250,186 246,144 C 264,136 274,124 276,54 Z"
               style={getZoneStyle('fender_fl')}
               className="cursor-pointer transition-colors duration-200"
               onClick={() => handlePartClick('fender_fl')}
             />
-            {/* Арка переднего левого крыла */}
-            <path d="M 128,162 C 156,162 176,180 176,204 C 176,228 156,246 128,246" fill="none" stroke={decoStroke} strokeWidth="1.5" />
+            {/* Контур колёсной арки переднего левого крыла */}
+            <path d="M 126,205 C 126,172 178,172 178,205 C 178,238 126,238 126,205" fill="none" stroke={decoStroke} strokeWidth="1.5" />
 
-            {/* Передняя левая дверь (#door-front-left / door_fl) */}
+            {/* Передняя левая дверь (door_fl) */}
             <path
               id="door-front-left"
               data-zone="door_fl"
               d={isCoupe
-                ? "M 184,278 L 304,278 C 302,374 300,470 302,550 L 182,550 C 178,470 180,374 184,278 Z"
-                : "M 184,278 L 304,278 C 302,324 300,370 300,418 L 180,418 C 180,370 182,324 184,278 Z"
+                ? "M 172,270 L 256,270 C 254,342 254,420 256,494 L 172,494 C 170,420 170,342 172,270 Z"
+                : "M 172,270 L 256,270 C 254,308 254,346 256,382 L 172,382 C 170,346 170,308 172,270 Z"
               }
               style={getZoneStyle('door_fl')}
               className="cursor-pointer transition-colors duration-200"
               onClick={() => handlePartClick('door_fl')}
             />
-            {/* Остекление передней двери */}
+            {/* Остекление передней двери с центральной стойкой */}
             <path
               id="window-front-left"
               d={isCoupe
-                ? "M 218,290 L 292,290 L 290,538 L 214,538 Z"
-                : "M 218,290 L 292,290 L 288,406 L 214,406 Z"
+                ? "M 204,280 L 248,280 L 248,484 L 204,484 Z"
+                : "M 204,280 L 248,280 L 248,372 L 204,372 Z"
               }
               fill="#070c18"
               stroke="#334155"
               strokeWidth="1.2"
             />
-            {/* Дверная ручка */}
-            <rect x="190" y={isCoupe ? 408 : 340} width="16" height="6" rx="2" fill="#334155" stroke="#64748b" strokeWidth="1" />
+            {/* Утопленная дверная ручка под естественный хват */}
+            <rect x="178" y={isCoupe ? 374 : 314} width="16" height="6" rx="2" fill="#1e293b" stroke="#64748b" strokeWidth="1" />
 
-            {/* Задняя левая дверь (door_rl, только если не купе) */}
+            {/* Задняя левая дверь (door_rl, только не в купе) */}
             {!isCoupe && (
               <>
                 <path
                   id="door-rear-left"
                   data-zone="door_rl"
-                  d="M 180,418 L 300,418 C 300,462 302,506 302,550 L 182,550 C 182,506 180,462 180,418 Z"
+                  d="M 172,384 L 256,384 C 254,422 254,460 256,498 L 172,498 C 170,460 170,422 172,384 Z"
                   style={getZoneStyle('door_rl')}
                   className="cursor-pointer transition-colors duration-200"
                   onClick={() => handlePartClick('door_rl')}
                 />
                 <path
                   id="window-rear-left"
-                  d="M 214,426 L 288,426 L 290,538 L 216,538 Z"
+                  d="M 204,392 L 248,392 L 248,488 L 204,488 Z"
                   fill="#070c18"
                   stroke="#334155"
                   strokeWidth="1.2"
                 />
-                <rect x="190" y="478" width="16" height="6" rx="2" fill="#334155" stroke="#64748b" strokeWidth="1" />
+                <rect x="178" y="434" width="16" height="6" rx="2" fill="#1e293b" stroke="#64748b" strokeWidth="1" />
               </>
             )}
 
-            {/* Заднее левое колесо */}
-            <circle cx="128" cy="620" r="34" className="wheel-panel" fill="#0f172a" stroke="#475569" strokeWidth="3" />
-            <circle cx="128" cy="620" r="18" fill="#1e293b" stroke="#94a3b8" strokeWidth="1.5" />
-            <line x1="128" y1="604" x2="128" y2="636" stroke="#64748b" strokeWidth="1.5" />
-            <line x1="112" y1="620" x2="144" y2="620" stroke="#64748b" strokeWidth="1.5" />
+            {/* Заднее левое колесо (вписано строго внутрь арки X: 152, Y: 560) */}
+            <circle cx="152" cy="560" r="26" className="wheel-panel" fill="#090d16" stroke="#334155" strokeWidth="2.5" />
+            <circle cx="152" cy="560" r="16" fill="#1e293b" stroke="#64748b" strokeWidth="1.2" />
+            <line x1="152" y1="548" x2="152" y2="572" stroke="#94a3b8" strokeWidth="1.2" />
+            <line x1="140" y1="560" x2="164" y2="560" stroke="#94a3b8" strokeWidth="1.2" />
+            <line x1="144" y1="552" x2="160" y2="568" stroke="#64748b" strokeWidth="1" />
+            <line x1="144" y1="568" x2="160" y2="552" stroke="#64748b" strokeWidth="1" />
+            <circle cx="152" cy="560" r="5" fill="#475569" stroke="#cbd5e1" strokeWidth="0.8" />
 
-            {/* Заднее левое крыло (#fender-rear-left / fender_rl) */}
+            {/* Заднее левое крыло (fender_rl) */}
             <path
               id="fender-rear-left"
               data-zone="fender_rl"
-              d="M 182,550 L 302,550 C 302,550 320,620 320,620 C 316,644 316,670 314,696 L 272,696 C 256,696 236,696 216,692 C 176,662 176,592 184,550 Z"
+              d="M 172,500 L 256,500 C 254,548 250,598 246,648 C 238,656 226,664 214,668 C 182,668 162,572 152,560 C 162,548 182,536 214,536 C 218,524 222,510 226,500 Z"
               style={getZoneStyle('fender_rl')}
               className="cursor-pointer transition-colors duration-200"
               onClick={() => handlePartClick('fender_rl')}
             />
-            {/* Арка заднего левого крыла */}
-            <path d="M 128,578 C 156,578 176,596 176,620 C 176,644 156,662 128,662" fill="none" stroke={decoStroke} strokeWidth="1.5" />
+            {/* Контур колёсной арки заднего левого крыла */}
+            <path d="M 126,560 C 126,527 178,527 178,560 C 178,593 126,593 126,560" fill="none" stroke={decoStroke} strokeWidth="1.5" />
+            {/* Лючок бензобака */}
+            <rect x="224" y="516" width="14" height="14" rx="3" fill="none" stroke={decoStroke} strokeWidth="1" />
           </g>
 
           {/* ========================================================================= */}
-          {/* 5. ПРАВЫЙ БОРТ (Крылья, Двери, Колёса)                                    */}
+          {/* 5. ПРАВЫЙ БОРТ: Переднее/Заднее крыло, Двери, Колёса в арках               */}
           {/* ========================================================================= */}
           <g id="proj-right">
-            {/* Переднее правое колесо */}
-            <circle cx="672" cy="204" r="34" className="wheel-panel" fill="#0f172a" stroke="#475569" strokeWidth="3" />
-            <circle cx="672" cy="204" r="18" fill="#1e293b" stroke="#94a3b8" strokeWidth="1.5" />
-            <line x1="672" y1="188" x2="672" y2="220" stroke="#64748b" strokeWidth="1.5" />
-            <line x1="656" y1="204" x2="688" y2="204" stroke="#64748b" strokeWidth="1.5" />
+            {/* Переднее правое колесо (вписано строго внутрь арки X: 648, Y: 205) */}
+            <circle cx="648" cy="205" r="26" className="wheel-panel" fill="#090d16" stroke="#334155" strokeWidth="2.5" />
+            <circle cx="648" cy="205" r="16" fill="#1e293b" stroke="#64748b" strokeWidth="1.2" />
+            <line x1="648" y1="193" x2="648" y2="217" stroke="#94a3b8" strokeWidth="1.2" />
+            <line x1="636" y1="205" x2="660" y2="205" stroke="#94a3b8" strokeWidth="1.2" />
+            <line x1="640" y1="197" x2="656" y2="213" stroke="#64748b" strokeWidth="1" />
+            <line x1="640" y1="213" x2="656" y2="197" stroke="#64748b" strokeWidth="1" />
+            <circle cx="648" cy="205" r="5" fill="#475569" stroke="#cbd5e1" strokeWidth="0.8" />
 
-            {/* Переднее правое крыло (#fender-front-right / fender_fr) */}
+            {/* Переднее правое крыло (fender_fr) */}
             <path
               id="fender-front-right"
               data-zone="fender_fr"
-              d="M 532,60 L 532,136 L 528,136 C 504,130 486,138 486,138 C 484,184 482,236 480,280 L 496,278 C 500,278 580,278 616,278 C 624,240 624,170 584,140 C 564,136 544,136 532,136 Z"
+              d="M 524,54 L 522,112 C 536,116 564,128 574,146 C 582,160 584,174 586,180 C 618,180 638,192 648,205 C 638,218 618,230 586,230 C 584,242 580,258 574,268 L 544,268 C 546,232 550,186 554,144 C 536,136 526,124 524,54 Z"
               style={getZoneStyle('fender_fr')}
               className="cursor-pointer transition-colors duration-200"
               onClick={() => handlePartClick('fender_fr')}
             />
-            {/* Арка переднего правого крыла */}
-            <path d="M 672,162 C 644,162 624,180 624,204 C 624,228 644,246 672,246" fill="none" stroke={decoStroke} strokeWidth="1.5" />
+            {/* Контур колёсной арки переднего правого крыла */}
+            <path d="M 674,205 C 674,172 622,172 622,205 C 622,238 674,238 674,205" fill="none" stroke={decoStroke} strokeWidth="1.5" />
 
-            {/* Передняя правая дверь (#door-front-right / door_fr) */}
+            {/* Передняя правая дверь (door_fr) */}
             <path
               id="door-front-right"
               data-zone="door_fr"
               d={isCoupe
-                ? "M 616,278 L 496,278 C 498,374 500,470 498,550 L 618,550 C 622,470 620,374 616,278 Z"
-                : "M 616,278 L 496,278 C 498,324 500,370 500,418 L 620,418 C 620,370 618,324 616,278 Z"
+                ? "M 628,270 L 544,270 C 546,342 546,420 544,494 L 628,494 C 630,420 630,342 628,270 Z"
+                : "M 628,270 L 544,270 C 546,308 546,346 544,382 L 628,382 C 630,346 630,308 628,270 Z"
               }
               style={getZoneStyle('door_fr')}
               className="cursor-pointer transition-colors duration-200"
@@ -5942,55 +5958,57 @@
             <path
               id="window-front-right"
               d={isCoupe
-                ? "M 582,290 L 508,290 L 510,538 L 586,538 Z"
-                : "M 582,290 L 508,290 L 512,406 L 586,406 Z"
+                ? "M 596,280 L 552,280 L 552,484 L 596,484 Z"
+                : "M 596,280 L 552,280 L 552,372 L 596,372 Z"
               }
               fill="#070c18"
               stroke="#334155"
               strokeWidth="1.2"
             />
-            {/* Дверная ручка */}
-            <rect x="594" y={isCoupe ? 408 : 340} width="16" height="6" rx="2" fill="#334155" stroke="#64748b" strokeWidth="1" />
+            <rect x="606" y={isCoupe ? 374 : 314} width="16" height="6" rx="2" fill="#1e293b" stroke="#64748b" strokeWidth="1" />
 
-            {/* Задняя правая дверь (door_rr, только если не купе) */}
+            {/* Задняя правая дверь (door_rr, только не в купе) */}
             {!isCoupe && (
               <>
                 <path
                   id="door-rear-right"
                   data-zone="door_rr"
-                  d="M 620,418 L 500,418 C 500,462 498,506 498,550 L 618,550 C 618,506 620,462 620,418 Z"
+                  d="M 628,384 L 544,384 C 546,422 546,460 544,498 L 628,498 C 630,460 630,422 628,384 Z"
                   style={getZoneStyle('door_rr')}
                   className="cursor-pointer transition-colors duration-200"
                   onClick={() => handlePartClick('door_rr')}
                 />
                 <path
                   id="window-rear-right"
-                  d="M 586,426 L 512,426 L 510,538 L 584,538 Z"
+                  d="M 596,392 L 552,392 L 552,488 L 596,488 Z"
                   fill="#070c18"
                   stroke="#334155"
                   strokeWidth="1.2"
                 />
-                <rect x="594" y="478" width="16" height="6" rx="2" fill="#334155" stroke="#64748b" strokeWidth="1" />
+                <rect x="606" y="434" width="16" height="6" rx="2" fill="#1e293b" stroke="#64748b" strokeWidth="1" />
               </>
             )}
 
-            {/* Заднее правое колесо */}
-            <circle cx="672" cy="620" r="34" className="wheel-panel" fill="#0f172a" stroke="#475569" strokeWidth="3" />
-            <circle cx="672" cy="620" r="18" fill="#1e293b" stroke="#94a3b8" strokeWidth="1.5" />
-            <line x1="672" y1="604" x2="672" y2="636" stroke="#64748b" strokeWidth="1.5" />
-            <line x1="656" y1="620" x2="688" y2="620" stroke="#64748b" strokeWidth="1.5" />
+            {/* Заднее правое колесо (вписано строго внутрь арки X: 648, Y: 560) */}
+            <circle cx="648" cy="560" r="26" className="wheel-panel" fill="#090d16" stroke="#334155" strokeWidth="2.5" />
+            <circle cx="648" cy="560" r="16" fill="#1e293b" stroke="#64748b" strokeWidth="1.2" />
+            <line x1="648" y1="548" x2="648" y2="572" stroke="#94a3b8" strokeWidth="1.2" />
+            <line x1="636" y1="560" x2="660" y2="560" stroke="#94a3b8" strokeWidth="1.2" />
+            <line x1="640" y1="552" x2="656" y2="568" stroke="#64748b" strokeWidth="1" />
+            <line x1="640" y1="568" x2="656" y2="552" stroke="#64748b" strokeWidth="1" />
+            <circle cx="648" cy="560" r="5" fill="#475569" stroke="#cbd5e1" strokeWidth="0.8" />
 
-            {/* Заднее правое крыло (#fender-rear-right / fender_rr) */}
+            {/* Заднее правое крыло (fender_rr) */}
             <path
               id="fender-rear-right"
               data-zone="fender_rr"
-              d="M 618,550 L 498,550 C 498,550 480,620 480,620 C 484,644 484,670 486,696 L 528,696 C 544,696 564,696 584,692 C 624,662 624,592 616,550 Z"
+              d="M 628,500 L 544,500 C 546,548 550,598 554,648 C 562,656 574,664 586,668 C 618,668 638,572 648,560 C 638,548 618,536 586,536 C 582,524 578,510 574,500 Z"
               style={getZoneStyle('fender_rr')}
               className="cursor-pointer transition-colors duration-200"
               onClick={() => handlePartClick('fender_rr')}
             />
-            {/* Арка заднего правого крыла */}
-            <path d="M 672,578 C 644,578 624,596 624,620 C 624,644 644,662 672,662" fill="none" stroke={decoStroke} strokeWidth="1.5" />
+            {/* Контур колёсной арки заднего правого крыла */}
+            <path d="M 674,560 C 674,527 622,527 622,560 C 622,593 674,593 674,560" fill="none" stroke={decoStroke} strokeWidth="1.5" />
           </g>
 
           {/* ========================================================================= */}
