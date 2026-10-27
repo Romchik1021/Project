@@ -232,7 +232,7 @@ const oldRepairValves = `      const repairValveDefects = (carId) => {
         const cost = Math.max(6000, Math.round(baseCost * Math.max(0.4, discount)));
 
         if (player.cash < cost) {
-          showPush('Недостаточно денег', \`На переборку ГБЦ и регулировку клапанов требуется \${cost.toLocaleString()} ₽.\`);
+          addBankRecord('expense', \`Ремонт ГБЦ (притирка и регулировка клапанов): \${car.fullName}\`, cost, 'repair');
           return;
         }
 
@@ -271,13 +271,19 @@ const oldRepairValves = `      const repairValveDefects = (carId) => {
 const newRepairValves = `      const repairValveDefects = (carId) => {
         const car = garage.find(c => c.id === carId);
         if (!car) return;
-        const baseCost = car.tier === 'budget' ? 12000 : (car.tier === 'comfort' ? 18000 : 26000);
+
+        if ((player.equipment?.garageTier || 0) < 3) {
+          showPush('Нужен цех 3 уровня', 'Для переборки ГБЦ требуется оборудование: «Моторный кран + сварка».');
+          return;
+        }
+
+        const baseCost = car.tier === 'budget' ? 4500 : (car.tier === 'comfort' ? 12000 : 26000);
         const discount = 1 - (player.perks.mechanic * 0.05) - (player.perks.garage_boss * 0.15);
         const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
-        const cost = Math.max(5000, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
+        const cost = Math.max(2500, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
 
         if (player.cash < cost) {
-          showPush('Недостаточно денег', \`На переборку ГБЦ и регулировку клапанов требуется \${cost.toLocaleString()} ₽.\`);
+          showPush('Недостаточно денег', \\\`На переборку ГБЦ и регулировку клапанов требуется \\\\\${cost.toLocaleString()} ₽.\\\`);
           return;
         }
 
@@ -293,7 +299,7 @@ const newRepairValves = `      const repairValveDefects = (carId) => {
             rep: Math.min(5.0, p.rep + 0.1)
           }));
           setDailyStats(prev => ({ ...prev, repairCosts: prev.repairCosts + cost }));
-          addBankRecord('expense', \`Ремонт ГБЦ (притирка и регулировка клапанов): \${car.fullName}\`, cost, 'repair');
+          addBankRecord('expense', \\\`Ремонт ГБЦ (притирка и регулировка клапанов): \\\\\${car.fullName}\\\`, cost, 'repair');
           addXP(45);
           checkAchievements('auction_restorer');
           sfx.playCash();
@@ -319,7 +325,6 @@ const newRepairValves = `      const repairValveDefects = (carId) => {
           showPush('ГБЦ обслужена!', 'Клапаны отрегулированы и притёрты, нагар удалён, цокот устранён!');
         });
       };`;
-
 if (!content.includes(oldRepairValves)) {
   throw new Error('oldRepairValves not found');
 }
@@ -328,6 +333,71 @@ console.log('✓ repairValveDefects wrapped');
 
 // 2d. repairBodyPaint
 const oldRepairBody = `      const repairBodyPaint = (carId, targetPartId = null) => {
+  const car = garage.find(c => c.id === carId);
+  if (!car) return;
+
+  const bodyParts = car.bodyParts || getCarBodyParts(car);
+  const damagedParts = Object.values(bodyParts).filter(p => p.status === 'bondo' || p.status === 'dent' || p.status === 'scratch');
+
+  const partsToFix = targetPartId
+    ? damagedParts.filter(p => p.id === targetPartId)
+    : damagedParts;
+
+  if (partsToFix.length === 0) {
+    showPush('Кузов в норме', 'На этом автомобиле нет повреждённых элементов кузова.');
+    return;
+  }
+
+  const discount = 1 - (player.perks.mechanic * 0.05) - (player.perks.garage_boss * 0.15);
+  const totalCost = Math.max(
+    targetPartId ? 3000 : 7000,
+    Math.round(partsToFix.reduce((acc, p) => acc + (p.cost || 6000), 0) * Math.max(0.4, discount))
+  );
+
+  if (player.cash < totalCost) {
+    showPush('Недостаточно денег', \`На кузовные работы (\${partsToFix.length} дет.) требуется \${totalCost.toLocaleString()} ₽.\`);
+          return;
+        }
+
+        setPlayer(p => ({
+          ...p,
+          cash: p.cash - totalCost,
+          repairsCount: (p.repairsCount || 0) + 1,
+          rep: Math.min(5.0, p.rep + 0.1)
+        }));
+        addBankRecord('expense', \`Кузовной ремонт (\${partsToFix.length} дет.): \${car.fullName}\`, totalCost, 'repair');
+        addXP(40 + partsToFix.length * 10);
+        checkAchievements('auction_restorer');
+        sfx.playCash();
+
+        setGarage(prev => prev.map(c => {
+          if (c.id !== carId) return c;
+          const nextParts = { ...(c.bodyParts || getCarBodyParts(c)) };
+          const nextPaint = { ...(c.paint || {}) };
+          partsToFix.forEach(p => {
+            nextParts[p.id] = { ...p, status: 'factory', cost: 0, thickness: 115 };
+            nextPaint[p.id] = 115;
+          });
+          const nextVal = c.currentValue + Math.round(totalCost * 1.25);
+          return {
+            ...c,
+            bodyParts: nextParts,
+            paint: nextPaint,
+            currentValue: nextVal,
+            customSellingPrice: Math.max(c.customSellingPrice || 0, nextVal),
+            repairSpent: (c.repairSpent || 0) + totalCost,
+            knownDefects: (c.knownDefects || []).filter(d => !partsToFix.some(p => p.id === d))
+          };
+        }));
+        showPush(
+          'Кузов восстановлен!',
+          targetPartId
+            ? \`Деталь «\${partsToFix[0].name}» выправлена и перекрашена в заводской слой!\`
+            : \`Все \${partsToFix.length} элементов кузова восстановлены в заводской слой ЛКП!\`
+        );
+      };`;
+
+const newRepairBody = `      const repairBodyPaint = (carId, targetPartId = null) => {
         const car = garage.find(c => c.id === carId);
         if (!car) return;
 
@@ -344,70 +414,85 @@ const oldRepairBody = `      const repairBodyPaint = (carId, targetPartId = null
         }
 
         const discount = 1 - (player.perks.mechanic * 0.05) - (player.perks.garage_boss * 0.15);
-        const totalCost = Math.max(
-          targetPartId ? 3000 : 7000,
-          Math.round(partsToFix.reduce((acc, p) => acc + (p.cost || 6000), 0) * Math.max(0.4, discount))
+        const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
+        const isOutsourced = (player.equipment?.garageTier || 0) === 0;
+        let totalCost = Math.max(
+          targetPartId ? 2500 : 6000,
+          Math.round(partsToFix.reduce((acc, p) => acc + (p?.cost || 6000), 0) * Math.max(0.4, discount) * (1 - partsDiscount))
         );
+        if (isOutsourced) {
+          totalCost = Math.round(totalCost * 1.40);
+        }
 
         if (player.cash < totalCost) {
           showPush('Недостаточно денег', \`На кузовные работы (\${partsToFix.length} дет.) требуется \${totalCost.toLocaleString()} ₽.\`);
           return;
         }
 
-        setPlayer(p => ({
-          ...p,
-          cash: p.cash - totalCost,
-          repairsCount: (p.repairsCount || 0) + 1,
-          rep: Math.min(5.0, p.rep + 0.1)
-        }));
-        addBankRecord('expense', \`Кузовной ремонт (\${partsToFix.length} дет.): \${car.fullName}\`, totalCost, 'repair');
-        addXP(40 + partsToFix.length * 10);
-        checkAchievements('auction_restorer');
-        sfx.playCash();
-
-        const cleanProbed = { ...(car.probedParts || {}) };
-        const cleanPaint = { ...(car.paint || {}) };
-        const newBodyParts = { ...(car.bodyParts || getCarBodyParts(car)) };
-
-        partsToFix.forEach(p => {
-          cleanProbed[p.id] = '115 мкм (Fe)';
-          cleanPaint[p.id] = 115;
-          newBodyParts[p.id] = {
+        performAction('REPAIR_PART', () => {
+          setPlayer(p => ({
             ...p,
-            thickness: 115,
-            status: 'factory',
-            cost: 0
-          };
+            cash: p.cash - totalCost,
+            repairsCount: (p.repairsCount || 0) + 1,
+            mastery: {
+              ...(p.mastery || { inspectionsCount: 0, bargainsCount: 0, repairsCount: 0 }),
+              repairsCount: ((p.mastery && p.mastery.repairsCount) || 0) + 1
+            },
+            rep: Math.min(5.0, p.rep + 0.1)
+          }));
+          setDailyStats(prev => ({ ...prev, repairCosts: prev.repairCosts + totalCost }));
+          addBankRecord('expense', \`Кузовной ремонт (\${partsToFix.length} дет.): \${car.fullName}\`, totalCost, 'repair');
+          addXP(40 + partsToFix.length * 10);
+          checkAchievements('auction_restorer');
+          sfx.playCash();
+
+          const cleanProbed = { ...(car.probedParts || {}) };
+          const cleanPaint = { ...(car.paint || {}) };
+          const newBodyParts = { ...(car.bodyParts || getCarBodyParts(car)) };
+
+          partsToFix.forEach(p => {
+            cleanProbed[p.id] = '115 мкм (Fe)';
+            cleanPaint[p.id] = 115;
+            newBodyParts[p.id] = {
+              ...p,
+              thickness: 115,
+              status: 'factory',
+              cost: 0
+            };
+          });
+
+          const remainingDamaged = Object.values(newBodyParts).filter(p => p.status === 'bondo' || p.status === 'dent' || p.status === 'scratch');
+          const bodyKeys = ['hood', 'roof', 'trunk', 'fender_fl', 'fender_fr', 'fender_rl', 'fender_rr', 'door_fl', 'door_fr', 'door_rl', 'door_rr', 'pillar_l', 'pillar_r'];
+
+          setGarage(prev => prev.map(c => {
+            if (c.id !== carId) return c;
+            const updated = {
+              ...c,
+              paint: cleanPaint,
+              probedParts: cleanProbed,
+              bodyParts: newBodyParts,
+              repairSpent: (c.repairSpent || 0) + totalCost,
+              knownDefects: remainingDamaged.length === 0
+                ? (c.knownDefects || []).filter(d => !bodyKeys.includes(d))
+                : c.knownDefects
+            };
+            return syncCarPriceAfterRepair(updated, player.level);
+          }));
+
+          showPush(
+            'Кузов восстановлен!',
+            targetPartId
+              ? \`Деталь «\${partsToFix[0].name}» выправлена и перекрашена в заводской слой!\`
+              : \`Все \${partsToFix.length} элементов кузова восстановлены в заводской слой ЛКП!\`
+          );
         });
-
-        const remainingDamaged = Object.values(newBodyParts).filter(p => p.status === 'bondo' || p.status === 'dent' || p.status === 'scratch');
-        const bodyKeys = ['hood', 'roof', 'trunk', 'fender_fl', 'fender_fr', 'fender_rl', 'fender_rr', 'door_fl', 'door_fr', 'door_rl', 'door_rr', 'pillar_l', 'pillar_r'];
-
-        setGarage(prev => prev.map(c => {
-          if (c.id !== carId) return c;
-          const valueBoost = Math.round(totalCost * 1.38);
-          const nextVal = c.currentValue + valueBoost;
-          return {
-            ...c,
-            paint: cleanPaint,
-            probedParts: cleanProbed,
-            bodyParts: newBodyParts,
-            currentValue: nextVal,
-            customSellingPrice: Math.max(c.customSellingPrice || 0, nextVal),
-            repairSpent: (c.repairSpent || 0) + totalCost,
-            knownDefects: remainingDamaged.length === 0
-              ? (c.knownDefects || []).filter(d => !bodyKeys.includes(d))
-              : c.knownDefects
-          };
-        }));
-
-        showPush(
-          'Кузов восстановлен!',
-          targetPartId
-            ? \`Деталь «\${partsToFix[0].name}» выправлена и перекрашена в заводской слой!\`
-            : \`Все \${partsToFix.length} элементов кузова восстановлены в заводской слой ЛКП!\`
-        );
       };`;
+
+if (!content.includes(oldRepairBody)) {
+  throw new Error('oldRepairBody not found');
+}
+content = content.replace(oldRepairBody, newRepairBody);
+console.log('✓ repairBodyPaint wrapped');
 
 const newRepairBody = `      const repairBodyPaint = (carId, targetPartId = null) => {
         const car = garage.find(c => c.id === carId);
@@ -781,7 +866,7 @@ const newRepairCheck = `      const repairCheckEngine = (carId, isOriginal = fal
           completeStarterQuestStep(2);
 
           setGarage(prev => prev.map(c => {
-            if (c.id !== carId) {
+            if (c.id === carId) {
               if (isCarbRepair) {
                 const def = c.mechanicalDefect || { cost: 4200 };
                 const origBonus = isOriginal ? (0.35 + player.perks.garage_boss * 0.15) : 0.20;

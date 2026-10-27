@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ru">
 
 <head>
@@ -4025,13 +4025,13 @@
 
         if (thickness > 800 || probedStr.includes('Шпатл') || probedStr.includes('шов') || probedStr.includes('Шпакля')) {
           status = 'bondo';
-          cost = (car && car.tier === 'budget') ? 6500 : ((car && car.tier === 'comfort') ? 8500 : 12000);
+          cost = (car && car.tier === 'budget') ? 2400 : ((car && car.tier === 'comfort') ? 5500 : 12000);
         } else if (thickness > 350 || probedStr.includes('Вмят') || probedStr.includes('Глубок')) {
           status = 'dent';
-          cost = (car && car.tier === 'budget') ? 5000 : ((car && car.tier === 'comfort') ? 7000 : 9500);
+          cost = (car && car.tier === 'budget') ? 1800 : ((car && car.tier === 'comfort') ? 4200 : 9500);
         } else if (thickness > 150 || probedStr.includes('Окрас') || probedStr.includes('Разнотон') || probedStr.includes('Царап')) {
           status = 'scratch';
-          cost = (car && car.tier === 'budget') ? 3800 : ((car && car.tier === 'comfort') ? 5200 : 7500);
+          cost = (car && car.tier === 'budget') ? 1200 : ((car && car.tier === 'comfort') ? 3200 : 7500);
         }
 
         parts[id] = { id, name, thickness, status, cost };
@@ -4366,7 +4366,7 @@
       { make: 'Vapid', model: 'Focis II Restyle', category: 'comfort', drive: 'FWD', years: [2008, 2010, 2011], basePrice: 300000, maxPrice: 480000, speed: 202, color: '#2563eb', body: 'Хэтчбек', svg: 'hatch', minLvl: 5 },
       { make: 'Annis', model: 'Tri BK Restyle', category: 'comfort', drive: 'FWD', years: [2006, 2008, 2009], basePrice: 320000, maxPrice: 510000, speed: 204, color: '#dc2626', body: 'Хэтчбек', svg: 'hatch', minLvl: 6 },
       { make: 'Vapid', model: 'Bull', category: 'comfort', drive: 'FWD', years: [2012, 2014, 2016], basePrice: 360000, maxPrice: 560000, speed: 248, color: '#334155', body: 'Седан', svg: 'sedan', minLvl: 7 },
-      { make: 'Annis', model: 'Myata 1990', category: 'comfort', drive: 'RWD', years: [1990, 1992, 1995], basePrice: 390000, maxPrice: 610000, speed: 198, color: '#dc2626', body: 'Родстер', svg: 'sport', minLvl: 7 },
+      { make: 'Annis', model: 'Myata', category: 'comfort', drive: 'RWD', years: [1990, 1992, 1995], basePrice: 390000, maxPrice: 610000, speed: 198, color: '#dc2626', body: 'Родстер', svg: 'sport', minLvl: 7 },
       { make: 'Dinka', model: 'BSX', category: 'comfort', drive: 'FWD', years: [2002, 2004, 2006], basePrice: 420000, maxPrice: 650000, speed: 232, color: '#1e293b', body: 'Купе', svg: 'sport', minLvl: 8 },
       { make: 'Bollokan', model: 'Rito III 1.6', category: 'comfort', drive: 'FWD', years: [2013, 2015, 2016], basePrice: 450000, maxPrice: 690000, speed: 192, color: '#b91c1c', body: 'Седан', svg: 'sedan', minLvl: 8 },
       { make: 'Maibatsu', model: 'Ellipse GSX 1999', category: 'comfort', drive: 'AWD', years: [1997, 1999, 2000], basePrice: 480000, maxPrice: 740000, speed: 240, color: '#16a34a', body: 'Купе', svg: 'sport', minLvl: 9 },
@@ -4529,8 +4529,8 @@
         luxury: 'assets/cars/car_class_hypercar.jpg',
       };
 
-      const carClassKey = (modelKey === 'classic' || year < 2000)
-        ? 'classic'
+      const carClassKey = (modelKey === 'sport' || modelKey === 'muscle')
+        ? 'sport'
         : (category === 'luxury' || price > 5000000 || modelKey === 'supercar')
           ? 'luxury'
           : (modelKey === 'sport' || modelKey === 'muscle')
@@ -4539,7 +4539,9 @@
               ? 'suv'
               : (modelKey === 'hatch')
                 ? 'hatch'
-                : 'sedan';
+                : (modelKey === 'classic' || year < 2000)
+                  ? 'classic'
+                  : 'sedan';
 
       const spriteSrc = spriteMap[carClassKey] || spriteMap.sedan;
       const dateYear = String(year).slice(2);
@@ -5610,19 +5612,19 @@
       const tier = car?.tier || car?.category || 'budget';
       switch (defectType) {
         case 'dent':
-          return detail.cost || (tier === 'budget' ? 5000 : (tier === 'comfort' ? 7000 : 9500));
+          return detail.cost || (tier === 'budget' ? 1800 : (tier === 'comfort' ? 4200 : 9500));
         case 'bondo':
-          return detail.cost || (tier === 'budget' ? 6500 : (tier === 'comfort' ? 8500 : 12000));
+          return detail.cost || (tier === 'budget' ? 2400 : (tier === 'comfort' ? 5500 : 12000));
         case 'painted':
-          return detail.cost || (tier === 'budget' ? 4500 : (tier === 'comfort' ? 6000 : 8000));
+          return detail.cost || (tier === 'budget' ? 1500 : (tier === 'comfort' ? 3800 : 8000));
         case 'scratch':
-          return detail.cost || (tier === 'budget' ? 3800 : (tier === 'comfort' ? 5200 : 7500));
+          return detail.cost || (tier === 'budget' ? 1200 : (tier === 'comfort' ? 3200 : 7500));
         case 'cpg':
-          return tier === 'budget' ? 22000 : (tier === 'comfort' ? 32000 : 45000);
+          return tier === 'budget' ? 8500 : (tier === 'comfort' ? 22000 : 45000);
         case 'gbc_emulsion':
-          return tier === 'budget' ? 14000 : (tier === 'comfort' ? 22000 : (tier === 'business' ? 32000 : 48000));
+          return tier === 'budget' ? 5500 : (tier === 'comfort' ? 15000 : (tier === 'business' ? 32000 : 48000));
         case 'valves':
-          return tier === 'budget' ? 12000 : (tier === 'comfort' ? 18000 : 26000);
+          return tier === 'budget' ? 4500 : (tier === 'comfort' ? 12000 : 26000);
         case 'fuel_injection':
           return 6500;
         case 'carb':
@@ -5657,13 +5659,13 @@
       const baseMarkupByTier = (typeof BALANCE_CONFIG !== 'undefined' && BALANCE_CONFIG.PRICING?.MAX_MARKUP_TIER)
         ? BALANCE_CONFIG.PRICING.MAX_MARKUP_TIER
         : {
-            budget: 5,
-            comfort: 4,
-            business: 3,
-            premium: 3,
-            sport: 4,
-            luxury: 3
-          };
+          budget: 5,
+          comfort: 4,
+          business: 3,
+          premium: 3,
+          sport: 4,
+          luxury: 3
+        };
 
       const base = baseMarkupByTier[tier] || 4;
       // Прокачка уровня дает бонус к наценке (+0.25% за уровень, максимум +5%)
@@ -5690,22 +5692,22 @@
       const cfg = (typeof BALANCE_CONFIG !== 'undefined' && BALANCE_CONFIG.MARKET_CONDITION)
         ? BALANCE_CONFIG.MARKET_CONDITION
         : {
-            DEFECT_PENALTY_MULT: 1.6,
-            DENT_PENALTY_MIN_PCT: 0.003,
-            DENT_PENALTY_MAX_PCT: 0.03,
-            REPAINT_PENALTY_MIN_PCT: 0.002,
-            REPAINT_PENALTY_MAX_PCT: 0.015,
-            SCRATCH_PENALTY_MIN_PCT: 0.0005,
-            SCRATCH_PENALTY_MAX_PCT: 0.005,
-            MECHANICAL_PENALTY_MIN_PCT: 0.01,
-            MECHANICAL_PENALTY_MAX_PCT: 0.08,
-            OBD_ERROR_PENALTY_MIN_PCT: 0.002,
-            OBD_ERROR_PENALTY_MAX_PCT: 0.02,
-            MIN_FACTOR: 0.70,
-            DETAILING_BONUS: 0.06,
-            PRO_CODING_BONUS: 0.08,
-            ORIGINAL_HISTORY_BONUS: 0.04
-          };
+          DEFECT_PENALTY_MULT: 1.6,
+          DENT_PENALTY_MIN_PCT: 0.003,
+          DENT_PENALTY_MAX_PCT: 0.03,
+          REPAINT_PENALTY_MIN_PCT: 0.002,
+          REPAINT_PENALTY_MAX_PCT: 0.015,
+          SCRATCH_PENALTY_MIN_PCT: 0.0005,
+          SCRATCH_PENALTY_MAX_PCT: 0.005,
+          MECHANICAL_PENALTY_MIN_PCT: 0.01,
+          MECHANICAL_PENALTY_MAX_PCT: 0.08,
+          OBD_ERROR_PENALTY_MIN_PCT: 0.002,
+          OBD_ERROR_PENALTY_MAX_PCT: 0.02,
+          MIN_FACTOR: 0.70,
+          DETAILING_BONUS: 0.06,
+          PRO_CODING_BONUS: 0.08,
+          ORIGINAL_HISTORY_BONUS: 0.04
+        };
 
       const baseMarket = Number(car.marketValue || car.govPrice || car.currentValue) || 100000;
       const breakdown = [];
@@ -6119,8 +6121,8 @@
         isBudgetCar
           ? 0.04
           : (displayedMileage > 180000
-              ? (0.25 + Math.min(0.05, carAge * 0.003))
-              : Math.max(0.04, Math.min(0.18, (displayedMileage / 180000) * 0.12 + (carAge / 30) * 0.06)))
+            ? (0.25 + Math.min(0.05, carAge * 0.003))
+            : Math.max(0.04, Math.min(0.18, (displayedMileage / 180000) * 0.12 + (carAge / 30) * 0.06)))
       );
 
       const hasCutBody = Object.values(paint).some(v => v > 1000);
@@ -9039,7 +9041,7 @@
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-xs font-black text-amber-400 font-mono">{sellerPrice.toLocaleString()} ₽</div>
+                    <div className="text-xs font-black text-amber-400 font-mono">{(activeCar?.agreedPrice || activeCar?.currentFloor || sellerPrice).toLocaleString()} ₽</div>
                     <div className="text-[10px] font-mono flex items-center justify-end gap-1 mt-0.5">
                       <span className="text-slate-400 text-[9px]">Терпение:</span>
                       <span className="font-bold text-amber-400">{patience}/4</span>
@@ -9049,7 +9051,7 @@
                 </div>
 
                 {/* ЛЕНТА СООБЩЕНИЙ */}
-                <div className="flex-1 min-h-[140px] max-h-[42vh] overflow-y-auto custom-scrollbar overscroll-contain touch-pan-y bg-slate-950/90 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+                <div className="flex-1 min-h-[160px] max-h-[42vh] overflow-y-auto custom-scrollbar overscroll-contain touch-pan-y bg-slate-950/90 border border-slate-800 rounded-2xl p-3 pb-24 space-y-2.5">
                   {chatMessages.map((msg, idx) => (
                     <div key={idx} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
                       <div className={`max-w-[85%] p-2.5 rounded-2xl text-xs leading-relaxed ${msg.sender === 'user' ? 'bg-amber-500 text-slate-950 font-bold rounded-br-sm' : 'chat-bubble-seller rounded-bl-sm'}`}>
@@ -10998,7 +11000,7 @@
       deliveries = [],
       fromCityName = '',
       selectedBranchId = null,
-      onSelect = () => {},
+      onSelect = () => { },
       accent = 'sky', // 'sky' | 'orange'
       onRentBox = null
     }) {
@@ -11138,11 +11140,10 @@
               </div>
 
               <div className="flex items-center gap-2 shrink-0 ml-2">
-                <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
-                  curFreeSlots > 0
-                    ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/30'
-                    : 'bg-rose-950/70 text-rose-300 border-rose-500/30'
-                }`}>
+                <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${curFreeSlots > 0
+                  ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/30'
+                  : 'bg-rose-950/70 text-rose-300 border-rose-500/30'
+                  }`}>
                   Мест: {curOccupancy} из {curCapacity}
                 </span>
                 <div className="w-6 h-6 rounded-lg bg-slate-800/80 flex items-center justify-center text-slate-400">
@@ -11179,13 +11180,12 @@
                         setIsOpen(false);
                       }}
                       style={{ backgroundColor: isSelected ? theme.activeItemBg : isFull ? '#0e1526' : '#131d36' }}
-                      className={`w-full p-2.5 rounded-xl text-left transition flex items-center justify-between text-xs border ${
-                        isSelected
-                          ? theme.activeItemBorder
-                          : isFull
+                      className={`w-full p-2.5 rounded-xl text-left transition flex items-center justify-between text-xs border ${isSelected
+                        ? theme.activeItemBorder
+                        : isFull
                           ? 'border-slate-800/60 text-slate-500 opacity-60 cursor-not-allowed'
                           : 'border-slate-800 hover:border-slate-600 text-slate-200 active:scale-[0.99]'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className={`${theme.pinText} text-sm shrink-0`}>📍</span>
@@ -11200,11 +11200,10 @@
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0 ml-2">
-                        <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold border ${
-                          free > 0
-                            ? 'bg-slate-950 text-emerald-400 border-emerald-500/30'
-                            : 'bg-rose-950/80 text-rose-400 border-rose-500/30'
-                        }`}>
+                        <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold border ${free > 0
+                          ? 'bg-slate-950 text-emerald-400 border-emerald-500/30'
+                          : 'bg-rose-950/80 text-rose-400 border-rose-500/30'
+                          }`}>
                           {free > 0 ? `Свободно: ${free}` : 'Нет мест'}
                         </span>
                         {isSelected && (
@@ -11411,6 +11410,7 @@
         repairCosts: 0,
         travelCosts: 0,
         coffeeCosts: 0,
+        fineCosts: 0,
         inspectionsCount: 0,
         energySpent: 0,
         xpGained: 0
@@ -12687,10 +12687,10 @@
         }
         if (!garageAuctionBox) {
           const newBox = generateGarageAuctionBox();
-          // Второй гараж за день — цена x1.6
+          // Второй гараж за день — цена x1.3
           if (todayCount === 1) {
-            newBox.startPrice = Math.round(newBox.startPrice * 1.6);
-            newBox.buyoutPrice = Math.round(newBox.buyoutPrice * 1.6);
+            newBox.startPrice = Math.round(newBox.startPrice * 1.3);
+            newBox.buyoutPrice = Math.round(newBox.buyoutPrice * 1.3);
             newBox.currentBid = Math.round(newBox.startPrice + 5000);
             newBox.biddingLog = [
               `Торги открыты! Стартовая цена (надбавка x1.6): ${newBox.startPrice.toLocaleString()} ₽.`,
@@ -14545,7 +14545,7 @@
 
         const totalIncome = dailyStats.carSalesRevenue + dailyStats.freelanceEarnings + overnight.blogIncome;
         const totalExpenses = dailyStats.carPurchaseCosts + dailyStats.repairCosts +
-          dailyStats.travelCosts + dailyStats.coffeeCosts + overnight.totalExpenses;
+          dailyStats.travelCosts + dailyStats.coffeeCosts + (dailyStats.fineCosts || 0) + overnight.totalExpenses;
         const netDayProfit = totalIncome - totalExpenses;
 
         if (overnight.rent > 0) {
@@ -14828,19 +14828,23 @@
               if (scandal.problem === 'check_taped') {
                 fine = 25000;
                 repDrop = 0.5;
-                msg = `⚠️ СКАНДАЛ И ВОЗВРАТ АВТО! ${scandal.buyerName} обнаружил синюю изоленту на приборке «${scandal.carName}»! Покупатель требует возврат денег. Выплачена компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}★.`;
+                const gEnd = ((scandal.buyerName?.endsWith('а') || scandal.buyerName?.endsWith('я')) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || '')) ? 'а' : '';
+                msg = `⚠️ СКАНДАЛ И ВОЗВРАТ АВТО! ${scandal.buyerName} обнаружил${gEnd} синюю изоленту на приборке «${scandal.carName}»! Покупатель требует возврат денег. Выплачена компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
               } else if (scandal.problem === 'legal_ban') {
                 fine = 35000;
                 repDrop = 1.0;
-                msg = `⚠️ СКАНДАЛ В ГИБДД! ${scandal.buyerName} получил отказ в регистрации «${scandal.carName}»: наложен арест ФССП! Списан штраф приставов -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+                const gEnd = ((scandal.buyerName?.endsWith('а') || scandal.buyerName?.endsWith('я')) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || '')) ? 'а' : '';
+                msg = `⚠️ СКАНДАЛ В ГИБДД! ${scandal.buyerName} получил${gEnd} отказ в регистрации «${scandal.carName}»: наложен арест ФССП! Списан штраф приставов -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
               } else if (scandal.problem === 'vin_cut') {
                 fine = 65000;
                 repDrop = 1.8;
-                msg = `🚨 УГОЛОВНЫЙ РОЗЫСК! Экспертиза ГИБДД аннулировала учёт «${scandal.carName}»: вварена криминальная планка! ${scandal.buyerName} написал заявление в полицию. Убыток -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+                const gEnd = ((scandal.buyerName?.endsWith('а') || scandal.buyerName?.endsWith('я')) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || '')) ? 'а' : '';
+                msg = `🚨 УГОЛОВНЫЙ РОЗЫСК! Экспертиза ГИБДД аннулировала учёт «${scandal.carName}»: вварена криминальная планка! ${scandal.buyerName} написал${gEnd} заявление в полицию. Убыток -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
               } else {
                 fine = 15000;
                 repDrop = 0.6;
-                msg = `⚠️ ПРЕТЕНЗИЯ ОТ ПОКУПАТЕЛЯ! У «${scandal.carName}» сгорел мотор. ${scandal.buyerName} нашёл обманку приборки и грозит судом. Выплачена компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}.`;
+                const gEnd = (scandal.buyerName?.endsWith('а') || scandal.buyerName?.endsWith('я')) ? 'а' : '';
+                msg = `⚠️ ПРЕТЕНЗИЯ ОТ ПОКУПАТЕЛЯ! У «${scandal.carName}» сгорел мотор. ${scandal.buyerName} нашёл${gEnd} обманку приборки и грозит судом. Выплачена компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
               }
 
               setPlayer(p => ({
@@ -14848,7 +14852,7 @@
                 cash: Math.max(0, p.cash - fine),
                 rep: Math.max(1.0, p.rep - repDrop)
               }));
-              addBankRecord('expense', `Штраф / претензия: ${scandal.carName}`, fine, 'other');
+              addBankRecord('expense', `Штраф / претензия: ${scandal.carName}`, fine, 'other'); setDailyStats(prev => ({ ...prev, fineCosts: (prev.fineCosts || 0) + fine }));
               showPush('❌ ПОСЛЕДСТВИЯ ОБМАНА!', msg);
             } else {
               remainingScandals.push(scandal);
@@ -16586,11 +16590,11 @@
         if (!car) return;
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'repair', travelStateRef.current || travelState);
         if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
-        const isOutsourced = (player.equipment?.garageTier || 0) === 0;
-        const baseCost = car.tier === 'budget' ? 12000 : (car.tier === 'comfort' ? 18000 : 26000);
+        const isOutsourced = (player.equipment?.garageTier || 0) < 3;
+        const baseCost = car.tier === 'budget' ? 4500 : (car.tier === 'comfort' ? 12000 : 26000);
         const discount = 1 - (player.perks.mechanic * 0.05) - (player.perks.garage_boss * 0.15);
         const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
-        let cost = Math.max(5000, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
+        let cost = Math.max(2500, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
         if (isOutsourced) {
           cost = Math.round(cost * 1.40); // Наценка +40% стороннего СТО в пустом гараже
         }
@@ -17533,14 +17537,14 @@
 
         const check = selectedBranch
           ? validateSelfDrive(
-              car,
-              playerRef.current || player,
-              selectedBranch.cityName || selectedBranch.cityId,
-              currentBranches,
-              currentGarage,
-              currentDeliveries,
-              travelStateRef.current || travelState
-            )
+            car,
+            playerRef.current || player,
+            selectedBranch.cityName || selectedBranch.cityId,
+            currentBranches,
+            currentGarage,
+            currentDeliveries,
+            travelStateRef.current || travelState
+          )
           : { allowed: false, reason: 'NO_BRANCH', message: 'Целевой филиал не выбран' };
 
         const distanceKm = check.distanceKm || (selectedBranch ? getDistance(curCity.name, selectedBranch.cityName || selectedBranch.cityId) : 0);
@@ -21150,7 +21154,7 @@
                     </div>
                     <div className="text-right shrink-0">
                       <div className="text-[9px] text-slate-400">Терпение:</div>
-                      <div className="text-amber-400 font-bold text-xs tracking-wider">{'★'.repeat(incomingCall.buyer?.patience || 1)}</div>
+                      <div className="text-amber-400 font-bold text-xs tracking-wider">{'★'.repeat(Math.max(0, Math.min(5, incomingCall.buyer?.patience ?? 1)))}</div>
                     </div>
                   </div>
 
@@ -21541,9 +21545,9 @@
                             {(player.coffeeCountToday || 0) >= 1
                               ? <span className="text-[10px] text-slate-400">Выпито</span>
                               : <>
-                                  <span className="font-mono font-bold text-white text-[10px]">800 ₽</span>
-                                  <span className="px-1 py-0.5 rounded-md bg-amber-500/30 text-amber-200 text-[9px] font-black font-mono">+20⚡</span>
-                                </>
+                                <span className="font-mono font-bold text-white text-[10px]">800 ₽</span>
+                                <span className="px-1 py-0.5 rounded-md bg-amber-500/30 text-amber-200 text-[9px] font-black font-mono">+20⚡</span>
+                              </>
                             }
                           </button>
                         </div>
@@ -22612,7 +22616,7 @@
                                   <div>
                                     <div className="text-xs font-bold text-white">{sellerName}</div>
                                     <div className="text-[10px] text-slate-400">
-                                      {sellerArch} • Терпение: <span className="text-amber-400">{'★'.repeat(Math.min(5, patienceCount))}{'☆'.repeat(Math.max(0, 5 - patienceCount))}</span>
+                                      {sellerArch} • Терпение: <span className="text-amber-400">{'★'.repeat(Math.max(0, Math.min(5, patienceCount || 0)))}{'☆'.repeat(Math.max(0, 5 - Math.min(5, Math.max(0, patienceCount || 0))))}</span>
                                     </div>
                                   </div>
                                 </div>
@@ -22805,7 +22809,7 @@
                           </div>
                           <div>
                             <div className="text-xs font-bold text-white">{activeCar?.seller?.name || (activeCar?.isContainerCar ? 'Таможенный конфискат' : 'Частный продавец')}</div>
-                            <div className="text-[10px] text-slate-400">{activeCar?.seller?.type || 'Конфискат'} • Терпение: <span className="text-amber-400">{'★'.repeat(activeCar?.patience || activeCar?.seller?.patience || 1)}</span></div>
+                            <div className="text-[10px] text-slate-400">{activeCar?.seller?.type || 'Конфискат'} • Терпение: <span className="text-amber-400">{'★'.repeat(Math.max(0, Math.min(5, activeCar?.patience || 0)))}{'☆'.repeat(Math.max(0, 5 - Math.min(5, Math.max(0, activeCar?.patience || 0))))}</span></div>
                           </div>
                         </div>
                         <button
@@ -23932,10 +23936,14 @@
                         <span>{sellerPresence}</span>
                       </div>
                     </div>
-                    <EnergyWidget player={player} onBuyCoffee={handleBuyCoffee} energyLossEffect={energyLossEffect} onOpenStatement={() => setEnergyStatementState({ isOpen: true, day: 'all' })} />
-                    <div className="text-right hidden sm:block">
-                      <div className="text-[9px] text-slate-400">Терпение:</div>
-                      <div className="text-amber-400 font-bold text-xs tracking-widest">{'★'.repeat(Math.max(0, activeCar.patience || 0))}</div>
+                    <EnergyWidget player={player} onBuyCoffee={handleBuyCoffee} energyLossEffect={energyLossEffect} onOpenStatement={() => setEnergyStatement(true)} />
+                    {/* На смартфонах показываем шкалу терпения вместо энергии */}
+                    <div className="text-right">
+                      <div className="text-[9px] text-slate-400 font-medium">Терпение продавца:</div>
+                      <div className="text-amber-400 font-bold text-xs tracking-widest">
+                        {'★'.repeat(Math.max(0, Math.min(5, activeCar?.patience ?? 0)))}
+                        {'☆'.repeat(Math.max(0, 5 - Math.min(5, Math.max(0, activeCar?.patience ?? 0))))}
+                      </div>
                     </div>
                   </div>
 
@@ -25120,11 +25128,10 @@
                             onClick={() => {
                               if (!car.isLooted && !isCarLooted) handleSearchCarLoot(car);
                             }}
-                            className={`h-12 px-3 rounded-xl border font-bold text-xs transition flex items-center justify-center gap-2 shadow active:scale-95 ${
-                              (car.isLooted || isCarLooted)
-                                ? 'bg-slate-950/60 border-slate-800 text-slate-500 cursor-default'
-                                : 'bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 border-slate-700'
-                            }`}
+                            className={`h-12 px-3 rounded-xl border font-bold text-xs transition flex items-center justify-center gap-2 shadow active:scale-95 ${(car.isLooted || isCarLooted)
+                              ? 'bg-slate-950/60 border-slate-800 text-slate-500 cursor-default'
+                              : 'bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 border-slate-700'
+                              }`}
                             title="Обыскать салон, бардачок и багажник в поисках забытых вещей"
                           >
                             <i className={`fa-solid ${(car.isLooted || isCarLooted) ? 'fa-check text-emerald-500' : 'fa-box-open text-sky-400'} text-sm shrink-0`}></i>
@@ -25379,11 +25386,10 @@
                                   <button
                                     type="button"
                                     onClick={() => handleToggleBranchDetailing(branch.id)}
-                                    className={`px-2.5 py-1.5 border font-bold rounded-xl text-xs transition active:scale-95 flex items-center gap-1.5 ${
-                                      branch.autoDetailing
-                                        ? 'bg-gradient-to-r from-purple-600/40 to-indigo-600/40 border-purple-400 text-purple-200 shadow-sm shadow-purple-500/20'
-                                        : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-300'
-                                    }`}
+                                    className={`px-2.5 py-1.5 border font-bold rounded-xl text-xs transition active:scale-95 flex items-center gap-1.5 ${branch.autoDetailing
+                                      ? 'bg-gradient-to-r from-purple-600/40 to-indigo-600/40 border-purple-400 text-purple-200 shadow-sm shadow-purple-500/20'
+                                      : 'bg-slate-800/80 border-slate-700 text-slate-400 hover:text-slate-300'
+                                      }`}
                                     title="Полировка царапин ночью: 20 000 ₽ строго по факту работы"
                                   >
                                     <i className={`fa-solid fa-wand-magic-sparkles text-[10px] ${branch.autoDetailing ? 'text-purple-300 animate-pulse' : 'text-slate-500'}`}></i>
@@ -25607,8 +25613,8 @@
                         type="button"
                         onClick={() => { sfx.playTap?.(); setGarageViewMode('fleet'); }}
                         className={`flex-1 min-w-0 py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 truncate ${garageViewMode === 'fleet'
-                            ? 'bg-sky-600 text-white shadow-md shadow-sky-950'
-                            : 'text-slate-400 hover:text-slate-200'
+                          ? 'bg-sky-600 text-white shadow-md shadow-sky-950'
+                          : 'text-slate-400 hover:text-slate-200'
                           }`}
                       >
                         <i className="fa-solid fa-car text-[11px]"></i>
@@ -25623,8 +25629,8 @@
                         type="button"
                         onClick={() => { sfx.playTap?.(); setGarageViewMode('network'); }}
                         className={`flex-1 min-w-0 py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 truncate ${garageViewMode === 'network'
-                            ? 'bg-sky-600 text-white shadow-md shadow-sky-950'
-                            : 'text-slate-400 hover:text-slate-200'
+                          ? 'bg-sky-600 text-white shadow-md shadow-sky-950'
+                          : 'text-slate-400 hover:text-slate-200'
                           }`}
                       >
                         <i className="fa-solid fa-warehouse text-[11px]"></i>
@@ -25667,8 +25673,8 @@
                             setActiveGarageDropdown(prev => prev === 'status' ? null : 'status');
                           }}
                           className={`w-full py-1.5 px-2 rounded-xl border text-xs font-semibold flex items-center justify-between transition ${garageFilter !== 'all'
-                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                              : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700'
+                            ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                            : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700'
                             }`}
                         >
                           <span className="truncate">
@@ -25697,8 +25703,8 @@
                                   setActiveGarageDropdown(null);
                                 }}
                                 className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between transition ${(garageFilter === opt.id || (opt.id === 'listed' && garageFilter === 'selling') || (opt.id === 'not_listed' && garageFilter === 'not_selling'))
-                                    ? 'bg-amber-500/20 text-amber-300'
-                                    : 'text-slate-300 hover:bg-slate-800'
+                                  ? 'bg-amber-500/20 text-amber-300'
+                                  : 'text-slate-300 hover:bg-slate-800'
                                   }`}
                               >
                                 <span>{opt.label}</span>
@@ -25720,8 +25726,8 @@
                             setActiveGarageDropdown(prev => prev === 'city' ? null : 'city');
                           }}
                           className={`w-full py-1.5 px-2 rounded-xl border text-xs font-semibold flex items-center justify-between transition ${garageCityFilter !== 'all'
-                              ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
-                              : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700'
+                            ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
+                            : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700'
                             }`}
                         >
                           <span className="truncate">
@@ -30754,6 +30760,15 @@
                           </span>
                         </div>
                       )}
+                      {/* Fine costs */}
+                      {dailyReportModal.stats.fineCosts > 0 && (
+                        <div className="flex justify-between text-slate-300 text-[11px]">
+                          <span>Штрафы:</span>
+                          <span className="font-mono font-bold text-rose-400">
+                            -{dailyReportModal.stats.fineCosts.toLocaleString()} ₽
+                          </span>
+                        </div>
+                      )}
                       <div className="flex justify-between text-slate-300 text-[11px]">
                         <span>Аренда гаража:</span>
                         <span className="font-mono font-bold text-rose-400">
@@ -30849,10 +30864,10 @@
                           const borderClass = isSuccess
                             ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-300'
                             : isDanger
-                            ? 'border-rose-500/40 bg-rose-950/40 text-rose-300'
-                            : isWarning
-                            ? 'border-amber-500/40 bg-amber-950/40 text-amber-300'
-                            : 'border-sky-500/40 bg-sky-950/40 text-sky-300';
+                              ? 'border-rose-500/40 bg-rose-950/40 text-rose-300'
+                              : isWarning
+                                ? 'border-amber-500/40 bg-amber-950/40 text-amber-300'
+                                : 'border-sky-500/40 bg-sky-950/40 text-sky-300';
 
                           return (
                             <div key={idx} className={`p-2.5 rounded-xl border text-xs flex flex-col gap-1 ${borderClass}`}>
