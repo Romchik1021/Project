@@ -10780,8 +10780,8 @@ return {
     ];
 
     function RegistrationModal({ onComplete, sfx }) {
-      const [firstName, setFirstName] = useState('Саня');
-      const [nickname, setNickname] = useState('Кабан');
+      const [firstName, setFirstName] = useState(() => (typeof FIRST_NAMES !== 'undefined' ? FIRST_NAMES[Math.floor(Math.random() * FIRST_NAMES.length)] : 'Саня'));
+      const [nickname, setNickname] = useState(() => (typeof CALLSIGNS !== 'undefined' ? CALLSIGNS[Math.floor(Math.random() * CALLSIGNS.length)] : 'Кабан'));
 
       const [selectedCluster, setSelectedCluster] = useState(REGIONAL_CLUSTERS[0]); // По умолчанию Центр
       const [selectedCity, setSelectedCity] = useState(REGIONAL_CLUSTERS[0].cities[0]);
@@ -14601,8 +14601,12 @@ return {
           const next = { ...prev, name: finalName };
           if (finalName.includes('«') && finalName.includes('»')) {
             const parts = finalName.split('«');
-            next.firstName = parts[0].trim() || next.firstName;
-            next.nickname = parts[1].replace('»', '').trim() || next.nickname;
+            next.firstName = parts[0].trim() || 'Перекуп';
+            next.nickname = parts[1].replace('»', '').trim() || '';
+          } else {
+            const parts = finalName.split(' ');
+            next.firstName = parts[0] || finalName;
+            next.nickname = parts.slice(1).join(' ') || '';
           }
           return next;
         });
@@ -23371,21 +23375,16 @@ return {
 
                         {/* Ряд 1: Профиль и уровень (город перенесен на 2-ю строку) */}
                         <div className="flex items-center justify-between gap-1.5 min-w-0">
-                          {/* Имя, рейтинг, прозвище */}
+                          {/* Имя, рейтинг, прозвище */} 
                           <div className="min-w-0 flex-1">
                             <div className="flex items-baseline gap-1.5 min-w-0 flex-wrap">
-                              <div className="flex items-center gap-1 min-w-0">
-                                <span className="font-bold text-slate-100 text-sm shrink-0">
-                                  {player.firstName || (player.name ? player.name.split(' ')[0] : 'Андрюха')}
+                              <div className="flex items-center gap-1 min-w-0 max-w-[170px] sm:max-w-[240px]">
+                                <span className="font-bold text-slate-100 text-sm truncate" title={player.name || 'Перекуп'}>
+                                  {player.name || 'Перекуп'}
                                 </span>
-                                {(player.nickname || (player.name && player.name.includes('«'))) ? (
-                                  <span className="font-semibold text-amber-400 text-xs whitespace-nowrap max-w-[110px] sm:max-w-none">
-                                    «{player.nickname || player.name.split('«')[1]?.replace('»', '')}»
-                                  </span>
-                                ) : null}
                               </div>
                               <span className="text-[11px] font-bold text-amber-400 flex items-center shrink-0">
-                                ★ {(player.rep || 5.0).toFixed(1)}
+                                ★ {Number(player.rep || player.rating || 3.3).toFixed(1)}
                               </span>
                             </div>
                             <div className="flex items-center gap-2 mt-0.5 min-w-0">
