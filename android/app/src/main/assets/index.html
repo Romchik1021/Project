@@ -3955,6 +3955,59 @@
       return Math.floor(safeVal).toLocaleString('ru-RU');
     }
 
+    const FIRST_NAMES = [
+      'Саня', 'Лёха', 'Димон', 'Жора', 'Толян', 'Макс', 'Рома', 'Артур', 'Илья', 'Вова',
+      'Женя', 'Артём', 'Миша', 'Влад', 'Колян', 'Игорь', 'Тихон', 'Стёпа', 'Паша', 'Ваня',
+      'Гоша', 'Серёга', 'Андрюха', 'Витёк', 'Гриша', 'Боря', 'Валера', 'Гарик', 'Денис', 'Егор',
+      'Захар', 'Костя', 'Матвей', 'Никита', 'Олег', 'Петя', 'Руслан', 'Слава', 'Тимур', 'Федя',
+      'Юра', 'Ярик', 'Антон', 'Глеб', 'Даня', 'Кирилл', 'Марат', 'Семён', 'Тарас', 'Филипп'
+    ];
+
+    const CALLSIGNS = [
+      'Турбо', 'Кабан', 'Коленвал', 'Толщиномер', 'Масложор', 'Рестайл', 'Дрифт', 'Карбюратор',
+      'Торпеда', 'Катализатор', 'Подвеска', 'Чек-Энджин', 'Скрутчик', 'Перегон', 'Автохаус', 'Без-Шпакли',
+      'Автоподбор', 'Разборка', 'Форсунка', 'Поршень', 'Редуктор', 'Кардан', 'Сцепление', 'Спойлер',
+      'Глушитель', 'Бампер', 'Коллектор', 'Трамблёр', 'Радиатор', 'Термостат', 'Свеча', 'Стартер',
+      'Генератор', 'Подсос', 'Выворот', 'Заварка', 'Развал', 'Сход', 'Ступица', 'Колодка',
+      'Суппорт', 'Маховик', 'Клапан', 'Дроссель', 'Впуск', 'Выпуск', 'Прямоток', 'Турбина',
+      'Интеркулер', 'Блокировка', 'Раздатка', 'Мост', 'Рессора', 'Пружина', 'Амортик', 'Сайлентблок',
+      'Лонжерон', 'Стакан', 'Порог', 'Арка', 'Крыло', 'Капот', 'Багажник', 'Молдинг',
+      'Литьё', 'Ковка', 'Штамп', 'Резина', 'Шип', 'Липучка', 'Тонировка', 'Атермалка',
+      'Ксенон', 'Лед', 'Галоген', 'Автодилер', 'Барыга', 'Спекулянт', 'Аукцион', 'Перехват'
+    ];
+
+    const STATUS_PREFIXES = [
+      'Дядя', 'Шеф', 'Батя', 'Хитрый', 'Серый', 'Мастер', 'Док', 'Старый', 'Босс', 'Гуру',
+      'Эксперт', 'Профи', 'Честный', 'Фартовый', 'Быстрый', 'Чёткий', 'Лихой', 'Ловкий', 'Меткий', 'Дерзкий',
+      'Бравый', 'Старший', 'Главный', 'Козырный', 'Местный'
+    ];
+
+    const SPECIALTY_SUFFIXES = [
+      'Подбор', 'Маляр', 'Перегон', 'Автохаус', 'Разбор', 'Диагност', 'Кузовщик', 'Моторист',
+      'Рихтовщик', 'Электрик', 'Тонировщик', 'Шиномонтаж', 'Сход-Развал', 'Детейлер', 'Полировщик', 'Сварщик',
+      'Тюнинг', 'Карбюратор', 'Турбосервис', 'Автовыкуп', 'Трейд-ин', 'Автоломбард', 'Доставщик', 'Оценщик',
+      'Эксперт', 'Таможня', 'Авторынок', 'Аукцион', 'Дилер', 'Гараж'
+    ];
+
+    function generateRandomCallsign() {
+      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const formatType = Math.floor(Math.random() * 3);
+        let name = '';
+        if (formatType === 0) {
+          name = `${pick(FIRST_NAMES)} «${pick(CALLSIGNS)}»`;
+        } else if (formatType === 1) {
+          name = `${pick(STATUS_PREFIXES)} ${pick(FIRST_NAMES)}`;
+        } else {
+          name = `${pick(FIRST_NAMES)} ${pick(SPECIALTY_SUFFIXES)}`;
+        }
+        if (name && name.length <= 18) {
+          return name;
+        }
+      }
+      return `${pick(FIRST_NAMES)} «${pick(CALLSIGNS)}»`.slice(0, 18);
+    }
+
     const RANDOM_NAMES = [
       'Саня Подборщик', 'Жора-Маляр', 'Серый Перекуп', 'Лёха Турбо',
       'Макс Коленвал', 'Толя Толщиномер', 'Рома Без-Шпакли', 'Димон Торпеда',
@@ -12739,10 +12792,22 @@ return {
       const setTutorialActive = (val) => setTutorialStep(val ? 'STEP_1_START' : 'COMPLETED');
 
       const [player, setPlayer] = useState(() => {
+        const initialCallsign = typeof generateRandomCallsign === 'function' ? generateRandomCallsign() : 'Саня «Кабан»';
+        let initialFirstName = 'Саня';
+        let initialNickname = 'Кабан';
+        if (initialCallsign.includes('«') && initialCallsign.includes('»')) {
+          const parts = initialCallsign.split('«');
+          initialFirstName = parts[0].trim() || 'Саня';
+          initialNickname = parts[1].replace('»', '').trim() || 'Кабан';
+        } else {
+          const parts = initialCallsign.split(' ');
+          initialFirstName = parts[0] || 'Саня';
+          initialNickname = parts.slice(1).join(' ') || parts[0] || 'Кабан';
+        }
         const defaultPlayer = {
-          name: 'Саня «Кабан»',
-          firstName: 'Саня',
-          nickname: 'Кабан',
+          name: initialCallsign,
+          firstName: initialFirstName,
+          nickname: initialNickname,
           hasCompletedIntro: false,
           homeCluster: 'central',
           homeCity: 'Москва',
@@ -14554,18 +14619,16 @@ return {
         }
       };
 
-      const handleRandomizePlayerNickname = () => {
+      const handleRollRandomName = () => {
         if (sfx?.playDice) {
           sfx.playDice();
         } else if (sfx?.playTap) {
           sfx.playTap();
         }
-        if (typeof RANDOM_NAMES !== 'undefined' && Array.isArray(RANDOM_NAMES) && RANDOM_NAMES.length > 0) {
-          const randomIndex = Math.floor(Math.random() * RANDOM_NAMES.length);
-          const picked = RANDOM_NAMES[randomIndex];
-          setPlayerNicknameInput(picked);
-        }
+        const picked = typeof generateRandomCallsign === 'function' ? generateRandomCallsign() : 'Саня «Турбо»';
+        setPlayerNicknameInput(picked);
       };
+      const handleRandomizePlayerNickname = handleRollRandomName;
       const [upgradeActiveTab, setUpgradeActiveTab] = useState('equipment'); // 'equipment' | 'skills'
       const [showExtraIncomeModal, setShowExtraIncomeModal] = useState(false);
       const [incomeTab, setIncomeTab] = useState('freelance'); // 'freelance' | 'barn' | 'containers'
@@ -21754,6 +21817,10 @@ return {
 
       const handleExecuteFullReset = () => {
         try {
+          const freshCallsign = typeof generateRandomCallsign === 'function' ? generateRandomCallsign() : 'Перекуп';
+          try {
+            localStorage.setItem('baryga_save_v1', JSON.stringify({ name: freshCallsign, updatedAt: Date.now() }));
+          } catch (_) {}
           setBranches({});
           setDeliveries([]);
           localStorage.removeItem(SAVE_KEY);
@@ -29724,7 +29791,7 @@ return {
                           </div>
                           <button
                             type="button"
-                            onClick={handleRandomizePlayerNickname}
+                            onClick={handleRollRandomName}
                             title="Случайный позывной"
                             className="w-9 h-9 flex items-center justify-center rounded-xl border border-slate-800 bg-[#070b14] hover:bg-slate-800 hover:border-amber-400/50 text-sm active:scale-95 transition shrink-0"
                           >
