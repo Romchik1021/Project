@@ -5480,67 +5480,20 @@
     };
 
     const BLUEPRINT_PIN_COORDS = {
-      sedan: {
-        bumper_f:  { x: 400, y: 76 },
-        hood:      { x: 400, y: 195 },
-        roof:      { x: 400, y: 415 },
-        trunk:     { x: 400, y: 595 },
-        bumper_r:  { x: 400, y: 752 },
-        fender_fl: { x: 210, y: 205 },
-        door_fl:   { x: 214, y: 320 },
-        door_rl:   { x: 214, y: 440 },
-        fender_rl: { x: 210, y: 560 },
-        fender_fr: { x: 590, y: 205 },
-        door_fr:   { x: 586, y: 320 },
-        door_rr:   { x: 586, y: 440 },
-        fender_rr: { x: 590, y: 560 }
-      },
-      coupe: {
-        bumper_f:  { x: 400, y: 76 },
-        hood:      { x: 400, y: 195 },
-        roof:      { x: 400, y: 415 },
-        trunk:     { x: 400, y: 595 },
-        bumper_r:  { x: 400, y: 752 },
-        fender_fl: { x: 210, y: 205 },
-        door_fl:   { x: 214, y: 380 },
-        door_rl:   { x: 214, y: 440 },
-        fender_rl: { x: 210, y: 560 },
-        fender_fr: { x: 590, y: 205 },
-        door_fr:   { x: 586, y: 380 },
-        door_rr:   { x: 586, y: 440 },
-        fender_rr: { x: 590, y: 560 }
-      },
-      suv: {
-        bumper_f:  { x: 400, y: 76 },
-        hood:      { x: 400, y: 195 },
-        roof:      { x: 400, y: 415 },
-        trunk:     { x: 400, y: 595 },
-        bumper_r:  { x: 400, y: 752 },
-        fender_fl: { x: 210, y: 205 },
-        door_fl:   { x: 214, y: 320 },
-        door_rl:   { x: 214, y: 440 },
-        fender_rl: { x: 210, y: 560 },
-        fender_fr: { x: 590, y: 205 },
-        door_fr:   { x: 586, y: 320 },
-        door_rr:   { x: 586, y: 440 },
-        fender_rr: { x: 590, y: 560 }
-      },
-      hatch: {
-        bumper_f:  { x: 400, y: 76 },
-        hood:      { x: 400, y: 195 },
-        roof:      { x: 400, y: 415 },
-        trunk:     { x: 400, y: 595 },
-        bumper_r:  { x: 400, y: 752 },
-        fender_fl: { x: 210, y: 205 },
-        door_fl:   { x: 214, y: 320 },
-        door_rl:   { x: 214, y: 440 },
-        fender_rl: { x: 210, y: 560 },
-        fender_fr: { x: 590, y: 205 },
-        door_fr:   { x: 586, y: 320 },
-        door_rr:   { x: 586, y: 440 },
-        fender_rr: { x: 590, y: 560 }
-      }
-    };
+  hood:      { x: 400, y: 195 },
+  roof:      { x: 400, y: 415 },
+  trunk:     { x: 400, y: 595 },
+  pillar_l:  { x: 310, y: 380 },
+  pillar_r:  { x: 490, y: 380 },
+  fender_fl: { x: 210, y: 205 },
+  door_fl:   { x: 214, y: 320 },
+  door_rl:   { x: 214, y: 440 },
+  fender_rl: { x: 210, y: 560 },
+  fender_fr: { x: 590, y: 205 },
+  door_fr:   { x: 586, y: 320 },
+  door_rr:   { x: 586, y: 440 },
+  fender_rr: { x: 590, y: 560 }
+};
 
     function evaluateCarZoneStatus(car, zoneId) {
       if (!car) return { probed: false, hasDefect: false, status: 'unknown', type: 'unknown', typeLabel: 'Не замерялся', microns: 0 };
@@ -5629,429 +5582,186 @@
       };
     }
 
-    const InspectionBlueprintSVG = React.memo(function InspectionBlueprintSVG({
-      car,
-      defectPins = [],
-      onPartClick,
-      onPinClick
-    }) {
-      const profile = getBodyProfile(car);
-      const isCoupe = profile === 'coupe';
-      const isSuv = profile === 'suv';
+    const InspectionBlueprintSVG = React.memo(function InspectionBlueprintSVG({ defectPins = [], getZoneStyle, onPinClick, onPartClick, handlePartClick, car }) {
+  const getStyle = (zoneId) => {
+    if (typeof getZoneStyle === 'function') return getZoneStyle(zoneId) || {};
+    return {};
+  };
 
-      const getZoneStyle = React.useCallback((zoneId) => {
-        const evalInfo = evaluateCarZoneStatus(car, zoneId);
-        if (evalInfo.hasDefect) {
-          if (evalInfo.type === 'cut') {
-            return { fill: 'rgba(168, 85, 247, 0.22)', stroke: '#a855f7', strokeWidth: '2' };
-          }
-          if (evalInfo.type === 'shpaklya') {
-            return { fill: 'rgba(239, 68, 68, 0.2)', stroke: '#ef4444', strokeWidth: '2' };
-          }
-          return { fill: 'rgba(245, 158, 11, 0.15)', stroke: '#f59e0b', strokeWidth: '1.8' };
-        }
-        if (evalInfo.status === 'factory') {
-          return { fill: 'rgba(16, 185, 129, 0.08)', stroke: '#10b981', strokeWidth: '1.5' };
-        }
-        return { fill: '#090d16', stroke: '#334155', strokeWidth: '1.2' };
-      }, [car]);
+  const handleReportZoneClick = (zoneId) => {
+    const pin = (defectPins || []).find(p => p.id === zoneId || p.zone === zoneId);
+    if (pin && typeof onPinClick === 'function') {
+      onPinClick(pin);
+    }
+  };
 
-      const handlePartClick = (zoneId) => {
-        if (typeof onPartClick === 'function') {
-          onPartClick(zoneId);
-        }
-      };
+  return (
+    <svg viewBox="0 0 800 860" className="w-full max-w-[440px] mx-auto select-none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <style>{
+          '.cad-metal { fill: rgba(15, 23, 42, 0.7); stroke: #334155; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; transition: all 0.2s ease; cursor: pointer; }' +
+          '.cad-metal:hover { stroke: #38bdf8; }' +
+          '.cad-plastic { fill: rgba(15, 23, 42, 0.35); stroke: #475569; stroke-width: 1.3; stroke-dasharray: 4 2.5; pointer-events: none; }' +
+          '.cad-glass { fill: #0b1322; stroke: #1e293b; stroke-width: 1.3; pointer-events: none; }' +
+          '.cad-line { fill: none; stroke: #475569; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }' +
+          '.cad-wheel { fill: #090d16; stroke: #475569; stroke-width: 1.4; pointer-events: none; }' +
+          '.cad-text { fill: #64748b; font-size: 9px; font-weight: 700; font-family: monospace; text-anchor: middle; pointer-events: none; }'
+        }</style>
+      </defs>
 
-      const decoStroke = '#475569';
+      {/* 1. ВИД СПЕРЕДИ (Пластиковый бампер НЕ промеряется) */}
+      <g id="proj-front">
+        <path className="cad-line" d="M 330 32 L 350 16 L 450 16 L 470 32 Z" />
+        <path className="cad-line" d="M 314 26 C 298 26 294 36 306 40 L 326 36 Z" />
+        <path className="cad-line" d="M 486 26 C 502 26 506 36 494 40 L 474 36 Z" />
+        <path className="cad-line" d="M 324 44 C 344 42 364 42 372 50 C 370 64 354 68 322 62 C 318 52 320 46 324 44 Z" />
+        <circle cx="340" cy="52" r="5" className="cad-line" />
+        <path className="cad-line" d="M 476 44 C 456 42 436 42 428 50 C 430 64 446 68 478 62 C 482 52 480 46 476 44 Z" />
+        <circle cx="460" cy="52" r="5" className="cad-line" />
+        <path className="cad-line" d="M 374 42 L 426 42 C 424 66 418 72 400 72 C 382 72 376 66 374 42 Z" />
+        <line x1="385" y1="44" x2="385" y2="68" className="cad-line" strokeWidth="0.8" />
+        <line x1="400" y1="44" x2="400" y2="68" className="cad-line" strokeWidth="0.8" />
+        <line x1="415" y1="44" x2="415" y2="68" className="cad-line" strokeWidth="0.8" />
+        <path className="cad-plastic" d="M 310 48 C 304 68 308 94 324 104 L 476 104 C 492 94 496 68 490 48 L 476 62 C 444 68 428 72 400 72 C 372 72 356 68 324 62 Z" />
+        <text x="400" y="94" className="cad-text">БАМПЕР (ПЛАСТИК)</text>
+      </g>
 
-      return (
-        <svg
-          viewBox="0 0 800 860"
-          className="w-full max-w-[420px] mx-auto select-none"
-        >
-          {/* Фоновый габаритный контур чертежа */}
-          <rect x="8" y="8" width="784" height="844" rx="18" fill="#020617" fillOpacity="0.5" stroke="#1e293b" strokeWidth="1.5" strokeDasharray="4 4" />
+      {/* 2. ЦЕНТР: КАПОТ, КРЫША, СТОЙКИ, БАГАЖНИК */}
+      <g id="proj-center">
+        <path id="hood" className="cad-metal" d="M 326 136 C 360 126 440 126 474 136 L 484 250 C 444 256 356 256 316 250 Z" onClick={() => handleReportZoneClick('hood')} {...getStyle('hood')} />
+        <path className="cad-line" d="M 350 134 C 354 170 354 210 350 248" />
+        <path className="cad-line" d="M 450 134 C 446 170 446 210 450 248" />
+        <path className="cad-glass" d="M 318 254 C 358 260 442 260 482 254 L 468 322 C 438 316 362 316 332 322 Z" />
+        <line x1="344" y1="264" x2="390" y2="280" className="cad-line" strokeWidth="1.2" />
+        <line x1="410" y1="264" x2="456" y2="280" className="cad-line" strokeWidth="1.2" />
 
-          {/* ========================================================================= */}
-          {/* 1. ПЕРЕДНЯЯ ПРОЕКЦИЯ: Бампер, Оптика, Решётка, ПТФ (bumper_f)             */}
-          {/* ========================================================================= */}
-          <g id="proj-front">
-            {/* Передний бампер (bumper_f) */}
-            <path
-              id="bumper-front"
-              data-zone="bumper_f"
-              d="M 276,54 C 314,40 486,40 524,54 C 540,74 536,104 522,112 C 492,106 308,106 278,112 C 264,104 260,74 276,54 Z"
-              style={getZoneStyle('bumper_f')}
-              className="cursor-pointer transition-colors duration-200"
-              onClick={() => handlePartClick('bumper_f')}
+        {/* Стойки кузова */}
+        <path id="pillar_l" className="cad-metal" d="M 314 254 L 328 256 L 326 510 L 310 508 C 298 425 298 340 314 254 Z" onClick={() => handleReportZoneClick('pillar_l')} {...getStyle('pillar_l')} />
+        <path id="pillar_r" className="cad-metal" d="M 486 254 L 472 256 L 474 510 L 490 508 C 502 425 502 340 486 254 Z" onClick={() => handleReportZoneClick('pillar_r')} {...getStyle('pillar_r')} />
+
+        <path id="roof" className="cad-metal" d="M 330 326 C 362 320 438 320 470 326 L 472 506 C 438 510 362 510 328 506 Z" onClick={() => handleReportZoneClick('roof')} {...getStyle('roof')} />
+        <rect x="350" y="340" width="100" height="70" rx="6" className="cad-glass" />
+        <line x1="338" y1="332" x2="338" y2="500" className="cad-line" strokeWidth="1.4" />
+        <line x1="462" y1="332" x2="462" y2="500" className="cad-line" strokeWidth="1.4" />
+
+        <path className="cad-glass" d="M 326 510 C 362 514 438 514 474 510 L 464 564 C 438 560 362 560 336 564 Z" />
+        <line x1="344" y1="524" x2="456" y2="524" className="cad-line" strokeWidth="0.6" strokeDasharray="4 2" />
+        <line x1="348" y1="538" x2="452" y2="538" className="cad-line" strokeWidth="0.6" strokeDasharray="4 2" />
+
+        <path id="trunk" className="cad-metal" d="M 334 568 C 362 564 438 564 466 568 L 460 626 C 434 630 366 630 340 626 Z" onClick={() => handleReportZoneClick('trunk')} {...getStyle('trunk')} />
+        <rect x="376" y="588" width="48" height="16" rx="2" className="cad-line" />
+      </g>
+
+      {/* 3. ЛЕВЫЙ БОРТ */}
+      <g id="proj-left-side">
+        <g transform="translate(136, 214)">
+          <circle cx="0" cy="0" r="30" className="cad-wheel" />
+          <circle cx="0" cy="0" r="22" className="cad-line" strokeWidth="1.4" />
+          <circle cx="0" cy="0" r="7" className="cad-line" />
+        </g>
+        <g transform="translate(136, 546)">
+          <circle cx="0" cy="0" r="30" className="cad-wheel" />
+          <circle cx="0" cy="0" r="22" className="cad-line" strokeWidth="1.4" />
+          <circle cx="0" cy="0" r="7" className="cad-line" />
+        </g>
+        <path id="fender_fl" className="cad-metal" d="M 230 136 C 210 134 176 142 168 152 C 160 162 160 178 162 186 C 144 190 132 206 132 222 C 132 238 144 250 162 254 L 174 256 L 254 256 C 248 214 242 174 230 136 Z" onClick={() => handleReportZoneClick('fender_fl')} {...getStyle('fender_fl')} />
+        <path className="cad-line" d="M 174 184 A 36 36 0 0 0 174 246" strokeWidth="1.5" />
+        <g id="door_fl" className="cad-metal" onClick={() => handleReportZoneClick('door_fl')}>
+          <path d="M 254 260 L 174 260 L 174 380 L 254 380 Z" {...getStyle('door_fl')} />
+          <path className="cad-glass" d="M 246 266 L 202 266 L 202 374 L 246 374 Z" />
+          <rect x="180" y="340" width="12" height="4" rx="1.5" className="cad-line" />
+        </g>
+        <g id="door_rl" className="cad-metal" onClick={() => handleReportZoneClick('door_rl')}>
+          <path d="M 254 384 L 174 384 L 174 496 L 254 496 Z" {...getStyle('door_rl')} />
+          <path className="cad-glass" d="M 246 388 L 202 388 L 202 488 L 246 488 Z" />
+          <rect x="180" y="400" width="12" height="4" rx="1.5" className="cad-line" />
+        </g>
+        <path id="fender_rl" className="cad-metal" d="M 254 500 L 174 500 C 160 504 146 516 136 532 C 132 546 142 562 162 568 C 166 584 172 612 184 624 L 250 626 C 254 582 254 542 254 500 Z" onClick={() => handleReportZoneClick('fender_rl')} {...getStyle('fender_rl')} />
+        <path className="cad-line" d="M 174 516 A 36 36 0 0 0 174 578" strokeWidth="1.5" />
+      </g>
+
+      {/* 4. ПРАВЫЙ БОРТ */}
+      <g id="proj-right-side">
+        <g transform="translate(664, 214)">
+          <circle cx="0" cy="0" r="30" className="cad-wheel" />
+          <circle cx="0" cy="0" r="22" className="cad-line" strokeWidth="1.4" />
+          <circle cx="0" cy="0" r="7" className="cad-line" />
+        </g>
+        <g transform="translate(664, 546)">
+          <circle cx="0" cy="0" r="30" className="cad-wheel" />
+          <circle cx="0" cy="0" r="22" className="cad-line" strokeWidth="1.4" />
+          <circle cx="0" cy="0" r="7" className="cad-line" />
+        </g>
+        <path id="fender_fr" className="cad-metal" d="M 570 136 C 590 134 624 142 632 152 C 640 162 640 178 638 186 C 656 190 668 206 668 222 C 668 238 656 250 638 254 L 626 256 L 546 256 C 552 214 558 174 570 136 Z" onClick={() => handleReportZoneClick('fender_fr')} {...getStyle('fender_fr')} />
+        <path className="cad-line" d="M 626 184 A 36 36 0 0 1 626 246" strokeWidth="1.5" />
+        <g id="door_fr" className="cad-metal" onClick={() => handleReportZoneClick('door_fr')}>
+          <path d="M 546 260 L 626 260 L 626 380 L 546 380 Z" {...getStyle('door_fr')} />
+          <path className="cad-glass" d="M 554 266 L 598 266 L 598 374 L 554 374 Z" />
+          <rect x="608" y="340" width="12" height="4" rx="1.5" className="cad-line" />
+        </g>
+        <g id="door_rr" className="cad-metal" onClick={() => handleReportZoneClick('door_rr')}>
+          <path d="M 546 384 L 626 384 L 626 496 L 546 496 Z" {...getStyle('door_rr')} />
+          <path className="cad-glass" d="M 554 388 L 598 388 L 598 488 L 554 488 Z" />
+          <rect x="608" y="400" width="12" height="4" rx="1.5" className="cad-line" />
+        </g>
+        <path id="fender_rr" className="cad-metal" d="M 546 500 L 626 500 C 640 504 654 516 664 532 C 668 546 658 562 638 568 C 634 584 628 612 616 624 L 550 626 C 546 582 546 542 546 500 Z" onClick={() => handleReportZoneClick('fender_rr')} {...getStyle('fender_rr')} />
+        <path className="cad-line" d="M 626 516 A 36 36 0 0 1 626 578" strokeWidth="1.5" />
+      </g>
+
+      {/* 5. ВИД СЗАДИ (Пластиковый бампер НЕ промеряется) */}
+      <g id="proj-rear">
+        <path className="cad-line" d="M 334 660 L 466 660 L 476 680 L 324 680 Z" />
+        <path className="cad-glass" d="M 336 676 L 464 676 L 472 708 L 328 708 Z" />
+        <path className="cad-line" d="M 314 712 C 344 710 366 710 370 722 C 368 734 348 738 316 734 Z" fill="#450a0a" stroke="#ef4444" />
+        <path className="cad-line" d="M 486 712 C 456 710 434 710 430 722 C 432 734 452 738 484 734 Z" fill="#450a0a" stroke="#ef4444" />
+        <rect x="368" y="724" width="64" height="18" rx="2" className="cad-line" />
+        <path className="cad-plastic" d="M 310 730 C 304 748 308 770 326 778 L 474 778 C 492 770 496 748 490 730 L 474 740 C 444 744 424 746 400 746 C 376 746 356 744 326 740 Z" />
+        <text x="400" y="762" className="cad-text">БАМПЕР (ПЛАСТИК)</text>
+      </g>
+
+      {/* НОМЕРНЫЕ ПИНЫ ДЕФЕКТОВ */}
+      {(defectPins || []).map((pin, idx) => {
+        const pinId = pin.id || pin.zone;
+        const coords = BLUEPRINT_PIN_COORDS[pinId] || { x: pin.x || 400, y: pin.y || 400 };
+        const pinColor = pin.type === 'shpaklya' || pin.isCut
+          ? '#ef4444'
+          : (pin.type === 'cut' ? '#a855f7' : '#f59e0b');
+
+        return (
+          <g
+            key={pinId || idx}
+            transform={'translate(' + coords.x + ', ' + coords.y + ')'}
+            className="cursor-pointer transition-transform hover:scale-125"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (typeof onPinClick === 'function') onPinClick(pin);
+            }}
+          >
+            <circle
+              r="13"
+              fill={pinColor}
+              stroke="#ffffff"
+              strokeWidth="2.4"
+              className="filter drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]"
             />
-
-            {/* Двухсекционные передние фары */}
-            {/* Левая фара */}
-            <path d="M 284,68 C 298,62 330,62 336,78 C 330,90 298,92 282,86 Z" fill="#0f172a" stroke={decoStroke} strokeWidth="1.2" />
-            <circle cx="298" cy="76" r="4.5" fill="#38bdf8" fillOpacity="0.75" stroke="#0284c7" strokeWidth="1" />
-            <circle cx="318" cy="76" r="3.5" fill="#f59e0b" fillOpacity="0.6" stroke="#d97706" strokeWidth="0.8" />
-
-            {/* Правая фара */}
-            <path d="M 516,68 C 502,62 470,62 464,78 C 470,90 502,92 518,86 Z" fill="#0f172a" stroke={decoStroke} strokeWidth="1.2" />
-            <circle cx="502" cy="76" r="4.5" fill="#38bdf8" fillOpacity="0.75" stroke="#0284c7" strokeWidth="1" />
-            <circle cx="482" cy="76" r="3.5" fill="#f59e0b" fillOpacity="0.6" stroke="#d97706" strokeWidth="0.8" />
-
-            {/* Решётка радиатора с вертикальными ламелями */}
-            <rect x="348" y="58" width="104" height="36" rx="4" fill="#090d16" stroke={decoStroke} strokeWidth="1.2" />
-            <line x1="360" y1="60" x2="360" y2="92" stroke={decoStroke} strokeWidth="0.8" />
-            <line x1="372" y1="60" x2="372" y2="92" stroke={decoStroke} strokeWidth="0.8" />
-            <line x1="384" y1="60" x2="384" y2="92" stroke={decoStroke} strokeWidth="0.8" />
-            <line x1="400" y1="60" x2="400" y2="92" stroke={decoStroke} strokeWidth="1.4" />
-            <line x1="416" y1="60" x2="416" y2="92" stroke={decoStroke} strokeWidth="0.8" />
-            <line x1="428" y1="60" x2="428" y2="92" stroke={decoStroke} strokeWidth="0.8" />
-            <line x1="440" y1="60" x2="440" y2="92" stroke={decoStroke} strokeWidth="0.8" />
-            <circle cx="400" cy="76" r="7" fill="#1e293b" stroke="#64748b" strokeWidth="1" />
-
-            {/* Воздухозаборники ПТФ */}
-            <rect x="288" y="94" width="34" height="10" rx="2" fill="#090d16" stroke={decoStroke} strokeWidth="0.8" />
-            <circle cx="305" cy="99" r="3" fill="#fef08a" fillOpacity="0.8" stroke="#ca8a04" strokeWidth="0.8" />
-            <rect x="478" y="94" width="34" height="10" rx="2" fill="#090d16" stroke={decoStroke} strokeWidth="0.8" />
-            <circle cx="495" cy="99" r="3" fill="#fef08a" fillOpacity="0.8" stroke="#ca8a04" strokeWidth="0.8" />
+            <text
+              y="0.5"
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill="#ffffff"
+              fontSize="12"
+              fontWeight="900"
+              fontFamily="system-ui, -apple-system, sans-serif"
+            >
+              {idx + 1}
+            </text>
           </g>
-
-          {/* ========================================================================= */}
-          {/* 2. ЦЕНТРАЛЬНАЯ ОСЬ: Капот, Лобовое стекло, Крыша, Заднее стекло, Багажник */}
-          {/* ========================================================================= */}
-          <g id="proj-center">
-            {/* Капот (hood) - анатомическая трапеция с сужением к носу */}
-            <path
-              id="hood"
-              data-zone="hood"
-              d="M 324,120 C 352,116 448,116 476,120 C 472,170 468,220 464,270 C 438,276 362,276 336,270 C 332,220 328,170 324,120 Z"
-              style={getZoneStyle('hood')}
-              className="cursor-pointer transition-colors duration-200"
-              onClick={() => handlePartClick('hood')}
-            />
-            {/* Продольные рёбра жесткости капота */}
-            <path d="M 358,128 C 362,172 364,218 366,264" stroke={decoStroke} strokeWidth="1.2" fill="none" opacity="0.6" />
-            <path d="M 442,128 C 438,172 436,218 434,264" stroke={decoStroke} strokeWidth="1.2" fill="none" opacity="0.6" />
-            <line x1="400" y1="124" x2="400" y2="266" stroke={decoStroke} strokeWidth="0.8" strokeDasharray="3 3" opacity="0.4" />
-
-            {/* Лобовое стекло с A-стойками */}
-            <path
-              d="M 336,270 C 362,276 438,276 464,270 C 462,296 458,324 454,346 C 430,342 370,342 346,346 C 342,324 338,296 336,270 Z"
-              fill="#0a101d"
-              stroke={decoStroke}
-              strokeWidth="1.2"
-            />
-            {/* Стеклоочистители (дворники) */}
-            <line x1="354" y1="300" x2="402" y2="284" stroke="#334155" strokeWidth="1.6" strokeLinecap="round" />
-            <line x1="416" y1="300" x2="462" y2="284" stroke="#334155" strokeWidth="1.6" strokeLinecap="round" />
-
-            {/* Боковые зеркала заднего вида */}
-            <path d="M 314,282 C 292,276 288,292 304,300 Z" fill="#0f172a" stroke={decoStroke} strokeWidth="1.2" />
-            <path d="M 486,282 C 508,276 512,292 496,300 Z" fill="#0f172a" stroke={decoStroke} strokeWidth="1.2" />
-
-            {/* Крыша (roof) с рейлингами и панорамным люком */}
-            <path
-              id="roof"
-              data-zone="roof"
-              d="M 346,346 C 370,342 430,342 454,346 C 454,404 454,462 454,516 C 430,520 370,520 346,516 C 346,462 346,404 346,346 Z"
-              style={getZoneStyle('roof')}
-              className="cursor-pointer transition-colors duration-200"
-              onClick={() => handlePartClick('roof')}
-            />
-            {/* Люк / Панорамная крыша */}
-            <rect x="368" y="370" width="64" height="54" rx="6" fill="#070c18" stroke="#334155" strokeWidth="1.2" strokeDasharray="3 2" />
-            {/* Продольные рейлинги */}
-            <rect x="349" y="354" width="5" height="154" rx="2.5" fill="#1e293b" stroke="#475569" strokeWidth="0.8" />
-            <rect x="446" y="354" width="5" height="154" rx="2.5" fill="#1e293b" stroke="#475569" strokeWidth="0.8" />
-
-            {/* Заднее стекло с нитями обогрева */}
-            <path
-              d="M 346,516 C 370,520 430,520 454,516 C 458,538 460,558 462,576 C 438,572 362,572 338,576 C 340,558 342,538 346,516 Z"
-              fill="#0a101d"
-              stroke={decoStroke}
-              strokeWidth="1.2"
-            />
-            <line x1="348" y1="534" x2="452" y2="534" stroke="#334155" strokeWidth="0.8" opacity="0.6" />
-            <line x1="344" y1="548" x2="456" y2="548" stroke="#334155" strokeWidth="0.8" opacity="0.6" />
-            <line x1="340" y1="562" x2="460" y2="562" stroke="#334155" strokeWidth="0.8" opacity="0.6" />
-
-            {/* Багажник (trunk) с выштамповкой под госномер */}
-            <path
-              id="trunk"
-              data-zone="trunk"
-              d="M 338,576 C 362,572 438,572 462,576 C 466,600 468,624 470,646 C 444,650 356,650 330,646 C 332,624 334,600 338,576 Z"
-              style={getZoneStyle('trunk')}
-              className="cursor-pointer transition-colors duration-200"
-              onClick={() => handlePartClick('trunk')}
-            />
-            {/* Выштамповка и ниша под госномер */}
-            <rect x="368" y="612" width="64" height="18" rx="3" fill="#090d16" stroke={decoStroke} strokeWidth="1" />
-            <line x1="346" y1="634" x2="454" y2="634" stroke={decoStroke} strokeWidth="1" opacity="0.5" />
-          </g>
-
-          {/* ========================================================================= */}
-          {/* 3. ЗАДНЯЯ ПРОЕКЦИЯ: Бампер, Фонари, Катафоты, Патрубки выхлопа (bumper_r) */}
-          {/* ========================================================================= */}
-          <g id="proj-rear">
-            {/* Задний бампер (bumper_r) */}
-            <path
-              id="bumper-rear"
-              data-zone="bumper_r"
-              d="M 284,650 C 324,644 476,644 516,650 C 528,684 526,734 512,760 C 476,770 324,770 288,760 C 274,734 272,684 284,650 Z"
-              style={getZoneStyle('bumper_r')}
-              className="cursor-pointer transition-colors duration-200"
-              onClick={() => handlePartClick('bumper_r')}
-            />
-
-            {/* Задние фонари с секциями поворотников */}
-            {/* Левый фонарь */}
-            <path d="M 288,664 C 302,660 334,662 340,674 C 332,684 304,682 286,678 Z" fill="#991b1b" stroke="#ef4444" strokeWidth="1.2" />
-            <rect x="324" y="666" width="10" height="8" rx="1" fill="#f59e0b" fillOpacity="0.8" stroke="#d97706" strokeWidth="0.8" />
-
-            {/* Правый фонарь */}
-            <path d="M 512,664 C 498,660 466,662 460,674 C 468,684 496,682 514,678 Z" fill="#991b1b" stroke="#ef4444" strokeWidth="1.2" />
-            <rect x="466" y="666" width="10" height="8" rx="1" fill="#f59e0b" fillOpacity="0.8" stroke="#d97706" strokeWidth="0.8" />
-
-            {/* Катафоты */}
-            <rect x="306" y="732" width="28" height="6" rx="2" fill="#ef4444" stroke="#b91c1c" strokeWidth="0.8" />
-            <rect x="466" y="732" width="28" height="6" rx="2" fill="#ef4444" stroke="#b91c1c" strokeWidth="0.8" />
-
-            {/* Патрубки выхлопа */}
-            <rect x="306" y="756" width="22" height="10" rx="3" fill="#1e293b" stroke="#94a3b8" strokeWidth="1.2" />
-            <rect x="472" y="756" width="22" height="10" rx="3" fill="#1e293b" stroke="#94a3b8" strokeWidth="1.2" />
-          </g>
-
-          {/* ========================================================================= */}
-          {/* 4. ЛЕВЫЙ БОРТ: Переднее/Заднее крыло, Двери, Колёса в арках                */}
-          {/* ========================================================================= */}
-          <g id="proj-left">
-            {/* Переднее левое колесо (вписано строго внутрь арки X: 152, Y: 205) */}
-            <circle cx="152" cy="205" r="26" className="wheel-panel" fill="#090d16" stroke="#334155" strokeWidth="2.5" />
-            <circle cx="152" cy="205" r="16" fill="#1e293b" stroke="#64748b" strokeWidth="1.2" />
-            <line x1="152" y1="193" x2="152" y2="217" stroke="#94a3b8" strokeWidth="1.2" />
-            <line x1="140" y1="205" x2="164" y2="205" stroke="#94a3b8" strokeWidth="1.2" />
-            <line x1="144" y1="197" x2="160" y2="213" stroke="#64748b" strokeWidth="1" />
-            <line x1="144" y1="213" x2="160" y2="197" stroke="#64748b" strokeWidth="1" />
-            <circle cx="152" cy="205" r="5" fill="#475569" stroke="#cbd5e1" strokeWidth="0.8" />
-
-            {/* Переднее левое крыло (fender_fl) */}
-            <path
-              id="fender-front-left"
-              data-zone="fender_fl"
-              d="M 276,54 L 278,112 C 264,116 236,128 226,146 C 218,160 216,174 214,180 C 182,180 162,192 152,205 C 162,218 182,230 214,230 C 216,242 220,258 226,268 L 256,268 C 254,232 250,186 246,144 C 264,136 274,124 276,54 Z"
-              style={getZoneStyle('fender_fl')}
-              className="cursor-pointer transition-colors duration-200"
-              onClick={() => handlePartClick('fender_fl')}
-            />
-            {/* Контур колёсной арки переднего левого крыла */}
-            <path d="M 126,205 C 126,172 178,172 178,205 C 178,238 126,238 126,205" fill="none" stroke={decoStroke} strokeWidth="1.5" />
-
-            {/* Передняя левая дверь (door_fl) */}
-            <path
-              id="door-front-left"
-              data-zone="door_fl"
-              d={isCoupe
-                ? "M 172,270 L 256,270 C 254,342 254,420 256,494 L 172,494 C 170,420 170,342 172,270 Z"
-                : "M 172,270 L 256,270 C 254,308 254,346 256,382 L 172,382 C 170,346 170,308 172,270 Z"
-              }
-              style={getZoneStyle('door_fl')}
-              className="cursor-pointer transition-colors duration-200"
-              onClick={() => handlePartClick('door_fl')}
-            />
-            {/* Остекление передней двери с центральной стойкой */}
-            <path
-              id="window-front-left"
-              d={isCoupe
-                ? "M 204,280 L 248,280 L 248,484 L 204,484 Z"
-                : "M 204,280 L 248,280 L 248,372 L 204,372 Z"
-              }
-              fill="#070c18"
-              stroke="#334155"
-              strokeWidth="1.2"
-            />
-            {/* Утопленная дверная ручка под естественный хват */}
-            <rect x="178" y={isCoupe ? 374 : 314} width="16" height="6" rx="2" fill="#1e293b" stroke="#64748b" strokeWidth="1" />
-
-            {/* Задняя левая дверь (door_rl, только не в купе) */}
-            {!isCoupe && (
-              <>
-                <path
-                  id="door-rear-left"
-                  data-zone="door_rl"
-                  d="M 172,384 L 256,384 C 254,422 254,460 256,498 L 172,498 C 170,460 170,422 172,384 Z"
-                  style={getZoneStyle('door_rl')}
-                  className="cursor-pointer transition-colors duration-200"
-                  onClick={() => handlePartClick('door_rl')}
-                />
-                <path
-                  id="window-rear-left"
-                  d="M 204,392 L 248,392 L 248,488 L 204,488 Z"
-                  fill="#070c18"
-                  stroke="#334155"
-                  strokeWidth="1.2"
-                />
-                <rect x="178" y="434" width="16" height="6" rx="2" fill="#1e293b" stroke="#64748b" strokeWidth="1" />
-              </>
-            )}
-
-            {/* Заднее левое колесо (вписано строго внутрь арки X: 152, Y: 560) */}
-            <circle cx="152" cy="560" r="26" className="wheel-panel" fill="#090d16" stroke="#334155" strokeWidth="2.5" />
-            <circle cx="152" cy="560" r="16" fill="#1e293b" stroke="#64748b" strokeWidth="1.2" />
-            <line x1="152" y1="548" x2="152" y2="572" stroke="#94a3b8" strokeWidth="1.2" />
-            <line x1="140" y1="560" x2="164" y2="560" stroke="#94a3b8" strokeWidth="1.2" />
-            <line x1="144" y1="552" x2="160" y2="568" stroke="#64748b" strokeWidth="1" />
-            <line x1="144" y1="568" x2="160" y2="552" stroke="#64748b" strokeWidth="1" />
-            <circle cx="152" cy="560" r="5" fill="#475569" stroke="#cbd5e1" strokeWidth="0.8" />
-
-            {/* Заднее левое крыло (fender_rl) */}
-            <path
-              id="fender-rear-left"
-              data-zone="fender_rl"
-              d="M 172,500 L 256,500 C 254,548 250,598 246,648 C 238,656 226,664 214,668 C 182,668 162,572 152,560 C 162,548 182,536 214,536 C 218,524 222,510 226,500 Z"
-              style={getZoneStyle('fender_rl')}
-              className="cursor-pointer transition-colors duration-200"
-              onClick={() => handlePartClick('fender_rl')}
-            />
-            {/* Контур колёсной арки заднего левого крыла */}
-            <path d="M 126,560 C 126,527 178,527 178,560 C 178,593 126,593 126,560" fill="none" stroke={decoStroke} strokeWidth="1.5" />
-            {/* Лючок бензобака */}
-            <rect x="224" y="516" width="14" height="14" rx="3" fill="none" stroke={decoStroke} strokeWidth="1" />
-          </g>
-
-          {/* ========================================================================= */}
-          {/* 5. ПРАВЫЙ БОРТ: Переднее/Заднее крыло, Двери, Колёса в арках               */}
-          {/* ========================================================================= */}
-          <g id="proj-right">
-            {/* Переднее правое колесо (вписано строго внутрь арки X: 648, Y: 205) */}
-            <circle cx="648" cy="205" r="26" className="wheel-panel" fill="#090d16" stroke="#334155" strokeWidth="2.5" />
-            <circle cx="648" cy="205" r="16" fill="#1e293b" stroke="#64748b" strokeWidth="1.2" />
-            <line x1="648" y1="193" x2="648" y2="217" stroke="#94a3b8" strokeWidth="1.2" />
-            <line x1="636" y1="205" x2="660" y2="205" stroke="#94a3b8" strokeWidth="1.2" />
-            <line x1="640" y1="197" x2="656" y2="213" stroke="#64748b" strokeWidth="1" />
-            <line x1="640" y1="213" x2="656" y2="197" stroke="#64748b" strokeWidth="1" />
-            <circle cx="648" cy="205" r="5" fill="#475569" stroke="#cbd5e1" strokeWidth="0.8" />
-
-            {/* Переднее правое крыло (fender_fr) */}
-            <path
-              id="fender-front-right"
-              data-zone="fender_fr"
-              d="M 524,54 L 522,112 C 536,116 564,128 574,146 C 582,160 584,174 586,180 C 618,180 638,192 648,205 C 638,218 618,230 586,230 C 584,242 580,258 574,268 L 544,268 C 546,232 550,186 554,144 C 536,136 526,124 524,54 Z"
-              style={getZoneStyle('fender_fr')}
-              className="cursor-pointer transition-colors duration-200"
-              onClick={() => handlePartClick('fender_fr')}
-            />
-            {/* Контур колёсной арки переднего правого крыла */}
-            <path d="M 674,205 C 674,172 622,172 622,205 C 622,238 674,238 674,205" fill="none" stroke={decoStroke} strokeWidth="1.5" />
-
-            {/* Передняя правая дверь (door_fr) */}
-            <path
-              id="door-front-right"
-              data-zone="door_fr"
-              d={isCoupe
-                ? "M 628,270 L 544,270 C 546,342 546,420 544,494 L 628,494 C 630,420 630,342 628,270 Z"
-                : "M 628,270 L 544,270 C 546,308 546,346 544,382 L 628,382 C 630,346 630,308 628,270 Z"
-              }
-              style={getZoneStyle('door_fr')}
-              className="cursor-pointer transition-colors duration-200"
-              onClick={() => handlePartClick('door_fr')}
-            />
-            {/* Остекление передней правой двери */}
-            <path
-              id="window-front-right"
-              d={isCoupe
-                ? "M 596,280 L 552,280 L 552,484 L 596,484 Z"
-                : "M 596,280 L 552,280 L 552,372 L 596,372 Z"
-              }
-              fill="#070c18"
-              stroke="#334155"
-              strokeWidth="1.2"
-            />
-            <rect x="606" y={isCoupe ? 374 : 314} width="16" height="6" rx="2" fill="#1e293b" stroke="#64748b" strokeWidth="1" />
-
-            {/* Задняя правая дверь (door_rr, только не в купе) */}
-            {!isCoupe && (
-              <>
-                <path
-                  id="door-rear-right"
-                  data-zone="door_rr"
-                  d="M 628,384 L 544,384 C 546,422 546,460 544,498 L 628,498 C 630,460 630,422 628,384 Z"
-                  style={getZoneStyle('door_rr')}
-                  className="cursor-pointer transition-colors duration-200"
-                  onClick={() => handlePartClick('door_rr')}
-                />
-                <path
-                  id="window-rear-right"
-                  d="M 596,392 L 552,392 L 552,488 L 596,488 Z"
-                  fill="#070c18"
-                  stroke="#334155"
-                  strokeWidth="1.2"
-                />
-                <rect x="606" y="434" width="16" height="6" rx="2" fill="#1e293b" stroke="#64748b" strokeWidth="1" />
-              </>
-            )}
-
-            {/* Заднее правое колесо (вписано строго внутрь арки X: 648, Y: 560) */}
-            <circle cx="648" cy="560" r="26" className="wheel-panel" fill="#090d16" stroke="#334155" strokeWidth="2.5" />
-            <circle cx="648" cy="560" r="16" fill="#1e293b" stroke="#64748b" strokeWidth="1.2" />
-            <line x1="648" y1="548" x2="648" y2="572" stroke="#94a3b8" strokeWidth="1.2" />
-            <line x1="636" y1="560" x2="660" y2="560" stroke="#94a3b8" strokeWidth="1.2" />
-            <line x1="640" y1="552" x2="656" y2="568" stroke="#64748b" strokeWidth="1" />
-            <line x1="640" y1="568" x2="656" y2="552" stroke="#64748b" strokeWidth="1" />
-            <circle cx="648" cy="560" r="5" fill="#475569" stroke="#cbd5e1" strokeWidth="0.8" />
-
-            {/* Заднее правое крыло (fender_rr) */}
-            <path
-              id="fender-rear-right"
-              data-zone="fender_rr"
-              d="M 628,500 L 544,500 C 546,548 550,598 554,648 C 562,656 574,664 586,668 C 618,668 638,572 648,560 C 638,548 618,536 586,536 C 582,524 578,510 574,500 Z"
-              style={getZoneStyle('fender_rr')}
-              className="cursor-pointer transition-colors duration-200"
-              onClick={() => handlePartClick('fender_rr')}
-            />
-            {/* Контур колёсной арки заднего правого крыла */}
-            <path d="M 674,560 C 674,527 622,527 622,560 C 622,593 674,593 674,560" fill="none" stroke={decoStroke} strokeWidth="1.5" />
-          </g>
-
-          {/* ========================================================================= */}
-          {/* 6. НОМЕРНЫЕ ПИНЫ ДЕФЕКТОВ (Стиль Авто.ру: r="14", белая цифра, stroke="2.5") */}
-          {/* ========================================================================= */}
-          {defectPins.map((pin, idx) => {
-            const pinCoords = BLUEPRINT_PIN_COORDS[profile]?.[pin.id] || { x: pin.x, y: pin.y };
-            const pinColor = pin.type === 'shpaklya' ? '#ef4444' : (pin.type === 'cut' ? '#a855f7' : '#f59e0b');
-
-            return (
-              <g
-                key={pin.id}
-                transform={`translate(${pinCoords.x}, ${pinCoords.y})`}
-                className="cursor-pointer transition-transform hover:scale-110"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (typeof onPinClick === 'function') onPinClick(pin);
-                  else if (typeof onPartClick === 'function') onPartClick(pin.id);
-                }}
-              >
-                <circle
-                  r="14"
-                  fill={pinColor}
-                  stroke="#ffffff"
-                  strokeWidth="2.5"
-                  className="filter drop-shadow-[0_2px_5px_rgba(0,0,0,0.8)]"
-                />
-                <text
-                  y="0.5"
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fill="#ffffff"
-                  fontSize="13"
-                  fontWeight="900"
-                >
-                  {idx + 1}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-      );
-    });
+        );
+      })}
+    </svg>
+  );
+});
+;
 
     const InspectionBlueprintProtocol = React.memo(function InspectionBlueprintProtocol({
       car,
@@ -14763,9 +14473,11 @@ return {
       const [activeGarageDropdown, setActiveGarageDropdown] = useState(null); // null | 'status' | 'city' | 'sort'
   const [activeMarketDropdown, setActiveMarketDropdown] = useState(null); // null | 'city' | 'sort'
       const [selectedGarageCarId, setSelectedGarageCarId] = useState(null);
+      const [mobileGarageDetailOpen, setMobileGarageDetailOpen] = useState(false);
       const [garageModalCarId, setGarageModalCarId] = useState(null);
       const [garageModalTab, setGarageModalTab] = useState('workbench'); // 'workbench' | 'report'
       const [showGarageCarModal, setShowGarageCarModal] = useState(false);
+      const [scrapTargetCar, setScrapTargetCar] = useState(null);
       const selectedGarageCar = (garage || []).find(c => c && c.id === (garageModalCarId || selectedGarageCarId)) || null;
       const setSelectedGarageCar = (car) => {
         if (!car) {
@@ -14783,7 +14495,7 @@ return {
         sfx?.playTap?.();
         setSelectedGarageCar(car);
         setGarageModalTab(initialTab);
-        setShowGarageCarModal(true);
+        setShowGarageCarModal(true); if (typeof setMobileGarageDetailOpen === "function") setMobileGarageDetailOpen(true);
       }
       const [activeCarId, setActiveCarId] = useState(null);
 
@@ -14875,7 +14587,426 @@ return {
       const [pushToast, setPushToast] = useState(null);
       const pushToastTimerRef = useRef(null);
 
-      function isImportantNotification(title = '', desc = '') {
+      
+// ==========================================
+// DEV CONSOLE 2.0 (ИНЖЕНЕРНЫЙ ПУЛЬТ)
+// ==========================================
+function ModernDevConsole({ player, setPlayer, devSetLevel, showPush }) {
+  const [tab, setTab] = React.useState('resources'); // 'resources' | 'skills' | 'equipment'
+  const [moneyInput, setMoneyInput] = React.useState('');
+  const [lvlInput, setLvlInput] = React.useState('');
+  const [xpInput, setXpInput] = React.useState('');
+  const [energyInput, setEnergyInput] = React.useState('');
+
+  // Словарь человеческих названий для перков игры
+  const PERK_TITLES = {
+    carCheckSpeed: 'Скорость осмотра',
+    bargainMaster: 'Мастер торга',
+    hiddenDefects: 'Рентген кузова',
+    engineDiagnosis: 'Слух моториста',
+    legalPurity: 'Юридический нюх',
+    salesSpeed: 'Быстрая продажа',
+    reputationGain: 'Магнит репутации',
+    repairDiscount: 'Скидка на ремонт',
+    marketAnalysis: 'Анализ рынка',
+    bodyScanner: 'Детектор шпатлевки',
+    paintSense: 'Чуйка ЛКП'
+  };
+
+  // Конфигурация оборудования с точными ключами игры
+  const EQUIP_CONFIG = [
+    {
+      key: 'gaugeTier',
+      name: 'Толщиномер ЛКП',
+      icon: '📏',
+      tiers: [
+        { lvl: 0, title: '0: Базовый (сток)' },
+        { lvl: 1, title: '1: Цифровой (до 620 мкм)' },
+        { lvl: 2, title: '2: УЗ «Коршун» (топ)' }
+      ]
+    },
+    {
+      key: 'obdTier',
+      name: 'Автосканер ЭБУ',
+      icon: '⚙️',
+      tiers: [
+        { lvl: 0, title: '0: Нет' },
+        { lvl: 1, title: '1: ELM 327 v1.5' },
+        { lvl: 2, title: '2: Launch / VAS (дилер)' },
+        { lvl: 3, title: '3: LAUNCH X431 PROS' }
+      ]
+    },
+    {
+      key: 'garageTier',
+      name: 'Оснащение цеха / гаража',
+      icon: '🧰',
+      tiers: [
+        { lvl: 0, title: '0: Нет' },
+        { lvl: 1, title: '1: Подъёмник и стапель' },
+        { lvl: 2, title: '2: Инструмент PRO + компрессор' },
+        { lvl: 3, title: '3: Моторный кран + сварка' }
+      ]
+    }
+  ];
+
+  // 1. Применение свободной суммы денег
+  const applyCustomMoney = () => {
+    const val = parseInt(moneyInput.replace(/\D/g, ''), 10);
+    if (!isNaN(val)) {
+      setPlayer(prev => ({ ...prev, money: Math.max(0, val) }));
+      if (showPush) showPush('Режим разработчика', 'Баланс установлен: ' + val.toLocaleString('ru-RU') + ' ₽');
+      setMoneyInput('');
+    }
+  };
+
+  // 2. Применение свободного уровня
+  const applyCustomLevel = () => {
+    const val = parseInt(lvlInput, 10);
+    if (!isNaN(val)) {
+      if (typeof devSetLevel === 'function') devSetLevel(Math.max(1, Math.min(100, val)));
+      else setPlayer(prev => ({ ...prev, level: Math.max(1, Math.min(100, val)) }));
+      setLvlInput('');
+    }
+  };
+
+  // 3. Применение свободного опыта (XP)
+  const applyCustomXP = () => {
+    const val = parseInt(xpInput, 10);
+    if (!isNaN(val)) {
+      setPlayer(prev => ({ ...prev, exp: Math.max(0, val) }));
+      if (showPush) showPush('Режим разработчика', 'Опыт установлен: ' + val.toLocaleString('ru-RU') + ' XP');
+      setXpInput('');
+    }
+  };
+
+  // 4. Применение энергии
+  const applyCustomEnergy = () => {
+    const val = parseInt(energyInput, 10);
+    if (!isNaN(val)) {
+      setPlayer(prev => ({ ...prev, energy: Math.max(0, Math.min(100, val)) }));
+      if (showPush) showPush('Режим разработчика', 'Энергия установлена: ' + val + '/100');
+      setEnergyInput('');
+    }
+  };
+
+  // 5. Поштучное изменение уровня конкретного перка
+  const setSinglePerk = (perkKey, lvl) => {
+    setPlayer(prev => ({
+      ...prev,
+      perks: {
+        ...(prev.perks || {}),
+        [perkKey]: lvl
+      }
+    }));
+    const name = PERK_TITLES[perkKey] || perkKey;
+    if (showPush) showPush('Режим разработчика', name + ': ур. ' + lvl);
+  };
+
+  // 6. Поштучный выбор уровня оборудования
+  const setSingleEquip = (equipKey, lvl) => {
+    setPlayer(prev => ({
+      ...prev,
+      equipment: {
+        ...(prev.equipment || {}),
+        [equipKey]: lvl
+      }
+    }));
+    if (showPush) showPush('Режим разработчика', 'Оснащение ' + equipKey + ' = ' + lvl);
+  };
+
+  const perkKeys = Object.keys(player?.perks || {});
+
+  return (
+    <div className="pt-3 border-t border-slate-800 space-y-3">
+      {/* Табы */}
+      <div className="grid grid-cols-3 gap-1 p-1 bg-slate-950/80 rounded-xl border border-slate-800">
+        {[
+          { id: 'resources', label: '💰 Ресурсы' },
+          { id: 'skills', label: '⚡ Перки (11)' },
+          { id: 'equipment', label: '🧰 Приборы' }
+        ].map(t => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            className={`py-1.5 rounded-lg text-[11px] font-bold transition-all text-center ${
+              tab === t.id
+                ? 'bg-amber-500 text-slate-950 font-black shadow'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ВКЛАДКА 1: РЕСУРСЫ И СВОБОДНЫЙ ВВОД */}
+      {tab === 'resources' && (
+        <div className="space-y-3">
+          {/* Ввод денег */}
+          <div className="bg-slate-950/60 p-2.5 rounded-2xl border border-slate-800/80 space-y-2">
+            <div className="flex justify-between items-center text-[11px]">
+              <span className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">Баланс наличных</span>
+              <span className="text-emerald-400 font-mono font-bold">{(player?.money || 0).toLocaleString('ru-RU')} ₽</span>
+            </div>
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                placeholder="Ввести любую сумму ₽..."
+                value={moneyInput}
+                onChange={e => setMoneyInput(e.target.value)}
+                className="bg-slate-900 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs text-white flex-1 focus:border-emerald-500 focus:outline-none font-mono"
+              />
+              <button
+                type="button"
+                onClick={applyCustomMoney}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3 py-1.5 rounded-xl active:scale-95 transition-all shrink-0"
+              >
+                Задать
+              </button>
+            </div>
+            <div className="grid grid-cols-4 gap-1 pt-0.5">
+              {[
+                { label: '+100к', add: 100000 },
+                { label: '+1М', add: 1000000 },
+                { label: '+10М', add: 10000000 },
+                { label: '0 ₽', set: 0 }
+              ].map((b, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => {
+                    if (b.set !== undefined) setPlayer(p => ({ ...p, money: b.set }));
+                    else setPlayer(p => ({ ...p, money: (p.money || 0) + b.add }));
+                  }}
+                  className="bg-slate-900 hover:bg-slate-800 text-slate-300 text-[10px] font-bold py-1.5 rounded-lg border border-slate-800 active:scale-95"
+                >
+                  {b.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Уровень и Энергия */}
+          <div className="grid grid-cols-2 gap-2">
+            {/* Уровень */}
+            <div className="bg-slate-950/60 p-2.5 rounded-2xl border border-slate-800/80 space-y-1.5">
+              <div className="flex justify-between text-[11px] font-bold">
+                <span className="text-slate-400 text-[10px] uppercase">Уровень</span>
+                <span className="text-sky-400 font-mono">{player?.level || 1}</span>
+              </div>
+              <div className="flex gap-1.5">
+                <input
+                  type="number"
+                  placeholder="1-100"
+                  value={lvlInput}
+                  onChange={e => setLvlInput(e.target.value)}
+                  className="bg-slate-900 border border-slate-700/80 rounded-lg px-2 py-1 text-xs text-white w-full focus:border-sky-500 focus:outline-none font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={applyCustomLevel}
+                  className="bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs px-2.5 py-1 rounded-lg active:scale-95 shrink-0"
+                >
+                  OK
+                </button>
+              </div>
+            </div>
+
+            {/* Энергия */}
+            <div className="bg-slate-950/60 p-2.5 rounded-2xl border border-slate-800/80 space-y-1.5">
+              <div className="flex justify-between text-[11px] font-bold">
+                <span className="text-slate-400 text-[10px] uppercase">Энергия</span>
+                <span className="text-amber-400 font-mono">{player?.energy || 100}/100</span>
+              </div>
+              <div className="flex gap-1.5">
+                <input
+                  type="number"
+                  placeholder="0-100"
+                  value={energyInput}
+                  onChange={e => setEnergyInput(e.target.value)}
+                  className="bg-slate-900 border border-slate-700/80 rounded-lg px-2 py-1 text-xs text-white w-full focus:border-amber-500 focus:outline-none font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={applyCustomEnergy}
+                  className="bg-amber-600 hover:bg-amber-500 text-slate-950 font-black text-xs px-2.5 py-1 rounded-lg active:scale-95 shrink-0"
+                >
+                  OK
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Ввод XP */}
+          <div className="bg-slate-950/60 p-2.5 rounded-2xl border border-slate-800/80 space-y-1.5">
+            <div className="flex justify-between text-[11px] font-bold">
+              <span className="text-slate-400 text-[10px] uppercase">Опыт (XP)</span>
+              <span className="text-purple-400 font-mono">{(player?.exp || 0).toLocaleString('ru-RU')} XP</span>
+            </div>
+            <div className="flex gap-1.5">
+              <input
+                type="number"
+                placeholder="Точное число XP..."
+                value={xpInput}
+                onChange={e => setXpInput(e.target.value)}
+                className="bg-slate-900 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs text-white flex-1 focus:border-purple-500 focus:outline-none font-mono"
+              />
+              <button
+                type="button"
+                onClick={applyCustomXP}
+                className="bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs px-3 py-1.5 rounded-xl active:scale-95 transition-all shrink-0"
+              >
+                Задать
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ВКЛАДКА 2: ПЕРКИ ПО ОТДЕЛЬНОСТИ (0..5) */}
+      {tab === 'skills' && (
+        <div className="space-y-2">
+          <div className="flex justify-between items-center px-1">
+            <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Все 11 навыков</span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setPlayer(prev => ({
+                    ...prev,
+                    perks: Object.fromEntries(Object.keys(prev.perks || {}).map(k => [k, 5]))
+                  }));
+                  if (showPush) showPush('Режим разработчика', 'Все навыки прокачаны на 5/5');
+                }}
+                className="text-[10px] text-amber-400 hover:underline font-bold"
+              >
+                Все 5/5
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPlayer(prev => ({
+                    ...prev,
+                    perks: Object.fromEntries(Object.keys(prev.perks || {}).map(k => [k, 0]))
+                  }));
+                  if (showPush) showPush('Режим разработчика', 'Все навыки сброшены в 0');
+                }}
+                className="text-[10px] text-rose-400 hover:underline font-bold"
+              >
+                Сброс в 0
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-1.5 max-h-[320px] overflow-y-auto pr-1">
+            {perkKeys.map(key => {
+              const currentLvl = (player?.perks && player.perks[key]) || 0;
+              const title = PERK_TITLES[key] || key;
+              return (
+                <div key={key} className="p-2 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-300 truncate">{title}</span>
+                  <div className="flex bg-slate-900 p-0.5 rounded-lg border border-slate-800 shrink-0">
+                    {[0, 1, 2, 3, 4, 5].map(lvl => (
+                      <button
+                        key={lvl}
+                        type="button"
+                        onClick={() => setSinglePerk(key, lvl)}
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all ${
+                          currentLvl === lvl
+                            ? 'bg-amber-500 text-slate-950 shadow'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {lvl === 5 ? 'MAX' : lvl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ВКЛАДКА 3: ВЫДАЧА ЛЮБОГО ОБОРУДОВАНИЯ */}
+      {tab === 'equipment' && (
+        <div className="space-y-2.5">
+          <div className="flex justify-between items-center px-1">
+            <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Приборы диагностики</span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setPlayer(prev => ({
+                    ...prev,
+                    equipment: { ...prev.equipment, gaugeTier: 2, obdTier: 3, garageTier: 3 }
+                  }));
+                  if (showPush) showPush('Режим разработчика', 'Всё оснащение на MAX');
+                }}
+                className="text-[10px] text-sky-400 hover:underline font-bold"
+              >
+                Всё на MAX
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPlayer(prev => ({
+                    ...prev,
+                    equipment: { ...prev.equipment, gaugeTier: 0, obdTier: 0, garageTier: 0 }
+                  }));
+                  if (showPush) showPush('Режим разработчика', 'Оснащение сброшено');
+                }}
+                className="text-[10px] text-rose-400 hover:underline font-bold"
+              >
+                Сброс в 0
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {EQUIP_CONFIG.map(eq => {
+              const currentLvl = (player?.equipment && player.equipment[eq.key]) || 0;
+              return (
+                <div key={eq.key} className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1.5">
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                      <span>{eq.icon}</span> {eq.name}
+                    </span>
+                    <span className="text-[10px] font-mono font-bold text-sky-400 bg-sky-950/60 border border-sky-800/40 px-2 py-0.5 rounded">
+                      Ур. {currentLvl}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                    {eq.tiers.map(t => (
+                      <button
+                        key={t.lvl}
+                        type="button"
+                        onClick={() => setSingleEquip(eq.key, t.lvl)}
+                        className={`py-1 px-2 rounded-lg text-[10px] font-bold text-left transition-all flex items-center justify-between ${
+                          currentLvl === t.lvl
+                            ? 'bg-sky-600 text-white shadow font-black'
+                            : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800/80'
+                        }`}
+                      >
+                        <span className="truncate">{t.title}</span>
+                        {currentLvl === t.lvl && <span className="ml-1">✓</span>}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+function isImportantNotification(title = '', desc = '') {
         const full = ((title || '') + ' ' + (desc || '')).toLowerCase();
 
         // 1. Мелочи и технические действия, которые категорически нельзя отправлять в уведомления:
@@ -17061,7 +17192,7 @@ return {
         });
         addBankRecord('expense', `Покупка оборудования: ${equipTitle} (Trade-In: ${tradeInCredit.toLocaleString()} ₽)`, finalCost, 'tools');
         addXP(50);
-        showPush('Оснащение куплено!', `Вы приобрели «${equipTitle}»! Старый прибор сдан в Trade-In (${tradeInCredit.toLocaleString()} ₽).`);
+        showPush('Оснащение куплено!', `Вы приобрели «${equipTitle}»!${currentTier > 0 ? ` Старый прибор сдан в Trade-In (${tradeInCredit.toLocaleString()} ₽).` : ''}`);
 
         if (updatedEquip.gaugeTier >= 2 && updatedEquip.obdTier >= 3 && updatedEquip.garageTier >= 3) {
           checkAchievements('workshop_max');
@@ -19625,17 +19756,17 @@ return {
         if (!car) return;
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'scrap', travelStateRef.current || travelState);
         if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
+
+        setScrapTargetCar(car);
+      };
+
+      const confirmScrapCar = () => {
+        const car = scrapTargetCar;
+        if (!car) return;
         const scrapPrice = Math.max(8000, Math.round(car.currentValue * 0.30));
 
         if (car.reservedDeposit) {
-          if (!window.confirm(`ВНИМАНИЕ! За «${car.fullName}» уже получен задаток ${car.reservedDeposit.toLocaleString('ru-RU')} ₽!\nЕсли сдать авто на разборку, вы сорвёте бронь и потеряете репутацию (-0.8).\n\nВсё равно утилизировать за ${scrapPrice.toLocaleString('ru-RU')} ₽?`)) {
-            return;
-          }
           setPlayer(p => ({ ...p, rep: Math.max(1.0, p.rep - 0.8) }));
-        } else {
-          if (!window.confirm(`Сдать «${car.fullName}» на авторазборку / металлолом за ${scrapPrice.toLocaleString('ru-RU')} ₽?\n\nАвтомобиль будет списан на запчасти, 1 место в гараже освободится.`)) {
-            return;
-          }
         }
 
         sfx.playCash();
@@ -19647,7 +19778,8 @@ return {
         car.isSold = true;
         setDeliveries(prev => prev.filter(d => d.carId !== car.id));
         setGarage(prev => prev.filter(c => c.id !== car.id));
-        setGarageModalCarId(null); // Clear if scrapped
+        setGarageModalCarId(null);
+        setScrapTargetCar(null);
         showPush('Автомобиль утилизирован!', `Выручено ${scrapPrice.toLocaleString('ru-RU')} ₽. Место в гараже освобождено.`);
       };
 
@@ -23900,9 +24032,9 @@ return {
               const selectedCarEstProfit = selectedCar ? Math.max(0, Math.round(selectedCar.govPrice * 1.08 - selectedCarPrice)) : 0;
 
               return (
-                <div className="flex-1 flex flex-col md:flex-row overflow-hidden fold-split-screen min-h-0 h-full">
+                <div className="flex-1 flex flex-col lg:flex-row overflow-hidden fold-split-screen min-h-0 h-full">
                   {/* ЛЕВАЯ КОЛОНКА: Каталог и фильтры (380px на планшетах / широких экранах, 100% на мобилках) */}
-                  <div className="w-full md:w-[380px] lg:w-[410px] flex flex-col border-r border-slate-800 shrink-0 h-full overflow-hidden">
+                  <div className="w-full lg:w-[420px] xl:w-[460px] flex flex-col border-r border-slate-800 shrink-0 h-full overflow-hidden">
                     <div className="p-3 bg-slate-950 border-b border-slate-800 flex justify-between items-center shrink-0 gap-2">
                       <div className="flex items-center gap-2 shrink-0">
                         <button onClick={navigateBack} className="font-bold text-xs text-slate-400 hover:text-white flex items-center gap-1.5 active:scale-95 transition">
@@ -24289,7 +24421,9 @@ return {
                   </div>
 
                   {/* ПРАВАЯ КОЛОНКА (MASTER-DETAIL): Интерактивное досье автомобиля на планшетах / широких экранах */}
-                  <div className="hidden md:flex flex-1 flex-col bg-slate-950/40 overflow-y-auto p-4 custom-scrollbar">
+                  <div className={`flex-1 flex-col bg-slate-950/40 overflow-y-auto p-3 sm:p-4 custom-scrollbar w-full ${mobileGarageDetailOpen ? 'flex' : 'hidden lg:flex'}`}>
+                        {/* Кнопка возврата к списку авто на смартфонах */}
+                        
                     {selectedCar ? (() => {
                       const TIER_META = {
                         budget: { label: 'Бюджет', bg: 'bg-slate-800', text: 'text-slate-300', border: 'border-slate-700' },
@@ -24917,7 +25051,7 @@ return {
                             const drawDeco = (list, pfx) => (list || []).map((p, i) => p.c
                               ? <circle key={pfx + i} cx={p.c[0]} cy={p.c[1]} r={p.c[2]} fill={p.fill || 'none'} opacity={p.op ?? 1} pointerEvents="none" />
                               : <path key={pfx + i} d={p.d} fill={p.fill || 'none'} stroke={p.stroke || 'none'} strokeWidth={p.sw || 1} opacity={p.op ?? 1} strokeLinecap="round" pointerEvents="none" />);
-                            const LBL = { z: ['#4ade80', 10, 700], zs: ['#4ade80', 8, 700], g: ['#94a3b8', 7, 400], pl: ['#38bdf8', 7, 700], pr: ['#38bdf8', 7, 700] };
+                            const LBL = new Proxy({ z: ['#4ade80', 10, 700], zs: ['#4ade80', 8, 700], g: ['#94a3b8', 7, 400], pl: ['#38bdf8', 7, 700], pr: ['#38bdf8', 7, 700] }, { get: (o, k) => o[k] || ['#94a3b8', 8, 500] });
                             return (
                               <svg viewBox="0 0 320 534" data-ftue-context="sto-body-svg" className="car-vector-svg w-full h-auto rounded-xl border p-2 select-none" role="img" aria-label="Схема кузова автомобиля сверху">
                                 <defs>
@@ -24955,11 +25089,11 @@ return {
                                 <line x1="278.5" y1="449" x2="290.5" y2="449" stroke="#475569" strokeWidth="1" pointerEvents="none" />
                                 <path d={T.outline} fill="#0f172a" stroke="#334155" strokeWidth="1.5" pointerEvents="none" />
                                 {drawDeco(T.under, 'u')}
-                                {T.zones.map(z => (
+                                {(T?.zones || []).map(z => (
                                   <path key={z.id} data-ftue-target={z.id === 'fender_rr' ? "part-fender_rr" : undefined} d={z.d} onClick={() => openPaintProbe(z.id)} {...getZoneStyle(z.id)} className="cursor-pointer transition-all hover:opacity-90" />
                                 ))}
                                 {drawDeco(T.over, 'o')}
-                                {T.labels.map((l, i) => (
+                                {(T?.labels || []).map((l, i) => (
                                   <text key={'l' + i} x={l.x} y={l.y} fill={LBL[l.k][0]} fontSize={LBL[l.k][1]} fontWeight={LBL[l.k][2]} textAnchor="middle" letterSpacing={l.k === 'g' ? 1 : undefined} transform={l.k === 'pl' ? `rotate(-90 ${l.x} ${l.y})` : l.k === 'pr' ? `rotate(90 ${l.x} ${l.y})` : undefined} className={l.k === 'g' ? 'text-glass' : (l.k === 'pl' || l.k === 'pr') ? 'text-pillar tracking-widest' : undefined} pointerEvents="none">{l.t}</text>
                                 ))}
                                 <g filter="url(#headlightGlow)" pointerEvents="none">{drawDeco(T.lights, 'h')}</g>
@@ -27077,60 +27211,169 @@ return {
                           {/* SVG-схема повреждений Автотеки с пинами */}
                           <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 flex flex-col items-center relative overflow-hidden">
                             {(() => {
-                              const T = TOP_BODY_SHAPES[getCarBodyKey(targetCar)] || TOP_BODY_SHAPES.sedan;
-                              const drawDeco = (list, pfx) => (list || []).map((p, i) => p.c
-                                ? <circle key={pfx + i} cx={p.c[0]} cy={p.c[1]} r={p.c[2]} fill={p.fill || 'none'} opacity={p.op ?? 1} pointerEvents="none" />
-                                : <path key={pfx + i} d={p.d} fill={p.fill || 'none'} stroke={p.stroke || 'none'} strokeWidth={p.sw || 1} opacity={p.op ?? 1} strokeLinecap="round" pointerEvents="none" />);
-                              const LBL = { z: ['#4ade80', 10, 700], zs: ['#4ade80', 8, 700], g: ['#94a3b8', 7, 400], pl: ['#38bdf8', 7, 700], pr: ['#38bdf8', 7, 700] };
+  const carParts = targetCar?.bodyParts || (typeof bodyParts !== 'undefined' ? bodyParts : {}) || {};
+  const probed = targetCar?.probedParts || {};
 
-                              return (
-                                <div className="w-full max-w-xs relative">
-                                  <svg viewBox="0 0 320 534" className="car-vector-svg w-full h-auto rounded-xl select-none" role="img" aria-label="Схема кузова автомобиля Автотека">
-                                    <defs>
-                                      <linearGradient id="gWindshieldGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#08182b" /><stop offset="45%" stopColor="#0e2a47" /><stop offset="55%" stopColor="#1e3a5f" /><stop offset="100%" stopColor="#08182b" /></linearGradient>
-                                      <linearGradient id="gRearGlassGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stopColor="#0c1f36" /><stop offset="100%" stopColor="#08182b" /></linearGradient>
-                                      <linearGradient id="gTireGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stopColor="#05080e" /><stop offset="50%" stopColor="#1e293b" /><stop offset="100%" stopColor="#05080e" /></linearGradient>
-                                    </defs>
-                                    <ellipse cx="160" cy="272" rx="156" ry="262" fill="#000000" opacity="0.35" pointerEvents="none" />
-                                    <rect x="31" y="70" width="18" height="68" rx="6" fill="url(#gTireGrad)" stroke="#334155" strokeWidth="1.2" pointerEvents="none" />
-                                    <rect x="31" y="394" width="18" height="68" rx="6" fill="url(#gTireGrad)" stroke="#334155" strokeWidth="1.2" pointerEvents="none" />
-                                    <rect x="271" y="70" width="18" height="68" rx="6" fill="url(#gTireGrad)" stroke="#334155" strokeWidth="1.2" pointerEvents="none" />
-                                    <rect x="271" y="394" width="18" height="68" rx="6" fill="url(#gTireGrad)" stroke="#334155" strokeWidth="1.2" pointerEvents="none" />
-                                    <path d={T.outline} fill="#0f172a" stroke="#334155" strokeWidth="1.5" pointerEvents="none" />
-                                    {drawDeco(T.under, 'u_rep')}
-                                    {T.zones.map(z => {
-                                      const val = targetCar.probedParts?.[z.id];
-                                      const partStatus = bodyParts?.[z.id]?.status;
-                                      const zoneStyle = getZoneSvgColors(val || (partStatus === 'bondo' ? 'Шпакля' : partStatus === 'dent' ? 'Окрас' : partStatus === 'scratch' ? 'Царапина' : null));
-                                      return (
-                                        <path key={z.id} d={z.d} {...zoneStyle} className="transition-all" />
-                                      );
-                                    })}
-                                    {drawDeco(T.over, 'o_rep')}
-                                    {T.labels.map((l, i) => (
-                                      <text key={'l_rep' + i} x={l.x} y={l.y} fill={LBL[l.k][0]} fontSize={LBL[l.k][1]} fontWeight={LBL[l.k][2]} textAnchor="middle" letterSpacing={l.k === 'g' ? 1 : undefined} transform={l.k === 'pl' ? `rotate(-90 ${l.x} ${l.y})` : l.k === 'pr' ? `rotate(90 ${l.x} ${l.y})` : undefined} pointerEvents="none">{l.t}</text>
-                                    ))}
+  const getZoneStyle = (zoneId) => {
+    const val = probed[zoneId];
+    const status = carParts[zoneId]?.status;
+    if (val?.includes?.('Шпакля') || val?.includes?.('РЁРїР°РєР»СЏ') || status === 'bondo' || (typeof val === 'number' && val > 300)) {
+      return { fill: 'rgba(239, 68, 68, 0.45)', stroke: '#ef4444', strokeWidth: 2 };
+    }
+    if (val?.includes?.('Окрас') || val?.includes?.('РћРєСЂР°СЃ') || status === 'dent' || (typeof val === 'number' && val > 160)) {
+      return { fill: 'rgba(245, 158, 11, 0.4)', stroke: '#f59e0b', strokeWidth: 1.8 };
+    }
+    if (val?.includes?.('Завод') || (typeof val === 'number' && val > 0 && val <= 160)) {
+      return { fill: 'rgba(16, 185, 129, 0.3)', stroke: '#10b981', strokeWidth: 1.6 };
+    }
+    return { fill: 'rgba(15, 23, 42, 0.75)', stroke: '#334155', strokeWidth: 1.4 };
+  };
 
-                                    {/* Пины повреждений и замеров на схеме */}
-                                    {T.labels.filter(l => l.k === 'z' || l.k === 'zs').map((l, i) => {
-                                      const partKey = l.t === 'КАПОТ' ? 'hood' : l.t === 'КРЫША' ? 'roof' : l.t === 'БАГАЖНИК' ? 'trunk' : null;
-                                      const part = partKey ? bodyParts?.[partKey] : null;
-                                      const probedVal = partKey ? targetCar.probedParts?.[partKey] : null;
-                                      const isDamaged = part && (part.status === 'bondo' || part.status === 'dent' || part.status === 'scratch');
-                                      if (!isDamaged && !probedVal) return null;
-                                      const pinColor = probedVal?.includes?.('Шпакля') || part?.status === 'bondo' ? '#f43f5e' : probedVal?.includes?.('Окрас') || part?.status === 'dent' ? '#f59e0b' : '#10b981';
-                                      return (
-                                        <g key={'pin_' + i} transform={`translate(${l.x + 28}, ${l.y - 12})`}>
-                                          <circle cx="0" cy="0" r="7" fill={pinColor} stroke="#0f172a" strokeWidth="1.5" />
-                                          <circle cx="0" cy="0" r="11" fill="none" stroke={pinColor} strokeWidth="1" className="animate-ping" opacity="0.75" />
-                                          <text x="0" y="2.5" fill="#0f172a" fontSize="7" fontWeight="900" textAnchor="middle">!</text>
-                                        </g>
-                                      );
-                                    })}
-                                  </svg>
-                                </div>
-                              );
-                            })()}
+  const PIN_POS = {
+    hood:      { x: 275, y: 380 },
+    roof:      { x: 555, y: 380 },
+    trunk:     { x: 795, y: 380 },
+    pillar_l:  { x: 555, y: 246 },
+    pillar_r:  { x: 555, y: 514 },
+    fender_fl: { x: 260, y: 135 },
+    door_fl:   { x: 455, y: 125 },
+    door_rl:   { x: 610, y: 125 },
+    fender_rl: { x: 765, y: 135 },
+    fender_fr: { x: 260, y: 625 },
+    door_fr:   { x: 455, y: 635 },
+    door_rr:   { x: 610, y: 635 },
+    fender_rr: { x: 765, y: 625 }
+  };
+
+  const zonesList = ['hood', 'roof', 'trunk', 'pillar_l', 'pillar_r', 'fender_fl', 'door_fl', 'door_rl', 'fender_rl', 'fender_fr', 'door_fr', 'door_rr', 'fender_rr'];
+
+  return (
+    <div className="w-full max-w-2xl relative select-none">
+      <svg viewBox="0 0 1000 760" className="car-vector-svg w-full h-auto rounded-2xl select-none" role="img" aria-label="Развёртка кузова">
+        <defs>
+          <style>{`
+            .ppcc-metal { transition: all 0.2s ease; cursor: pointer; }
+            .ppcc-metal:hover { stroke: #38bdf8 !important; stroke-width: 2.2 !important; filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.4)); }
+            .ppcc-line { fill: none; stroke: #94a3b8; stroke-width: 1.2; stroke-linecap: round; pointer-events: none; }
+            .ppcc-tab { fill: none; stroke: #334155; stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
+            .ppcc-glass { fill: #0b1322; stroke: #1e293b; stroke-width: 1.5; pointer-events: none; }
+            .ppcc-wheel { fill: #060911; stroke: #475569; stroke-width: 2; pointer-events: none; }
+            .ppcc-plastic { fill: rgba(15, 23, 42, 0.4); stroke: #475569; stroke-width: 1.4; stroke-dasharray: 5 3; pointer-events: none; }
+            .ppcc-text { fill: #64748b; font-size: 10px; font-weight: 800; font-family: monospace; text-anchor: middle; pointer-events: none; }
+          `}</style>
+          <linearGradient id="ppccGlass" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#08182b" />
+            <stop offset="50%" stopColor="#0e2a47" />
+            <stop offset="100%" stopColor="#08182b" />
+          </linearGradient>
+        </defs>
+
+        {/* Клапаны склейки */}
+        <polygon points="180,240 220,225 350,225 370,240" className="ppcc-tab" />
+        <polygon points="180,520 220,535 350,535 370,520" className="ppcc-tab" />
+        <polygon points="750,245 770,230 830,230 845,245" className="ppcc-tab" />
+        <polygon points="750,515 770,530 830,530 845,515" className="ppcc-tab" />
+
+        {/* 1. Верхний борт (Левый бок) */}
+        <g id="ppcc-side-left" transform="translate(0, 220) scale(1, -1)">
+          <g transform="translate(280, 50)">
+            <circle cx="0" cy="0" r="38" className="ppcc-wheel" />
+            <circle cx="0" cy="0" r="26" fill="#0f172a" stroke="#64748b" strokeWidth="1.8" />
+            <circle cx="0" cy="0" r="16" fill="#090d16" stroke="#475569" strokeWidth="1" />
+            <circle cx="0" cy="0" r="6" fill="#94a3b8" />
+          </g>
+          <g transform="translate(740, 50)">
+            <circle cx="0" cy="0" r="38" className="ppcc-wheel" />
+            <circle cx="0" cy="0" r="26" fill="#0f172a" stroke="#64748b" strokeWidth="1.8" />
+            <circle cx="0" cy="0" r="16" fill="#090d16" stroke="#475569" strokeWidth="1" />
+            <circle cx="0" cy="0" r="6" fill="#94a3b8" />
+          </g>
+          <path id="fender_fl" className="ppcc-metal" d="M 170 50 L 222 50 C 222 88 338 88 338 50 L 370 50 L 370 142 L 190 130 C 175 110 168 80 170 50 Z" {...getZoneStyle('fender_fl')} />
+          <path className="ppcc-line" d="M 230 50 C 230 82 330 82 330 50" />
+          <path id="door_fl" className="ppcc-metal" d="M 374 50 L 536 50 L 536 142 L 374 142 Z" {...getZoneStyle('door_fl')} />
+          <path id="door_rl" className="ppcc-metal" d="M 540 50 L 680 50 L 680 142 L 540 142 Z" {...getZoneStyle('door_rl')} />
+          <path id="fender_rl" className="ppcc-metal" d="M 684 50 L 696 50 C 696 88 784 88 784 50 L 840 50 L 840 120 L 684 142 Z" {...getZoneStyle('fender_rl')} />
+          <path className="ppcc-line" d="M 704 50 C 704 82 776 82 776 50" />
+          <polygon points="380,146 532,146 532,198 440,198" fill="url(#ppccGlass)" stroke="#334155" strokeWidth="1.5" />
+          <polygon points="542,146 676,146 636,198 542,198" fill="url(#ppccGlass)" stroke="#334155" strokeWidth="1.5" />
+          <rect x="488" y="125" width="22" height="5" rx="2" className="ppcc-line" />
+          <rect x="556" y="125" width="22" height="5" rx="2" className="ppcc-line" />
+        </g>
+
+        {/* 2. Центр (Бамперы, капот, крыша, багажник) */}
+        <g id="ppcc-center">
+          <rect x="70" y="260" width="85" height="240" rx="8" className="ppcc-plastic" />
+          <text x="112" y="380" className="ppcc-text" transform="rotate(-90 112 380)">БАМПЕР (ПЛАСТИК)</text>
+          <line x1="162" y1="270" x2="162" y2="490" stroke="#334155" strokeWidth="3" />
+          <rect x="160" y="275" width="16" height="42" rx="3" fill="#e2e8f0" stroke="#475569" />
+          <rect x="160" y="443" width="16" height="42" rx="3" fill="#e2e8f0" stroke="#475569" />
+          <path id="hood" className="ppcc-metal" d="M 180 260 L 374 246 L 374 514 L 180 500 Z" {...getZoneStyle('hood')} />
+          <line x1="200" y1="310" x2="355" y2="300" className="ppcc-line" />
+          <line x1="200" y1="450" x2="355" y2="460" className="ppcc-line" />
+          <polygon points="380,248 444,264 444,496 380,512" fill="url(#ppccGlass)" stroke="#334155" strokeWidth="1.5" />
+          <rect id="pillar_l" x="444" y="240" width="228" height="18" rx="3" className="ppcc-metal" {...getZoneStyle('pillar_l')} />
+          <rect id="pillar_r" x="444" y="502" width="228" height="18" rx="3" className="ppcc-metal" {...getZoneStyle('pillar_r')} />
+          <rect id="roof" x="448" y="262" width="220" height="236" rx="4" className="ppcc-metal" {...getZoneStyle('roof')} />
+          <line x1="465" y1="280" x2="650" y2="280" className="ppcc-line" />
+          <line x1="465" y1="480" x2="650" y2="480" className="ppcc-line" />
+          <polygon points="674,264 738,250 738,510 674,496" fill="url(#ppccGlass)" stroke="#334155" strokeWidth="1.5" />
+          <path id="trunk" className="ppcc-metal" d="M 744 250 L 850 262 L 850 498 L 744 510 Z" {...getZoneStyle('trunk')} />
+          <rect x="810" y="350" width="34" height="60" rx="3" className="ppcc-line" />
+          <rect x="860" y="260" width="85" height="240" rx="8" className="ppcc-plastic" />
+          <text x="902" y="380" className="ppcc-text" transform="rotate(90 902 380)">БАМПЕР (ПЛАСТИК)</text>
+        </g>
+
+        {/* 3. Нижний борт (Правый бок) */}
+        <g id="ppcc-side-right" transform="translate(0, 540)">
+          <g transform="translate(280, 170)">
+            <circle cx="0" cy="0" r="38" className="ppcc-wheel" />
+            <circle cx="0" cy="0" r="26" fill="#0f172a" stroke="#64748b" strokeWidth="1.8" />
+            <circle cx="0" cy="0" r="16" fill="#090d16" stroke="#475569" strokeWidth="1" />
+            <circle cx="0" cy="0" r="6" fill="#94a3b8" />
+          </g>
+          <g transform="translate(740, 170)">
+            <circle cx="0" cy="0" r="38" className="ppcc-wheel" />
+            <circle cx="0" cy="0" r="26" fill="#0f172a" stroke="#64748b" strokeWidth="1.8" />
+            <circle cx="0" cy="0" r="16" fill="#090d16" stroke="#475569" strokeWidth="1" />
+            <circle cx="0" cy="0" r="6" fill="#94a3b8" />
+          </g>
+          <path id="fender_fr" className="ppcc-metal" d="M 170 170 L 222 170 C 222 132 338 132 338 170 L 370 170 L 370 78 L 190 90 C 175 110 168 140 170 170 Z" {...getZoneStyle('fender_fr')} />
+          <path className="ppcc-line" d="M 230 170 C 230 138 330 138 330 170" />
+          <path id="door_fr" className="ppcc-metal" d="M 374 170 L 536 170 L 536 78 L 374 78 Z" {...getZoneStyle('door_fr')} />
+          <path id="door_rr" className="ppcc-metal" d="M 540 170 L 680 170 L 680 78 L 540 78 Z" {...getZoneStyle('door_rr')} />
+          <path id="fender_rr" className="ppcc-metal" d="M 684 170 L 696 170 C 696 132 784 132 784 170 L 840 170 L 840 100 L 684 78 Z" {...getZoneStyle('fender_rr')} />
+          <path className="ppcc-line" d="M 704 170 C 704 138 776 138 776 170" />
+          <polygon points="380,74 532,74 532,22 440,22" fill="url(#ppccGlass)" stroke="#334155" strokeWidth="1.5" />
+          <polygon points="542,74 676,74 636,22 542,22" fill="url(#ppccGlass)" stroke="#334155" strokeWidth="1.5" />
+          <rect x="488" y="90" width="22" height="5" rx="2" className="ppcc-line" />
+          <rect x="556" y="90" width="22" height="5" rx="2" className="ppcc-line" />
+        </g>
+
+        {/* 4. Номерные пины дефектов */}
+        {zonesList.map((zId, idx) => {
+          const val = probed[zId];
+          const part = carParts[zId];
+          const isDamaged = part && (part.status === 'bondo' || part.status === 'dent' || part.status === 'scratch');
+          if (!isDamaged && !val) return null;
+          const pos = PIN_POS[zId] || { x: 500, y: 380 };
+          const pinColor = (val?.includes?.('Шпакля') || val?.includes?.('РЁРїР°РєР»СЏ') || part?.status === 'bondo')
+            ? '#ef4444'
+            : (val?.includes?.('Окрас') || val?.includes?.('РћРєСЂР°СЃ') || part?.status === 'dent')
+              ? '#f59e0b'
+              : '#10b981';
+
+          return (
+            <g key={zId} transform={`translate(${pos.x}, ${pos.y})`} className="cursor-pointer">
+              <circle cx="0" cy="0" r="9" fill={pinColor} stroke="#0f172a" strokeWidth="2" />
+              <circle cx="0" cy="0" r="14" fill="none" stroke={pinColor} strokeWidth="1.2" className="animate-ping" opacity="0.6" />
+              <text x="0" y="3" fill="#ffffff" fontSize="9" fontWeight="900" textAnchor="middle">{idx + 1}</text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+})()}
 
                             {/* Легенда цветов Автотеки */}
                             <div className="flex flex-wrap items-center justify-center gap-2 mt-3 pt-2.5 border-t border-slate-800 text-[10px] w-full">
@@ -27151,13 +27394,7 @@ return {
                         </div>
 
                         {/* Протокол замеров ЛКП (Векторная схема-развёртка Авто.ру) */}
-                        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xl space-y-3">
-                          <InspectionBlueprintProtocol
-                            car={targetCar}
-                            title="Протокол замеров ЛКП (13 контрольных зон)"
-                            showHeader={true}
-                          />
-                        </div>
+                        
 
                         {/* Юридические базы */}
                         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xl space-y-3">
@@ -27757,7 +27994,7 @@ return {
                     <div className="flex-1 min-w-0 bg-slate-950/80 border border-slate-800/80 rounded-xl p-1 flex items-center shadow-inner">
                       <button
                         type="button"
-                        onClick={() => { sfx.playTap?.(); setGarageViewMode('fleet'); }}
+                        onClick={() => { sfx.playTap?.(); setGarageViewMode('fleet'); if (typeof setMobileGarageDetailOpen === 'function') setMobileGarageDetailOpen(false); }}
                         className={`flex-1 min-w-0 py-1.5 px-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${garageViewMode === 'fleet'
                           ? 'bg-sky-600 text-white shadow-md shadow-sky-950'
                           : 'text-slate-400 hover:text-slate-200'
@@ -28006,7 +28243,8 @@ return {
                   ) : (
                     <div className="flex-1 flex flex-col md:flex-row overflow-hidden fold-split-screen min-h-0 h-full relative gap-2 sm:gap-3">
                       {/* ЛЕВАЯ КОЛОНКА (список автопарка) */}
-                      <div className="w-full md:w-[440px] lg:w-[480px] xl:w-[520px] flex flex-col border-r border-slate-800 shrink-0 h-full overflow-hidden">
+                      <div className={`w-full lg:w-[440px] xl:w-[500px] flex-col border-r border-slate-800 shrink-0 h-full overflow-hidden ${mobileGarageDetailOpen ? "hidden lg:flex" : "flex"}`}>
+                        {/* Список карточек в гараже */}
                         {/* Список карточек в гараже */}
                         <div className="flex-1 min-h-0 overflow-y-auto p-1 sm:p-2 space-y-3 custom-scrollbar pb-32">
                           <div className="flex items-center justify-between px-1 mb-2.5 mt-1">
@@ -28172,7 +28410,7 @@ return {
                                   key={car.id}
                                   onClick={() => {
                                     sfx.playTap();
-                                    setSelectedGarageCarId(car.id);
+                                    setSelectedGarageCarId(car.id); setMobileGarageDetailOpen(true);
                                   }}
                                   className={`bg-slate-900 border rounded-2xl p-3 space-y-2.5 transition shadow-lg relative cursor-pointer hover:border-slate-700 ${isSelected ? 'ring-2 ring-amber-400 border-amber-400 bg-slate-900/95 shadow-amber-400/20' : 'border-slate-800/90'} garage-car-card`}
                                 >
@@ -28411,7 +28649,18 @@ return {
                       </div>
 
                       {/* ПРАВАЯ КОЛОНКА (MASTER-DETAIL): Интерактивный верстак и инспектор выбранного автомобиля в гараже */}
-                      <div className="hidden md:flex flex-1 flex-col bg-slate-950/40 overflow-y-auto p-4 custom-scrollbar">
+                      <div className={`flex-1 flex-col bg-slate-950/40 overflow-y-auto p-3 sm:p-4 custom-scrollbar w-full ${mobileGarageDetailOpen ? 'flex' : 'hidden lg:flex'}`}>
+                        {/* Кнопка возврата к списку авто на смартфонах */}
+                        <div className="lg:hidden mb-2.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setMobileGarageDetailOpen(false)}
+                            className="w-full py-2.5 px-3 rounded-xl bg-slate-900 border border-slate-800 text-sky-400 font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all shadow-md"
+                          >
+                            <i className="fa-solid fa-arrow-left"></i>
+                            <span>Назад к автопарку</span>
+                          </button>
+                        </div>
                         {selectedCar ? (
                           renderGarageWorkstation(selectedCar, false)
                         ) : (
@@ -28430,7 +28679,7 @@ return {
                         const modalCar = garage.find(c => c.id === (garageModalCarId || (selectedGarageCar && selectedGarageCar.id)));
                         if (!modalCar) return null;
                         return (
-                          <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col md:hidden overflow-hidden">
+                          <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col lg:hidden overflow-hidden">
                             <div className="flex-1 min-h-0 overflow-y-auto p-3.5 custom-scrollbar pb-32">
                               {renderGarageWorkstation(modalCar, true, () => { setGarageModalCarId(null); setShowGarageCarModal(false); })}
                             </div>
@@ -28439,6 +28688,43 @@ return {
                       })()}
                     </div>
                   )}
+                </div>
+              );
+            })()}
+
+            {/* ── Модалка подтверждения утилизации ── */}
+            {scrapTargetCar && (() => {
+              const scrapPrice = Math.max(8000, Math.round(scrapTargetCar.currentValue * 0.30));
+              return (
+                <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/80 backdrop-blur-sm" onClick={() => setScrapTargetCar(null)}>
+                  <div className="bg-slate-900 border border-slate-700 rounded-3xl p-6 w-[92vw] max-w-md shadow-2xl space-y-4" onClick={e => e.stopPropagation()}>
+                    <div className="text-center space-y-2">
+                      <div className="text-3xl">🗑️</div>
+                      <h3 className="text-lg font-bold text-white">Утилизация автомобиля</h3>
+                      <p className="text-sm text-slate-300">
+                        Сдать <span className="font-semibold text-white">«{scrapTargetCar.fullName}»</span> на авторазборку / металлолом?
+                      </p>
+                      {scrapTargetCar.reservedDeposit > 0 && (
+                        <div className="bg-rose-950/60 border border-rose-500/40 rounded-xl p-3 text-xs text-rose-300 space-y-1">
+                          <div className="font-bold text-rose-400">⚠️ ВНИМАНИЕ</div>
+                          <div>За авто уже получен задаток {scrapTargetCar.reservedDeposit.toLocaleString('ru-RU')} ₽! Вы сорвёте бронь и потеряете репутацию (-0.8).</div>
+                        </div>
+                      )}
+                      <div className="bg-slate-800 rounded-xl p-3 text-sm">
+                        <span className="text-slate-400">Выручка: </span>
+                        <span className="text-emerald-400 font-bold">{scrapPrice.toLocaleString('ru-RU')} ₽</span>
+                      </div>
+                      <p className="text-xs text-slate-500">Автомобиль будет списан на запчасти, 1 место в гараже освободится.</p>
+                    </div>
+                    <div className="flex gap-3">
+                      <button onClick={() => setScrapTargetCar(null)} className="flex-1 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl transition active:scale-95">
+                        Отмена
+                      </button>
+                      <button onClick={() => confirmScrapCar()} className="flex-1 px-4 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl transition active:scale-95">
+                        🗑️ Сдать в утиль
+                      </button>
+                    </div>
+                  </div>
                 </div>
               );
             })()}
@@ -28528,7 +28814,7 @@ return {
                             {player.equipment.gaugeTier >= 1 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('gaugeTier', 1, EQUIP_PRICES.gaugeTier[1], 1, 'Цифровой толщиномер ЛКП')} className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs active:scale-95 transition">
+                              <button onClick={() => buyEquipment('gaugeTier', 1, EQUIP_PRICES.gaugeTier[1], 1, 'Цифровой толщиномер ЛКП')} className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
                                 25 000 ₽
                               </button>
                             )}
@@ -28542,7 +28828,7 @@ return {
                             {player.equipment.gaugeTier >= 2 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('gaugeTier', 2, EQUIP_PRICES.gaugeTier[2], 4, 'УЗ-дефектоскоп «Коршун»')} className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs active:scale-95 transition">
+                              <button onClick={() => buyEquipment('gaugeTier', 2, EQUIP_PRICES.gaugeTier[2], 4, 'УЗ-дефектоскоп «Коршун»')} className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
                                 60 000 ₽
                               </button>
                             )}
@@ -28568,7 +28854,7 @@ return {
                             {player.equipment.obdTier >= 1 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('obdTier', 1, EQUIP_PRICES.obdTier[1], 1, 'ELM 327 v1.5')} className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs active:scale-95 transition">
+                              <button onClick={() => buyEquipment('obdTier', 1, EQUIP_PRICES.obdTier[1], 1, 'ELM 327 v1.5')} className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
                                 18 000 ₽
                               </button>
                             )}
@@ -28582,7 +28868,7 @@ return {
                             {player.equipment.obdTier >= 2 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('obdTier', 2, EQUIP_PRICES.obdTier[2], 3, 'Launch / VAS')} className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs active:scale-95 transition">
+                              <button onClick={() => buyEquipment('obdTier', 2, EQUIP_PRICES.obdTier[2], 3, 'Launch / VAS')} className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
                                 85 000 ₽
                               </button>
                             )}
@@ -28596,7 +28882,7 @@ return {
                             {player.equipment.obdTier >= 3 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('obdTier', 3, EQUIP_PRICES.obdTier[3], 6, 'LAUNCH X431 PROS')} className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs active:scale-95 transition">
+                              <button onClick={() => buyEquipment('obdTier', 3, EQUIP_PRICES.obdTier[3], 6, 'LAUNCH X431 PROS')} className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
                                 250 000 ₽
                               </button>
                             )}
@@ -28622,7 +28908,7 @@ return {
                             {player.equipment.garageTier >= 1 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('garageTier', 1, EQUIP_PRICES.garageTier[1], 2, 'Подъёмник и стапель')} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs active:scale-95 transition">
+                              <button onClick={() => buyEquipment('garageTier', 1, EQUIP_PRICES.garageTier[1], 2, 'Подъёмник и стапель')} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
                                 110 000 ₽
                               </button>
                             )}
@@ -28636,7 +28922,7 @@ return {
                             {player.equipment.garageTier >= 2 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('garageTier', 2, EQUIP_PRICES.garageTier[2], 4, 'Инструмент PRO')} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs active:scale-95 transition">
+                              <button onClick={() => buyEquipment('garageTier', 2, EQUIP_PRICES.garageTier[2], 4, 'Инструмент PRO')} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
                                 180 000 ₽
                               </button>
                             )}
@@ -28650,7 +28936,7 @@ return {
                             {player.equipment.garageTier >= 3 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('garageTier', 3, EQUIP_PRICES.garageTier[3], 6, 'Моторный кран + сварка')} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs active:scale-95 transition">
+                              <button onClick={() => buyEquipment('garageTier', 3, EQUIP_PRICES.garageTier[3], 6, 'Моторный кран + сварка')} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
                                 400 000 ₽
                               </button>
                             )}
@@ -30229,117 +30515,7 @@ return {
                         </button>
                       </div>
                       {settings.developerMode && (
-                        <div className="pt-2 border-t border-slate-800 space-y-2">
-                          <div className="text-[10px] text-amber-300 font-bold uppercase tracking-wider">Ресурсы</div>
-                          <div className="grid grid-cols-3 gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPlayer(prev => ({ ...prev, cash: (Number(prev.cash) || 0) + 100000 }));
-                                sfx?.playCash?.();
-                              }}
-                              className="p-2 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold active:scale-95 transition settings-dev-btn-emerald"
-                            >
-                              +100 000 ₽
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPlayer(prev => ({ ...prev, cash: (Number(prev.cash) || 0) + 1000000 }));
-                                sfx?.playCash?.();
-                              }}
-                              className="p-2 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold active:scale-95 transition settings-dev-btn-emerald"
-                            >
-                              +1 000 000 ₽
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPlayer(prev => ({ ...prev, cash: (Number(prev.cash) || 0) + 10000000 }));
-                                sfx?.playCash?.();
-                              }}
-                              className="p-2 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold active:scale-95 transition settings-dev-btn-emerald"
-                            >
-                              +10 000 000 ₽
-                            </button>
-                          </div>
-
-                          <div className="text-[10px] text-cyan-300 font-bold uppercase tracking-wider">XP и уровень</div>
-                          <div className="grid grid-cols-4 gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                addXP(1000);
-                                sfx?.playSuccess?.();
-                              }}
-                              className="p-2 rounded-xl bg-cyan-950 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 text-[10px] font-bold active:scale-95 transition settings-dev-btn-cyan"
-                            >
-                              +1 000 XP
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                addXP(10000);
-                                sfx?.playSuccess?.();
-                              }}
-                              className="p-2 rounded-xl bg-cyan-950 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 text-[10px] font-bold active:scale-95 transition settings-dev-btn-cyan"
-                            >
-                              +10 000 XP
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const targetLvl = Math.min(50, (Number(player.level) || 1) + 1);
-                                devSetLevel(targetLvl);
-                                sfx?.playSuccess?.();
-                              }}
-                              className="p-2 rounded-xl bg-cyan-950 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 text-[10px] font-bold active:scale-95 transition settings-dev-btn-cyan"
-                            >
-                              Уровень +1
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                devSetLevel(50);
-                                sfx?.playSuccess?.();
-                              }}
-                              className="p-2 rounded-xl bg-cyan-950 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 text-[10px] font-bold active:scale-95 transition settings-dev-btn-cyan"
-                            >
-                              Уровень 50
-                            </button>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const maxPerks = {
-                                  eye: 5, psychologist: 5, mechanic: 5, bargain: 5,
-                                  logistics: 5, media: 5, it_diagnostic: 5, lawyer: 5,
-                                  dismantle: 5, garage_boss: 5, auctioneer: 5
-                                };
-                                setPlayer(prev => ({ ...prev, perks: maxPerks }));
-                                sfx?.playSuccess?.();
-                              }}
-                              className="p-2 rounded-xl bg-purple-950 hover:bg-purple-900 border border-purple-500/40 text-purple-300 text-[10px] font-bold active:scale-95 transition settings-dev-btn-purple"
-                            >
-                              Прокачать все навыки
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPlayer(prev => ({
-                                  ...prev,
-                                  equipment: { gaugeTier: 2, obdTier: 3, garageTier: 3 }
-                                }));
-                                sfx?.playSuccess?.();
-                              }}
-                              className="p-2 rounded-xl bg-amber-950 hover:bg-amber-900 border border-amber-500/40 text-amber-300 text-[10px] font-bold active:scale-95 transition settings-dev-btn-amber"
-                            >
-                              Прокачать всё оснащение
-                            </button>
-                          </div>
-                        </div>
+                        <ModernDevConsole player={player} setPlayer={setPlayer} devSetLevel={devSetLevel} showPush={showPush} />
                       )}
                       {developerAuth.open && (
                         <div className="pt-3 border-t border-slate-800 space-y-2">

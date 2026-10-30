@@ -11,6 +11,14 @@ const content = fs.readFileSync(indexHtmlPath, 'utf8');
 fs.writeFileSync(androidPath, content, 'utf8');
 console.log('✓ Successfully synced to android/app/src/main/assets/index.html (bytes:', Buffer.byteLength(content, 'utf8'), ')');
 
+// 1b. Sync vendor directory to android assets
+const rootVendorDir = path.resolve(__dirname, '..', 'vendor');
+const androidVendorDir = path.resolve(__dirname, '..', 'android/app/src/main/assets/vendor');
+if (fs.existsSync(rootVendorDir)) {
+  fs.cpSync(rootVendorDir, androidVendorDir, { recursive: true });
+  console.log('✓ Successfully synced vendor assets to android/app/src/main/assets/vendor');
+}
+
 // 2. Write src/assets/htmlContent.ts with retry
 const tsContent = `export const htmlContent = ${JSON.stringify(content)};\n`;
 

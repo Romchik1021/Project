@@ -1,6 +1,6 @@
 {
   "name": "baryga-autoempire",
-  "version": "1.0.3",
+  "version": "1.0.5",
   "private": true,
   "description": "Baryga Autoempire Mobile Game",
   "main": "expo/AppEntry.js",
@@ -14,6 +14,8 @@
     "build:bundle": "node scratch/sync_assets.js && eas build -p android --profile production"
   },
   "dependencies": {
+    "@capacitor/core": "^8.5.2",
+    "@capacitor/ios": "^8.5.2",
     "@shopify/flash-list": "2.0.2",
     "expo": "^57.0.23",
     "expo-font": "~57.0.4",

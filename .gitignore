@@ -1,7 +1,18 @@
 node_modules
 .tmp.driveupload/
 .tmp.*
-*.bak
+*.bak*
+_backups/
 .expo/
+.expo-shared/
+web-build/
 .antigravity/
 scratch/compiled_bundle.js
+
+# Временные скрипты патчей
+apply_*.js
+cleanup_*.js
+fix_*.js
+patch_*.js
+repair_*.js
+safe_*.js

@@ -19,7 +19,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { htmlContent } from './src/assets/htmlContent';
 
 // Предотвращаем автоматическое скрытие системного сплэш-скрина до полной загрузки игры
-SplashScreen.preventAutoHideAsync().catch(() => {});
+// SplashScreen.preventAutoHideAsync отключен для мгновенного показа полного постера
 
 export default function App() {
   const webViewRef = useRef<any>(null);
@@ -28,14 +28,9 @@ export default function App() {
 
   // Скрытие сплэш-скрина после загрузки игры или по таймеру
   useEffect(() => {
-    if (!isLoading) {
-      SplashScreen.hideAsync().catch(() => {});
-    }
-    const fallbackTimer = setTimeout(() => {
-      SplashScreen.hideAsync().catch(() => {});
-    }, 4000);
-    return () => clearTimeout(fallbackTimer);
-  }, [isLoading]);
+    // Мгновенно скрываем системную шторку Android, чтобы показать полноэкранный арт (Скрин 2)
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
 
   // Обработка аппаратной кнопки «Назад» на Android
   useEffect(() => {
@@ -71,17 +66,27 @@ export default function App() {
         source={{ html: htmlContent, baseUrl: 'file:///android_asset/' }}
         javaScriptEnabled={true}
         domStorageEnabled={true}
-        allowFileAccess={false}
-        allowFileAccessFromFileURLs={false}
-        allowUniversalAccessFromFileURLs={false}
+        allowFileAccess={true}
+        allowFileAccessFromFileURLs={true}
+        allowUniversalAccessFromFileURLs={true}
         allowsInlineMediaPlayback={true}
         mediaPlaybackRequiresUserAction={false}
-        mixedContentMode="never"
+        mixedContentMode="always"
         style={styles.webview}
         scalesPageToFit={false}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         overScrollMode="never"
+        onMessage={(event) => {
+          try {
+            const data = JSON.parse(event.nativeEvent.data);
+            if (data?.type === 'EXIT_APP') {
+              BackHandler.exitApp();
+            }
+          } catch (e) {
+            // ignore non-json messages
+          }
+        }}
         onNavigationStateChange={(navState) => {
           setCanGoBack(navState.canGoBack);
         }}

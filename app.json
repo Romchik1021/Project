@@ -2,7 +2,7 @@
   "expo": {
     "name": "Барыга: Автоимперия",
     "slug": "avto-baryga",
-    "version": "1.0.3",
+    "version": "1.0.5",
     "newArchEnabled": false,
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -19,11 +19,14 @@
     "ios": {
       "supportsTablet": false,
       "userInterfaceStyle": "dark",
-      "bundleIdentifier": "com.baryga.game"
+      "bundleIdentifier": "com.baryga.game",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.baryga.game",
-      "versionCode": 108,
+      "versionCode": 111,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#030712"
@@ -75,6 +78,12 @@
           }
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "ff1baa40-fcd3-4853-aef0-55fbb606ce2c"
+      }
+    },
+    "owner": "alek45"
   }
 }

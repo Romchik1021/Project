@@ -2,55 +2,27 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Launch Edge",
-            "request": "launch",
-            "type": "msedge",
-            "url": "http://localhost:8080",
-            "webRoot": "${workspaceFolder}"
-        },
-        {
-            "name": "Launch Integrated Browser",
-            "request": "launch",
-            "type": "chrome",
-            "url": "http://localhost:8080",
-            "webRoot": "${workspaceFolder}"
-        },
-        {
-            "name": "Electron Main",
-            "program": "${workspaceFolder}/main.js",
-            "request": "launch",
-            "runtimeExecutable": "electron",
-            "skipFiles": [
-                "<node_internals>/**"
-            ],
-            "type": "node"
-        },
-        {
-            "name": "Attach to Integrated Browser",
-            "request": "attach",
-            "type": "chrome",
-            "webRoot": "${workspaceFolder}"
-        },
-
-        {
-            "name": "Launch Chrome",
-            "request": "launch",
-            "type": "chrome",
-            "url": "http://localhost:8080",
-            "webRoot": "${workspaceFolder}"
-        },
-        {
-            "name": "Запустить в Chrome",
+            "name": "Запустить в Яндекс Браузере (Пользователь)",
             "type": "chrome",
             "request": "launch",
             "file": "${workspaceFolder}/index.html",
+            "runtimeExecutable": "${env:LOCALAPPDATA}\\Yandex\\YandexBrowser\\Application\\browser.exe",
             "userDataDir": false
         },
         {
-            "name": "Запустить в Edge",
-            "type": "msedge",
+            "name": "Запустить в Яндекс Браузере",
+            "type": "chrome",
             "request": "launch",
             "file": "${workspaceFolder}/index.html",
+            "runtimeExecutable": "C:\\Program Files\\Yandex\\YandexBrowser\\Application\\browser.exe",
+            "userDataDir": false
+        },
+        {
+            "name": "Запустить в Microsoft Edge",
+            "type": "chrome",
+            "request": "launch",
+            "file": "${workspaceFolder}/index.html",
+            "runtimeExecutable": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
             "userDataDir": false
         }
     ]
