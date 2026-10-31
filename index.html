@@ -3,6 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
+  <link rel="preload" as="image" href="assets/splash.png">
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <script>
@@ -205,6 +206,15 @@
       flex-direction: column;
       align-items: center;
     }
+  
+    @keyframes wheel-loader-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-wheel-spin {
+      animation: wheel-loader-spin 0.75s linear infinite;
+    }
+
   </style>
   <style>
     :root {
@@ -1615,6 +1625,21 @@
       color: #0f172a !important;
     }
 
+    
+    .theme-light .settings-exit-btn {
+      background: linear-gradient(to right, #ffffff, #fff1f2) !important;
+      border-color: #fecdd3 !important;
+    }
+    .theme-light .settings-exit-btn:hover {
+      background: linear-gradient(to right, #fff1f2, #ffe4e6) !important;
+    }
+    .theme-light .settings-exit-btn .text-white {
+      color: #9f1239 !important;
+    }
+    .theme-light .settings-exit-btn .text-slate-400 {
+      color: #be123c !important;
+    }
+
     /* Опасная зона: Сброс */
     .theme-light .settings-reset-btn {
       background: linear-gradient(to right, #fff1f2, #ffe4e6) !important;
@@ -1936,6 +1961,114 @@
       </div>
     </div>
   </div>
+
+  
+  
+  
+        <!-- ПОЛНОЭКРАННЫЙ СПЛЭШ-СКРИН С КРУТЯЩИМСЯ КОЛЕСОМ -->
+  <style id="splash-pure-style">
+    @keyframes wheel-loader-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+  </style>
+  <div id="game-splash" style="position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 9999999; background-color: #070e18; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; overflow: hidden; user-select: none; -webkit-user-select: none; transition: opacity 0.5s ease-out;">
+    <!-- Постер в оригинальном масштабе без зума и срезов -->
+    <img src="assets/splash.png" alt="Заставка" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; pointer-events: none; z-index: 1;" />
+    
+    <!-- Нижнее затемнение под полосой загрузки -->
+    <div style="position: absolute; bottom: 0; left: 0; width: 100%; height: 150px; background: linear-gradient(to top, rgba(7,14,24,0.95) 0%, rgba(7,14,24,0.5) 50%, transparent 100%); pointer-events: none; z-index: 2;"></div>
+
+    <!-- Интерактивный блок загрузки -->
+    <div style="position: relative; z-index: 10; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 320px; padding: 0 20px 28px; text-align: center; box-sizing: border-box;">
+      
+      <!-- Вращающееся колесо -->
+      <div style="position: relative; width: 64px; height: 64px; margin-bottom: 12px;">
+        <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;">
+          <div style="width: 42px; height: 42px; border-radius: 50%; background: #1e293b; border: 1px solid #334155;"></div>
+          <div style="position: absolute; right: 8px; top: 13px; width: 11px; height: 20px; background: #e11d48; border-radius: 3px; box-shadow: 0 0 10px rgba(225,29,72,0.9);"></div>
+        </div>
+        <svg viewBox="0 0 100 100" style="position: relative; width: 100%; height: 100%; animation: wheel-loader-spin 0.75s linear infinite; transform-origin: center;">
+          <circle cx="50" cy="50" r="46" fill="none" stroke="#090d16" stroke-width="8"/>
+          <circle cx="50" cy="50" r="42" fill="none" stroke="#334155" stroke-width="1.8" stroke-dasharray="6 3"/>
+          <circle cx="50" cy="50" r="37" fill="#0f172a" stroke="#cbd5e1" stroke-width="2.5"/>
+          <g stroke="#94a3b8" stroke-width="3.2" stroke-linecap="round">
+            <line x1="50" y1="16" x2="50" y2="84"/>
+            <line x1="16" y1="50" x2="84" y2="50"/>
+            <line x1="26" y1="26" x2="74" y2="74"/>
+            <line x1="26" y1="74" x2="74" y2="26"/>
+          </g>
+          <circle cx="50" cy="50" r="11" fill="#020617" stroke="#e2e8f0" stroke-width="1.5"/>
+          <circle cx="50" cy="50" r="3.5" fill="#f59e0b"/>
+        </svg>
+      </div>
+
+      <!-- Статус загрузки -->
+      <div id="splash-status-text" style="font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 900; color: #f8fafc; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; min-height: 16px; text-shadow: 0 2px 6px rgba(0,0,0,0.9);">
+        Прогреваем мотор...
+      </div>
+
+      <!-- Прогресс-бар -->
+      <div style="width: 100%; height: 5px; background: #0f172a; border: 1px solid #1e293b; border-radius: 9999px; overflow: hidden; padding: 1px; box-sizing: border-box;">
+        <div id="splash-progress-bar" style="height: 100%; width: 30%; background: linear-gradient(90deg, #f59e0b 0%, #eab308 50%, #38bdf8 100%); border-radius: 9999px; transition: width 0.3s ease; box-shadow: 0 0 10px rgba(245,158,11,0.6);"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      const splash = document.getElementById('game-splash');
+      if (!splash) return;
+      const statusEl = document.getElementById('splash-status-text');
+      const barEl = document.getElementById('splash-progress-bar');
+      const phrases = [
+        'Калибруем толщиномер...',
+        'Сверяем VIN с базами...',
+        'Прогреваем мотор...',
+        'Ищем живые варианты на рынке...',
+        'Заезжаем в гараж...'
+      ];
+      let pIdx = 0;
+      let progress = 30;
+      let isDismissed = false;
+
+      const interval = setInterval(function() {
+        if (isDismissed) return;
+        pIdx = (pIdx + 1) % phrases.length;
+        if (statusEl) statusEl.textContent = phrases[pIdx];
+        progress = Math.min(95, progress + 15);
+        if (barEl) barEl.style.width = progress + '%';
+      }, 350);
+
+      window.__dismissGameSplash = function() {
+        if (isDismissed) return;
+        isDismissed = true;
+        clearInterval(interval);
+        if (barEl) barEl.style.width = '100%';
+        if (statusEl) statusEl.textContent = 'Готово к выезду!';
+        setTimeout(function() {
+          splash.style.opacity = '0';
+          splash.style.pointerEvents = 'none';
+          setTimeout(function() {
+            splash.style.display = 'none';
+          }, 500);
+        }, 200);
+      };
+
+      // Аварийный автовыход: если React компилируется дольше 4.5 сек,
+      // заставка в любом случае откроет игру
+      setTimeout(function() {
+        if (!isDismissed) {
+          window.__dismissGameSplash();
+        }
+      }, 4500);
+
+      // Пропуск по тапу
+      splash.addEventListener('click', function() {
+        window.__dismissGameSplash();
+      });
+    })();
+  </script>
 
   <div id="root" class="w-full flex justify-center items-center z-10"></div>
 
@@ -5582,200 +5715,20 @@
       };
     }
 
-    const InspectionBlueprintSVG = React.memo(function InspectionBlueprintSVG({ defectPins = [], getZoneStyle, onPinClick, onPartClick, handlePartClick, car }) {
-  const getStyle = (zoneId) => {
-    if (typeof getZoneStyle === 'function') return getZoneStyle(zoneId) || {};
-    return {};
-  };
-
-  const handleReportZoneClick = (zoneId) => {
-    const pin = (defectPins || []).find(p => p.id === zoneId || p.zone === zoneId);
-    if (pin && typeof onPinClick === 'function') {
-      onPinClick(pin);
-    }
-  };
-
-  return (
-    <svg viewBox="0 0 800 860" className="w-full max-w-[440px] mx-auto select-none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <style>{
-          '.cad-metal { fill: rgba(15, 23, 42, 0.7); stroke: #334155; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; transition: all 0.2s ease; cursor: pointer; }' +
-          '.cad-metal:hover { stroke: #38bdf8; }' +
-          '.cad-plastic { fill: rgba(15, 23, 42, 0.35); stroke: #475569; stroke-width: 1.3; stroke-dasharray: 4 2.5; pointer-events: none; }' +
-          '.cad-glass { fill: #0b1322; stroke: #1e293b; stroke-width: 1.3; pointer-events: none; }' +
-          '.cad-line { fill: none; stroke: #475569; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }' +
-          '.cad-wheel { fill: #090d16; stroke: #475569; stroke-width: 1.4; pointer-events: none; }' +
-          '.cad-text { fill: #64748b; font-size: 9px; font-weight: 700; font-family: monospace; text-anchor: middle; pointer-events: none; }'
-        }</style>
-      </defs>
-
-      {/* 1. ВИД СПЕРЕДИ (Пластиковый бампер НЕ промеряется) */}
-      <g id="proj-front">
-        <path className="cad-line" d="M 330 32 L 350 16 L 450 16 L 470 32 Z" />
-        <path className="cad-line" d="M 314 26 C 298 26 294 36 306 40 L 326 36 Z" />
-        <path className="cad-line" d="M 486 26 C 502 26 506 36 494 40 L 474 36 Z" />
-        <path className="cad-line" d="M 324 44 C 344 42 364 42 372 50 C 370 64 354 68 322 62 C 318 52 320 46 324 44 Z" />
-        <circle cx="340" cy="52" r="5" className="cad-line" />
-        <path className="cad-line" d="M 476 44 C 456 42 436 42 428 50 C 430 64 446 68 478 62 C 482 52 480 46 476 44 Z" />
-        <circle cx="460" cy="52" r="5" className="cad-line" />
-        <path className="cad-line" d="M 374 42 L 426 42 C 424 66 418 72 400 72 C 382 72 376 66 374 42 Z" />
-        <line x1="385" y1="44" x2="385" y2="68" className="cad-line" strokeWidth="0.8" />
-        <line x1="400" y1="44" x2="400" y2="68" className="cad-line" strokeWidth="0.8" />
-        <line x1="415" y1="44" x2="415" y2="68" className="cad-line" strokeWidth="0.8" />
-        <path className="cad-plastic" d="M 310 48 C 304 68 308 94 324 104 L 476 104 C 492 94 496 68 490 48 L 476 62 C 444 68 428 72 400 72 C 372 72 356 68 324 62 Z" />
-        <text x="400" y="94" className="cad-text">БАМПЕР (ПЛАСТИК)</text>
-      </g>
-
-      {/* 2. ЦЕНТР: КАПОТ, КРЫША, СТОЙКИ, БАГАЖНИК */}
-      <g id="proj-center">
-        <path id="hood" className="cad-metal" d="M 326 136 C 360 126 440 126 474 136 L 484 250 C 444 256 356 256 316 250 Z" onClick={() => handleReportZoneClick('hood')} {...getStyle('hood')} />
-        <path className="cad-line" d="M 350 134 C 354 170 354 210 350 248" />
-        <path className="cad-line" d="M 450 134 C 446 170 446 210 450 248" />
-        <path className="cad-glass" d="M 318 254 C 358 260 442 260 482 254 L 468 322 C 438 316 362 316 332 322 Z" />
-        <line x1="344" y1="264" x2="390" y2="280" className="cad-line" strokeWidth="1.2" />
-        <line x1="410" y1="264" x2="456" y2="280" className="cad-line" strokeWidth="1.2" />
-
-        {/* Стойки кузова */}
-        <path id="pillar_l" className="cad-metal" d="M 314 254 L 328 256 L 326 510 L 310 508 C 298 425 298 340 314 254 Z" onClick={() => handleReportZoneClick('pillar_l')} {...getStyle('pillar_l')} />
-        <path id="pillar_r" className="cad-metal" d="M 486 254 L 472 256 L 474 510 L 490 508 C 502 425 502 340 486 254 Z" onClick={() => handleReportZoneClick('pillar_r')} {...getStyle('pillar_r')} />
-
-        <path id="roof" className="cad-metal" d="M 330 326 C 362 320 438 320 470 326 L 472 506 C 438 510 362 510 328 506 Z" onClick={() => handleReportZoneClick('roof')} {...getStyle('roof')} />
-        <rect x="350" y="340" width="100" height="70" rx="6" className="cad-glass" />
-        <line x1="338" y1="332" x2="338" y2="500" className="cad-line" strokeWidth="1.4" />
-        <line x1="462" y1="332" x2="462" y2="500" className="cad-line" strokeWidth="1.4" />
-
-        <path className="cad-glass" d="M 326 510 C 362 514 438 514 474 510 L 464 564 C 438 560 362 560 336 564 Z" />
-        <line x1="344" y1="524" x2="456" y2="524" className="cad-line" strokeWidth="0.6" strokeDasharray="4 2" />
-        <line x1="348" y1="538" x2="452" y2="538" className="cad-line" strokeWidth="0.6" strokeDasharray="4 2" />
-
-        <path id="trunk" className="cad-metal" d="M 334 568 C 362 564 438 564 466 568 L 460 626 C 434 630 366 630 340 626 Z" onClick={() => handleReportZoneClick('trunk')} {...getStyle('trunk')} />
-        <rect x="376" y="588" width="48" height="16" rx="2" className="cad-line" />
-      </g>
-
-      {/* 3. ЛЕВЫЙ БОРТ */}
-      <g id="proj-left-side">
-        <g transform="translate(136, 214)">
-          <circle cx="0" cy="0" r="30" className="cad-wheel" />
-          <circle cx="0" cy="0" r="22" className="cad-line" strokeWidth="1.4" />
-          <circle cx="0" cy="0" r="7" className="cad-line" />
-        </g>
-        <g transform="translate(136, 546)">
-          <circle cx="0" cy="0" r="30" className="cad-wheel" />
-          <circle cx="0" cy="0" r="22" className="cad-line" strokeWidth="1.4" />
-          <circle cx="0" cy="0" r="7" className="cad-line" />
-        </g>
-        <path id="fender_fl" className="cad-metal" d="M 230 136 C 210 134 176 142 168 152 C 160 162 160 178 162 186 C 144 190 132 206 132 222 C 132 238 144 250 162 254 L 174 256 L 254 256 C 248 214 242 174 230 136 Z" onClick={() => handleReportZoneClick('fender_fl')} {...getStyle('fender_fl')} />
-        <path className="cad-line" d="M 174 184 A 36 36 0 0 0 174 246" strokeWidth="1.5" />
-        <g id="door_fl" className="cad-metal" onClick={() => handleReportZoneClick('door_fl')}>
-          <path d="M 254 260 L 174 260 L 174 380 L 254 380 Z" {...getStyle('door_fl')} />
-          <path className="cad-glass" d="M 246 266 L 202 266 L 202 374 L 246 374 Z" />
-          <rect x="180" y="340" width="12" height="4" rx="1.5" className="cad-line" />
-        </g>
-        <g id="door_rl" className="cad-metal" onClick={() => handleReportZoneClick('door_rl')}>
-          <path d="M 254 384 L 174 384 L 174 496 L 254 496 Z" {...getStyle('door_rl')} />
-          <path className="cad-glass" d="M 246 388 L 202 388 L 202 488 L 246 488 Z" />
-          <rect x="180" y="400" width="12" height="4" rx="1.5" className="cad-line" />
-        </g>
-        <path id="fender_rl" className="cad-metal" d="M 254 500 L 174 500 C 160 504 146 516 136 532 C 132 546 142 562 162 568 C 166 584 172 612 184 624 L 250 626 C 254 582 254 542 254 500 Z" onClick={() => handleReportZoneClick('fender_rl')} {...getStyle('fender_rl')} />
-        <path className="cad-line" d="M 174 516 A 36 36 0 0 0 174 578" strokeWidth="1.5" />
-      </g>
-
-      {/* 4. ПРАВЫЙ БОРТ */}
-      <g id="proj-right-side">
-        <g transform="translate(664, 214)">
-          <circle cx="0" cy="0" r="30" className="cad-wheel" />
-          <circle cx="0" cy="0" r="22" className="cad-line" strokeWidth="1.4" />
-          <circle cx="0" cy="0" r="7" className="cad-line" />
-        </g>
-        <g transform="translate(664, 546)">
-          <circle cx="0" cy="0" r="30" className="cad-wheel" />
-          <circle cx="0" cy="0" r="22" className="cad-line" strokeWidth="1.4" />
-          <circle cx="0" cy="0" r="7" className="cad-line" />
-        </g>
-        <path id="fender_fr" className="cad-metal" d="M 570 136 C 590 134 624 142 632 152 C 640 162 640 178 638 186 C 656 190 668 206 668 222 C 668 238 656 250 638 254 L 626 256 L 546 256 C 552 214 558 174 570 136 Z" onClick={() => handleReportZoneClick('fender_fr')} {...getStyle('fender_fr')} />
-        <path className="cad-line" d="M 626 184 A 36 36 0 0 1 626 246" strokeWidth="1.5" />
-        <g id="door_fr" className="cad-metal" onClick={() => handleReportZoneClick('door_fr')}>
-          <path d="M 546 260 L 626 260 L 626 380 L 546 380 Z" {...getStyle('door_fr')} />
-          <path className="cad-glass" d="M 554 266 L 598 266 L 598 374 L 554 374 Z" />
-          <rect x="608" y="340" width="12" height="4" rx="1.5" className="cad-line" />
-        </g>
-        <g id="door_rr" className="cad-metal" onClick={() => handleReportZoneClick('door_rr')}>
-          <path d="M 546 384 L 626 384 L 626 496 L 546 496 Z" {...getStyle('door_rr')} />
-          <path className="cad-glass" d="M 554 388 L 598 388 L 598 488 L 554 488 Z" />
-          <rect x="608" y="400" width="12" height="4" rx="1.5" className="cad-line" />
-        </g>
-        <path id="fender_rr" className="cad-metal" d="M 546 500 L 626 500 C 640 504 654 516 664 532 C 668 546 658 562 638 568 C 634 584 628 612 616 624 L 550 626 C 546 582 546 542 546 500 Z" onClick={() => handleReportZoneClick('fender_rr')} {...getStyle('fender_rr')} />
-        <path className="cad-line" d="M 626 516 A 36 36 0 0 1 626 578" strokeWidth="1.5" />
-      </g>
-
-      {/* 5. ВИД СЗАДИ (Пластиковый бампер НЕ промеряется) */}
-      <g id="proj-rear">
-        <path className="cad-line" d="M 334 660 L 466 660 L 476 680 L 324 680 Z" />
-        <path className="cad-glass" d="M 336 676 L 464 676 L 472 708 L 328 708 Z" />
-        <path className="cad-line" d="M 314 712 C 344 710 366 710 370 722 C 368 734 348 738 316 734 Z" fill="#450a0a" stroke="#ef4444" />
-        <path className="cad-line" d="M 486 712 C 456 710 434 710 430 722 C 432 734 452 738 484 734 Z" fill="#450a0a" stroke="#ef4444" />
-        <rect x="368" y="724" width="64" height="18" rx="2" className="cad-line" />
-        <path className="cad-plastic" d="M 310 730 C 304 748 308 770 326 778 L 474 778 C 492 770 496 748 490 730 L 474 740 C 444 744 424 746 400 746 C 376 746 356 744 326 740 Z" />
-        <text x="400" y="762" className="cad-text">БАМПЕР (ПЛАСТИК)</text>
-      </g>
-
-      {/* НОМЕРНЫЕ ПИНЫ ДЕФЕКТОВ */}
-      {(defectPins || []).map((pin, idx) => {
-        const pinId = pin.id || pin.zone;
-        const coords = BLUEPRINT_PIN_COORDS[pinId] || { x: pin.x || 400, y: pin.y || 400 };
-        const pinColor = pin.type === 'shpaklya' || pin.isCut
-          ? '#ef4444'
-          : (pin.type === 'cut' ? '#a855f7' : '#f59e0b');
-
-        return (
-          <g
-            key={pinId || idx}
-            transform={'translate(' + coords.x + ', ' + coords.y + ')'}
-            className="cursor-pointer transition-transform hover:scale-125"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (typeof onPinClick === 'function') onPinClick(pin);
-            }}
-          >
-            <circle
-              r="13"
-              fill={pinColor}
-              stroke="#ffffff"
-              strokeWidth="2.4"
-              className="filter drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]"
-            />
-            <text
-              y="0.5"
-              textAnchor="middle"
-              dominantBaseline="central"
-              fill="#ffffff"
-              fontSize="12"
-              fontWeight="900"
-              fontFamily="system-ui, -apple-system, sans-serif"
-            >
-              {idx + 1}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-});
-;
+    const InspectionBlueprintSVG = () => null;
 
     const InspectionBlueprintProtocol = React.memo(function InspectionBlueprintProtocol({
       car,
       title = 'Протокол замеров ЛКП',
-      subtitle = 'Развёртка кузова Авто.ру',
+      subtitle = 'Результаты дефектовки кузова',
       onPartClick,
       showHeader = true
     }) {
       const profile = getBodyProfile(car);
 
-      const { defectPins, probedCount, totalZones } = React.useMemo(() => {
+      const { defectPins, probedCount } = React.useMemo(() => {
         const pins = [];
         let probed = 0;
-        // В купе массив зон состоит из 11 зон (без задних дверей), у остальных — из 13 зон
         const activeZones = profile === 'coupe'
           ? BLUEPRINT_ZONES.filter(z => z.id !== 'door_rl' && z.id !== 'door_rr')
           : BLUEPRINT_ZONES;
@@ -5786,12 +5739,9 @@
             probed++;
           }
           if (evalInfo.hasDefect) {
-            const coords = BLUEPRINT_PIN_COORDS[profile]?.[z.id] || { x: z.x, y: z.y };
             pins.push({
               id: z.id,
               name: z.name,
-              x: coords.x,
-              y: coords.y,
               type: evalInfo.type,
               typeLabel: evalInfo.typeLabel,
               microns: evalInfo.microns
@@ -5799,10 +5749,9 @@
           }
         });
 
-return {
+        return {
           defectPins: pins,
-          probedCount: probed,
-          totalZones: activeZones.length
+          probedCount: probed
         };
       }, [car, profile]);
 
@@ -5810,65 +5759,29 @@ return {
 
       return (
         <div className="w-full select-none">
-          {showHeader ? (
-            <div className="flex justify-between items-center mb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center text-xs font-bold">
-                  <i className="fa-solid fa-ruler"></i>
-                </div>
-                <div>
-                  <h4 className="text-sm font-black text-white">{title}</h4>
-                  <p className="text-[10px] text-slate-400">{subtitle}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] text-sky-400 font-bold bg-sky-950/60 border border-sky-800/80 px-2.5 py-0.5 rounded-full">
-                  {BODY_PROFILE_LABELS[profile] || 'Кузов: Седан'}
-                </span>
-                <span className="text-[10px] text-slate-400 font-mono bg-slate-800/80 px-2 py-0.5 rounded-full border border-slate-700">ET-555 PRO</span>
-              </div>
-            </div>
-          ) : (
-            <div className="flex justify-between items-center mb-2 px-1">
-              <span className="text-[11px] font-bold text-slate-300">Схема-развёртка кузова</span>
-              <span className="text-[10px] text-sky-400 font-bold bg-sky-950/60 border border-sky-800/80 px-2.5 py-0.5 rounded-full">
-                {BODY_PROFILE_LABELS[profile] || 'Кузов: Седан'}
-              </span>
-            </div>
-          )}
-
-          {/* SVG-развёртка кузова */}
-          <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-2.5 shadow-inner">
-            <InspectionBlueprintSVG
-              car={car}
-              defectPins={defectPins}
-              onPartClick={onPartClick}
-            />
-          </div>
-
-          {/* Сводка дефектов под схемой */}
+          {/* Сводка дефектов без чертежа развертки */}
           {defectPins.length === 0 ? (
             hasProbedAny ? (
-              <div className="mt-3 p-3 bg-emerald-950/40 border border-emerald-500/40 rounded-xl text-center flex items-center justify-center gap-2">
+              <div className="p-3 bg-emerald-950/40 border border-emerald-500/40 rounded-xl text-center flex items-center justify-center gap-2">
                 <i className="fa-solid fa-circle-check text-emerald-400 text-sm"></i>
                 <span className="text-xs font-bold text-emerald-300">
                   Кузов в заводском окрасе. Дефектов не обнаружено.
                 </span>
               </div>
             ) : (
-              <div className="mt-3 p-3 bg-slate-900/60 border border-slate-800 rounded-xl text-center flex items-center justify-center gap-2 text-slate-400 text-xs">
+              <div className="p-3 bg-slate-900/60 border border-slate-800 rounded-xl text-center flex items-center justify-center gap-2 text-slate-400 text-xs">
                 <i className="fa-solid fa-circle-info text-slate-500"></i>
-                <span>Замеры не проводились. Проверьте детали толщиномером.</span>
+                <span>Замеры не проводились. Проверьте детали толщиномером на схеме выше.</span>
               </div>
             )
           ) : (
-            <div className="mt-3 space-y-1.5 bg-slate-900/90 border border-slate-800 p-2.5 rounded-xl">
-              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
+            <div className="space-y-1.5 bg-slate-900/90 border border-slate-800 p-3 rounded-2xl shadow-lg">
+              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 flex items-center justify-between">
                 <span>Зафиксированные дефекты:</span>
                 <span className="text-amber-400 font-black">{defectPins.length} шт.</span>
               </div>
               {defectPins.map((pin, idx) => (
-                <div key={pin.id} className="flex items-center justify-between text-xs py-1 border-b border-slate-800/60 last:border-0">
+                <div key={pin.id} className="flex items-center justify-between text-xs py-1.5 border-b border-slate-800/60 last:border-0">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black text-white shrink-0 ${
                       pin.type === 'shpaklya' ? 'bg-red-500' : pin.type === 'cut' ? 'bg-purple-600' : 'bg-amber-500'
@@ -9432,7 +9345,7 @@ return {
               <div className="absolute -top-12 -left-12 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none"></div>
 
               {/* Анимированная иконка звонка */}
-              <div className="w-16 h-16 rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-2xl text-emerald-400 mx-auto animate-bounce">
+              <div className="w-16 h-16 rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-2xl text-emerald-400 mx-auto transition-all duration-300 ease-out">
                 <i className="fa-solid fa-phone"></i>
               </div>
 
@@ -9448,11 +9361,11 @@ return {
               <div className="bg-slate-950/80 p-3 rounded-2xl border border-slate-800 space-y-1 text-xs">
                 <div className="flex justify-between text-slate-400">
                   <span>Цена в объявлении:</span>
-                  <span className="text-slate-300 font-mono font-bold">65 000 ₽</span>
+                  <span className="text-slate-300 font-mono font-bold">65 000 <span className="font-sans font-normal">₽</span></span>
                 </div>
                 <div className="flex justify-between text-emerald-400 font-bold">
                   <span>Предложение покупателя:</span>
-                  <span className="font-mono text-sm">65 000 ₽ наличными</span>
+                  <span className="font-mono text-sm">65 000 <span className="font-sans font-normal">₽</span> наличными</span>
                 </div>
               </div>
 
@@ -9479,7 +9392,7 @@ return {
                 className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-2xl text-sm shadow-lg shadow-emerald-500/25 active:scale-95 transition flex items-center justify-center gap-2"
               >
                 <i className="fa-solid fa-handshake"></i>
-                <span>Продать за 65 000 ₽ и отдать ключи</span>
+                <span>Продать за 65 000 <span className="font-sans font-normal">₽</span> и отдать ключи</span>
               </button>
             </div>
           </div>
@@ -9714,7 +9627,7 @@ return {
 
               {conf.hint && (
                 <div className="flex items-center gap-2 text-[11px] font-bold text-amber-400 px-1">
-                  <i className="fa-solid fa-hand-pointer animate-bounce text-amber-400"></i>
+                  <i className="fa-solid fa-hand-pointer transition-all duration-300 ease-out text-amber-400"></i>
                   <span>{conf.hint}</span>
                 </div>
               )}
@@ -10980,7 +10893,12 @@ return {
             </div>
 
             {/* Фильтры и сортировка */}
-            <div className="p-3 border-b border-slate-800/80 bg-slate-950/40 grid grid-cols-3 gap-2">
+            
+
+            {/* Список записей */}
+            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col pb-28">
+                        {/* ШАПКА И ФИЛЬТРЫ АВТОРЫНКА (сквозной скролл) */}
+                        <div className="p-3 border-b border-slate-800/80 bg-slate-950/40 grid grid-cols-3 gap-2 shrink-0 relative z-30">
               <div>
                 <label className="text-[9px] uppercase font-bold text-slate-500 block mb-1">День</label>
                 <select
@@ -11028,8 +10946,6 @@ return {
               </div>
             </div>
 
-            {/* Список записей */}
-            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col">
               {processedRecords.length === 0 ? (
                 <div className="py-12 text-center text-slate-500">
                   <i className="fa-solid fa-receipt text-3xl mb-2 opacity-40"></i>
@@ -12885,6 +12801,7 @@ return {
       const [versionTapCount, setVersionTapCount] = useState(0);
       const lastVersionTapRef = useRef(0);
       const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+    const [isExitGameModalOpen, setIsExitGameModalOpen] = useState(false);
       const [exportSaveModalOpen, setExportSaveModalOpen] = useState(false);
       const [exportSaveCode, setExportSaveCode] = useState('');
       const [importSaveModalOpen, setImportSaveModalOpen] = useState(false);
@@ -21896,23 +21813,76 @@ function isImportantNotification(title = '', desc = '') {
       };
 
       const handleCopyExportCode = () => {
+        const text = exportSaveCode || '';
+        if (!text) return;
+        let copied = false;
+
+        // 1. Надежный фоллбэк через невидимый textarea и execCommand
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.top = '0';
+          ta.style.left = '-9999px';
+          ta.style.opacity = '0';
+          ta.setAttribute('readonly', '');
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          copied = document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (_) {}
+
+        if (copied) {
+          if (sfx && sfx.playTap) sfx.playTap();
+          showPush('Успешно', 'Код сохранения скопирован в буфер!');
+          return;
+        }
+
+        // 2. Современный Clipboard API
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(exportSaveCode).then(() => {
+          navigator.clipboard.writeText(text).then(() => {
+            if (sfx && sfx.playTap) sfx.playTap();
             showPush('Успешно', 'Код сохранения скопирован в буфер!');
           }).catch(() => {
-            showPush('Копирование', 'Выделите текст вручную');
+            showPush('Внимание', 'Нажмите на поле с кодом, чтобы скопировать');
           });
         } else {
-          showPush('Копирование', 'Выделите текст вручную');
+          showPush('Внимание', 'Нажмите на поле с кодом, чтобы скопировать');
         }
       };
 
+      const handlePasteClipboard = async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const text = await navigator.clipboard.readText();
+            if (text && text.trim()) {
+              setImportSaveCode(text.trim());
+              if (sfx && sfx.playTap) sfx.playTap();
+              showPush('Буфер обмена', 'Код сохранения успешно вставлен!');
+              return;
+            }
+          }
+        } catch (_) {}
+        setImportSaveCode('');
+        showPush('Вставка', 'Удерживайте поле пальцем и выберите «Вставить»');
+      };
+
       const handleApplyImportCode = () => {
-        const code = (importSaveCode || '').trim();
+        let code = (importSaveCode || '').trim();
         if (!code) {
           showPush('Внимание', 'Вставьте код сохранения перед восстановлением!');
           return;
         }
+
+        // Очищаем код от любых пробелов, переносов строк и кавычек
+        code = code.replace(/[^A-Za-z0-9+/=_-]/g, '');
+        code = code.replace(/-/g, '+').replace(/_/g, '/');
+        while (code.length % 4 !== 0) {
+          code += '=';
+        }
+
         try {
           const binString = atob(code);
           const bytes = new Uint8Array(binString.length);
@@ -22042,6 +22012,8 @@ function isImportantNotification(title = '', desc = '') {
         if (!skipped) {
           if (sfx?.playSuccess) sfx.playSuccess();
           showPush('🏁 В добрый путь!', 'Обучение пройдено. Вы вышли на реальный авторынок!');
+            setActiveApp('home');
+            setNavHistory(['home']);
         } else {
           showPush('Обучение пропущено', 'Вы можете пройти обучение заново в Настройках.');
         }
@@ -22305,7 +22277,7 @@ function isImportantNotification(title = '', desc = '') {
                 }
                 setPushToast(null);
               }}
-              className="absolute top-16 sm:top-20 left-4 right-4 z-[200] bg-slate-900/95 border border-amber-500/50 shadow-2xl p-3 rounded-2xl flex items-center gap-3 animate-bounce cursor-pointer active:scale-95 transition"
+              className="absolute top-16 sm:top-20 left-4 right-4 z-[200] bg-slate-900/95 border border-amber-500/50 shadow-2xl p-3 rounded-2xl flex items-center gap-3 transition-all duration-300 ease-out cursor-pointer active:scale-95 transition"
               title={pushToast.id ? "Нажмите, чтобы открыть уведомления" : "Нажмите, чтобы закрыть"}
             >
               <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
@@ -23576,7 +23548,7 @@ function isImportantNotification(title = '', desc = '') {
                               <i className="fa-solid fa-wallet text-emerald-400/80 text-[10px]"></i>
                             </div>
                             <div className="text-sm sm:text-base font-black font-mono text-emerald-400 truncate">
-                              {(player.cash || 0).toLocaleString()} ₽
+                              {(player.cash || 0).toLocaleString()} <span className="font-sans font-normal ml-0.5">₽</span>
                             </div>
                             <div className="text-[9px] text-slate-500 truncate">На руках</div>
                           </div>
@@ -23588,7 +23560,7 @@ function isImportantNotification(title = '', desc = '') {
                               <i className="fa-solid fa-chart-line text-sky-400/80 text-[10px]"></i>
                             </div>
                             <div className={`text-sm sm:text-base font-black font-mono truncate ${(dailyStats?.dealProfit || 0) >= 0 ? 'text-sky-400' : 'text-rose-400'}`}>
-                              {(dailyStats?.dealProfit || 0) > 0 ? '+' : ''}{(dailyStats?.dealProfit || 0).toLocaleString()} ₽
+                              {(dailyStats?.dealProfit || 0) > 0 ? '+' : ''}{(dailyStats?.dealProfit || 0).toLocaleString()} <span className="font-sans font-normal ml-0.5">₽</span>
                             </div>
                             <div className="text-[9px] text-slate-500 truncate">{dailyStats?.carsSold || 0} авто продано</div>
                           </div>
@@ -23640,7 +23612,7 @@ function isImportantNotification(title = '', desc = '') {
                             {(player.coffeeCountToday || 0) >= 1
                               ? <span className="text-[10px] text-slate-400">Выпито</span>
                               : <>
-                                <span className="font-mono font-bold text-white text-[10px]">800 ₽</span>
+                                <span className="font-mono font-bold text-white text-[10px]">800 <span className="font-sans font-normal ml-0.5">₽</span></span>
                                 <span className="px-1 py-0.5 rounded-md bg-amber-500/30 text-amber-200 text-[9px] font-black font-mono">+20⚡</span>
                               </>
                             }
@@ -23655,7 +23627,7 @@ function isImportantNotification(title = '', desc = '') {
                               {(() => {
                                 const overnightEst = BALANCE_CONFIG.calculateOvernightDeductions({ ...player, branches, garageCars: garage });
                                 return (
-                                  <>Ночь: <strong className="text-rose-400">-{overnightEst.totalExpenses.toLocaleString()} ₽</strong> • <strong className="text-emerald-400">+{overnightEst.blogIncome.toLocaleString()} ₽</strong> блог</>
+                                  <>Ночь: <strong className="text-rose-400">-{overnightEst.totalExpenses.toLocaleString()} <span className="font-sans font-normal">₽</span></strong> • <strong className="text-emerald-400">+{overnightEst.blogIncome.toLocaleString()} <span className="font-sans font-normal">₽</span></strong> блог</>
                                 );
                               })()}
                             </span>
@@ -24034,7 +24006,7 @@ function isImportantNotification(title = '', desc = '') {
               return (
                 <div className="flex-1 flex flex-col lg:flex-row overflow-hidden fold-split-screen min-h-0 h-full">
                   {/* ЛЕВАЯ КОЛОНКА: Каталог и фильтры (380px на планшетах / широких экранах, 100% на мобилках) */}
-                  <div className="w-full lg:w-[420px] xl:w-[460px] flex flex-col border-r border-slate-800 shrink-0 h-full overflow-hidden">
+                  <div className="w-full lg:w-[420px] xl:w-[460px] flex flex-col border-r border-slate-800 shrink-0 h-full overflow-hidden relative">
                     <div className="p-3 bg-slate-950 border-b border-slate-800 flex justify-between items-center shrink-0 gap-2">
                       <div className="flex items-center gap-2 shrink-0">
                         <button onClick={navigateBack} className="font-bold text-xs text-slate-400 hover:text-white flex items-center gap-1.5 active:scale-95 transition">
@@ -24063,7 +24035,11 @@ function isImportantNotification(title = '', desc = '') {
                       </div>
                     </div>
 
-                    <div className="p-3 bg-slate-900/90 border-b border-slate-800 space-y-2 shrink-0">
+                    
+
+                    <div className="pb-28 flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col">
+                        {/* ШАПКА И ФИЛЬТРЫ АВТОРЫНКА (сквозной скролл) */}
+                        <div className="p-3 bg-slate-900/90 border-b border-slate-800 space-y-2 shrink-0 relative z-30">
                       <MarketSearchBar
                         initialValue={marketFilter.search}
                         onSearchChange={handleMarketSearch}
@@ -24234,28 +24210,70 @@ function isImportantNotification(title = '', desc = '') {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pr-6 custom-scrollbar no-scrollbar text-[10px]">
-                        {[
-                          { id: 'all', label: 'Все классы' },
-                          { id: 'budget', label: 'Бюджет' },
-                          { id: 'comfort', label: 'Комфорт' },
-                          { id: 'business', label: 'Бизнес' },
-                          { id: 'premium', label: 'Внедорожники' },
-                          { id: 'sport', label: 'Спорт/JDM' },
-                          { id: 'luxury', label: 'Люкс/Гипер' }
-                        ].map(cat => (
-                          <button
-                            key={cat.id}
-                            onClick={() => { sfx.playTap(); setMarketFilter(prev => ({ ...prev, category: cat.id })); }}
-                            className={`px-2.5 py-1 text-xs rounded-lg border whitespace-nowrap transition shrink-0 ${marketFilter.category === cat.id ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold' : 'bg-slate-950 border-slate-800 text-slate-400'}`}
-                          >
-                            {cat.label}
-                          </button>
-                        ))}
+                      <div className="relative w-full z-40">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.playTap?.();
+                            setActiveMarketDropdown(activeMarketDropdown === 'class' ? null : 'class');
+                          }}
+                          className="w-full py-2.5 px-3 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-xs font-bold text-slate-200 flex items-center justify-between transition active:scale-[0.99] shadow-sm"
+                        >
+                          <div className="flex items-center gap-2 truncate">
+                            <span className="text-amber-400">🏷️</span>
+                            <span className="text-slate-400 font-normal">Класс:</span>
+                            <span className="text-white font-extrabold truncate">
+                              {marketFilter?.category === 'budget' ? 'Бюджет' :
+                               marketFilter?.category === 'comfort' ? 'Комфорт' :
+                               marketFilter?.category === 'business' ? 'Бизнес' :
+                               marketFilter?.category === 'premium' ? 'Внедорожники' :
+                               marketFilter?.category === 'sport' ? 'Спорт / JDM' :
+                               marketFilter?.category === 'luxury' ? 'Люкс / Гипер' : 'Все классы'}
+                            </span>
+                          </div>
+                          <i className={`fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-200 ${activeMarketDropdown === 'class' ? 'rotate-180 text-amber-400' : ''}`}></i>
+                        </button>
+
+                        {/* Выпадающее меню классов (во всю ширину) */}
+                        {activeMarketDropdown === 'class' && (
+                          <div className="absolute top-full left-0 right-0 mt-1.5 z-50 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-1.5 space-y-0.5 z-50">
+                            {[
+                              { id: 'all', label: 'Все классы', icon: '🚗' },
+                              { id: 'budget', label: 'Бюджет', icon: '🪙' },
+                              { id: 'comfort', label: 'Комфорт', icon: '🛋️' },
+                              { id: 'business', label: 'Бизнес', icon: '💼' },
+                              { id: 'premium', label: 'Внедорожники', icon: '🚙' },
+                              { id: 'sport', label: 'Спорт / JDM', icon: '🏎️' },
+                              { id: 'luxury', label: 'Люкс / Гипер', icon: '👑' }
+                            ].map(cat => (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => {
+                                  sfx.playTap?.();
+                                  setMarketFilter(prev => ({ ...prev, category: cat.id }));
+                                  setActiveMarketDropdown(null);
+                                }}
+                                className={`w-full text-left px-3 py-2 text-xs rounded-xl flex items-center justify-between transition ${
+                                  (marketFilter?.category || 'all') === cat.id
+                                    ? 'bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30'
+                                    : 'text-slate-200 hover:bg-slate-800 active:bg-slate-800/80'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs">{cat.icon}</span>
+                                  <span>{cat.label}</span>
+                                </div>
+                                {(marketFilter?.category || 'all') === cat.id && (
+                                  <i className="fa-solid fa-check text-amber-400 text-xs"></i>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col">
                       {filteredCars.length === 0 ? (
                         <div className="text-center py-16 space-y-2">
                           <i className="fa-solid fa-car-tunnel text-3xl text-slate-600"></i>
@@ -25517,7 +25535,7 @@ function isImportantNotification(title = '', desc = '') {
                         {/* 2. Подсказка: Замер только на схеме кузова */}
                         <div className="flex items-center gap-2 bg-slate-950/70 border border-slate-800/70 rounded-xl px-2.5 py-1.5 text-[10px] text-slate-400">
                           <i className="fa-solid fa-arrow-left text-sky-400 animate-pulse"></i>
-                          <span>Замер производится кликом по кузову слева. В протокол заносятся результаты.</span>
+                          <span>Замер производится кликом по кузову выше. В протокол заносятся результаты.</span>
                         </div>
 
                         {/* 3. Статистика, прогресс и информационные карточки */}
@@ -25616,7 +25634,7 @@ function isImportantNotification(title = '', desc = '') {
                                   }`}></i>
                                 <span className="truncate">
                                   {probedCount === 0
-                                    ? 'Осмотр не начат — нажмите на деталь кузова слева'
+                                    ? 'Осмотр не начат — нажмите на деталь кузова выше'
                                     : cutCount > 0
                                       ? 'ВНИМАНИЕ: Обнаружены сварные швы / распил кузова!'
                                       : puttyCount > 0
@@ -25627,7 +25645,7 @@ function isImportantNotification(title = '', desc = '') {
                                 </span>
                               </div>
 
-                              {/* Векторная схема-развёртка кузова Авто.ру с номерными пинами */}
+                              {/* Протокол дефектов кузова */}
                               <div className="pt-1">
                                 <InspectionBlueprintProtocol
                                   car={activeCar}
@@ -28044,7 +28062,17 @@ function isImportantNotification(title = '', desc = '') {
                     </div>
                   </div>
 
-                  {/* 3. Фильтры автопарка: 3 компактных выпадающих списка с шевронами */}
+                  {/* Тело раздела: Сеть филиалов ИЛИ Автопарк (Master-Detail) */}
+                  {garageViewMode === 'network' ? (
+                    renderNetworkDashboard()
+                  ) : (
+                    <div className="flex-1 flex flex-col md:flex-row overflow-hidden fold-split-screen min-h-0 h-full relative gap-2 sm:gap-3">
+                      {/* ЛЕВАЯ КОЛОНКА (список автопарка) */}
+                      <div className={`w-full lg:w-[440px] xl:w-[500px] flex-col border-r border-slate-800 shrink-0 h-full overflow-hidden ${mobileGarageDetailOpen ? "hidden lg:flex" : "flex"}`}>
+                        {/* Список карточек в гараже */}
+                        {/* Список карточек в гараже */}
+                        <div className="flex-1 min-h-0 overflow-y-auto p-1 sm:p-2 space-y-3 custom-scrollbar pb-32">
+                        {/* 3. Фильтры автопарка: 3 компактных выпадающих списка с шевронами */}
                   {garageViewMode === 'fleet' && (
                     <div className="relative grid grid-cols-3 gap-1.5 mb-2.5 z-40 shrink-0">
                       {/* Дропдаун 1: Статус авто */}
@@ -28070,7 +28098,7 @@ function isImportantNotification(title = '', desc = '') {
                         </button>
 
                         {activeGarageDropdown === 'status' && (
-                          <div className="absolute top-full left-0 mt-1 w-44 bg-slate-900/95 border border-slate-800 rounded-xl shadow-2xl p-1 z-50 backdrop-blur-md">
+                          <div className="absolute top-full left-0 mt-1 w-44 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-1 z-50 backdrop-blur-md">
                             {[
                               { id: 'all', label: 'Все статусы' },
                               { id: 'listed', label: 'В продаже' },
@@ -28124,7 +28152,7 @@ function isImportantNotification(title = '', desc = '') {
                         </button>
 
                         {activeGarageDropdown === 'city' && (
-                          <div className="absolute top-full left-0 mt-1 w-48 bg-slate-900/95 border border-slate-800 rounded-xl shadow-2xl p-1 z-50 backdrop-blur-md max-h-56 overflow-y-auto">
+                          <div className="absolute top-full left-0 mt-1 w-48 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-1 z-50 backdrop-blur-md max-h-56 overflow-y-auto">
                             <button
                               type="button"
                               onClick={() => {
@@ -28200,7 +28228,7 @@ function isImportantNotification(title = '', desc = '') {
                         </button>
 
                         {activeGarageDropdown === 'sort' && (
-                          <div className="absolute top-full right-0 mt-1 w-44 bg-slate-900/95 border border-slate-800 rounded-xl shadow-2xl p-1 z-50 backdrop-blur-md">
+                          <div className="absolute top-full right-0 mt-1 w-44 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-1 z-50 backdrop-blur-md">
                             {[
                               { id: 'date_added', label: 'По дате' },
                               { id: 'price_desc', label: 'Сначала дорогие' },
@@ -28237,16 +28265,6 @@ function isImportantNotification(title = '', desc = '') {
                     ></div>
                   )}
 
-                  {/* Тело раздела: Сеть филиалов ИЛИ Автопарк (Master-Detail) */}
-                  {garageViewMode === 'network' ? (
-                    renderNetworkDashboard()
-                  ) : (
-                    <div className="flex-1 flex flex-col md:flex-row overflow-hidden fold-split-screen min-h-0 h-full relative gap-2 sm:gap-3">
-                      {/* ЛЕВАЯ КОЛОНКА (список автопарка) */}
-                      <div className={`w-full lg:w-[440px] xl:w-[500px] flex-col border-r border-slate-800 shrink-0 h-full overflow-hidden ${mobileGarageDetailOpen ? "hidden lg:flex" : "flex"}`}>
-                        {/* Список карточек в гараже */}
-                        {/* Список карточек в гараже */}
-                        <div className="flex-1 min-h-0 overflow-y-auto p-1 sm:p-2 space-y-3 custom-scrollbar pb-32">
                           <div className="flex items-center justify-between px-1 mb-2.5 mt-1">
                             <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-sky-400">
                               <i className="fa-solid fa-car"></i>
@@ -30487,6 +30505,35 @@ function isImportantNotification(title = '', desc = '') {
                     </button>
                   </section>
 
+                                    {/* ТЕЛЕФОННЫЙ ВЫХОД ИЗ ИГРЫ */}
+                  <section className="pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (sfx && sfx.playTap) sfx.playTap();
+                        setIsExitGameModalOpen(true);
+                      }}
+                      className="w-full p-3.5 bg-gradient-to-r from-slate-900 via-rose-950/20 to-slate-900 hover:from-slate-850 hover:to-rose-950/40 border border-rose-500/30 hover:border-rose-400/60 rounded-2xl text-left transition active:scale-95 shadow-xl flex items-center justify-between gap-3 group settings-exit-btn"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center text-lg shrink-0 shadow-inner group-hover:scale-105 transition-transform">
+                          <i className="fa-solid fa-power-off"></i>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-black uppercase tracking-wider text-white group-hover:text-rose-300 transition-colors">
+                            Вырубить телефон
+                          </div>
+                          <div className="text-[10px] text-slate-400 mt-0.5 truncate">
+                            Отключить питание, чтобы клиенты не названивали • Выход
+                          </div>
+                        </div>
+                      </div>
+                      <div className="w-7 h-7 rounded-lg bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400 group-hover:text-white shrink-0">
+                        <i className="fa-solid fa-arrow-right-from-bracket text-xs"></i>
+                      </div>
+                    </button>
+                  </section>
+
                   {/* 8. ОПАСНАЯ ЗОНА: СБРОС ПРОГРЕССА */}
                   <section className="pt-1">
                     <button
@@ -30555,6 +30602,62 @@ function isImportantNotification(title = '', desc = '') {
               </div>
             )}
 
+            
+            {/* МОДАЛЬНОЕ ОКНО: ВЫКЛЮЧЕНИЕ ТЕЛЕФОНА */}
+            {isExitGameModalOpen && (
+              <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+                <div className="bg-slate-900 border border-rose-500/40 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl relative settings-modal-dialog">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-500/40 text-rose-400 flex items-center justify-center text-2xl shrink-0 shadow-inner">
+                      <i className="fa-solid fa-mobile-screen"></i>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-black text-white uppercase tracking-wider">Выключаем мобилу?</h3>
+                      <p className="text-[11px] text-rose-400 font-bold">Конец рабочей смены</p>
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800 text-xs text-slate-300 leading-relaxed settings-modal-box">
+                    «Все объявления активны, баланс зафиксирован, чаты сохранены. Убираем трубу до следующей смены?»
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (sfx && sfx.playTap) sfx.playTap();
+                        setIsExitGameModalOpen(false);
+                      }}
+                      className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition active:scale-95 border border-slate-700 settings-modal-cancel"
+                    >
+                      Залипать дальше
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (sfx && sfx.playTap) sfx.playTap();
+                        setIsExitGameModalOpen(false);
+                        try {
+                          if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+                            window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'EXIT_APP' }));
+                          } else if (navigator.app && navigator.app.exitApp) {
+                            navigator.app.exitApp();
+                          } else {
+                            window.close();
+                          }
+                        } catch (_) {
+                          window.close();
+                        }
+                      }}
+                      className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-xs transition active:scale-95 shadow-lg shadow-rose-900/40"
+                    >
+                      Вырубить
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* МОДАЛЬНОЕ ОКНО: ПОЛИТИКА КОНФИДЕНЦИАЛЬНОСТИ (152-ФЗ) */}
             {privacyModalOpen && (
               <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 settings-modal-overlay">
@@ -30620,8 +30723,7 @@ function isImportantNotification(title = '', desc = '') {
                   </p>
                   <textarea
                     readOnly
-                    value={exportSaveCode}
-                    className="w-full h-28 bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-[9px] font-mono text-emerald-400 select-all focus:outline-none settings-modal-textarea"
+                    value={exportSaveCode} onClick={(e) => { e.target.focus(); e.target.select(); }} onFocus={(e) => { e.target.select(); }} className="w-full h-28 bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-[9px] font-mono text-emerald-400 select-all focus:outline-none settings-modal-textarea cursor-pointer"
                   />
                   <div className="flex gap-2">
                     <button
@@ -30652,9 +30754,29 @@ function isImportantNotification(title = '', desc = '') {
                     </h3>
                     <button onClick={() => setImportSaveModalOpen(false)} className="text-slate-400 hover:text-white text-xs px-2 py-1">✕</button>
                   </div>
-                  <p className="text-[10px] text-slate-400 leading-relaxed">
-                    Вставьте код сохранения ниже. Текущий баланс и гараж будут заменены данными из бэкапа:
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] text-slate-400 leading-relaxed">
+                      Вставьте защищённый код бэкапа:
+                    </p>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {importSaveCode && (
+                        <button
+                          type="button"
+                          onClick={() => setImportSaveCode('')}
+                          className="px-2 py-0.5 text-[10px] text-slate-400 hover:text-white bg-slate-800 rounded-lg transition active:scale-95"
+                        >
+                          Очистить
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handlePasteClipboard}
+                        className="px-2.5 py-0.5 text-[10px] text-amber-400 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 rounded-lg font-bold flex items-center gap-1 transition active:scale-95 shadow-sm"
+                      >
+                        <i className="fa-regular fa-paste text-[9px]"></i> Вставить
+                      </button>
+                    </div>
+                  </div>
                   <textarea
                     placeholder="Вставьте код бэкапа сюда..."
                     value={importSaveCode}
@@ -31157,7 +31279,7 @@ function isImportantNotification(title = '', desc = '') {
                                         <i className="fa-solid fa-lock text-[8px]"></i> 12 ур.
                                       </span>
                                     ) : isEventReady ? (
-                                      <span className="text-[9px] bg-amber-500 text-slate-950 px-2 py-0.5 rounded-full font-black uppercase tracking-wider animate-bounce">
+                                      <span className="text-[9px] bg-amber-500 text-slate-950 px-2 py-0.5 rounded-full font-black uppercase tracking-wider transition-all duration-300 ease-out">
                                         РЕЙС В ПОРТУ!
                                       </span>
                                     ) : isLimitReached ? (
@@ -31739,7 +31861,7 @@ function isImportantNotification(title = '', desc = '') {
                         return (
                           <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg ${isPlayerTurn ? 'bg-amber-950/40 border-amber-400/80 ring-2 ring-amber-400/40' : 'bg-slate-900 border-slate-800'}`}>
                             <div className="flex items-center gap-3 text-center sm:text-left">
-                              <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 ${isPlayerTurn ? 'bg-amber-500/20 text-amber-400 animate-bounce' : 'bg-slate-800 text-slate-300'}`}>
+                              <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 ${isPlayerTurn ? 'bg-amber-500/20 text-amber-400 transition-all duration-300 ease-out' : 'bg-slate-800 text-slate-300'}`}>
                                 {isPlayerTurn ? '🎯' : '📦'}
                               </div>
                               <div>
@@ -31884,7 +32006,7 @@ function isImportantNotification(title = '', desc = '') {
                                   )}
 
                                   {!isOpened && isPlayerTurnNow && !isBlockedByLimit && (
-                                    <div className="mt-1.5 sm:mt-2 py-1 px-1 sm:px-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[8px] sm:text-[10px] text-center shadow transition animate-bounce leading-tight">
+                                    <div className="mt-1.5 sm:mt-2 py-1 px-1 sm:px-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[8px] sm:text-[10px] text-center shadow transition transition-all duration-300 ease-out leading-tight">
                                       🎯 ВЫБРАТЬ
                                     </div>
                                   )}
@@ -32300,7 +32422,7 @@ function isImportantNotification(title = '', desc = '') {
                     {containerAuction.phase === 'overflow_lock' && isPlayerCar ? (
                       <div className="p-3 sm:p-4 bg-slate-900 border-t border-amber-500/50 space-y-2.5 shrink-0">
                         <div className="flex items-center gap-2 text-rose-400">
-                          <i className="fa-solid fa-triangle-exclamation text-base animate-bounce"></i>
+                          <i className="fa-solid fa-triangle-exclamation text-base transition-all duration-300 ease-out"></i>
                           <div>
                             <div className="text-xs font-black uppercase text-white">Внимание: Ваш гараж переполнен!</div>
                             <div className="text-[10px] text-slate-400">
@@ -32547,7 +32669,7 @@ function isImportantNotification(title = '', desc = '') {
 
                     {garageAuctionStep === 'opening' && (
                       <div className="py-12 flex flex-col items-center justify-center text-center space-y-4">
-                        <div className="w-20 h-20 rounded-3xl bg-amber-500/20 border-2 border-amber-500/60 flex items-center justify-center text-4xl text-amber-400 shadow-2xl animate-bounce">
+                        <div className="w-20 h-20 rounded-3xl bg-amber-500/20 border-2 border-amber-500/60 flex items-center justify-center text-4xl text-amber-400 shadow-2xl transition-all duration-300 ease-out">
                           <i className="fa-solid fa-fire text-amber-400"></i>
                         </div>
                         <div>

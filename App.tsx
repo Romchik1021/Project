@@ -2,7 +2,6 @@ if (!__DEV__) {
   console.log = () => {};
   console.info = () => {};
   console.debug = () => {};
-  // console.warn и console.error оставляем для критических перехватов Sentry/crash-отчетов
 }
 
 import React, { useRef, useEffect, useState } from 'react';
@@ -11,28 +10,82 @@ import {
   View,
   StatusBar,
   BackHandler,
-  ActivityIndicator,
   Image,
+  Text,
+  Animated,
+  Easing,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import * as SplashScreen from 'expo-splash-screen';
+import Svg, { Circle, Line, G } from 'react-native-svg';
 import { htmlContent } from './src/assets/htmlContent';
 
-// Предотвращаем автоматическое скрытие системного сплэш-скрина до полной загрузки игры
-// SplashScreen.preventAutoHideAsync отключен для мгновенного показа полного постера
+// Компонент нативного автомобильного колеса-лоадера (60 FPS на GPU)
+function NativeWheelLoader() {
+  const spinAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(spinAnim, {
+        toValue: 1,
+        duration: 750,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [spinAnim]);
+
+  const spin = spinAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
+  return (
+    <View style={wheelStyles.container}>
+      {/* Контейнер колеса с тормозным диском и суппортом */}
+      <View style={wheelStyles.wheelBox}>
+        {/* Неподвижный тормозной диск и красный суппорт */}
+        <View style={wheelStyles.caliperOverlay}>
+          <View style={wheelStyles.brakeRotor} />
+          <View style={wheelStyles.brakeCaliper} />
+        </View>
+
+        {/* Вращающаяся шина с диском */}
+        <Animated.View style={[wheelStyles.rotatingWheel, { transform: [{ rotate: spin }] }]}>
+          <Svg width="64" height="64" viewBox="0 0 100 100">
+            <Circle cx="50" cy="50" r="46" fill="none" stroke="#090d16" strokeWidth="8" />
+            <Circle cx="50" cy="50" r="42" fill="none" stroke="#334155" strokeWidth="1.8" strokeDasharray="6 3" />
+            <Circle cx="50" cy="50" r="37" fill="#0f172a" stroke="#cbd5e1" strokeWidth="2.5" />
+            <G stroke="#94a3b8" strokeWidth="3.2" strokeLinecap="round">
+              <Line x1="50" y1="16" x2="50" y2="84" />
+              <Line x1="16" y1="50" x2="84" y2="50" />
+              <Line x1="26" y1="26" x2="74" y2="74" />
+              <Line x1="26" y1="74" x2="74" y2="26" />
+            </G>
+            <Circle cx="50" cy="50" r="11" fill="#020617" stroke="#e2e8f0" strokeWidth="1.5" />
+            <Circle cx="50" cy="50" r="3.5" fill="#f59e0b" />
+          </Svg>
+        </Animated.View>
+      </View>
+
+      <Text style={wheelStyles.statusText}>ПРОГРЕВАЕМ МОТОР...</Text>
+    </View>
+  );
+}
 
 export default function App() {
   const webViewRef = useRef<any>(null);
   const [canGoBack, setCanGoBack] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Скрытие сплэш-скрина после загрузки игры или по таймеру
+  // Скрытие системной шторки Android для немедленного показа кастомного сплэша
   useEffect(() => {
-    // Мгновенно скрываем системную шторку Android, чтобы показать полноэкранный арт (Скрин 2)
     SplashScreen.hideAsync().catch(() => {});
   }, []);
 
-  // Обработка аппаратной кнопки «Назад» на Android
+  // Аппаратная кнопка «Назад» на Android
   useEffect(() => {
     const onBackPress = () => {
       if (webViewRef.current) {
@@ -57,7 +110,6 @@ export default function App() {
 
   return (
     <View style={styles.container}>
-      {/* Скрываем системный статус-бар, чтобы игра отображалась на весь экран без наложений */}
       <StatusBar hidden={true} translucent backgroundColor="transparent" />
 
       <WebView
@@ -99,53 +151,102 @@ export default function App() {
             <Image
               source={require('./assets/splash.png')}
               style={styles.splashArt}
-              resizeMode="cover"
+              resizeMode="contain"
             />
-            <ActivityIndicator size="large" color="#38bdf8" style={styles.spinner} />
+            
           </View>
         )}
       />
 
+      {/* Нативный экран загрузки с крутящимся колесом и постером в оригинальном масштабе */}
       {isLoading && (
         <View style={styles.loadingOverlay}>
           <Image
             source={require('./assets/splash.png')}
             style={styles.splashArt}
-            resizeMode="cover"
+            resizeMode="contain"
           />
-          <ActivityIndicator size="large" color="#38bdf8" style={styles.spinner} />
+          
         </View>
       )}
     </View>
   );
 }
 
+const wheelStyles = StyleSheet.create({
+  container: {
+    position: 'absolute',
+    bottom: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+  wheelBox: {
+    width: 64,
+    height: 64,
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  caliperOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brakeRotor: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#1e293b',
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  brakeCaliper: {
+    position: 'absolute',
+    right: 8,
+    top: 13,
+    width: 11,
+    height: 20,
+    backgroundColor: '#e11d48',
+    borderRadius: 3,
+    shadowColor: '#e11d48',
+    shadowOpacity: 0.9,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  rotatingWheel: {
+    width: 64,
+    height: 64,
+  },
+  statusText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: '#f8fafc',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
+});
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#030712',
+    backgroundColor: '#070e18',
   },
   webview: {
     flex: 1,
-    backgroundColor: '#030712',
+    backgroundColor: '#070e18',
   },
   loadingOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: '#030712',
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#070e18',
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 9999,
   },
   splashArt: {
     width: '100%',
     height: '100%',
     position: 'absolute',
-  },
-  spinner: {
-    position: 'absolute',
-    bottom: 50,
   },
 });
