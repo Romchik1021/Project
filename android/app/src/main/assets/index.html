@@ -219,6 +219,56 @@
     .animate-wheel-spin {
       animation: wheel-loader-spin 0.75s linear infinite;
     }
+
+    /* ── Гарантии адаптивной раскладки (телефон / планшет / поворот) ── */
+
+    /* Старые WebView без поддержки dvh: без фолбэка корневой экран схлопывается в 0 */
+    @supports not (height: 100dvh) {
+      .app-root-shell {
+        height: 100vh !important;
+      }
+    }
+
+    /* Дети flex-колонки обязаны сжиматься, иначе в альбомной ориентации низ экрана обрезается */
+    .app-root-shell>* {
+      min-height: 0;
+    }
+
+    /* Текст внутри кнопок не должен выходить за их границы */
+    button,
+    [role="button"] {
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    button>span,
+    button>div {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    /* Обрезаемый текст обязан сжиматься в flex-строке, иначе он выталкивает соседние кнопки */
+    .truncate {
+      min-width: 0;
+    }
+
+    /* Медиа не должно раздвигать узкие экраны */
+    img,
+    svg,
+    canvas {
+      max-width: 100%;
+    }
+
+    /* Альбомная ориентация с низким экраном: компактнее по вертикали */
+    @media (orientation: landscape) and (max-height: 520px) {
+      .app-root-shell {
+        font-size: 14px;
+      }
+
+      .app-root-shell .overflow-y-auto {
+        padding-bottom: 12px;
+      }
+    }
   </style>
   <style>
     :root {
@@ -5579,19 +5629,20 @@ function getZoneBadgeClass(val) {
 }
 function getZoneSvgColors(val, isActive = false) {
   const value = String(val || "");
+  const lowerValue = value.toLowerCase();
   const numericValue = parseInt(value.replace(/\D/g, ""), 10);
   let fill = "#0f172a";
   let stroke = "#334155";
   if (!val) {
     return { fill, stroke: isActive ? "#38bdf8" : stroke, strokeWidth: isActive ? 2.5 : 1.5 };
   }
-  if (value.includes("\u0412\u0440\u0435\u0437\u043A\u0430") || value.includes("\u0420\u0430\u0441\u043F\u0438\u043B") || value.includes("\u0448\u043E\u0432") || numericValue > 1e3) {
+  if (lowerValue.includes("\u0432\u0440\u0435\u0437\u043A\u0430") || lowerValue.includes("\u0440\u0430\u0441\u043F\u0438\u043B") || lowerValue.includes("\u0448\u043E\u0432") || numericValue > 1e3) {
     fill = "#581c87";
     stroke = "#c084fc";
-  } else if (value.includes("\u0428\u043F\u0430\u043A\u043B\u044F") || value.includes("\u0428\u043F\u0430\u0442\u043B") || numericValue > 400) {
+  } else if (lowerValue.includes("\u0448\u043F\u0430\u043A\u043B") || lowerValue.includes("\u0448\u043F\u0430\u0442\u043B") || numericValue > 400) {
     fill = "#881337";
     stroke = "#f43f5e";
-  } else if (value.includes("\u041E\u043A\u0440\u0430\u0441") || value.includes("\u0420\u0430\u0437\u043D\u043E\u0442\u043E\u043D") || numericValue > 180) {
+  } else if (lowerValue.includes("\u043E\u043A\u0440\u0430\u0441") || lowerValue.includes("\u0440\u0430\u0437\u043D\u043E\u0442\u043E\u043D") || lowerValue.includes("\u043D\u0430 \u043E\u0449\u0443\u043F\u044C") || numericValue > 180) {
     fill = "#78350f";
     stroke = "#f59e0b";
   } else {
@@ -12368,12 +12419,7 @@ function App() {
       localStorage.setItem("baryga_save_v1", JSON.stringify({ name: finalName, updatedAt: Date.now() }));
     } catch (e) {
     }
-    if (typeof window.saveGameToStorage === "function") {
-      try {
-        window.saveGameToStorage();
-      } catch (e) {
-      }
-    }
+    persistSoon();
     if (typeof showPush === "function") {
       showPush("\u041F\u0440\u043E\u0444\u0438\u043B\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D", `\u041F\u043E\u0437\u044B\u0432\u043D\u043E\u0439 \u043E\u0431\u043D\u043E\u0432\u043B\u0451\u043D: ${finalName}`);
     }
@@ -13597,6 +13643,14 @@ function App() {
       console.warn("\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u043F\u0438\u0441\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F:", e);
     }
   }, [player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries]);
+  const persistSoon = () => {
+    setTimeout(() => {
+      try {
+        saveNow();
+      } catch (_) {
+      }
+    }, 0);
+  };
   useEffect(() => {
     window.saveGameToStorage = saveNow;
     const handleBeforeUnload = () => {
@@ -14189,7 +14243,8 @@ function App() {
     if (overnight.rent > 0) {
       addBankRecord("expense", `\u0410\u0440\u0435\u043D\u0434\u0430 \u0433\u0430\u0440\u0430\u0436\u0430 (${player.garageTier || "\u0431\u043E\u043A\u0441"})`, overnight.rent, "other");
     }
-    if (player.cash + overnight.netFlow < 0) {
+    const isRentDebt = player.cash + overnight.netFlow < 0;
+    if (isRentDebt) {
       const debtDays = (player.rentDebtDays || 0) + 1;
       showPush("\u26A0\uFE0F \u0417\u0430\u0434\u043E\u043B\u0436\u0435\u043D\u043D\u043E\u0441\u0442\u044C \u043F\u043E \u0430\u0440\u0435\u043D\u0434\u0435", `\u0412\u043D\u0438\u043C\u0430\u043D\u0438\u0435! \u041D\u0430\u043A\u043E\u043F\u0438\u043B\u0430\u0441\u044C \u0437\u0430\u0434\u043E\u043B\u0436\u0435\u043D\u043D\u043E\u0441\u0442\u044C \u0437\u0430 ${debtDays} \u0434\u043D.! \u0421\u0440\u043E\u0447\u043D\u043E \u043F\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435 \u0431\u0430\u043B\u0430\u043D\u0441 \u0432 \u041F-\u0411\u0430\u043D\u043A\u0435.`);
     }
@@ -14229,6 +14284,7 @@ function App() {
     setPlayer((prev) => ({
       ...prev,
       cash: Math.max(0, prev.cash + finalNetFlow),
+      rentDebtDays: isRentDebt ? (Number(prev.rentDebtDays) || 0) + 1 : 0,
       energy: BALANCE_CONFIG.ENERGY.BASE_MAX,
       coffeeCountToday: 0,
       energyDrinksToday: 0
@@ -14297,7 +14353,8 @@ function App() {
     }
     setIncomingCall(null);
     let emergencyGrant = 0;
-    if (player.cash < 38e3 && garage.length === 0) {
+    const emergencyGrantsUsed = Number(player.emergencyGrantsUsed) || 0;
+    if (player.cash < 38e3 && garage.length === 0 && emergencyGrantsUsed < 3) {
       emergencyGrant = 2e4;
       addBankRecord("income", "\u041F\u043E\u0434\u0440\u0430\u0431\u043E\u0442\u043A\u0430 \u043D\u0430 \u0421\u0422\u041E (\u0410\u043D\u0442\u0438\u043A\u0440\u0438\u0437\u0438\u0441)", emergencyGrant, "other");
     }
@@ -14310,7 +14367,8 @@ function App() {
         ...p,
         day: nextDayVal,
         season: curSeason,
-        cash: p.cash + emergencyGrant
+        cash: p.cash + emergencyGrant,
+        emergencyGrantsUsed: (Number(p.emergencyGrantsUsed) || 0) + (emergencyGrant > 0 ? 1 : 0)
       };
     });
     const nextDayNum = nextD;
@@ -16145,6 +16203,9 @@ function App() {
           ...c,
           hasValveDefect: false,
           engineChecked: true,
+          engineHealth: 100,
+          engineDefect: null,
+          engineIssue: null,
           repairSpent: (c.repairSpent || 0) + cost,
           knownDefects: (c.knownDefects || []).filter((d) => d !== "burnt_valve" && d !== "carbon_deposit" && d !== "valves_slack" && d !== "lifters"),
           hidden: {
@@ -18816,7 +18877,7 @@ function App() {
     addXP(50);
     checkAchievements("baptism_by_fire");
     showPush("\u{1F389} \u041A\u0423\u0420\u0421 \u0417\u0410\u0412\u0415\u0420\u0428\u0401\u041D!", "\u041F\u043E\u043B\u0443\u0447\u0435\u043D\u0430 \u043D\u0430\u0433\u0440\u0430\u0434\u0430: +5 000 \u20BD, +50 XP, +1 \u043E\u0447\u043A\u043E \u043D\u0430\u0432\u044B\u043A\u043E\u0432 \u0438 \u0434\u043E\u0441\u0442\u0438\u0436\u0435\u043D\u0438\u0435 \xAB\u0411\u043E\u0435\u0432\u043E\u0435 \u043A\u0440\u0435\u0449\u0435\u043D\u0438\u0435\xBB!");
-    saveNow();
+    persistSoon();
   };
   const hashPin = (s) => {
     let h = 2166136261;
@@ -19031,7 +19092,7 @@ function App() {
     }));
     addBankRecord("expense", "\u041F\u043E\u0433\u0430\u0448\u0435\u043D\u0438\u0435 \u043A\u0440\u0435\u0434\u0438\u0442\u0430 \u0438\u043D\u0432\u0435\u0441\u0442\u043E\u0440\u0430", debtNow, "other");
     showPush("\u041A\u0440\u0435\u0434\u0438\u0442 \u043F\u043E\u0433\u0430\u0448\u0435\u043D!", `\u0412\u044B \u0432\u0435\u0440\u043D\u0443\u043B\u0438 \u0438\u043D\u0432\u0435\u0441\u0442\u043E\u0440\u0443 ${debtNow.toLocaleString()} \u20BD. \u041F\u0440\u043E\u0446\u0435\u043D\u0442\u044B \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u044E\u0442\u0441\u044F.`);
-    saveNow();
+    persistSoon();
   };
   const handleExecuteFullReset = () => {
     try {
@@ -19762,7 +19823,7 @@ function App() {
       const getSeasonName = (day) => {
         return player?.season || "\u041B\u0435\u0442\u043E \u2600\uFE0F";
       };
-      return /* @__PURE__ */ React.createElement("div", { className: "relative w-full h-full flex flex-col justify-between overflow-hidden select-none hub-screen" }, /* @__PURE__ */ React.createElement("div", { className: "absolute inset-0 pointer-events-none overflow-hidden z-0 select-none" }, /* @__PURE__ */ React.createElement("div", { className: "absolute inset-0 bg-gradient-to-b from-[#070d1c] via-[#091329] to-[#040814] hub-wallpaper-bg" }), /* @__PURE__ */ React.createElement(
+      return /* @__PURE__ */ React.createElement("div", { className: "relative w-full h-full flex flex-col overflow-y-auto overflow-x-hidden select-none hub-screen" }, /* @__PURE__ */ React.createElement("div", { className: "absolute inset-0 pointer-events-none overflow-hidden z-0 select-none" }, /* @__PURE__ */ React.createElement("div", { className: "absolute inset-0 bg-gradient-to-b from-[#070d1c] via-[#091329] to-[#040814] hub-wallpaper-bg" }), /* @__PURE__ */ React.createElement(
         "div",
         {
           className: "absolute inset-0 opacity-40 hub-wallpaper-grid",
@@ -19771,7 +19832,7 @@ function App() {
             backgroundSize: "18px 18px"
           }
         }
-      ), /* @__PURE__ */ React.createElement("div", { className: "hub-showroom-spotlight" }), /* @__PURE__ */ React.createElement("div", { className: "absolute top-1/4 -right-16 w-80 h-80 bg-sky-500/18 rounded-full blur-3xl animate-ambient-glow hub-ambient-glow" }), /* @__PURE__ */ React.createElement("div", { className: "absolute top-1/2 -left-20 w-80 h-80 bg-indigo-600/16 rounded-full blur-3xl animate-ambient-glow-rev hub-ambient-glow" }), /* @__PURE__ */ React.createElement("div", { className: "absolute bottom-10 right-0 w-72 h-72 bg-amber-500/14 rounded-full blur-3xl animate-ambient-glow hub-ambient-glow" }), /* @__PURE__ */ React.createElement("svg", { className: "absolute inset-0 w-full h-full opacity-45 hub-car-svg", viewBox: "0 0 360 640", fill: "none", xmlns: "http://www.w3.org/2000/svg" }, /* @__PURE__ */ React.createElement("circle", { cx: "195", cy: "285", r: "50", stroke: "#38bdf8", strokeWidth: "1", strokeDasharray: "3 3", opacity: "0.65" }), /* @__PURE__ */ React.createElement("circle", { cx: "195", cy: "285", r: "74", stroke: "#f59e0b", strokeWidth: "0.8", strokeDasharray: "5 5", opacity: "0.45" }), /* @__PURE__ */ React.createElement("circle", { className: "hub-car-dot", cx: "195", cy: "285", r: "3", fill: "#38bdf8" }), /* @__PURE__ */ React.createElement("path", { className: "hub-car-body", d: "M 35 320 Q 75 295 130 285 L 165 250 L 300 250 Q 335 255 365 285", stroke: "#38bdf8", strokeWidth: "1.8", strokeLinecap: "round", opacity: "0.8" }), /* @__PURE__ */ React.createElement("path", { d: "M 10 380 Q 180 355 360 405", stroke: "#d97706", strokeWidth: "1.2", strokeLinecap: "round", opacity: "0.6" }), /* @__PURE__ */ React.createElement("path", { d: "M 0 480 Q 160 470 360 510", stroke: "#0284c7", strokeWidth: "1", strokeDasharray: "4 4", opacity: "0.35" }))), /* @__PURE__ */ React.createElement("div", { className: "relative z-10 w-full h-full flex flex-col justify-between p-2.5 sm:p-4 md:p-6 overflow-hidden" }, /* @__PURE__ */ React.createElement("header", { className: "w-full max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto shrink-0 transition-all duration-300" }, /* @__PURE__ */ React.createElement("div", { className: "p-2.5 sm:p-4 rounded-3xl bg-slate-900/95 border border-slate-800 shadow-2xl backdrop-blur-md space-y-2 select-none" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-1.5 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-baseline gap-1.5 min-w-0 flex-wrap" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1 min-w-0 max-w-[170px] sm:max-w-[240px]" }, /* @__PURE__ */ React.createElement("span", { className: "font-bold text-slate-100 text-sm truncate", title: player.name || "\u041F\u0435\u0440\u0435\u043A\u0443\u043F" }, player.name || "\u041F\u0435\u0440\u0435\u043A\u0443\u043F")), /* @__PURE__ */ React.createElement("span", { className: "text-[11px] font-bold text-amber-400 flex items-center shrink-0" }, "\u2605 ", Number(player.rep || player.rating || 3.3).toFixed(1))), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 mt-0.5 min-w-0" }, /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-400 font-medium truncate" }, "\u0414\u0435\u043D\u044C ", player.day || 1, " (", player.season || "\u041B\u0435\u0442\u043E", " \u2600\uFE0F)"), /* @__PURE__ */ React.createElement(
+      ), /* @__PURE__ */ React.createElement("div", { className: "hub-showroom-spotlight" }), /* @__PURE__ */ React.createElement("div", { className: "absolute top-1/4 -right-16 w-80 h-80 bg-sky-500/18 rounded-full blur-3xl animate-ambient-glow hub-ambient-glow" }), /* @__PURE__ */ React.createElement("div", { className: "absolute top-1/2 -left-20 w-80 h-80 bg-indigo-600/16 rounded-full blur-3xl animate-ambient-glow-rev hub-ambient-glow" }), /* @__PURE__ */ React.createElement("div", { className: "absolute bottom-10 right-0 w-72 h-72 bg-amber-500/14 rounded-full blur-3xl animate-ambient-glow hub-ambient-glow" }), /* @__PURE__ */ React.createElement("svg", { className: "absolute inset-0 w-full h-full opacity-45 hub-car-svg", viewBox: "0 0 360 640", fill: "none", xmlns: "http://www.w3.org/2000/svg" }, /* @__PURE__ */ React.createElement("circle", { cx: "195", cy: "285", r: "50", stroke: "#38bdf8", strokeWidth: "1", strokeDasharray: "3 3", opacity: "0.65" }), /* @__PURE__ */ React.createElement("circle", { cx: "195", cy: "285", r: "74", stroke: "#f59e0b", strokeWidth: "0.8", strokeDasharray: "5 5", opacity: "0.45" }), /* @__PURE__ */ React.createElement("circle", { className: "hub-car-dot", cx: "195", cy: "285", r: "3", fill: "#38bdf8" }), /* @__PURE__ */ React.createElement("path", { className: "hub-car-body", d: "M 35 320 Q 75 295 130 285 L 165 250 L 300 250 Q 335 255 365 285", stroke: "#38bdf8", strokeWidth: "1.8", strokeLinecap: "round", opacity: "0.8" }), /* @__PURE__ */ React.createElement("path", { d: "M 10 380 Q 180 355 360 405", stroke: "#d97706", strokeWidth: "1.2", strokeLinecap: "round", opacity: "0.6" }), /* @__PURE__ */ React.createElement("path", { d: "M 0 480 Q 160 470 360 510", stroke: "#0284c7", strokeWidth: "1", strokeDasharray: "4 4", opacity: "0.35" }))), /* @__PURE__ */ React.createElement("div", { className: "relative z-10 w-full flex-1 min-h-full flex flex-col justify-between p-2.5 sm:p-4 md:p-6" }, /* @__PURE__ */ React.createElement("header", { className: "w-full max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto shrink-0 transition-all duration-300" }, /* @__PURE__ */ React.createElement("div", { className: "p-2.5 sm:p-4 rounded-3xl bg-slate-900/95 border border-slate-800 shadow-2xl backdrop-blur-md space-y-2 select-none" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-1.5 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-baseline gap-1.5 min-w-0 flex-wrap" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1 min-w-0 max-w-[170px] sm:max-w-[240px]" }, /* @__PURE__ */ React.createElement("span", { className: "font-bold text-slate-100 text-sm truncate", title: player.name || "\u041F\u0435\u0440\u0435\u043A\u0443\u043F" }, player.name || "\u041F\u0435\u0440\u0435\u043A\u0443\u043F")), /* @__PURE__ */ React.createElement("span", { className: "text-[11px] font-bold text-amber-400 flex items-center shrink-0" }, "\u2605 ", Number(player.rep || player.rating || 3.3).toFixed(1))), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 mt-0.5 min-w-0" }, /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-400 font-medium truncate" }, "\u0414\u0435\u043D\u044C ", player.day || 1, " (", player.season || "\u041B\u0435\u0442\u043E", " \u2600\uFE0F)"), /* @__PURE__ */ React.createElement(
         "div",
         {
           className: "px-1.5 py-0.5 rounded-lg bg-slate-950/80 border border-slate-800 text-slate-300 text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-default",
@@ -21595,7 +21656,7 @@ function App() {
           type: "button",
           onClick: () => {
             setPlayer((prev) => ({ ...prev, hideStarterQuest: true }));
-            saveNow();
+            persistSoon();
           },
           className: "w-7 h-7 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition-colors",
           title: "\u0421\u043A\u0440\u044B\u0442\u044C \u043E\u0431\u0443\u0447\u0435\u043D\u0438\u0435"
@@ -23648,8 +23709,6 @@ class ErrorBoundary extends React.Component {
         "button",
         {
           onClick: () => {
-            const confirmed = window.confirm("\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0432\u0440\u0435\u043C\u0435\u043D\u043D\u044B\u0439 \u043A\u044D\u0448 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F? \u0412\u0430\u0448\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u0438 \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441 \u041D\u0415 \u0431\u0443\u0434\u0443\u0442 \u0443\u0434\u0430\u043B\u0435\u043D\u044B.");
-            if (!confirmed) return;
             try {
               const protectedKeys = [
                 typeof SAVE_KEY !== "undefined" ? SAVE_KEY : "baryga_ultimate_v18_save",

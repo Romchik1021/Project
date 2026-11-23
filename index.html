@@ -220,6 +220,56 @@
     .animate-wheel-spin {
       animation: wheel-loader-spin 0.75s linear infinite;
     }
+
+    /* ── Гарантии адаптивной раскладки (телефон / планшет / поворот) ── */
+
+    /* Старые WebView без поддержки dvh: без фолбэка корневой экран схлопывается в 0 */
+    @supports not (height: 100dvh) {
+      .app-root-shell {
+        height: 100vh !important;
+      }
+    }
+
+    /* Дети flex-колонки обязаны сжиматься, иначе в альбомной ориентации низ экрана обрезается */
+    .app-root-shell>* {
+      min-height: 0;
+    }
+
+    /* Текст внутри кнопок не должен выходить за их границы */
+    button,
+    [role="button"] {
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    button>span,
+    button>div {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    /* Обрезаемый текст обязан сжиматься в flex-строке, иначе он выталкивает соседние кнопки */
+    .truncate {
+      min-width: 0;
+    }
+
+    /* Медиа не должно раздвигать узкие экраны */
+    img,
+    svg,
+    canvas {
+      max-width: 100%;
+    }
+
+    /* Альбомная ориентация с низким экраном: компактнее по вертикали */
+    @media (orientation: landscape) and (max-height: 520px) {
+      .app-root-shell {
+        font-size: 14px;
+      }
+
+      .app-root-shell .overflow-y-auto {
+        padding-bottom: 12px;
+      }
+    }
   </style>
   <style>
     :root {
@@ -6133,6 +6183,7 @@
 
     function getZoneSvgColors(val, isActive = false) {
       const value = String(val || '');
+      const lowerValue = value.toLowerCase();
       const numericValue = parseInt(value.replace(/\D/g, ''), 10);
       let fill = '#0f172a';
       let stroke = '#334155';
@@ -6141,13 +6192,13 @@
         return { fill, stroke: isActive ? '#38bdf8' : stroke, strokeWidth: isActive ? 2.5 : 1.5 };
       }
 
-      if (value.includes('Врезка') || value.includes('Распил') || value.includes('шов') || numericValue > 1000) {
+      if (lowerValue.includes('врезка') || lowerValue.includes('распил') || lowerValue.includes('шов') || numericValue > 1000) {
         fill = '#581c87';
         stroke = '#c084fc';
-      } else if (value.includes('Шпакля') || value.includes('Шпатл') || numericValue > 400) {
+      } else if (lowerValue.includes('шпакл') || lowerValue.includes('шпатл') || numericValue > 400) {
         fill = '#881337';
         stroke = '#f43f5e';
-      } else if (value.includes('Окрас') || value.includes('Разнотон') || numericValue > 180) {
+      } else if (lowerValue.includes('окрас') || lowerValue.includes('разнотон') || lowerValue.includes('на ощупь') || numericValue > 180) {
         fill = '#78350f';
         stroke = '#f59e0b';
       } else {
@@ -14430,9 +14481,7 @@
           localStorage.setItem('baryga_save_v1', JSON.stringify({ name: finalName, updatedAt: Date.now() }));
         } catch (e) { }
 
-        if (typeof window.saveGameToStorage === 'function') {
-          try { window.saveGameToStorage(); } catch (e) { }
-        }
+        persistSoon();
         if (typeof showPush === 'function') {
           showPush('Профиль сохранён', `Позывной обновлён: ${finalName}`);
         }
@@ -15850,6 +15899,14 @@
         }
       }, [player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries]);
 
+      // Немедленное сохранение сразу после setPlayer: playerRef обновится только после коммита рендера,
+      // поэтому синхронный saveNow() записал бы устаревший снимок
+      const persistSoon = () => {
+        setTimeout(() => {
+          try { saveNow(); } catch (_) { }
+        }, 0);
+      };
+
       useEffect(() => {
         window.saveGameToStorage = saveNow;
         const handleBeforeUnload = () => {
@@ -16510,7 +16567,8 @@
         if (overnight.rent > 0) {
           addBankRecord('expense', `Аренда гаража (${player.garageTier || 'бокс'})`, overnight.rent, 'other');
         }
-        if (player.cash + overnight.netFlow < 0) {
+        const isRentDebt = (player.cash + overnight.netFlow) < 0;
+        if (isRentDebt) {
           const debtDays = (player.rentDebtDays || 0) + 1;
           showPush('⚠️ Задолженность по аренде', `Внимание! Накопилась задолженность за ${debtDays} дн.! Срочно пополните баланс в П-Банке.`);
         }
@@ -16559,6 +16617,7 @@
         setPlayer(prev => ({
           ...prev,
           cash: Math.max(0, prev.cash + finalNetFlow),
+          rentDebtDays: isRentDebt ? (Number(prev.rentDebtDays) || 0) + 1 : 0,
           energy: BALANCE_CONFIG.ENERGY.BASE_MAX,
           coffeeCountToday: 0,
           energyDrinksToday: 0
@@ -16652,7 +16711,8 @@
         // 2. Антикризисная подушка (защита от софт-лока):
         // Если на балансе меньше стоимости самого дешёвого авто (38 000 ₽) и в гараже пусто
         let emergencyGrant = 0;
-        if (player.cash < 38000 && garage.length === 0) {
+        const emergencyGrantsUsed = Number(player.emergencyGrantsUsed) || 0;
+        if (player.cash < 38000 && garage.length === 0 && emergencyGrantsUsed < 3) {
           emergencyGrant = 20000;
           addBankRecord('income', 'Подработка на СТО (Антикризис)', emergencyGrant, 'other');
         }
@@ -16666,7 +16726,8 @@
             ...p,
             day: nextDayVal,
             season: curSeason,
-            cash: p.cash + emergencyGrant
+            cash: p.cash + emergencyGrant,
+            emergencyGrantsUsed: (Number(p.emergencyGrantsUsed) || 0) + (emergencyGrant > 0 ? 1 : 0)
           };
         });
 
@@ -18737,6 +18798,9 @@
               ...c,
               hasValveDefect: false,
               engineChecked: true,
+              engineHealth: 100,
+              engineDefect: null,
+              engineIssue: null,
               repairSpent: (c.repairSpent || 0) + cost,
               knownDefects: (c.knownDefects || []).filter(d => d !== 'burnt_valve' && d !== 'carbon_deposit' && d !== 'valves_slack' && d !== 'lifters'),
               hidden: {
@@ -21993,7 +22057,7 @@
         addXP(50);
         checkAchievements('baptism_by_fire');
         showPush('🎉 КУРС ЗАВЕРШЁН!', 'Получена награда: +5 000 ₽, +50 XP, +1 очко навыков и достижение «Боевое крещение»!');
-        saveNow();
+        persistSoon();
       };
 
       const hashPin = (s) => {
@@ -22229,7 +22293,7 @@
         }));
         addBankRecord('expense', 'Погашение кредита инвестора', debtNow, 'other');
         showPush('Кредит погашен!', `Вы вернули инвестору ${debtNow.toLocaleString()} ₽. Проценты больше не начисляются.`);
-        saveNow();
+        persistSoon();
       };
 
       const handleExecuteFullReset = () => {
@@ -23809,7 +23873,7 @@
               };
 
               return (
-                <div className="relative w-full h-full flex flex-col justify-between overflow-hidden select-none hub-screen">
+                <div className="relative w-full h-full flex flex-col overflow-y-auto overflow-x-hidden select-none hub-screen">
 
                   {/* ОБОИ РАБОЧЕГО СТОЛА ТЕЛЕФОНА (ФОНОВЫЙ СЛОЙ Z-0) */}
                   <div className="absolute inset-0 pointer-events-none overflow-hidden z-0 select-none">
@@ -23842,7 +23906,7 @@
                   </div>
 
                   {/* ОСНОВНОЙ ИНТЕРФЕЙС (ПОВЕРХ ОБОЕВ Z-10) */}
-                  <div className="relative z-10 w-full h-full flex flex-col justify-between p-2.5 sm:p-4 md:p-6 overflow-hidden">
+                  <div className="relative z-10 w-full flex-1 min-h-full flex flex-col justify-between p-2.5 sm:p-4 md:p-6">
 
                     {/* ВЕРХНЯЯ ЧАСТЬ: Профиль, баланс и карточка дня */}
                     <header className="w-full max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto shrink-0 transition-all duration-300">
@@ -28571,7 +28635,7 @@
                                     type="button"
                                     onClick={() => {
                                       setPlayer(prev => ({ ...prev, hideStarterQuest: true }));
-                                      saveNow();
+                                      persistSoon();
                                     }}
                                     className="w-7 h-7 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition-colors"
                                     title="Скрыть обучение"
@@ -33855,8 +33919,6 @@
                 </button>
                 <button
                   onClick={() => {
-                    const confirmed = window.confirm('Сбросить временный кэш приложения? Ваши сохранения и прогресс НЕ будут удалены.');
-                    if (!confirmed) return;
                     try {
                       const protectedKeys = [
                         typeof SAVE_KEY !== 'undefined' ? SAVE_KEY : 'baryga_ultimate_v18_save',
