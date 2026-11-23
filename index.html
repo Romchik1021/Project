@@ -5814,7 +5814,7 @@
       };
     }
 
-    const InspectionBlueprintSVG = () => null;
+
 
     const InspectionBlueprintProtocol = React.memo(function InspectionBlueprintProtocol({
       car,
@@ -7382,6 +7382,8 @@
       );
     }
     const SAVE_KEY = 'baryga_ultimate_v18_save';
+    // Бэкап пишем не чаще раза в 30 секунд: иначе каждый чих дублирует весь сейв
+    let lastBackupWriteAt = 0;
     const SAVE_BACKUP_KEY = 'baryga_ultimate_v18_backup';
     const SAVE_PRE_LOGISTICS_BACKUP_KEY = "baryga_ultimate_v18_pre_logistics_backup";
     const SAVE_VERSION = 2;
@@ -7599,6 +7601,8 @@
       const isHome = branch?.isHome;
       return garage.filter(car => {
         if (!car || car.isSold) return false;
+        // Авто на автовозе бокс отправления уже не занимает, а место в филиале назначения резервируется отдельно
+        if (car.logisticsStatus === 'in_carrier_delivery') return false;
         if (car.branchId === branchId) return true;
         // Машины legacy_remote и at_seller_lot занимают место в домашнем филиале
         if (isHome && (car.logisticsStatus === 'legacy_remote' || car.logisticsStatus === 'at_seller_lot')) {
@@ -12957,6 +12961,10 @@
           showPush('Лимит', 'Одной чашки крепкого кофе в день достаточно!');
           return;
         }
+        if ((player.energy || 0) >= cfg.BASE_MAX) {
+          showPush('Энергия полная', 'Кофе не нужен: шкала и так заполнена.');
+          return;
+        }
         if ((player.cash || 0) < cfg.COFFEE_PRICE) {
           showPush('Нет денег', 'Не хватает на кофе!');
           return;
@@ -15887,7 +15895,11 @@
 
           // Сравниваем в оперативной памяти, избегая тяжелого синхронного чтения localStorage.getItem
           if (lastSavedPayloadRef.current && lastSavedPayloadRef.current !== nextSave) {
-            localStorage.setItem(SAVE_BACKUP_KEY, lastSavedPayloadRef.current);
+            const nowMs = Date.now();
+            if (nowMs - lastBackupWriteAt > 30000) {
+              localStorage.setItem(SAVE_BACKUP_KEY, lastSavedPayloadRef.current);
+              lastBackupWriteAt = nowMs;
+            }
           }
 
           if (lastSavedPayloadRef.current !== nextSave) {
@@ -19322,7 +19334,7 @@
           return;
         }
         const homeInfo = getHomeBranchInfo(playerRef.current || player);
-        const freeSlots = getBranchFreeSlots(branchesRef.current || branches, garageRef.current || garage, homeInfo.homeBranchId);
+        const freeSlots = getBranchFreeSlotsWithIncoming(branchesRef.current || branches, garageRef.current || garage, deliveriesRef.current || deliveries, homeInfo.homeBranchId);
         if (freeSlots <= 0) {
           showPush('Домашний бокс полон!', 'В домашнем гараже нет свободного места для эвакуатора.');
           return;
@@ -20138,7 +20150,7 @@
         if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
         sfx.playTap();
         const marketInfo = getCarMarketEstimate(car);
-        const effectiveMarket = car.currentValue || car.marketValue || marketInfo.estimate || 100000;
+        const effectiveMarket = marketInfo.estimate || car.currentValue || car.marketValue || 100000;
         const base = (car.buyPrice || Math.round(effectiveMarket * 0.85)) + (car.repairSpent || 0);
         const analysis = getMarkupAnalysis(car, effectiveMarket, base, player.level);
         const maxRub = analysis.maxAllowedRub;
@@ -25200,7 +25212,7 @@
                                       <i className="fa-solid fa-brain text-indigo-400"></i> Тактика торга:
                                     </span>
                                     <span className="text-[10px] text-indigo-400 font-mono">
-                                      Мин. порог: ~{Math.round(selectedCarPrice * (1 - (selectedCar.sellerFlexibility || 0.12))).toLocaleString()} ₽
+                                      Мин. порог: ~{Math.round(selectedCar.minFloorPrice || selectedCar.currentFloor || selectedCar.absoluteFloor || selectedCarPrice * 0.7).toLocaleString()} ₽
                                     </span>
                                   </div>
                                   <p className="text-[11px] leading-relaxed text-slate-300">

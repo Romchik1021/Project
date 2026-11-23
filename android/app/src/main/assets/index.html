@@ -5359,7 +5359,6 @@ function evaluateCarZoneStatus(car, zoneId) {
     microns: 0
   };
 }
-const InspectionBlueprintSVG = () => null;
 const InspectionBlueprintProtocol = React.memo(function InspectionBlueprintProtocol2({
   car,
   title = "\u041F\u0440\u043E\u0442\u043E\u043A\u043E\u043B \u0437\u0430\u043C\u0435\u0440\u043E\u0432 \u041B\u041A\u041F",
@@ -6730,6 +6729,7 @@ function GrimeCanvasPad({ engineNumber, onCleaned }) {
   )), /* @__PURE__ */ React.createElement("div", { className: "text-[9px] text-slate-400 text-center mt-1" }, "\u041F\u043E\u0442\u0440\u0438\u0442\u0435 \u043F\u0430\u043B\u044C\u0446\u0435\u043C \u0438\u043B\u0438 \u043A\u0443\u0440\u0441\u043E\u0440\u043E\u043C, \u0447\u0442\u043E\u0431\u044B \u0441\u0442\u0435\u0440\u0435\u0442\u044C \u0433\u0440\u044F\u0437\u044C \u0441 \u043C\u0430\u0440\u043A\u0438\u0440\u043E\u0432\u043A\u0438"));
 }
 const SAVE_KEY = "baryga_ultimate_v18_save";
+let lastBackupWriteAt = 0;
 const SAVE_BACKUP_KEY = "baryga_ultimate_v18_backup";
 const SAVE_PRE_LOGISTICS_BACKUP_KEY = "baryga_ultimate_v18_pre_logistics_backup";
 const SAVE_VERSION = 2;
@@ -6914,6 +6914,7 @@ function getBranchOccupancy(garage, branchId, branches = null) {
   const isHome = branch?.isHome;
   return garage.filter((car) => {
     if (!car || car.isSold) return false;
+    if (car.logisticsStatus === "in_carrier_delivery") return false;
     if (car.branchId === branchId) return true;
     if (isHome && (car.logisticsStatus === "legacy_remote" || car.logisticsStatus === "at_seller_lot")) {
       return true;
@@ -11067,6 +11068,10 @@ function App() {
       showPush("\u041B\u0438\u043C\u0438\u0442", "\u041E\u0434\u043D\u043E\u0439 \u0447\u0430\u0448\u043A\u0438 \u043A\u0440\u0435\u043F\u043A\u043E\u0433\u043E \u043A\u043E\u0444\u0435 \u0432 \u0434\u0435\u043D\u044C \u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E!");
       return;
     }
+    if ((player.energy || 0) >= cfg.BASE_MAX) {
+      showPush("\u042D\u043D\u0435\u0440\u0433\u0438\u044F \u043F\u043E\u043B\u043D\u0430\u044F", "\u041A\u043E\u0444\u0435 \u043D\u0435 \u043D\u0443\u0436\u0435\u043D: \u0448\u043A\u0430\u043B\u0430 \u0438 \u0442\u0430\u043A \u0437\u0430\u043F\u043E\u043B\u043D\u0435\u043D\u0430.");
+      return;
+    }
     if ((player.cash || 0) < cfg.COFFEE_PRICE) {
       showPush("\u041D\u0435\u0442 \u0434\u0435\u043D\u0435\u0433", "\u041D\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043D\u0430 \u043A\u043E\u0444\u0435!");
       return;
@@ -13633,7 +13638,11 @@ function App() {
       };
       const nextSave = JSON.stringify(payload);
       if (lastSavedPayloadRef.current && lastSavedPayloadRef.current !== nextSave) {
-        localStorage.setItem(SAVE_BACKUP_KEY, lastSavedPayloadRef.current);
+        const nowMs = Date.now();
+        if (nowMs - lastBackupWriteAt > 3e4) {
+          localStorage.setItem(SAVE_BACKUP_KEY, lastSavedPayloadRef.current);
+          lastBackupWriteAt = nowMs;
+        }
       }
       if (lastSavedPayloadRef.current !== nextSave) {
         localStorage.setItem(SAVE_KEY, nextSave);
@@ -16688,7 +16697,7 @@ function App() {
       return;
     }
     const homeInfo = getHomeBranchInfo(playerRef.current || player);
-    const freeSlots = getBranchFreeSlots(branchesRef.current || branches, garageRef.current || garage, homeInfo.homeBranchId);
+    const freeSlots = getBranchFreeSlotsWithIncoming(branchesRef.current || branches, garageRef.current || garage, deliveriesRef.current || deliveries, homeInfo.homeBranchId);
     if (freeSlots <= 0) {
       showPush("\u0414\u043E\u043C\u0430\u0448\u043D\u0438\u0439 \u0431\u043E\u043A\u0441 \u043F\u043E\u043B\u043E\u043D!", "\u0412 \u0434\u043E\u043C\u0430\u0448\u043D\u0435\u043C \u0433\u0430\u0440\u0430\u0436\u0435 \u043D\u0435\u0442 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E\u0433\u043E \u043C\u0435\u0441\u0442\u0430 \u0434\u043B\u044F \u044D\u0432\u0430\u043A\u0443\u0430\u0442\u043E\u0440\u0430.");
       return;
@@ -17172,7 +17181,7 @@ function App() {
     }
     sfx.playTap();
     const marketInfo = getCarMarketEstimate(car);
-    const effectiveMarket = car.currentValue || car.marketValue || marketInfo.estimate || 1e5;
+    const effectiveMarket = marketInfo.estimate || car.currentValue || car.marketValue || 1e5;
     const base = (car.buyPrice || Math.round(effectiveMarket * 0.85)) + (car.repairSpent || 0);
     const analysis = getMarkupAnalysis(car, effectiveMarket, base, player.level);
     const maxRub = analysis.maxAllowedRub;
@@ -20259,7 +20268,7 @@ function App() {
           },
           /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-wand-magic-sparkles" }),
           /* @__PURE__ */ React.createElement("span", null, isAiOpen ? "\u0421\u043A\u0440\u044B\u0442\u044C \u0441\u043E\u0432\u0435\u0442" : "\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u0430\u043D\u0430\u043B\u0438\u0437 \u0418\u0418")
-        )), isAiOpen && /* @__PURE__ */ React.createElement("div", { className: "p-3.5 rounded-2xl bg-indigo-950/40 border border-indigo-500/40 text-xs space-y-2 text-indigo-200 animate-fadeIn" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "font-bold text-indigo-300 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-brain text-indigo-400" }), " \u0422\u0430\u043A\u0442\u0438\u043A\u0430 \u0442\u043E\u0440\u0433\u0430:"), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-indigo-400 font-mono" }, "\u041C\u0438\u043D. \u043F\u043E\u0440\u043E\u0433: ~", Math.round(selectedCarPrice * (1 - (selectedCar2.sellerFlexibility || 0.12))).toLocaleString(), " \u20BD")), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] leading-relaxed text-slate-300" }, sellerArch.toLowerCase().includes("\u0434\u0435\u0434") ? "\u041A\u043E\u043D\u0441\u0435\u0440\u0432\u0430\u0442\u043E\u0440. \u041D\u0435 \u0434\u0430\u0432\u0438\u0442\u0435 \u0442\u0435\u0445\u043D\u0438\u0447\u0435\u0441\u043A\u0438\u043C\u0438 \u0442\u0435\u0440\u043C\u0438\u043D\u0430\u043C\u0438, \u0432\u0435\u0436\u043B\u0438\u0432\u043E \u0443\u043A\u0430\u0436\u0438\u0442\u0435 \u043D\u0430 \u0432\u043E\u0437\u0440\u0430\u0441\u0442\u043D\u044B\u0435 \u043D\u044E\u0430\u043D\u0441\u044B \u0438 \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442\u0435 \u0437\u0430\u0431\u0440\u0430\u0442\u044C \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0437\u0430 \u043D\u0430\u043B\u0438\u0447\u043D\u044B\u0435. \u041E\u043F\u0442\u0438\u043C\u0430\u043B\u044C\u043D\u044B\u0439 \u0442\u043E\u0440\u0433: -7..-12%." : sellerArch.toLowerCase().includes("\u0441\u0440\u043E\u0447") ? "\u0421\u0440\u043E\u0447\u043D\u043E \u043D\u0443\u0436\u043D\u044B \u0434\u0435\u043D\u044C\u0433\u0438! \u0413\u043E\u0442\u043E\u0432 \u0441\u043A\u0438\u0434\u044B\u0432\u0430\u0442\u044C \u0431\u044B\u0441\u0442\u0440\u043E \u043F\u0440\u0438 \u0432\u0438\u0434\u0435 \u0440\u0435\u0430\u043B\u044C\u043D\u043E\u0433\u043E \u043F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044F \u0441 \u0434\u0435\u043D\u044C\u0433\u0430\u043C\u0438 \u043D\u0430 \u0440\u0443\u043A\u0430\u0445. \u0420\u0435\u043A\u043E\u043C\u0435\u043D\u0434\u0443\u0435\u043C\u044B\u0439 \u0448\u0430\u0433: -15% \u0441\u0440\u0430\u0437\u0443." : sellerArch.toLowerCase().includes("\u0434\u0435\u0432\u0443\u0448\u043A") ? "\u041E\u0431\u0440\u0430\u0442\u0438\u0442\u0435 \u0432\u043D\u0438\u043C\u0430\u043D\u0438\u0435 \u043D\u0430 \u043A\u043E\u0441\u043C\u0435\u0442\u0438\u043A\u0443 \u0438 \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435 \u0441\u0430\u043B\u043E\u043D\u0430. \u041F\u0440\u043E\u044F\u0432\u0438\u0442\u0435 \u0432\u0435\u0436\u043B\u0438\u0432\u043E\u0441\u0442\u044C \u0438 \u0443\u0432\u0435\u0440\u0435\u043D\u043D\u043E\u0441\u0442\u044C. \u0422\u043E\u0440\u0433 \u0443\u043C\u0435\u0440\u0435\u043D\u043D\u044B\u0439: -5..-8%." : isHardBargain ? "\u0417\u043D\u0430\u0435\u0442 \u0446\u0435\u043D\u0443 \u043A\u0430\u0436\u0434\u043E\u0439 \u0434\u0435\u0442\u0430\u043B\u0438. \u0410\u0440\u0433\u0443\u043C\u0435\u043D\u0442\u0438\u0440\u0443\u0439\u0442\u0435 \u0442\u043E\u043B\u044C\u043A\u043E \u0440\u0435\u0430\u043B\u044C\u043D\u044B\u043C\u0438 \u0434\u0435\u0444\u0435\u043A\u0442\u0430\u043C\u0438 \u043F\u043E \u043A\u0443\u0437\u043E\u0432\u0443 \u0438 \u042D\u0411\u0423, \u0438\u043D\u0430\u0447\u0435 \u043F\u0440\u0435\u0440\u0432\u0451\u0442 \u043F\u0435\u0440\u0435\u0433\u043E\u0432\u043E\u0440\u044B. \u0420\u0435\u0430\u043B\u044C\u043D\u044B\u0439 \u043A\u043E\u0440\u0438\u0434\u043E\u0440: -3..-5%." : "\u0413\u043E\u0442\u043E\u0432 \u043E\u0431\u0441\u0443\u0436\u0434\u0430\u0442\u044C \u0446\u0435\u043D\u0443, \u0435\u0441\u043B\u0438 \u0443\u043A\u0430\u0437\u0430\u0442\u044C \u043D\u0430 \u0434\u0435\u0444\u0435\u043A\u0442\u044B \u043F\u043E\u0434\u0432\u0435\u0441\u043A\u0438 \u0438 \u041B\u041A\u041F. \u041E\u043F\u0442\u0438\u043C\u0430\u043B\u044C\u043D\u044B\u0439 \u0442\u043E\u0440\u0433: -8..-10%.")))), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-3xl p-4 shadow-xl flex flex-col sm:flex-row gap-3" }, /* @__PURE__ */ React.createElement(
+        )), isAiOpen && /* @__PURE__ */ React.createElement("div", { className: "p-3.5 rounded-2xl bg-indigo-950/40 border border-indigo-500/40 text-xs space-y-2 text-indigo-200 animate-fadeIn" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "font-bold text-indigo-300 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-brain text-indigo-400" }), " \u0422\u0430\u043A\u0442\u0438\u043A\u0430 \u0442\u043E\u0440\u0433\u0430:"), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-indigo-400 font-mono" }, "\u041C\u0438\u043D. \u043F\u043E\u0440\u043E\u0433: ~", Math.round(selectedCar2.minFloorPrice || selectedCar2.currentFloor || selectedCar2.absoluteFloor || selectedCarPrice * 0.7).toLocaleString(), " \u20BD")), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] leading-relaxed text-slate-300" }, sellerArch.toLowerCase().includes("\u0434\u0435\u0434") ? "\u041A\u043E\u043D\u0441\u0435\u0440\u0432\u0430\u0442\u043E\u0440. \u041D\u0435 \u0434\u0430\u0432\u0438\u0442\u0435 \u0442\u0435\u0445\u043D\u0438\u0447\u0435\u0441\u043A\u0438\u043C\u0438 \u0442\u0435\u0440\u043C\u0438\u043D\u0430\u043C\u0438, \u0432\u0435\u0436\u043B\u0438\u0432\u043E \u0443\u043A\u0430\u0436\u0438\u0442\u0435 \u043D\u0430 \u0432\u043E\u0437\u0440\u0430\u0441\u0442\u043D\u044B\u0435 \u043D\u044E\u0430\u043D\u0441\u044B \u0438 \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442\u0435 \u0437\u0430\u0431\u0440\u0430\u0442\u044C \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0437\u0430 \u043D\u0430\u043B\u0438\u0447\u043D\u044B\u0435. \u041E\u043F\u0442\u0438\u043C\u0430\u043B\u044C\u043D\u044B\u0439 \u0442\u043E\u0440\u0433: -7..-12%." : sellerArch.toLowerCase().includes("\u0441\u0440\u043E\u0447") ? "\u0421\u0440\u043E\u0447\u043D\u043E \u043D\u0443\u0436\u043D\u044B \u0434\u0435\u043D\u044C\u0433\u0438! \u0413\u043E\u0442\u043E\u0432 \u0441\u043A\u0438\u0434\u044B\u0432\u0430\u0442\u044C \u0431\u044B\u0441\u0442\u0440\u043E \u043F\u0440\u0438 \u0432\u0438\u0434\u0435 \u0440\u0435\u0430\u043B\u044C\u043D\u043E\u0433\u043E \u043F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044F \u0441 \u0434\u0435\u043D\u044C\u0433\u0430\u043C\u0438 \u043D\u0430 \u0440\u0443\u043A\u0430\u0445. \u0420\u0435\u043A\u043E\u043C\u0435\u043D\u0434\u0443\u0435\u043C\u044B\u0439 \u0448\u0430\u0433: -15% \u0441\u0440\u0430\u0437\u0443." : sellerArch.toLowerCase().includes("\u0434\u0435\u0432\u0443\u0448\u043A") ? "\u041E\u0431\u0440\u0430\u0442\u0438\u0442\u0435 \u0432\u043D\u0438\u043C\u0430\u043D\u0438\u0435 \u043D\u0430 \u043A\u043E\u0441\u043C\u0435\u0442\u0438\u043A\u0443 \u0438 \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435 \u0441\u0430\u043B\u043E\u043D\u0430. \u041F\u0440\u043E\u044F\u0432\u0438\u0442\u0435 \u0432\u0435\u0436\u043B\u0438\u0432\u043E\u0441\u0442\u044C \u0438 \u0443\u0432\u0435\u0440\u0435\u043D\u043D\u043E\u0441\u0442\u044C. \u0422\u043E\u0440\u0433 \u0443\u043C\u0435\u0440\u0435\u043D\u043D\u044B\u0439: -5..-8%." : isHardBargain ? "\u0417\u043D\u0430\u0435\u0442 \u0446\u0435\u043D\u0443 \u043A\u0430\u0436\u0434\u043E\u0439 \u0434\u0435\u0442\u0430\u043B\u0438. \u0410\u0440\u0433\u0443\u043C\u0435\u043D\u0442\u0438\u0440\u0443\u0439\u0442\u0435 \u0442\u043E\u043B\u044C\u043A\u043E \u0440\u0435\u0430\u043B\u044C\u043D\u044B\u043C\u0438 \u0434\u0435\u0444\u0435\u043A\u0442\u0430\u043C\u0438 \u043F\u043E \u043A\u0443\u0437\u043E\u0432\u0443 \u0438 \u042D\u0411\u0423, \u0438\u043D\u0430\u0447\u0435 \u043F\u0440\u0435\u0440\u0432\u0451\u0442 \u043F\u0435\u0440\u0435\u0433\u043E\u0432\u043E\u0440\u044B. \u0420\u0435\u0430\u043B\u044C\u043D\u044B\u0439 \u043A\u043E\u0440\u0438\u0434\u043E\u0440: -3..-5%." : "\u0413\u043E\u0442\u043E\u0432 \u043E\u0431\u0441\u0443\u0436\u0434\u0430\u0442\u044C \u0446\u0435\u043D\u0443, \u0435\u0441\u043B\u0438 \u0443\u043A\u0430\u0437\u0430\u0442\u044C \u043D\u0430 \u0434\u0435\u0444\u0435\u043A\u0442\u044B \u043F\u043E\u0434\u0432\u0435\u0441\u043A\u0438 \u0438 \u041B\u041A\u041F. \u041E\u043F\u0442\u0438\u043C\u0430\u043B\u044C\u043D\u044B\u0439 \u0442\u043E\u0440\u0433: -8..-10%.")))), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-3xl p-4 shadow-xl flex flex-col sm:flex-row gap-3" }, /* @__PURE__ */ React.createElement(
           "button",
           {
             onClick: () => handleInspectCar(selectedCar2),
