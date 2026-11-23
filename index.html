@@ -6587,7 +6587,7 @@
       };
     }
 
-    function calculateDealExposure(car, sellingPrice, baseCost) {
+    function calculateDealExposure(car, sellingPrice, baseCost, playerLevel = 1) {
       const { estimate: effectiveMarket } = getCarMarketEstimate(car);
       const cost = Math.max(1000, Number(baseCost) || Number(car?.agreedPrice) || 50000);
 
@@ -6635,7 +6635,7 @@
         callChancePerTick = Math.min(0.95, callChancePerTick * 2.2);
       }
 
-      const maxMarkupPct = getMaxMarkupForTier(tier, 1, car?.pricingModel ?? 1);
+      const maxMarkupPct = getMaxMarkupForTier(tier, playerLevel, car?.pricingModel ?? 1);
 
       return {
         estimatedSeconds,
@@ -16242,7 +16242,7 @@
           const cost = (c.buyPrice || Math.round(c.currentValue * 0.85)) + (c.repairSpent || 0);
           return {
             car: c,
-            exposure: calculateDealExposure(c, asking, cost)
+            exposure: calculateDealExposure(c, asking, cost, player.level)
           };
         });
 
@@ -16407,30 +16407,38 @@
       };
 
       const addXP = (amount) => {
+        if (!amount) return;
         setDailyStats(prev => ({ ...prev, xpGained: prev.xpGained + amount }));
-        const { xp: nextXP, level: nextLvl, sp: nextSP, rank: nextRank, claimedRankBonuses: nextClaimedRanks, levelUps, rankUps } = checkLevelUp(
-          player.xp + amount,
-          player.level,
-          player.skillPoints,
-          player.claimedRankBonuses
-        );
-
-        setPlayer(p => ({
-          ...p,
-          xp: nextXP,
-          level: nextLvl,
-          skillPoints: nextSP,
-          rank: nextRank,
-          claimedRankBonuses: nextClaimedRanks
-        }));
-
-        levelUps.forEach(({ level: lvl, sp: earnedSP }) => {
-          showPush('НОВЫЙ УРОВЕНЬ!', `Вы достигли уровня ${lvl}!${earnedSP > 0 ? ` +${earnedSP} очк${earnedSP === 1 ? 'о' : 'а'} навыков.` : ''}`);
+        // Опыт считаем от АКТУАЛЬНОГО состояния (p), иначе пачка наград в одном обработчике теряет опыт
+        let pendingLevelUps = [];
+        let pendingRankUps = [];
+        setPlayer(p => {
+          const res = checkLevelUp(
+            (Number(p.xp) || 0) + amount,
+            p.level,
+            p.skillPoints,
+            p.claimedRankBonuses
+          );
+          pendingLevelUps = res.levelUps || [];
+          pendingRankUps = res.rankUps || [];
+          return {
+            ...p,
+            xp: res.xp,
+            level: res.level,
+            skillPoints: res.sp,
+            rank: res.rank,
+            claimedRankBonuses: res.claimedRankBonuses
+          };
         });
 
-        rankUps.forEach(r => {
-          showPush('Повышение статуса!', 'Повышение статуса! +1 очко навыков.');
-        });
+        setTimeout(() => {
+          pendingLevelUps.forEach(({ level: lvl, sp: earnedSP }) => {
+            showPush('НОВЫЙ УРОВЕНЬ!', `Вы достигли уровня ${lvl}!${earnedSP > 0 ? ` +${earnedSP} очк${earnedSP === 1 ? 'о' : 'а'} навыков.` : ''}`);
+          });
+          pendingRankUps.forEach(() => {
+            showPush('Повышение статуса!', 'Повышение статуса! +1 очко навыков.');
+          });
+        }, 0);
       };
 
       const checkAchievements = (type, val = 0) => {
@@ -16488,21 +16496,9 @@
         if (newUnlocked.length === 0) return;
         newUnlocked.forEach(ach => achievementClaimedRef.current.add(ach.id));
 
-        const { xp: nextXP, level: nextLvl, sp: nextSP, rank: nextRank, claimedRankBonuses: nextClaimedRanks, levelUps, rankUps } = checkLevelUp(
-          player.xp + xpBonus,
-          player.level,
-          player.skillPoints,
-          player.claimedRankBonuses
-        );
-
         setPlayer(p => ({
           ...p,
           cash: p.cash + cashBonus,
-          xp: nextXP,
-          level: nextLvl,
-          skillPoints: nextSP,
-          rank: nextRank,
-          claimedRankBonuses: nextClaimedRanks,
           unlockedAchievements: [...new Set([...(p.unlockedAchievements || []), ...newUnlocked.map(a => a.id)])]
         }));
 
@@ -16511,12 +16507,8 @@
           addBankRecord('income', `Награда за достижение «${ach.title}»`, ach.reward, 'achieve');
           showPush('🏆 ДОСТИЖЕНИЕ!', `«${ach.title}» получено (+${ach.reward.toLocaleString()} ₽, +${ach.xp} XP)!`);
         });
-        levelUps.forEach(({ level: lvl, sp: earnedSP }) => {
-          showPush('НОВЫЙ УРОВЕНЬ!', `Вы достигли уровня ${lvl}!${earnedSP > 0 ? ` +${earnedSP} очк${earnedSP === 1 ? 'о' : 'а'} навыков.` : ''}`);
-        });
-        rankUps.forEach(r => {
-          showPush('Повышение статуса!', 'Повышение статуса! +1 очко навыков.');
-        });
+        // XP и повышение уровня начисляет addXP — он работает от актуального состояния
+        if (xpBonus > 0) addXP(xpBonus);
       };
 
       useEffect(() => {
@@ -17322,6 +17314,13 @@
           hasCompletedIntro: true
         };
 
+        // Фиксируем состояние ДО обучения, чтобы финал не сбрасывал выбранный капитал
+        tutorialPreStateRef.current = newPlayer;
+        // Учебный Cheburek должен стоять в городе, который выбрал игрок
+        const tutorialLot = generateTutorialCheburekLot(chosenCity);
+        const marketWithoutTutorial = (marketCarsRef.current || marketCars || []).filter(c => c && c.id !== 'car_tutorial_cheburek');
+        const nextMarket = [tutorialLot, ...marketWithoutTutorial];
+        setMarketCars(nextMarket);
         sfx.playCash();
         setPlayer(newPlayer);
 
@@ -17345,7 +17344,7 @@
             version: SAVE_VERSION,
             savedAt: Date.now(),
             garage: garageRef.current || [],
-            marketCars: marketCarsRef.current || [],
+            marketCars: nextMarket,
             contracts: contractsRef.current || [],
             freelanceOrders: freelanceOrdersRef.current || [],
             pendingScandals: pendingScandalsRef.current || [],
@@ -17741,13 +17740,13 @@
 
       const openPaintProbe = (zoneKey) => {
         try {
-          if (tutorialStep === 'STEP_3_INSPECT') {
-            setTutorialStep('STEP_3_PROBE');
-          }
           if (!activeCar) return;
           if (!canInspectPhysicalCar) {
             showPush('Осмотр недоступен', `Для замера кузова нужно приехать в г. ${activeCar.city}.`);
             return;
+          }
+          if (tutorialStep === 'STEP_3_INSPECT') {
+            setTutorialStep('STEP_3_PROBE');
           }
 
           ensureInspectionEnergy(activeCar, () => {
@@ -22350,14 +22349,7 @@
           // Чистый стартовый баланс для нового игрока
           setPlayer(prev => ({
             ...prev,
-            cash: 90000,
-            xp: 0,
-            level: 1,
-            skillPoints: 0,
-            soldCount: 0,
-            totalProfit: 0,
-            energy: 100,
-            unlockedAchievements: [],
+            energy: Math.max(prev.energy || 0, 100),
             tutorialCompleted: true
           }));
         }
@@ -25138,7 +25130,7 @@
                                   <span className="text-xs text-slate-300 font-medium">Замер ЛКП толщиномером:</span>
                                 </div>
                                 <span className={`text-xs font-bold font-mono ${probedCount > 0 ? 'text-sky-400' : 'text-slate-500'}`}>
-                                  {probedCount > 0 ? `${probedCount} / 13 зон проверено` : '0 / 13 зон проверено'}
+                                  {probedCount > 0 ? `${probedCount} / ${getBodyZones(selectedCar).length} зон проверено` : `0 / ${getBodyZones(selectedCar).length} зон проверено`}
                                 </span>
                               </div>
                             </div>
@@ -27390,7 +27382,7 @@
                           <div className="p-3 bg-emerald-950/40 border border-emerald-500/40 rounded-2xl flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2 text-xs text-emerald-300 font-bold">
                               <i className="fa-solid fa-circle-check text-emerald-400 text-sm"></i>
-                              <span>Кузов в идеале: все 13 элементов в заводском окрасе</span>
+                              <span>Кузов в идеале: все {getBodyZones(targetCar).length} элементов в заводском окрасе</span>
                             </div>
                             <span className="text-[10px] text-emerald-400/80 font-mono">100% Завод</span>
                           </div>
@@ -27399,7 +27391,7 @@
                             <div className="flex justify-between items-center">
                               <span className="text-xs font-bold text-sky-300 flex items-center gap-1.5">
                                 <i className="fa-solid fa-paint-roller text-sky-400"></i>
-                                <span>Малярно-кузовной цех: {damagedParts.length} из 13 элементов под ремонт</span>
+                                <span>Малярно-кузовной цех: {damagedParts.length} из {getBodyZones(targetCar).length} элементов под ремонт</span>
                               </span>
                               <span className="text-[10px] text-sky-400/80 font-mono">
                                 Итого: ~{totalBodyCost.toLocaleString()} ₽
@@ -27544,7 +27536,7 @@
                           <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between items-center">
                             <span className="text-slate-400 text-[10px]">Замер ЛКП:</span>
                             <span className={`font-bold font-mono ${probedCount > 0 ? 'text-sky-400' : 'text-slate-500'}`}>
-                              {probedCount > 0 ? `${probedCount} / 13 зон` : '0 / 13 зон'}
+                              {probedCount > 0 ? `${probedCount} / ${getBodyZones(targetCar).length} зон` : `0 / ${getBodyZones(targetCar).length} зон`}
                             </span>
                           </div>
                           <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between items-center">
@@ -27575,7 +27567,7 @@
                             </div>
                             <div className="flex items-center gap-1.5">
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-sky-950/80 border border-sky-500/40 text-sky-300">
-                                {probedCount > 0 ? `Замерено: ${probedCount} / 13 зон` : 'Осмотр не начат'}
+                                {probedCount > 0 ? `Замерено: ${probedCount} / ${getBodyZones(targetCar).length} зон` : 'Осмотр не начат'}
                               </span>
                               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${!isPtsChecked ? 'bg-slate-950 border-slate-800 text-slate-400' : isDublikat ? 'bg-amber-950/80 border-amber-500/50 text-amber-300' : 'bg-emerald-950/80 border-emerald-500/50 text-emerald-300'}`}>
                                 {!isPtsChecked ? 'ПТС: Не проверен' : isDublikat ? 'ПТС: Дубликат' : 'ПТС: Оригинал'}
