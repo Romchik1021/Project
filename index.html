@@ -4345,6 +4345,20 @@
       return parts;
     }
 
+    // Единое чтение толщины ЛКП: генераторы пишут и snake_case (door_fl), и legacy camelCase (doorFL)
+    function getPaintThickness(car, zoneId) {
+      const paint = car?.paint;
+      if (!paint || !zoneId) return undefined;
+      const direct = paint[zoneId];
+      if (direct !== undefined && direct !== null) return direct;
+      const parts = String(zoneId).split('_');
+      if (parts.length === 2) {
+        const legacy = paint[parts[0] + parts[1].toUpperCase()];
+        if (legacy !== undefined && legacy !== null) return legacy;
+      }
+      return undefined;
+    }
+
     function getCarDiagInfo(car) {
       if (!car) {
         return {
@@ -8988,19 +9002,19 @@
           {!isBlocked && currentPrice > 0 && (
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-[11px]">
               <button
-                onClick={() => onSendMessage(`Предлагаю ${Math.round(currentPrice * 0.95).toLocaleString()} ₽ наличными прямо сейчас!`, 'role_cash')}
+                onClick={() => onSendMessage(`Предлагаю ${Math.round(currentPrice * 0.95).toLocaleString()} ₽ наличными прямо сейчас!`)}
                 className="px-2.5 py-1 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/60 font-bold whitespace-nowrap active:scale-95 transition"
               >
                 За нал (-5%)
               </button>
               <button
-                onClick={() => onSendMessage(`Давай по-братски за ${Math.round(currentPrice * 0.90).toLocaleString()} ₽?`, 'role_brother')}
+                onClick={() => onSendMessage(`Давай по-братски за ${Math.round(currentPrice * 0.90).toLocaleString()} ₽?`)}
                 className="px-2.5 py-1 rounded-lg bg-indigo-950/80 hover:bg-indigo-900 text-indigo-300 border border-indigo-700/60 font-bold whitespace-nowrap active:scale-95 transition"
               >
                 По-братски (-10%)
               </button>
               <button
-                onClick={() => onSendMessage(`Край в руки заберу за ${Math.round(currentPrice * 0.85).toLocaleString()} ₽!`, 'role_extreme')}
+                onClick={() => onSendMessage(`Край в руки заберу за ${Math.round(currentPrice * 0.85).toLocaleString()} ₽!`)}
                 data-ftue-target="chat-bargain-15"
                 data-tutorial-target="bargain-action"
                 className="px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-700/60 font-bold whitespace-nowrap active:scale-95 transition"
@@ -9053,7 +9067,7 @@
                 disabled={isBlocked}
                 onClick={onBuyCar}
                 className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-black text-xs rounded-xl active:scale-95 transition shrink-0 flex items-center gap-1"
-                title="Купить авто по согласованной цене"
+                title="Купить авто по согласованной цене" data-ftue-target="chat-buy-deal" data-tutorial-target="buy-deal-btn"
               >
                 <span>Купить</span>
               </button>
@@ -9077,8 +9091,8 @@
       };
       const year = 1985;
       const baseAsking = 65000;
-      const initialSellerFloor = 52000;
-      const absoluteFloor = 52000;
+      const initialSellerFloor = 49000;
+      const absoluteFloor = 49000;
       const displayedMileage = 68400;
 
       const paint = {
@@ -9282,8 +9296,8 @@
       STEP_4_BUY: {
         id: 'STEP_4_BUY',
         title: 'Шаг 4: Оформление ДКП',
-        text: '«Дед Иван Сергеевич согласился на 52 000 ₽! Жми зеленую кнопку «Купить» — оформляем договор купли-продажи!»',
-        hint: 'Нажмите зеленую кнопку «Купить (52 000 ₽)»',
+        text: '«Дед Иван Сергеевич согласился на 49 000 ₽! Жми зеленую кнопку «Купить» — оформляем договор купли-продажи!»',
+        hint: 'Нажмите зеленую кнопку «Купить (49 000 ₽)»',
         targetSelector: '[data-ftue-target="chat-buy-deal"], [data-tutorial-target="buy-deal-btn"]',
         contextSelector: '[data-ftue-context="chat-container"]',
         dialogPos: 'top'
@@ -15606,6 +15620,12 @@
               }));
             }
             if (p.settings) setSettings(prev => ({ ...prev, ...p.settings }));
+            // Восстанавливаем незавершённую поездку: билет и энергия уже оплачены
+            const savedTravel = p.travelState;
+            if (savedTravel && savedTravel.inTransit && Number(savedTravel.remainingSeconds) > 0) {
+              setTravelState(savedTravel);
+              if (savedTravel.targetedCarId) setTargetedCarId(savedTravel.targetedCarId);
+            }
             if (p.garage) {
               const migratedGarage = p.garage.map(car => {
                 let currentMake = car.make;
@@ -15810,7 +15830,8 @@
             pendingScandals: pendingScandalsRef.current || pendingScandals,
             bankHistory: trimmedHistory,
             branches: branchesRef.current || branches || {},
-            deliveries: deliveriesRef.current || deliveries || []
+            deliveries: deliveriesRef.current || deliveries || [],
+            travelState: (travelStateRef.current && travelStateRef.current.inTransit) ? travelStateRef.current : null
           };
 
           const nextSave = JSON.stringify(payload);
@@ -16395,6 +16416,10 @@
           if (ach.id === 'gibdd_tears' && (type === 'gibdd_tears' || type === 'vin_cut_found')) unlocked = true;
           if (ach.id === 'grandpa_capsule' && (type === 'grandpa_capsule' || type === 'capsule_found')) unlocked = true;
           if (ach.id === 'cold_start_king' && (type === 'cold_start_king' || type === 'siberian_diesel_start')) unlocked = true;
+          if (ach.id === 'auction_hunter' && type === 'auction_hunter') unlocked = true;
+          if (ach.id === 'auction_master' && type === 'auction_master') unlocked = true;
+          if (ach.id === 'auction_restorer' && type === 'auction_restorer') unlocked = true;
+          if (ach.id === 'valve_whisperer' && type === 'valve_whisperer') unlocked = true;
 
           if (unlocked) {
             newUnlocked.push(ach);
@@ -16804,7 +16829,7 @@
         // - Естественная ротация ~20% непросмотренных объявлений
         // - Гарантированный спавн минимум 3 бюджетных машин в текущем городе игрока
         setMarketCars(prev => {
-          let remaining = prev.filter(c => !c.isBlocked && Math.random() > 0.20);
+          let remaining = prev.filter(c => !c.isBlocked && !c.isDepositPaid && Math.random() > 0.20);
 
           const localBudgetCars = remaining.filter(c => c.city === player.currentCity && c.tier === 'budget');
           const needBudget = Math.max(0, 3 - localBudgetCars.length);
@@ -17006,6 +17031,8 @@
         window.navigateBack = navigateBack;
         window.activeApp = activeApp;
         window.navHistory = navHistory;
+        // Аппаратная кнопка «Назад» на главном экране открывает штатный диалог выхода
+        window.__openExitModal = () => setIsExitGameModalOpen(true);
       }, [activeApp, navHistory]);
 
       const travelToActiveCar = () => {
@@ -17273,7 +17300,6 @@
           if (finalSave.deliveries) setDeliveries(finalSave.deliveries);
           const serialized = JSON.stringify(finalSave);
           localStorage.setItem(SAVE_KEY, serialized);
-          localStorage.setItem('reseller_tutorial_completed', 'true');
           if (typeof lastSavedPayloadRef !== 'undefined' && lastSavedPayloadRef) {
             lastSavedPayloadRef.current = serialized;
           }
@@ -17670,7 +17696,7 @@
 
             const ownedGaugeTier = player?.equipment?.gaugeTier || 0;
             if (ownedGaugeTier >= 1) {
-              const actualVal = activeCar?.paint?.[zoneKey] ?? (110 + Math.floor(Math.random() * 20));
+              const actualVal = getPaintThickness(activeCar, zoneKey) ?? (110 + Math.floor(Math.random() * 20));
               const isKorshun = ownedGaugeTier >= 2;
               const isCut = actualVal > 1000;
               const isPutty = actualVal > 400;
@@ -17816,7 +17842,7 @@
           const isHit = Math.abs((cursor || 0) - (target || 50)) <= halfZone;
 
           // 1. Безопасность данных: fallback к заводским 110-130 мкм
-          const actualVal = activeCar?.paint?.[zoneKey] ?? (110 + Math.floor(Math.random() * 20));
+          const actualVal = getPaintThickness(activeCar, zoneKey) ?? (110 + Math.floor(Math.random() * 20));
           let measuredVal = actualVal;
 
           if (!isHit) {
@@ -18376,7 +18402,7 @@
           updateActiveCarState(car => ({
             ...car,
             endoscopeChecked: true,
-            hasCylinderScuffs: hasCapturedScoring,
+            hasCylinderScuffs: hasCapturedScoring || Boolean(car.hasCylinderScuffs) || Boolean(car.hidden?.cylinderScoring?.some?.(Boolean)),
             hasValveDefect: hasCapturedValve || Boolean(car.hasValveDefect),
             knownDefects: defects
           }));
@@ -20040,7 +20066,7 @@
         const effectiveMarket = marketInfo.estimate;
         const baseCost = (car.buyPrice || Math.round(effectiveMarket * 0.85)) + (car.repairSpent || 0);
         const analysis = getMarkupAnalysis(car, parsed, baseCost, player.level);
-        setGarage(prev => prev.map(c => c.id === carId ? { ...c, customSellingPrice: Math.min(parsed, analysis.maxAllowedRub) } : c));
+        setGarage(prev => prev.map(c => c.id === carId ? { ...c, customSellingPrice: Math.min(Math.max(parsed, analysis.minSellFloor), analysis.maxAllowedRub) } : c));
       };
 
       const applyQuickMarkup = (car, markupType) => {
@@ -21087,8 +21113,8 @@
               reply = '«Ох, сынок... Заметил всё-таки шпаклю на заднем крыле! Было дело, у деда в гараже ворота задел. Ладно, уступлю до 55 000 ₽!»';
               setTutorialStep('STEP_4_BARGAIN');
             } else {
-              updatedAgreedPrice = 52000;
-              reply = 'Ладно, внучок, убедил! Дед Иван не жадный. За 52 000 ₽ по рукам, забирай ласточку!';
+              updatedAgreedPrice = 49000;
+              reply = 'Ладно, внучок, убедил! Дед Иван не жадный. За 49 000 ₽ по рукам, забирай ласточку!';
               if (tutorialStep === 'STEP_4_BARGAIN') {
                 setTutorialStep('STEP_4_BUY');
               }
@@ -22180,6 +22206,30 @@
         } catch (err) {
           showPush('Ошибка импорта', 'Некорректный код сохранения! Проверьте точность.');
         }
+      };
+
+      // Погашение кредита инвестора: закрывает тело долга, проценты перестают начисляться
+      const handleRepayLoan = () => {
+        const current = playerRef.current || player;
+        const debtNow = Math.max(0, Number(current.debt || current.bankLoan || 0));
+        if (debtNow <= 0) {
+          showPush('Кредит закрыт', 'У вас нет активного кредита.');
+          return;
+        }
+        if ((current.cash || 0) < debtNow) {
+          showPush('Недостаточно средств', `Для полного погашения нужно ${debtNow.toLocaleString()} ₽.`);
+          return;
+        }
+        if (sfx && sfx.playCash) sfx.playCash();
+        setPlayer(p => ({
+          ...p,
+          cash: Math.max(0, (p.cash || 0) - debtNow),
+          debt: 0,
+          bankLoan: 0
+        }));
+        addBankRecord('expense', 'Погашение кредита инвестора', debtNow, 'other');
+        showPush('Кредит погашен!', `Вы вернули инвестору ${debtNow.toLocaleString()} ₽. Проценты больше не начисляются.`);
+        saveNow();
       };
 
       const handleExecuteFullReset = () => {
@@ -26676,7 +26726,7 @@
                           )}
                           {(() => {
                             const bParts = Object.values(targetCar.bodyParts || getCarBodyParts(targetCar));
-                            const all13Factory = bParts.length >= 13 && bParts.every(p => p.status === 'factory' || (!p.status && (targetCar.paint?.[p.id] || 110) <= 160));
+                            const all13Factory = bParts.length >= getBodyZones(targetCar).length && bParts.every(p => p.status === 'factory' || (!p.status && (targetCar.paint?.[p.id] || 110) <= 160));
                             const isEngineClean = !targetCar.hasRodKnock && !targetCar.hasValveDefect && !targetCar.hasEmulsion && !targetCar.hasCylinderScuffs && (!targetCar.obdErrors || targetCar.obdErrors.length === 0);
                             if (all13Factory && isEngineClean) {
                               return <div className="mt-1 text-[9px] text-emerald-400 font-bold">• Кузов и агрегаты полностью обслужены ✓</div>;
@@ -29309,9 +29359,41 @@
                       <div className="text-2xl font-black text-white font-mono bank-balance">{player.cash.toLocaleString()} ₽</div>
                       <div className="text-[10px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-800">
                         <span>Чистая прибыль за всё время:</span>
-                        <strong className="text-sky-400 font-mono bank-profit">+{player.totalProfit.toLocaleString()} ₽</strong>
+                        <strong className="text-sky-400 font-mono bank-profit">+{(Number(player.totalProfit) || 0).toLocaleString()} ₽</strong>
                       </div>
                     </div>
+
+                    {/* Кредит инвестора: погашение тела долга */}
+                    {Number(player.debt || player.bankLoan || 0) > 0 && (() => {
+                      const debtNow = Math.max(0, Number(player.debt || player.bankLoan || 0));
+                      const rate = (typeof BALANCE_CONFIG !== 'undefined' && BALANCE_CONFIG.OVERNIGHT_EXPENSES && BALANCE_CONFIG.OVERNIGHT_EXPENSES.LOAN_DAILY_INTEREST_RATE) || 0.008;
+                      const dailyInterest = Math.round(debtNow * rate);
+                      const canRepay = (player.cash || 0) >= debtNow;
+                      return (
+                        <div className="bg-slate-900/90 border border-amber-500/40 p-3.5 rounded-2xl shadow-lg space-y-2 bank-loan-card">
+                          <div className="flex justify-between items-center">
+                            <span className="text-[11px] font-black text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                              <i className="fa-solid fa-hand-holding-dollar"></i> Кредит инвестора
+                            </span>
+                            <span className="text-[10px] font-bold text-amber-300 bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-500/40">
+                              −{dailyInterest.toLocaleString()} ₽/день
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-baseline">
+                            <span className="text-[10px] text-slate-400">Остаток долга</span>
+                            <strong className="text-lg font-black text-white font-mono">{debtNow.toLocaleString()} ₽</strong>
+                          </div>
+                          <button
+                            onClick={handleRepayLoan}
+                            disabled={!canRepay}
+                            className={`w-full py-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition ${canRepay ? 'bg-amber-600 hover:bg-amber-500 text-white active:scale-95 shadow' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}`}
+                          >
+                            <i className="fa-solid fa-money-bill-trend-up"></i>
+                            <span>{canRepay ? 'Погасить кредит полностью' : `Не хватает ${(debtNow - (player.cash || 0)).toLocaleString()} ₽`}</span>
+                          </button>
+                        </div>
+                      );
+                    })()}
 
                     {/* Удалённый задаток в дороге / бронь лота */}
                     {targetedCarId && (

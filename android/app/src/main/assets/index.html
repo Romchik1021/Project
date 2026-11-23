@@ -1952,7 +1952,7 @@
   <script>
     window.onerror = function(msg, url, line, col, error) {
       var d = document.createElement('div');
-      d.style = 'position:fixed;inset:0;background:#450a0a;color:#fecaca;padding:24px;z-index:999999999;font-family:monospace;font-size:12px;overflow:auto;white-space:pre-wrap;';
+      d.style.cssText = 'position:fixed;inset:0;background:#450a0a;color:#fecaca;padding:24px;z-index:999999999;font-family:monospace;font-size:12px;overflow:auto;white-space:pre-wrap;';
       d.innerText = '⚠️ КРИТИЧЕСКИЙ СБОЙ РАНТАЙМА:\n' + msg + '\nСтрока: ' + line + ':' + col + '\n\n' + (error ? error.stack : '');
       document.body.appendChild(d);
     };
@@ -4283,6 +4283,18 @@ function getCarBodyParts(car) {
     parts[id] = { id, name, thickness, status, cost };
   });
   return parts;
+}
+function getPaintThickness(car, zoneId) {
+  const paint = car?.paint;
+  if (!paint || !zoneId) return void 0;
+  const direct = paint[zoneId];
+  if (direct !== void 0 && direct !== null) return direct;
+  const parts = String(zoneId).split("_");
+  if (parts.length === 2) {
+    const legacy = paint[parts[0] + parts[1].toUpperCase()];
+    if (legacy !== void 0 && legacy !== null) return legacy;
+  }
+  return void 0;
 }
 function getCarDiagInfo(car) {
   if (!car) {
@@ -8075,21 +8087,21 @@ const ChatInputBar = React.memo(function ChatInputBar2({ car, isBlocked, onSendM
   return /* @__PURE__ */ React.createElement("div", { className: "p-2.5 sm:p-3 bg-slate-900 border-t border-slate-800 flex flex-col gap-2 shrink-0" }, !isBlocked && currentPrice > 0 && /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-[11px]" }, /* @__PURE__ */ React.createElement(
     "button",
     {
-      onClick: () => onSendMessage(`\u041F\u0440\u0435\u0434\u043B\u0430\u0433\u0430\u044E ${Math.round(currentPrice * 0.95).toLocaleString()} \u20BD \u043D\u0430\u043B\u0438\u0447\u043D\u044B\u043C\u0438 \u043F\u0440\u044F\u043C\u043E \u0441\u0435\u0439\u0447\u0430\u0441!`, "role_cash"),
+      onClick: () => onSendMessage(`\u041F\u0440\u0435\u0434\u043B\u0430\u0433\u0430\u044E ${Math.round(currentPrice * 0.95).toLocaleString()} \u20BD \u043D\u0430\u043B\u0438\u0447\u043D\u044B\u043C\u0438 \u043F\u0440\u044F\u043C\u043E \u0441\u0435\u0439\u0447\u0430\u0441!`),
       className: "px-2.5 py-1 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/60 font-bold whitespace-nowrap active:scale-95 transition"
     },
     "\u0417\u0430 \u043D\u0430\u043B (-5%)"
   ), /* @__PURE__ */ React.createElement(
     "button",
     {
-      onClick: () => onSendMessage(`\u0414\u0430\u0432\u0430\u0439 \u043F\u043E-\u0431\u0440\u0430\u0442\u0441\u043A\u0438 \u0437\u0430 ${Math.round(currentPrice * 0.9).toLocaleString()} \u20BD?`, "role_brother"),
+      onClick: () => onSendMessage(`\u0414\u0430\u0432\u0430\u0439 \u043F\u043E-\u0431\u0440\u0430\u0442\u0441\u043A\u0438 \u0437\u0430 ${Math.round(currentPrice * 0.9).toLocaleString()} \u20BD?`),
       className: "px-2.5 py-1 rounded-lg bg-indigo-950/80 hover:bg-indigo-900 text-indigo-300 border border-indigo-700/60 font-bold whitespace-nowrap active:scale-95 transition"
     },
     "\u041F\u043E-\u0431\u0440\u0430\u0442\u0441\u043A\u0438 (-10%)"
   ), /* @__PURE__ */ React.createElement(
     "button",
     {
-      onClick: () => onSendMessage(`\u041A\u0440\u0430\u0439 \u0432 \u0440\u0443\u043A\u0438 \u0437\u0430\u0431\u0435\u0440\u0443 \u0437\u0430 ${Math.round(currentPrice * 0.85).toLocaleString()} \u20BD!`, "role_extreme"),
+      onClick: () => onSendMessage(`\u041A\u0440\u0430\u0439 \u0432 \u0440\u0443\u043A\u0438 \u0437\u0430\u0431\u0435\u0440\u0443 \u0437\u0430 ${Math.round(currentPrice * 0.85).toLocaleString()} \u20BD!`),
       "data-ftue-target": "chat-bargain-15",
       "data-tutorial-target": "bargain-action",
       className: "px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-700/60 font-bold whitespace-nowrap active:scale-95 transition"
@@ -8134,7 +8146,9 @@ const ChatInputBar = React.memo(function ChatInputBar2({ car, isBlocked, onSendM
       disabled: isBlocked,
       onClick: onBuyCar,
       className: "px-3 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-black text-xs rounded-xl active:scale-95 transition shrink-0 flex items-center gap-1",
-      title: "\u041A\u0443\u043F\u0438\u0442\u044C \u0430\u0432\u0442\u043E \u043F\u043E \u0441\u043E\u0433\u043B\u0430\u0441\u043E\u0432\u0430\u043D\u043D\u043E\u0439 \u0446\u0435\u043D\u0435"
+      title: "\u041A\u0443\u043F\u0438\u0442\u044C \u0430\u0432\u0442\u043E \u043F\u043E \u0441\u043E\u0433\u043B\u0430\u0441\u043E\u0432\u0430\u043D\u043D\u043E\u0439 \u0446\u0435\u043D\u0435",
+      "data-ftue-target": "chat-buy-deal",
+      "data-tutorial-target": "buy-deal-btn"
     },
     /* @__PURE__ */ React.createElement("span", null, "\u041A\u0443\u043F\u0438\u0442\u044C")
   )));
@@ -8167,8 +8181,8 @@ function generateTutorialCheburekLot(forceCity = "\u041C\u043E\u0441\u043A\u0432
   };
   const year = 1985;
   const baseAsking = 65e3;
-  const initialSellerFloor = 52e3;
-  const absoluteFloor = 52e3;
+  const initialSellerFloor = 49e3;
+  const absoluteFloor = 49e3;
   const displayedMileage = 68400;
   const paint = {
     hood: 115,
@@ -8373,8 +8387,8 @@ const TUTORIAL_STEPS = {
   STEP_4_BUY: {
     id: "STEP_4_BUY",
     title: "\u0428\u0430\u0433 4: \u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u0414\u041A\u041F",
-    text: "\xAB\u0414\u0435\u0434 \u0418\u0432\u0430\u043D \u0421\u0435\u0440\u0433\u0435\u0435\u0432\u0438\u0447 \u0441\u043E\u0433\u043B\u0430\u0441\u0438\u043B\u0441\u044F \u043D\u0430 52 000 \u20BD! \u0416\u043C\u0438 \u0437\u0435\u043B\u0435\u043D\u0443\u044E \u043A\u043D\u043E\u043F\u043A\u0443 \xAB\u041A\u0443\u043F\u0438\u0442\u044C\xBB \u2014 \u043E\u0444\u043E\u0440\u043C\u043B\u044F\u0435\u043C \u0434\u043E\u0433\u043E\u0432\u043E\u0440 \u043A\u0443\u043F\u043B\u0438-\u043F\u0440\u043E\u0434\u0430\u0436\u0438!\xBB",
-    hint: "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u0437\u0435\u043B\u0435\u043D\u0443\u044E \u043A\u043D\u043E\u043F\u043A\u0443 \xAB\u041A\u0443\u043F\u0438\u0442\u044C (52 000 \u20BD)\xBB",
+    text: "\xAB\u0414\u0435\u0434 \u0418\u0432\u0430\u043D \u0421\u0435\u0440\u0433\u0435\u0435\u0432\u0438\u0447 \u0441\u043E\u0433\u043B\u0430\u0441\u0438\u043B\u0441\u044F \u043D\u0430 49 000 \u20BD! \u0416\u043C\u0438 \u0437\u0435\u043B\u0435\u043D\u0443\u044E \u043A\u043D\u043E\u043F\u043A\u0443 \xAB\u041A\u0443\u043F\u0438\u0442\u044C\xBB \u2014 \u043E\u0444\u043E\u0440\u043C\u043B\u044F\u0435\u043C \u0434\u043E\u0433\u043E\u0432\u043E\u0440 \u043A\u0443\u043F\u043B\u0438-\u043F\u0440\u043E\u0434\u0430\u0436\u0438!\xBB",
+    hint: "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u0437\u0435\u043B\u0435\u043D\u0443\u044E \u043A\u043D\u043E\u043F\u043A\u0443 \xAB\u041A\u0443\u043F\u0438\u0442\u044C (49 000 \u20BD)\xBB",
     targetSelector: '[data-ftue-target="chat-buy-deal"], [data-tutorial-target="buy-deal-btn"]',
     contextSelector: '[data-ftue-context="chat-container"]',
     dialogPos: "top"
@@ -13360,6 +13374,11 @@ function App() {
           }));
         }
         if (p.settings) setSettings((prev) => ({ ...prev, ...p.settings }));
+        const savedTravel = p.travelState;
+        if (savedTravel && savedTravel.inTransit && Number(savedTravel.remainingSeconds) > 0) {
+          setTravelState(savedTravel);
+          if (savedTravel.targetedCarId) setTargetedCarId(savedTravel.targetedCarId);
+        }
         if (p.garage) {
           const migratedGarage = p.garage.map((car) => {
             let currentMake = car.make;
@@ -13563,7 +13582,8 @@ function App() {
         pendingScandals: pendingScandalsRef.current || pendingScandals,
         bankHistory: trimmedHistory,
         branches: branchesRef.current || branches || {},
-        deliveries: deliveriesRef.current || deliveries || []
+        deliveries: deliveriesRef.current || deliveries || [],
+        travelState: travelStateRef.current && travelStateRef.current.inTransit ? travelStateRef.current : null
       };
       const nextSave = JSON.stringify(payload);
       if (lastSavedPayloadRef.current && lastSavedPayloadRef.current !== nextSave) {
@@ -14090,6 +14110,10 @@ function App() {
       if (ach.id === "gibdd_tears" && (type === "gibdd_tears" || type === "vin_cut_found")) unlocked = true;
       if (ach.id === "grandpa_capsule" && (type === "grandpa_capsule" || type === "capsule_found")) unlocked = true;
       if (ach.id === "cold_start_king" && (type === "cold_start_king" || type === "siberian_diesel_start")) unlocked = true;
+      if (ach.id === "auction_hunter" && type === "auction_hunter") unlocked = true;
+      if (ach.id === "auction_master" && type === "auction_master") unlocked = true;
+      if (ach.id === "auction_restorer" && type === "auction_restorer") unlocked = true;
+      if (ach.id === "valve_whisperer" && type === "valve_whisperer") unlocked = true;
       if (unlocked) {
         newUnlocked.push(ach);
         cashBonus += ach.reward;
@@ -14425,7 +14449,7 @@ function App() {
       return remainingScandals;
     });
     setMarketCars((prev) => {
-      let remaining = prev.filter((c) => !c.isBlocked && Math.random() > 0.2);
+      let remaining = prev.filter((c) => !c.isBlocked && !c.isDepositPaid && Math.random() > 0.2);
       const localBudgetCars = remaining.filter((c) => c.city === player.currentCity && c.tier === "budget");
       const needBudget = Math.max(0, 3 - localBudgetCars.length);
       for (let i = 0; i < needBudget; i++) {
@@ -14588,6 +14612,7 @@ function App() {
     window.navigateBack = navigateBack;
     window.activeApp = activeApp;
     window.navHistory = navHistory;
+    window.__openExitModal = () => setIsExitGameModalOpen(true);
   }, [activeApp, navHistory]);
   const travelToActiveCar = () => {
     if (!activeCar || canInspectPhysicalCar) return;
@@ -14834,7 +14859,6 @@ function App() {
       if (finalSave.deliveries) setDeliveries(finalSave.deliveries);
       const serialized = JSON.stringify(finalSave);
       localStorage.setItem(SAVE_KEY, serialized);
-      localStorage.setItem("reseller_tutorial_completed", "true");
       if (typeof lastSavedPayloadRef !== "undefined" && lastSavedPayloadRef) {
         lastSavedPayloadRef.current = serialized;
       }
@@ -15199,7 +15223,7 @@ function App() {
         }
         const ownedGaugeTier = player?.equipment?.gaugeTier || 0;
         if (ownedGaugeTier >= 1) {
-          const actualVal = activeCar?.paint?.[zoneKey] ?? 110 + Math.floor(Math.random() * 20);
+          const actualVal = getPaintThickness(activeCar, zoneKey) ?? 110 + Math.floor(Math.random() * 20);
           const isKorshun2 = ownedGaugeTier >= 2;
           const isCut = actualVal > 1e3;
           const isPutty = actualVal > 400;
@@ -15314,7 +15338,7 @@ function App() {
       const cursor = currentCursor;
       const halfZone = (zoneWidth || 20) / 2;
       const isHit = Math.abs((cursor || 0) - (target || 50)) <= halfZone;
-      const actualVal = activeCar?.paint?.[zoneKey] ?? 110 + Math.floor(Math.random() * 20);
+      const actualVal = getPaintThickness(activeCar, zoneKey) ?? 110 + Math.floor(Math.random() * 20);
       let measuredVal = actualVal;
       if (!isHit) {
         const errorFactor = Math.random() < 0.5 ? 0.75 : 1.25;
@@ -15789,7 +15813,7 @@ function App() {
       updateActiveCarState((car) => ({
         ...car,
         endoscopeChecked: true,
-        hasCylinderScuffs: hasCapturedScoring,
+        hasCylinderScuffs: hasCapturedScoring || Boolean(car.hasCylinderScuffs) || Boolean(car.hidden?.cylinderScoring?.some?.(Boolean)),
         hasValveDefect: hasCapturedValve || Boolean(car.hasValveDefect),
         knownDefects: defects
       }));
@@ -17078,7 +17102,7 @@ function App() {
     const effectiveMarket = marketInfo.estimate;
     const baseCost = (car.buyPrice || Math.round(effectiveMarket * 0.85)) + (car.repairSpent || 0);
     const analysis = getMarkupAnalysis(car, parsed, baseCost, player.level);
-    setGarage((prev) => prev.map((c) => c.id === carId ? { ...c, customSellingPrice: Math.min(parsed, analysis.maxAllowedRub) } : c));
+    setGarage((prev) => prev.map((c) => c.id === carId ? { ...c, customSellingPrice: Math.min(Math.max(parsed, analysis.minSellFloor), analysis.maxAllowedRub) } : c));
   };
   const applyQuickMarkup = (car, markupType) => {
     if (!car) return;
@@ -17980,8 +18004,8 @@ function App() {
           reply = "\xAB\u041E\u0445, \u0441\u044B\u043D\u043E\u043A... \u0417\u0430\u043C\u0435\u0442\u0438\u043B \u0432\u0441\u0451-\u0442\u0430\u043A\u0438 \u0448\u043F\u0430\u043A\u043B\u044E \u043D\u0430 \u0437\u0430\u0434\u043D\u0435\u043C \u043A\u0440\u044B\u043B\u0435! \u0411\u044B\u043B\u043E \u0434\u0435\u043B\u043E, \u0443 \u0434\u0435\u0434\u0430 \u0432 \u0433\u0430\u0440\u0430\u0436\u0435 \u0432\u043E\u0440\u043E\u0442\u0430 \u0437\u0430\u0434\u0435\u043B. \u041B\u0430\u0434\u043D\u043E, \u0443\u0441\u0442\u0443\u043F\u043B\u044E \u0434\u043E 55 000 \u20BD!\xBB";
           setTutorialStep("STEP_4_BARGAIN");
         } else {
-          updatedAgreedPrice = 52e3;
-          reply = "\u041B\u0430\u0434\u043D\u043E, \u0432\u043D\u0443\u0447\u043E\u043A, \u0443\u0431\u0435\u0434\u0438\u043B! \u0414\u0435\u0434 \u0418\u0432\u0430\u043D \u043D\u0435 \u0436\u0430\u0434\u043D\u044B\u0439. \u0417\u0430 52 000 \u20BD \u043F\u043E \u0440\u0443\u043A\u0430\u043C, \u0437\u0430\u0431\u0438\u0440\u0430\u0439 \u043B\u0430\u0441\u0442\u043E\u0447\u043A\u0443!";
+          updatedAgreedPrice = 49e3;
+          reply = "\u041B\u0430\u0434\u043D\u043E, \u0432\u043D\u0443\u0447\u043E\u043A, \u0443\u0431\u0435\u0434\u0438\u043B! \u0414\u0435\u0434 \u0418\u0432\u0430\u043D \u043D\u0435 \u0436\u0430\u0434\u043D\u044B\u0439. \u0417\u0430 49 000 \u20BD \u043F\u043E \u0440\u0443\u043A\u0430\u043C, \u0437\u0430\u0431\u0438\u0440\u0430\u0439 \u043B\u0430\u0441\u0442\u043E\u0447\u043A\u0443!";
           if (tutorialStep === "STEP_4_BARGAIN") {
             setTutorialStep("STEP_4_BUY");
           }
@@ -18986,6 +19010,28 @@ function App() {
     } catch (err) {
       showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0438\u043C\u043F\u043E\u0440\u0442\u0430", "\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0439 \u043A\u043E\u0434 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F! \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C.");
     }
+  };
+  const handleRepayLoan = () => {
+    const current = playerRef.current || player;
+    const debtNow = Math.max(0, Number(current.debt || current.bankLoan || 0));
+    if (debtNow <= 0) {
+      showPush("\u041A\u0440\u0435\u0434\u0438\u0442 \u0437\u0430\u043A\u0440\u044B\u0442", "\u0423 \u0432\u0430\u0441 \u043D\u0435\u0442 \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0433\u043E \u043A\u0440\u0435\u0434\u0438\u0442\u0430.");
+      return;
+    }
+    if ((current.cash || 0) < debtNow) {
+      showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0441\u0440\u0435\u0434\u0441\u0442\u0432", `\u0414\u043B\u044F \u043F\u043E\u043B\u043D\u043E\u0433\u043E \u043F\u043E\u0433\u0430\u0448\u0435\u043D\u0438\u044F \u043D\u0443\u0436\u043D\u043E ${debtNow.toLocaleString()} \u20BD.`);
+      return;
+    }
+    if (sfx && sfx.playCash) sfx.playCash();
+    setPlayer((p) => ({
+      ...p,
+      cash: Math.max(0, (p.cash || 0) - debtNow),
+      debt: 0,
+      bankLoan: 0
+    }));
+    addBankRecord("expense", "\u041F\u043E\u0433\u0430\u0448\u0435\u043D\u0438\u0435 \u043A\u0440\u0435\u0434\u0438\u0442\u0430 \u0438\u043D\u0432\u0435\u0441\u0442\u043E\u0440\u0430", debtNow, "other");
+    showPush("\u041A\u0440\u0435\u0434\u0438\u0442 \u043F\u043E\u0433\u0430\u0448\u0435\u043D!", `\u0412\u044B \u0432\u0435\u0440\u043D\u0443\u043B\u0438 \u0438\u043D\u0432\u0435\u0441\u0442\u043E\u0440\u0443 ${debtNow.toLocaleString()} \u20BD. \u041F\u0440\u043E\u0446\u0435\u043D\u0442\u044B \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u044E\u0442\u0441\u044F.`);
+    saveNow();
   };
   const handleExecuteFullReset = () => {
     try {
@@ -20830,7 +20876,7 @@ function App() {
           /* @__PURE__ */ React.createElement("span", null, targetCar.isListed ? "\u0412 \u043F\u0440\u043E\u0434\u0430\u0436\u0435 (\u0421\u043D\u044F\u0442\u044C)" : "\u0412\u044B\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u043D\u0430 \u043F\u0440\u043E\u0434\u0430\u0436\u0443")
         ))), /* @__PURE__ */ React.createElement("div", { className: "h-44 sm:h-48 w-full car-card-preview-stage rounded-2xl flex items-center justify-center p-2 relative overflow-hidden shadow-lg border" }, /* @__PURE__ */ React.createElement(CarVector, { car: targetCar, svg: targetCar.svg, color: targetCar.color, className: "w-full h-full drop-shadow-xl" }), /* @__PURE__ */ React.createElement("div", { className: "absolute top-3 left-3 flex flex-col gap-1.5 z-10" }, targetCar.isListed && /* @__PURE__ */ React.createElement("div", { className: "bg-emerald-500 text-slate-950 text-[10px] font-black uppercase px-2.5 py-1 rounded-full shadow-md flex items-center gap-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-tag" }), " \u0412 \u043F\u0440\u043E\u0434\u0430\u0436\u0435"), targetCar.isPromoted && /* @__PURE__ */ React.createElement("div", { className: "bg-purple-600 text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-full shadow-md flex items-center gap-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-bullhorn" }), " \u041F\u0440\u043E\u0434\u0432\u0438\u0436\u0435\u043D\u0438\u0435 2.2x"), targetCar.isOriginalServiced && /* @__PURE__ */ React.createElement("div", { className: "bg-amber-400 text-slate-950 text-[10px] font-black uppercase px-2.5 py-1 rounded-full shadow-md flex items-center gap-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-star" }), " \u041E\u0431\u0441\u043B\u0443\u0436\u0435\u043D \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u043E\u043C"), targetCar.isCodedExtra && /* @__PURE__ */ React.createElement("div", { className: "bg-indigo-600 text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-full shadow-md flex items-center gap-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-microchip" }), " Launch PROS")), /* @__PURE__ */ React.createElement("div", { className: "absolute top-3 right-3 flex flex-col gap-1.5 items-end z-10" }, targetCar.reservedDeposit && /* @__PURE__ */ React.createElement("div", { className: "bg-sky-500 text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-full shadow-md flex items-center gap-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-lock" }), " \u0411\u0440\u043E\u043D\u044C: ", targetCar.reservedBuyer, " (", targetCar.reservedDeposit.toLocaleString(), " \u20BD)"), (targetCar.mods?.hasWheels || targetCar.mods?.hasSub || targetCar.mods?.hasCoolPlate) && /* @__PURE__ */ React.createElement("div", { className: "bg-amber-500 text-slate-950 text-[10px] font-black uppercase px-2.5 py-1 rounded-full shadow-md flex items-center gap-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-gem" }), " \u0414\u043E\u0440\u043E\u0433\u0438\u0435 \u043D\u0438\u0448\u0442\u044F\u043A\u0438"))), targetCar.easterEgg && /* @__PURE__ */ React.createElement("div", { className: "flex items-center" }, /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold text-xs shadow-sm" }, /* @__PURE__ */ React.createElement("span", null, "\u{1F4D8}"), /* @__PURE__ */ React.createElement("span", null, targetCar.easterEgg.id === "service_book" ? "\u041A\u043D\u0438\u0436\u043A\u0430 \u0438\u0437 90-\u0445" : targetCar.easterEgg.title, " (+", getPerkBonusValue(targetCar, targetCar.easterEgg).toLocaleString(), " \u20BD)"))), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-3 gap-1.5" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0 bg-slate-950 p-2 sm:p-2.5 rounded-2xl border border-slate-800 shadow-inner flex flex-col justify-between" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-[9px] sm:text-[10px] text-slate-400 uppercase font-bold tracking-wider truncate" }, "\u041F\u043E\u043B\u043D\u0430\u044F \u0441\u0435\u0431\u0435\u0441\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C"), /* @__PURE__ */ React.createElement("div", { className: "text-sm sm:text-base lg:text-lg font-black text-slate-200 font-mono mt-0.5" }, baseCost.toLocaleString(), " \u20BD")), /* @__PURE__ */ React.createElement("div", { className: "text-[9px] leading-tight text-slate-400 break-words mt-0.5 font-medium" }, "\u041F\u043E\u043A\u0443\u043F\u043A\u0430: ", (targetCar.buyPrice ?? targetCar.currentValue ?? targetCar.marketValue ?? 0).toLocaleString(), " \u20BD \u2022 \u0420\u0435\u043C\u043E\u043D\u0442: ", (targetCar.repairSpent || 0).toLocaleString(), " \u20BD")), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 bg-slate-950 p-2 sm:p-2.5 rounded-2xl border border-slate-800 shadow-inner flex flex-col justify-between" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-[9px] sm:text-[10px] text-slate-400 uppercase font-bold tracking-wider truncate" }, "\u0420\u044B\u043D\u043E\u0447\u043D\u0430\u044F \u043E\u0446\u0435\u043D\u043A\u0430"), /* @__PURE__ */ React.createElement("div", { className: "text-sm sm:text-base lg:text-lg font-black text-amber-400 font-mono mt-0.5" }, effectiveMarket.toLocaleString(), " \u20BD")), /* @__PURE__ */ React.createElement("div", { className: "text-[9px] leading-tight text-slate-400 break-words mt-0.5 font-medium" }, "\u041F\u0430\u0441\u043F\u043E\u0440\u0442 ", marketInfo.baseMarket.toLocaleString(), " \u20BD \u2022 ", marketInfo.conditionFactor < 0.999 ? `\u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435 -${Math.round((1 - marketInfo.conditionFactor) * 100)}%` : targetCar.isDetailed ? "\u0434\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433 +6%" : "\u0438\u0434\u0435\u0430\u043B"), marketInfo.breakdown && marketInfo.breakdown.length > 0 && /* @__PURE__ */ React.createElement("details", { className: "mt-1 text-[9px] text-slate-400 group" }, /* @__PURE__ */ React.createElement("summary", { className: "cursor-pointer text-amber-400/90 hover:text-amber-300 font-semibold select-none list-none flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", null, "\u0420\u0430\u0441\u0447\u0451\u0442 (", marketInfo.breakdown.length, ")"), /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-chevron-down text-[7px] transition-transform group-open:rotate-180" })), /* @__PURE__ */ React.createElement("div", { className: "mt-1 space-y-0.5 text-[8.5px] max-h-24 overflow-y-auto pr-0.5 font-mono text-slate-300" }, marketInfo.breakdown.map((item, idx) => /* @__PURE__ */ React.createElement("div", { key: idx, className: "leading-tight" }, "\u2022 ", item)))), (() => {
           const bParts = Object.values(targetCar.bodyParts || getCarBodyParts(targetCar));
-          const all13Factory = bParts.length >= 13 && bParts.every((p) => p.status === "factory" || !p.status && (targetCar.paint?.[p.id] || 110) <= 160);
+          const all13Factory = bParts.length >= getBodyZones(targetCar).length && bParts.every((p) => p.status === "factory" || !p.status && (targetCar.paint?.[p.id] || 110) <= 160);
           const isEngineClean = !targetCar.hasRodKnock && !targetCar.hasValveDefect && !targetCar.hasEmulsion && !targetCar.hasCylinderScuffs && (!targetCar.obdErrors || targetCar.obdErrors.length === 0);
           if (all13Factory && isEngineClean) {
             return /* @__PURE__ */ React.createElement("div", { className: "mt-1 text-[9px] text-emerald-400 font-bold" }, "\u2022 \u041A\u0443\u0437\u043E\u0432 \u0438 \u0430\u0433\u0440\u0435\u0433\u0430\u0442\u044B \u043F\u043E\u043B\u043D\u043E\u0441\u0442\u044C\u044E \u043E\u0431\u0441\u043B\u0443\u0436\u0435\u043D\u044B \u2713");
@@ -21839,7 +21885,22 @@ function App() {
         /* @__PURE__ */ React.createElement("span", null, cur >= maxRank ? "\u0418\u0437\u0443\u0447\u0435\u043D\u043E" : "+ \u041A\u0430\u0447\u0430\u0442\u044C"),
         cur < maxRank && /* @__PURE__ */ React.createElement("span", { className: "px-1.5 py-0.5 rounded-md bg-purple-950/60 text-[10px] text-purple-200 border border-purple-400/20" }, skillCost, " ", skillCost === 1 ? "\u043E\u0447\u043A\u043E" : "\u043E\u0447\u043A\u0430")
       ));
-    })))), activeApp === "bank" && /* @__PURE__ */ React.createElement("div", { className: "flex-1 flex flex-col h-full min-h-0 overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950 border-b border-slate-800 flex justify-between items-center shrink-0 gap-2" }, /* @__PURE__ */ React.createElement("button", { onClick: navigateBack, className: "font-bold text-xs text-slate-400 hover:text-white flex items-center gap-1.5 shrink-0 active:scale-95 transition" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-arrow-left" }), " \u041C\u0435\u043D\u044E"), /* @__PURE__ */ React.createElement("span", { className: "font-bold text-xs text-emerald-400 uppercase tracking-wider hidden sm:inline" }, "\u041F-\u0411\u0430\u043D\u043A \u041E\u043D\u043B\u0430\u0439\u043D"), /* @__PURE__ */ React.createElement(EnergyWidget, { player, onBuyCoffee: handleBuyCoffee, energyLossEffect, onOpenStatement: () => setEnergyStatementState({ isOpen: true, day: "all" }) })), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col" }, /* @__PURE__ */ React.createElement("div", { className: "w-full md:w-80 lg:w-96 flex flex-col space-y-3.5 md:overflow-y-auto custom-scrollbar md:pr-1 shrink-0" }, /* @__PURE__ */ React.createElement("div", { className: "bg-gradient-to-tr from-emerald-950 via-slate-900 to-slate-900 p-4 rounded-3xl border border-emerald-500/40 shadow-xl space-y-2 bank-account-card" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center text-xs text-slate-400" }, /* @__PURE__ */ React.createElement("span", null, "\u0420\u0430\u0441\u0447\u0435\u0442\u043D\u044B\u0439 \u0441\u0447\u0435\u0442 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430"), /* @__PURE__ */ React.createElement("span", { className: "text-emerald-400 font-bold bank-status-active" }, "\u0410\u043A\u0442\u0438\u0432\u0435\u043D \u2713")), /* @__PURE__ */ React.createElement("div", { className: "text-2xl font-black text-white font-mono bank-balance" }, player.cash.toLocaleString(), " \u20BD"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-800" }, /* @__PURE__ */ React.createElement("span", null, "\u0427\u0438\u0441\u0442\u0430\u044F \u043F\u0440\u0438\u0431\u044B\u043B\u044C \u0437\u0430 \u0432\u0441\u0451 \u0432\u0440\u0435\u043C\u044F:"), /* @__PURE__ */ React.createElement("strong", { className: "text-sky-400 font-mono bank-profit" }, "+", player.totalProfit.toLocaleString(), " \u20BD"))), targetedCarId && (() => {
+    })))), activeApp === "bank" && /* @__PURE__ */ React.createElement("div", { className: "flex-1 flex flex-col h-full min-h-0 overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950 border-b border-slate-800 flex justify-between items-center shrink-0 gap-2" }, /* @__PURE__ */ React.createElement("button", { onClick: navigateBack, className: "font-bold text-xs text-slate-400 hover:text-white flex items-center gap-1.5 shrink-0 active:scale-95 transition" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-arrow-left" }), " \u041C\u0435\u043D\u044E"), /* @__PURE__ */ React.createElement("span", { className: "font-bold text-xs text-emerald-400 uppercase tracking-wider hidden sm:inline" }, "\u041F-\u0411\u0430\u043D\u043A \u041E\u043D\u043B\u0430\u0439\u043D"), /* @__PURE__ */ React.createElement(EnergyWidget, { player, onBuyCoffee: handleBuyCoffee, energyLossEffect, onOpenStatement: () => setEnergyStatementState({ isOpen: true, day: "all" }) })), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col" }, /* @__PURE__ */ React.createElement("div", { className: "w-full md:w-80 lg:w-96 flex flex-col space-y-3.5 md:overflow-y-auto custom-scrollbar md:pr-1 shrink-0" }, /* @__PURE__ */ React.createElement("div", { className: "bg-gradient-to-tr from-emerald-950 via-slate-900 to-slate-900 p-4 rounded-3xl border border-emerald-500/40 shadow-xl space-y-2 bank-account-card" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center text-xs text-slate-400" }, /* @__PURE__ */ React.createElement("span", null, "\u0420\u0430\u0441\u0447\u0435\u0442\u043D\u044B\u0439 \u0441\u0447\u0435\u0442 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430"), /* @__PURE__ */ React.createElement("span", { className: "text-emerald-400 font-bold bank-status-active" }, "\u0410\u043A\u0442\u0438\u0432\u0435\u043D \u2713")), /* @__PURE__ */ React.createElement("div", { className: "text-2xl font-black text-white font-mono bank-balance" }, player.cash.toLocaleString(), " \u20BD"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-800" }, /* @__PURE__ */ React.createElement("span", null, "\u0427\u0438\u0441\u0442\u0430\u044F \u043F\u0440\u0438\u0431\u044B\u043B\u044C \u0437\u0430 \u0432\u0441\u0451 \u0432\u0440\u0435\u043C\u044F:"), /* @__PURE__ */ React.createElement("strong", { className: "text-sky-400 font-mono bank-profit" }, "+", (Number(player.totalProfit) || 0).toLocaleString(), " \u20BD"))), Number(player.debt || player.bankLoan || 0) > 0 && (() => {
+      const debtNow = Math.max(0, Number(player.debt || player.bankLoan || 0));
+      const rate = typeof BALANCE_CONFIG !== "undefined" && BALANCE_CONFIG.OVERNIGHT_EXPENSES && BALANCE_CONFIG.OVERNIGHT_EXPENSES.LOAN_DAILY_INTEREST_RATE || 8e-3;
+      const dailyInterest = Math.round(debtNow * rate);
+      const canRepay = (player.cash || 0) >= debtNow;
+      return /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900/90 border border-amber-500/40 p-3.5 rounded-2xl shadow-lg space-y-2 bank-loan-card" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-[11px] font-black text-amber-400 uppercase tracking-wider flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-hand-holding-dollar" }), " \u041A\u0440\u0435\u0434\u0438\u0442 \u0438\u043D\u0432\u0435\u0441\u0442\u043E\u0440\u0430"), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-bold text-amber-300 bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-500/40" }, "\u2212", dailyInterest.toLocaleString(), " \u20BD/\u0434\u0435\u043D\u044C")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-baseline" }, /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-400" }, "\u041E\u0441\u0442\u0430\u0442\u043E\u043A \u0434\u043E\u043B\u0433\u0430"), /* @__PURE__ */ React.createElement("strong", { className: "text-lg font-black text-white font-mono" }, debtNow.toLocaleString(), " \u20BD")), /* @__PURE__ */ React.createElement(
+        "button",
+        {
+          onClick: handleRepayLoan,
+          disabled: !canRepay,
+          className: `w-full py-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition ${canRepay ? "bg-amber-600 hover:bg-amber-500 text-white active:scale-95 shadow" : "bg-slate-800 text-slate-500 cursor-not-allowed"}`
+        },
+        /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-money-bill-trend-up" }),
+        /* @__PURE__ */ React.createElement("span", null, canRepay ? "\u041F\u043E\u0433\u0430\u0441\u0438\u0442\u044C \u043A\u0440\u0435\u0434\u0438\u0442 \u043F\u043E\u043B\u043D\u043E\u0441\u0442\u044C\u044E" : `\u041D\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 ${(debtNow - (player.cash || 0)).toLocaleString()} \u20BD`)
+      ));
+    })(), targetedCarId && (() => {
       const tCar = marketCars.find((c) => c.id === targetedCarId);
       if (!tCar) return null;
       return /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900/90 border border-emerald-500/50 p-3.5 rounded-2xl shadow-lg space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-[11px] font-black text-emerald-400 uppercase tracking-wider flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-shield-halved" }), " \u0423\u0434\u0430\u043B\u0451\u043D\u043D\u044B\u0439 \u0437\u0430\u0434\u0430\u0442\u043E\u043A (5 000 \u20BD)"), tCar.isDepositPaid ? /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-emerald-400 font-bold bg-emerald-950 px-2 py-0.5 rounded-full border border-emerald-500/40" }, "\u2713 \u0417\u0430\u0431\u0440\u043E\u043D\u0438\u0440\u043E\u0432\u0430\u043D\u043E") : /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-amber-400 font-bold" }, "100% \u0437\u0430\u0449\u0438\u0442\u0430 \u043E\u0442 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430")), /* @__PURE__ */ React.createElement("div", { className: "text-xs text-white font-bold truncate" }, tCar.fullName), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 leading-snug" }, tCar.isDepositPaid ? "\u0417\u0430\u0434\u0430\u0442\u043E\u043A 5 000 \u20BD \u0443\u0436\u0435 \u0432\u043D\u0435\u0441\u0435\u043D. \u041C\u0430\u0448\u0438\u043D\u0430 \u0437\u0430\u0444\u0438\u043A\u0441\u0438\u0440\u043E\u0432\u0430\u043D\u0430 \u0437\u0430 \u0432\u0430\u043C\u0438 \u0438 \u0433\u0430\u0440\u0430\u043D\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u043E \u0434\u043E\u0436\u0434\u0451\u0442\u0441\u044F \u0432\u0430\u0448\u0435\u0433\u043E \u043F\u0440\u0438\u0435\u0437\u0434\u0430!" : "\u0412\u043D\u0435\u0441\u0438\u0442\u0435 \u043F\u0440\u0435\u0434\u043E\u043F\u043B\u0430\u0442\u0443 5 000 \u20BD \u0447\u0435\u0440\u0435\u0437 \u041F-\u0411\u0430\u043D\u043A, \u0447\u0442\u043E\u0431\u044B \u043C\u0435\u0441\u0442\u043D\u044B\u0435 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u044B \u043D\u0435 \u0441\u043C\u043E\u0433\u043B\u0438 \u043F\u0435\u0440\u0435\u0445\u0432\u0430\u0442\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C, \u043F\u043E\u043A\u0430 \u0432\u044B \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u0435\u0441\u044C \u0432 \u0434\u043E\u0440\u043E\u0433\u0435."), !tCar.isDepositPaid && /* @__PURE__ */ React.createElement(

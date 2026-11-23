@@ -95,6 +95,8 @@ export default function App() {
               window.navigateBack();
             } else if (window.activeApp && window.activeApp !== 'home') {
               window.navigateBack();
+            } else if (typeof window.__openExitModal === 'function') {
+              window.__openExitModal();
             }
           }
           true;
