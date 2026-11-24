@@ -9132,6 +9132,9 @@
       );
     });
 
+    // Единая цена учебной сделки: её видят и объявление, и окно покупателя, и поле «Выставить на продажу»
+    const TUTORIAL_DEAL_PRICE = 65000;
+
     function generateTutorialCheburekLot(forceCity = 'Москва') {
       const tmpl = (typeof CAR_TEMPLATES !== 'undefined' ? CAR_TEMPLATES.find(t => t.model === 'Cheburek 2101') : null) || {
         make: 'RUNE', model: 'Cheburek 2101', category: 'budget', drive: 'RWD',
@@ -9145,7 +9148,7 @@
         tricks: { twistedOdo: false, erasedErrors: false, hiddenFoam: false, maskedSRS: false }
       };
       const year = 1985;
-      const baseAsking = 65000;
+      const baseAsking = TUTORIAL_DEAL_PRICE;
       const initialSellerFloor = 49000;
       const absoluteFloor = 49000;
       const displayedMileage = 68400;
@@ -9590,11 +9593,11 @@
               <div className="bg-slate-950/80 p-3 rounded-2xl border border-slate-800 space-y-1 text-xs">
                 <div className="flex justify-between text-slate-400">
                   <span>Цена в объявлении:</span>
-                  <span className="text-slate-300 font-mono font-bold">65 000 <span className="font-sans font-normal">₽</span></span>
+                  <span className="text-slate-300 font-mono font-bold">{formatNumber(TUTORIAL_DEAL_PRICE)} <span className="font-sans font-normal">₽</span></span>
                 </div>
                 <div className="flex justify-between text-emerald-400 font-bold">
                   <span>Предложение покупателя:</span>
-                  <span className="font-mono text-sm">65 000 <span className="font-sans font-normal">₽</span> наличными</span>
+                  <span className="font-mono text-sm">{formatNumber(TUTORIAL_DEAL_PRICE)} <span className="font-sans font-normal">₽</span> наличными</span>
                 </div>
               </div>
 
@@ -9621,7 +9624,7 @@
                 className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-2xl text-sm shadow-lg shadow-emerald-500/25 active:scale-95 transition flex items-center justify-center gap-2"
               >
                 <i className="fa-solid fa-handshake"></i>
-                <span>Продать за 65 000 <span className="font-sans font-normal">₽</span> и отдать ключи</span>
+                <span>Продать за {formatNumber(TUTORIAL_DEAL_PRICE)} <span className="font-sans font-normal">₽</span> и отдать ключи</span>
               </button>
             </div>
           </div>
@@ -21498,7 +21501,9 @@
         }
 
         sfx.playCash();
-        const defaultCustomPrice = Math.round(finalPrice * (1 + getMaxMarkupForTier(activeCar.tier, player.level, 2) / 100));
+        const defaultCustomPrice = (activeCar?.id === 'car_tutorial_cheburek' && Number(activeCar?.askingPrice) > 0)
+          ? Math.round(Number(activeCar.askingPrice))
+          : Math.round(finalPrice * (1 + getMaxMarkupForTier(activeCar.tier, player.level, 2) / 100));
 
         const { homeBranchId } = getHomeBranchInfo(player);
         const bought = withLogisticsDefaults({
