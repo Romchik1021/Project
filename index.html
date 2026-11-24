@@ -12658,6 +12658,9 @@
         }
       });
       const tutorialActive = tutorialStep !== 'COMPLETED';
+      // Синхронный признак «идёт обучение» для колбэков и таймеров: обычные замыкания видят устаревшее значение
+      const tutorialActiveRef = useRef(tutorialActive);
+      tutorialActiveRef.current = tutorialActive;
       const setTutorialActive = (val) => setTutorialStep(val ? 'STEP_1_START' : 'COMPLETED');
 
       const [player, setPlayer] = useState(() => {
@@ -15870,6 +15873,8 @@
 
       const saveNow = useCallback(() => {
         const curPlayer = playerRef.current || player;
+        // Во время обучения не сохраняем: в хранилище должен остаться профиль с капиталом регистрации
+        if (tutorialActiveRef.current) return;
         if (!curPlayer?.hasCompletedIntro) return;
         try {
           // Ограничиваем срез истории в сохранении 60 записями для экономии квоты
@@ -15913,10 +15918,10 @@
 
       // Немедленное сохранение сразу после setPlayer: playerRef обновится только после коммита рендера,
       // поэтому синхронный saveNow() записал бы устаревший снимок
-      const persistSoon = () => {
+      const persistSoon = (delay = 0) => {
         setTimeout(() => {
           try { saveNow(); } catch (_) { }
-        }, 0);
+        }, delay);
       };
 
       useEffect(() => {
@@ -16293,6 +16298,8 @@
       }, [listedCarsKey, incomingCall, activeApp, activeInspectingPart, Boolean(paintGame), Boolean(diagnosticGame), tutorialActive, player?.hasCompletedIntro]);
 
       const addBankRecord = (type, title, amount, category = 'other') => {
+        // Финансы обучения изолированы: в реальную историю банка они не попадают
+        if (tutorialActiveRef.current) return;
         const rec = {
           id: 'tx_' + Math.random().toString(36).substring(2, 9),
           day: player.day,
@@ -16419,6 +16426,8 @@
       };
 
       const addXP = (amount) => {
+        // Опыт обучения не переносится в реальный профиль
+        if (tutorialActiveRef.current) return;
         if (!amount) return;
         setDailyStats(prev => ({ ...prev, xpGained: prev.xpGained + amount }));
         // Опыт считаем от АКТУАЛЬНОГО состояния (p), иначе пачка наград в одном обработчике теряет опыт
@@ -16454,6 +16463,8 @@
       };
 
       const checkAchievements = (type, val = 0) => {
+        // Достижения, полученные в обучении, не должны попадать в реальный профиль
+        if (tutorialActiveRef.current) return;
         const currentUnlocked = player.unlockedAchievements || [];
         const claimed = new Set([...currentUnlocked, ...achievementClaimedRef.current]);
         const newUnlocked = [];
@@ -17328,6 +17339,7 @@
 
         // Фиксируем состояние ДО обучения, чтобы финал не сбрасывал выбранный капитал
         tutorialPreStateRef.current = newPlayer;
+        tutorialHistoryRef.current = [...(bankHistoryRef.current || bankHistory || [])];
         // Учебный Cheburek должен стоять в городе, который выбрал игрок
         const tutorialLot = generateTutorialCheburekLot(chosenCity);
         const marketWithoutTutorial = (marketCarsRef.current || marketCars || []).filter(c => c && c.id !== 'car_tutorial_cheburek');
@@ -21519,14 +21531,14 @@
             ...(p.mastery || { inspectionsCount: 0, bargainsCount: 0, repairsCount: 0 }),
             bargainsCount: ((p.mastery?.bargainsCount) || 0) + 1
           },
-          cash: p.cash - finalPrice,
+          cash: tutorialActive ? p.cash : p.cash - finalPrice,
           boughtCities: updatedCities
         }));
         setDailyStats(prev => ({
           ...prev,
           energySpent: prev.energySpent + dealEnergyCost,
           carsBought: prev.carsBought + 1,
-          carPurchaseCosts: prev.carPurchaseCosts + finalPrice
+          carPurchaseCosts: prev.carPurchaseCosts + (tutorialActive ? 0 : finalPrice)
         }));
         if (dealEnergyCost > 0) {
           logEnergyTransaction({
@@ -21550,7 +21562,7 @@
         }
         setNavHistory(['home', 'garage']);
 
-        if (finalPrice <= 75000) {
+        if (finalPrice <= 75000 && !tutorialActive) {
           completeStarterQuestStep(1);
         }
 
@@ -22341,8 +22353,11 @@
       };
 
       const tutorialPreStateRef = useRef(null);
+      const tutorialHistoryRef = useRef(null);
 
       const handleCompleteTutorial = (skipped = false) => {
+        // Обучение закончилось: реальные финансы, опыт и достижения снова активны
+        tutorialActiveRef.current = false;
         setTutorialStep('COMPLETED');
         try {
           localStorage.setItem('reseller_tutorial_completed', 'true');
@@ -22370,6 +22385,11 @@
         setGarage(prev => (prev || []).filter(c => c && c.id !== 'car_tutorial_cheburek'));
         setMarketCars(prev => (prev || []).filter(c => c && c.id !== 'car_tutorial_cheburek'));
 
+        // История банка возвращается к состоянию до обучения
+        if (tutorialHistoryRef.current) {
+          setBankHistory(tutorialHistoryRef.current);
+        }
+
         if (!skipped) {
           if (sfx?.playSuccess) sfx.playSuccess();
           showPush('🏁 В добрый путь!', 'Обучение пройдено. Вы вышли на реальный авторынок!');
@@ -22378,6 +22398,8 @@
         } else {
           showPush('Обучение пропущено', 'Вы можете пройти обучение заново в Настройках.');
         }
+        // Фиксируем восстановленный профиль: во время обучения сохранение было заблокировано
+        persistSoon(150);
       };
 
       const handleRestartTutorial = () => {
@@ -22386,6 +22408,8 @@
           localStorage.removeItem('auto_empire_tutorial_completed');
         } catch (e) { }
         tutorialPreStateRef.current = JSON.parse(JSON.stringify(player));
+        tutorialHistoryRef.current = [...(bankHistoryRef.current || bankHistory || [])];
+        tutorialActiveRef.current = true;
         setMarketCars(prev => [
           generateTutorialCheburekLot(player?.currentCity || 'Москва'),
           ...(prev || []).filter(c => c && c.id !== 'car_tutorial_cheburek')
