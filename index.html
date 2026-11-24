@@ -22373,12 +22373,25 @@
             tutorialCompleted: true
           }));
         } else {
-          // Чистый стартовый баланс для нового игрока
+          // Снимок потерян (перезапуск посреди обучения). Новичку возвращаем капитал,
+          // выбранный при регистрации; игроку с прогрессом деньги не трогаем.
+          const isFreshRun = (player.level || 1) === 1 && (player.soldCount || 0) === 0 && (player.totalProfit || 0) === 0;
+          const tier = (typeof DIFFICULTY_TIERS !== 'undefined' ? DIFFICULTY_TIERS.find(d => d.id === player.difficulty) : null);
+          const startingCash = tier ? tier.cash : 90000;
           setPlayer(prev => ({
             ...prev,
+            cash: isFreshRun ? startingCash : prev.cash,
+            xp: isFreshRun ? 0 : prev.xp,
+            level: isFreshRun ? 1 : prev.level,
+            skillPoints: isFreshRun ? 0 : prev.skillPoints,
+            unlockedAchievements: isFreshRun ? [] : prev.unlockedAchievements,
+            totalProfit: isFreshRun ? 0 : prev.totalProfit,
+            soldCount: isFreshRun ? 0 : prev.soldCount,
             energy: Math.max(prev.energy || 0, 100),
             tutorialCompleted: true
           }));
+          // У нового игрока в истории не может быть ничего, кроме операций обучения
+          if (isFreshRun) setBankHistory([]);
         }
 
         // Очищаем учебный Cheburek из гаража и рынка
