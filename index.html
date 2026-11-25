@@ -18512,8 +18512,17 @@
           return;
         }
 
+        if (engineInspection.completed) return;
         const actualFault = activeCar.hidden.engineFault || (activeCar.hidden.engineSmoke ? 'rod_knock' : 'normal');
+        const engineIsNormal = actualFault === 'normal';
         const isCorrect = (diagnosis === actualFault) || (actualFault === 'rod_knock' && diagnosis === 'rod_knock');
+        const verdictCorrect = engineIsNormal ? (diagnosis === 'normal') : isCorrect;
+        if (!verdictCorrect) {
+          setEngineInspection(prev => ({ ...prev, attempts: (prev.attempts || 0) + 1 }));
+          sfx.playBuzzer();
+          showPush('Диагностика: Не подтвердилось', 'Характер шума не соответствует вердикту. Слушайте другие узлы и попробуйте снова.');
+          return;
+        }
         const isValveFault = actualFault === 'lifters' || Boolean(activeCar.hidden?.valveDefects?.some(Boolean));
 
         const defects = [...(activeCar.knownDefects || [])];
@@ -18553,19 +18562,16 @@
           engineHealth: eHealth,
           knownDefects: defects
         }));
-        setEngineInspection(prev => ({ ...prev, diagnosis }));
+        setEngineInspection(prev => ({ ...prev, diagnosis, completed: true }));
 
-        if (actualFault === 'normal' || diagnosis === 'normal') {
+        if (engineIsNormal) {
           showPush('Диагностика стетоскопом', 'ДВС шепчет: посторонних шумов и стуков не обнаружено');
           sfx.playCash();
           addXP(20);
-        } else if (isCorrect) {
+        } else {
           sfx.playCash();
           addXP(35);
           showPush('Диагноз подтверждён!', `Выявлено: ${formatDefectName('engine_audio', activeCar)}. Аргумент добавлен в чат торга!`);
-        } else {
-          sfx.playBuzzer();
-          showPush('Диагностика: Не подтвердилось', 'Характер акустического шума не соответствует вердикту. Проверьте остальные узлы.');
         }
       };
 
@@ -25879,7 +25885,7 @@
                             isPressed={isPedalActive}
                             onPedalDown={handlePedalDown}
                             onPedalUp={handlePedalUp}
-                            disabled={!canUseEngineStethoscope}
+                            disabled={!canUseEngineStethoscope || engineInspection.completed}
                           />
                         </div>
 
@@ -26082,7 +26088,7 @@
                             <button
                               key={node.key}
                               type="button"
-                              disabled={!canUseEngineStethoscope}
+                              disabled={!canUseEngineStethoscope || engineInspection.completed}
                               onClick={() => inspectEngineNode(node.key)}
                               className={`p-2 rounded-xl border text-left flex items-center justify-between transition active:scale-95 disabled:opacity-45 ${engineInspection.selectedNode === node.key
                                 ? 'bg-sky-950 border-sky-400 text-sky-200 shadow-md'
@@ -26119,7 +26125,7 @@
                               <button
                                 key={key}
                                 type="button"
-                                disabled={!canUseEngineStethoscope || !engineInspection.selectedNode}
+                                disabled={!canUseEngineStethoscope || !engineInspection.selectedNode || engineInspection.completed}
                                 onClick={() => completeEngineInspection(key)}
                                 className={`p-2 rounded-xl border text-left text-[10px] font-bold transition active:scale-95 disabled:opacity-40 ${engineInspection.diagnosis === key
                                   ? 'bg-emerald-950 border-emerald-400 text-emerald-300'

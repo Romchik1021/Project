@@ -109,6 +109,8 @@ check('Карты: ставка списывается и при выигрыш�
 check('Брони: выплата вне setGarage-апдейтера', () => has('const reservedToSell') && lacks('setGarage(prev => {\r\n          const remainingGarage'));
 check('Деньги: обработчики защищены локом', () => has('const acquirePlateLock') && countMatches(/tryAcquireActionLock/g) >= 25);
 check('Фриланс: выплата в UI совпадает с начислением', () => has('function getFreelancePayout') && countMatches(/getFreelancePayout\(order, player\)/g) >= 3);
+check('Стетоскоп: вердикт фиксируется один раз', () => has('if (engineInspection.completed) return;') && has('const verdictCorrect'));
+check('Стетоскоп: неверный вердикт не пишет дефект', () => has('if (!verdictCorrect)') && lacks("showPush('Диагностика: Не подтвердилось', 'Характер акустического шума"));
 check('Контейнер: город = порт аукциона', () => has("city: portCity || 'Владивосток'") && countMatches(/manifest\?\.portCity/g) >= 3);
 check('Торг: использованные фразы блокируются', () => has('disabled={isUsed}') && has('incomingCall.usedTactics.includes(tactic.key)'));
 check('Торг: «нет истории» снижает оффер', () => has('Math.round(newOffer * 0.97)'));
