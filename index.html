@@ -6408,6 +6408,28 @@
       return cost;
     }
 
+    // Цена кузовного ремонта привязана к приросту рыночной оценки: ремонт не должен печатать деньги
+    function getBodyRepairQuote(car, partsToFix, playerObj, isBulk = false) {
+      const base = calcBodyRepairCost(partsToFix, playerObj, isBulk);
+      if (!car || !partsToFix || partsToFix.length === 0) return base;
+      try {
+        const estimateBefore = getCarMarketEstimate(car).estimate;
+        const simPaint = { ...(car.paint || {}) };
+        const simProbed = { ...(car.probedParts || {}) };
+        const simBody = { ...(car.bodyParts || getCarBodyParts(car)) };
+        partsToFix.forEach(p => {
+          simPaint[p.id] = 115;
+          simProbed[p.id] = '115 мкм (Fe)';
+          simBody[p.id] = { ...p, thickness: 115, status: 'factory', cost: 0 };
+        });
+        const estimateAfter = getCarMarketEstimate({ ...car, paint: simPaint, probedParts: simProbed, bodyParts: simBody }).estimate;
+        const valueGain = Math.max(0, estimateAfter - estimateBefore);
+        return Math.max(base, Math.round(valueGain * 0.9));
+      } catch (e) {
+        return base;
+      }
+    }
+
     function getMarkupAnalysis(car, sellingPrice, baseCost, playerLevel = 1) {
       const marketEstimate = getCarMarketEstimate(car);
       const effectiveMarket = marketEstimate.estimate;
@@ -11698,6 +11720,14 @@
       const [manualRegionInput, setManualRegionInput] = React.useState(() => currentPlate?.region || '777');
       const [assigningPlateItem, setAssigningPlateItem] = React.useState(null);
       const [sellingPlateId, setSellingPlateId] = React.useState(null);
+      // Локальная защита от двойного клика по платным действиям ГРЗ
+      const plateActionLockRef = React.useRef(0);
+      const acquirePlateLock = (ms = 400) => {
+        const now = Date.now();
+        if (now - (plateActionLockRef.current || 0) < ms) return false;
+        plateActionLockRef.current = now;
+        return true;
+      };
 
       React.useEffect(() => {
         if (mreoSubTab === 'terminal' && terminalMode === 'spinner') {
@@ -11842,6 +11872,7 @@
       const isLegendaryPlate = Boolean(evalData && evalData.tier === 'legendary') && !currentPlate.sold && !currentPlate.saved;
 
       const handleSpin = (mode) => {
+        if (!acquirePlateLock(250)) return;
         if (mode !== 'all' && isLegendaryPlate) {
           if (sfx?.playError) sfx.playError();
           if (typeof showPush === 'function') showPush('Легендарный номер', 'Частичную прокрутку терминал не делает: сдайте номер или крутите «Всё сразу».');
@@ -11917,6 +11948,7 @@
       };
 
       const handleSaveToSafe = () => {
+        if (!acquirePlateLock()) return;
         if (!canClaimPlate || currentPlate.sold || currentPlate.saved) return;
         if (safeList.length >= 6) {
           if (sfx?.playError) sfx.playError();
@@ -11950,6 +11982,7 @@
       };
 
       const handleSellCurrentPlate = () => {
+        if (!acquirePlateLock()) return;
         if (!canClaimPlate || currentPlate.sold || currentPlate.saved) return;
         const reward = evalData.sellPrice;
         const fullLabel = `${currentPlate.l1}${currentPlate.digits}${currentPlate.l2}${currentPlate.l3} ${currentPlate.region}`;
@@ -11968,6 +12001,7 @@
       const handleScrapPlate = handleSellCurrentPlate;
 
       const handleSellSafePlate = (plateItem) => {
+        if (!acquirePlateLock()) return;
         if (!plateItem || sellingPlateId === plateItem.id) return;
         setSellingPlateId(plateItem.id);
 
@@ -12026,6 +12060,7 @@
       };
 
       const handleMountPlateToCar = (car, plateItem) => {
+        if (!acquirePlateLock()) return;
         if (!car || !plateItem) return;
         const baseCarVal = car.marketValue || car.currentValue || car.boughtPrice || 200000;
         const pctCalculated = Math.round(baseCarVal * (plateItem.pctBonus || 0.08));
@@ -14048,6 +14083,7 @@
       const handleOpenAllRemaining = handleAutoRevealAllRemaining;
 
       function resolveGarageOverflowChoice(choice) {
+        if (!tryAcquireActionLock(400)) return;
         if (!containerAuction.wonCar) return;
         const car = containerAuction.wonCar;
 
@@ -14125,6 +14161,7 @@
       }
 
       function sellCarFromSvh(carId) {
+        if (!tryAcquireActionLock(400)) return;
         const svhCar = (player.svhStorage || []).find(c => c.id === carId);
         if (!svhCar) return;
 
@@ -14390,6 +14427,18 @@
         }, 2200);
       }
 
+      // Учёт коллекции: любая машина, попавшая в гараж, регистрируется один раз
+      const registerCollectedCar = (car) => {
+        if (!car) return;
+        const key = `${String(car.make || '').trim().toLowerCase()}_${String(car.model || '').trim().toLowerCase()}`;
+        if (!key || key === '_') return;
+        setPlayer(p => {
+          const list = Array.isArray(p.collectedCars) ? p.collectedCars : [];
+          if (list.includes(key)) return p;
+          return { ...p, collectedCars: [...list, key] };
+        });
+      };
+
       function claimAuctionCarToGarage(car) {
         if (isActionLocked || !car || car.isSold) return;
         const curBranches = branchesRef.current || branches || {};
@@ -14422,6 +14471,7 @@
         const ownedCar = withLogisticsDefaults({ ...car, isOwned: true, pricingModel: car.pricingModel ?? 2 }, player, homeBranchId, branches);
         setSelectedGarageCarId(ownedCar.id);
         setGarage(prev => [...prev, ownedCar]);
+        registerCollectedCar(ownedCar);
         showPush('Машина в гараже!', `${ownedCar.fullName} успешно доставлена в ваш личный бокс.`);
         sfx.playCash();
         // Закрытие окна и очистка состояния находки
@@ -14894,7 +14944,7 @@
               [perkKey]: lvl
             }
           }));
-          const name = PERK_TITLES[perkKey] || perkKey;
+          const name = (SKILLS_DB.find(s => s.key === perkKey) || {}).title || PERK_TITLES[perkKey] || perkKey;
           if (showPush) showPush('Режим разработчика', name + ': ур. ' + lvl);
         };
 
@@ -15098,7 +15148,7 @@
                 <div className="space-y-1.5 max-h-[320px] overflow-y-auto pr-1">
                   {perkKeys.map(key => {
                     const currentLvl = (player?.perks && player.perks[key]) || 0;
-                    const title = PERK_TITLES[key] || key;
+                    const title = (SKILLS_DB.find(s => s.key === key) || {}).title || PERK_TITLES[key] || key;
                     return (
                       <div key={key} className="p-2 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-slate-300 truncate">{title}</span>
@@ -15503,6 +15553,7 @@
       window._fn_selectEndgameGoal = selectEndgameGoal;
 
       const completeEndgameGoal = (goal) => {
+        if (!tryAcquireActionLock(600)) return;
         if (player.level < 10 || (player.completedEndgames || []).includes(goal.id)) return;
         const progress = getEndgameGoalProgress(goal, player, garage);
         if (progress.percent < 100) {
@@ -16781,25 +16832,22 @@
 
         // 2.5. Разрешение броней: покупатель забирает авто за вычетом задатка
         const nextDayNum = nextD;
-        setGarage(prev => {
-          const remainingGarage = [];
-          prev.forEach(car => {
-            if (car.reservedDeposit && car.reservedDay && car.reservedDay < nextDayNum) {
-              const finalPayment = Math.max(0, (car.reservedOffer || car.currentValue) - car.reservedDeposit);
-              setPlayer(p => ({
-                ...p,
-                cash: p.cash + finalPayment,
-                soldCount: (p.soldCount || 0) + 1,
-                rep: Math.min(5.0, p.rep + 0.1)
-              }));
-              addBankRecord('income', `Выкуп забронированного авто: ${car.fullName} (${car.reservedBuyer})`, finalPayment, 'car_sale');
-              showPush('🎉 БРОНЬ ЗАКРЫТА!', `${car.reservedBuyer} забрал «${car.fullName}», доплатив остаток ${finalPayment.toLocaleString('ru-RU')} ₽!`);
-            } else {
-              remainingGarage.push(car);
-            }
+        const reservedToSell = (garageRef.current || garage || []).filter(car => car.reservedDeposit && car.reservedDay && car.reservedDay < nextDayNum);
+        if (reservedToSell.length > 0) {
+          const totalFinal = reservedToSell.reduce((sum, car) => sum + Math.max(0, (car.reservedOffer || car.currentValue) - car.reservedDeposit), 0);
+          setGarage(prev => (prev || []).filter(car => !reservedToSell.some(sold => sold.id === car.id)));
+          setPlayer(p => ({
+            ...p,
+            cash: p.cash + totalFinal,
+            soldCount: (p.soldCount || 0) + reservedToSell.length,
+            rep: Math.min(5.0, p.rep + 0.1 * reservedToSell.length)
+          }));
+          reservedToSell.forEach(car => {
+            const finalPayment = Math.max(0, (car.reservedOffer || car.currentValue) - car.reservedDeposit);
+            addBankRecord('income', `Выкуп забронированного авто: ${car.fullName} (${car.reservedBuyer})`, finalPayment, 'car_sale');
+            showPush('🎉 БРОНЬ ЗАКРЫТА!', `${car.reservedBuyer} забрал «${car.fullName}», доплатив остаток ${finalPayment.toLocaleString('ru-RU')} ₽!`);
           });
-          return remainingGarage;
-        });
+        }
 
 
         // 2.7. Списание аренды СВХ в порту (3 000 ₽ / день за каждое авто на складе)
@@ -18175,18 +18223,18 @@
             message = `✓ Launch VAS: Электронные блоки работают штатно`;
           }
           // Дилерский сканер видит следы затёртых ошибок; PROS добавляет скрутку и SRS
-          if (activeCar.hidden.hasErasedErrors && !defectsFound.includes('erased_errors')) {
+          if (activeCar.hidden?.hasErasedErrors && !defectsFound.includes('erased_errors')) {
             defectsFound.push('erased_errors');
             message += ' ⚠️ В памяти найдены следы затёртых ошибок!';
           }
         } else if (obdTier === 3) {
           if (activeCar.obdErrors.length > 0) defectsFound.push('obd');
-          if (activeCar.hidden.hasTwistedOdo && !defectsFound.includes('twisted_odo')) {
+          if (activeCar.hidden?.hasTwistedOdo && !defectsFound.includes('twisted_odo')) {
             defectsFound.push('twisted_odo');
             checkAchievements('anti_reseller');
           }
-          if (activeCar.hidden.hasErasedErrors && !defectsFound.includes('erased_errors')) defectsFound.push('erased_errors');
-          if (activeCar.hidden.hasMaskedSRS && !defectsFound.includes('masked_srs')) defectsFound.push('masked_srs');
+          if (activeCar.hidden?.hasErasedErrors && !defectsFound.includes('erased_errors')) defectsFound.push('erased_errors');
+          if (activeCar.hidden?.hasMaskedSRS && !defectsFound.includes('masked_srs')) defectsFound.push('masked_srs');
           message = `✨ PROS Скан: прочитана теневая память ЭБУ и блоки SRS!`;
         }
 
@@ -18627,6 +18675,7 @@
       }, [showPush]);
 
       const handleInspectTrunkAndGlovebox = (car) => {
+        if (!tryAcquireActionLock(500)) return;
         if (!car) return;
 
         // Проверка: машина находится в гараже игрока
@@ -19028,7 +19077,7 @@
           return;
         }
 
-        const totalCost = calcBodyRepairCost(partsToFix, player, !targetPartId);
+        const totalCost = getBodyRepairQuote(car, partsToFix, player, !targetPartId);
 
         if (player.cash < totalCost) {
           showPush('Недостаточно денег', `На кузовные работы (${partsToFix.length} дет.) требуется ${totalCost.toLocaleString()} ₽.`);
@@ -20717,6 +20766,7 @@
                   label: 'Сыграть партию (Ставка 5 000 ₽)',
                   danger: false,
                   handler: () => {
+                    if (!tryAcquireActionLock(400)) return;
                     if (player.cash < 5000) {
                       showPush('Мало налички', 'Нужно минимум 5 000 ₽ для участия!');
                       return;
@@ -20724,10 +20774,11 @@
                     const win = Math.random() < 0.65;
                     if (win) {
                       const prize = 15000 + Math.floor(Math.random() * 10000);
-                      setPlayer(p => ({ ...p, cash: p.cash + prize }));
+                      setPlayer(p => ({ ...p, cash: Math.max(0, p.cash - 5000 + prize) }));
                       addBankRecord('income', 'Выигрыш в карты у вахтовиков в поезде', prize, 'other');
+                      addBankRecord('expense', 'Ставка в карты (поезд)', 5000, 'other');
                       sfx.playCash?.();
-                      showPush('Победа в карты!', `Вы обыграли вахтовиков и сорвали куш +${prize.toLocaleString()} ₽!`);
+                      showPush('Победа в карты!', `Вы обыграли вахтовиков и сорвали куш +${prize.toLocaleString()} ₽ (ставка 5 000 ₽)!`);
                     } else {
                       setPlayer(p => ({ ...p, cash: Math.max(0, p.cash - 5000) }));
                       addBankRecord('expense', 'Проигрыш в карты в поезде', 5000, 'other');
@@ -21934,6 +21985,7 @@
       }, [bankHistory, bankFilter]);
 
       const recordBlogVideoTheme = (theme = 'vlog') => {
+        if (!tryAcquireActionLock(500)) return;
         if (player.lastVideoDay === player.day) {
           showPush('Лимит видео', 'Вы уже сняли выпуск сегодня! Новый ролик доступен на следующий день.');
           return;
@@ -22203,6 +22255,7 @@
       };
 
       const claimStarterQuestReward = () => {
+        if (!tryAcquireActionLock(400)) return;
         const isAllDone = player.starterQuests?.isCompleted || (player.starterQuests?.step1Completed && player.starterQuests?.step2Completed && player.starterQuests?.step3Completed);
         if (!isAllDone || player.starterQuests?.rewardClaimed || player.starterQuestCompleted) return;
         sfx.playCash();
@@ -26693,7 +26746,7 @@
                 const diagInfo = getCarDiagInfo(targetCar);
                 const bodyParts = targetCar.bodyParts || getCarBodyParts(targetCar);
                 const damagedParts = Object.values(bodyParts || {}).filter(p => p && (p.status === 'bondo' || p.status === 'dent' || p.status === 'scratch'));
-                const totalBodyCost = calcBodyRepairCost(damagedParts, player, true);
+                const totalBodyCost = getBodyRepairQuote(targetCar, damagedParts, player, true);
 
                 const hasMechDefects = Boolean(
                   targetCar.hasCylinderScuffs ||
@@ -27587,7 +27640,7 @@
                                     </span>
                                   </div>
                                   <div className="flex items-center gap-2">
-                                    <span className="text-[11px] font-mono font-bold text-amber-400">~{(part?.cost || 6000).toLocaleString()} ₽</span>
+                                    <span className="text-[11px] font-mono font-bold text-amber-400">~{getBodyRepairQuote(targetCar, [part], player, false).toLocaleString()} ₽</span>
                                     <button
                                       onClick={() => repairBodyPaint(targetCar.id, part.id)}
                                       className="py-1 px-2 bg-sky-600/30 hover:bg-sky-600 border border-sky-500/50 hover:border-sky-400 text-sky-200 hover:text-white rounded-lg text-[10px] font-bold transition active:scale-95"
@@ -31137,7 +31190,7 @@
                       onClick={handleVersionTap}
                       className="text-[11px] text-slate-500 hover:text-slate-400 font-mono transition active:scale-95 cursor-pointer"
                     >
-                      Барыга: Автоимперия <span className="font-mono text-slate-400 font-bold">v1.0.3 (Сборка 108)</span>
+                      Барыга: Автоимперия <span className="font-mono text-slate-400 font-bold">v1.0.5</span>
                     </button>
                     <div>Все права защищены • Сделано для автолюбителей</div>
                   </footer>
