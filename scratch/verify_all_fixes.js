@@ -71,11 +71,11 @@ check('Органолептика: продавец теряет терпени�
 check('Торг: сомнительный довод даёт половину скидки', () => has('isUncertainArg ? 0.5 : 1'));
 check('Торг: ложная тревога получает отпор', () => has('Глазомер тебя подвёл'));
 check('Осмотр: чистый вердикт снимает старый дефект', () => has('defects.splice(staleIdx, 1)'));
-check('Юр-проверки: тир 1 только ГИБДД', () => has("addDefect('legal', 35)") && has("addDefect('duplicate_title', 45)"));
-check('Юр-проверки: тир 2 РСА и залог', () => has("addDefect('rsa_claim', 50)") && has("addDefect('pledge', 45)"));
-check('Юр-проверки: тир 3 антифрод', () => has("addDefect('antifraud_vin', 40)") && has("addDefect('engine_swap', 55)"));
+check('Юр-проверки: тир 1 только ГИБДД', () => has("verifiedDefects.push('legal')") && has("verifiedDefects.push('duplicate_title')"));
+check('Юр-проверки: тир 2 РСА и залог', () => has("verifiedDefects.push('rsa_claim')") && has("verifiedDefects.push('pledge')"));
+check('Юр-проверки: тир 3 антифрод', () => has("verifiedDefects.push('vin_mismatch')") && has("verifiedDefects.push('engine_swap')"));
 check('Юр-проверки: без каскада tier >=', () => lacks('if (tier >= 1 && c.hidden.hasLegalBan'));
-check('Юр-проверки: отметка конкретного тира', () => has('legalCheckedTiers: checkedTiers'));
+check('Юр-проверки: отметка конкретного тира', () => has('legalCheckedTiers: updatedTiers'));
 check('Перки: «Глаз-алмаз» спасает от промаха', () => has('eyeSavesMiss') && has('eyeLevel * 0.15'));
 check('Перки: «IT-Диагност» усиливает кодирование', () => has('itLevel * 0.15'));
 check('Перки: «Аукционист» влияет на джекпот', () => has('auctionLuck * 0.04'));
@@ -102,6 +102,10 @@ check('Стетоскоп: нужен купленный цех', () => has('pla
 check('Эмульсия не выдаётся за стук вкладышей', () => has("car.engineDefect === 'rod_knock')) return 'rod_knock';") && lacks("hidden.engineSmoke)) return 'rod_knock';"));
 check('Щуп: эмульсия идёт в дефекты и отчёт', () => has("defects.push('smoke')") && has("knownDefects?.includes('smoke')"));
 check('OBD 2–3: косвенный признак эмульсии', () => has('smokeHintChance') && has("P0171 (бедная смесь): косвенный признак"));
+check('Юр-проверка: нарушения только по отметкам', () => has('if (findings.fsspBan) {') && lacks('findings.fsspBan || caseData.isFsspBanned'));
+check('Юр-проверка: пропуски дают претензию', () => has("missedIssues.push('legal_ban')") && has('missedLegal: Array.from'));
+check('СМС-претензии после продажи', () => has('isSmsClaim') && has("scandal.problem === 'pledge'"));
+check('Банк: отступ у фильтров', () => has('mt-2.5 flex gap-1.5 overflow-x-auto'));
 check('Экономика: XP за сделку зависит от класса', () => has('DEAL_XP_BY_TIER[car.tier]') && has('luxury: 100'));
 check('Экономика: кривая XP сглажена', () => has('180 * Math.pow(lvl, 1.35)'));
 check('Экономика: маркет гейтится по уровню', () => has('MARKET_TIER_UNLOCK') && has('getAllowedMarketCategories(playerLevel)'));

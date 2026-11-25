@@ -17021,6 +17021,7 @@
               let fine = 0;
               let repDrop = 0.5;
               let msg = '';
+              const isSmsClaim = ['pledge', 'duplicate_title', 'rsa_claim', 'fake_seller', 'engine_swap', 'twisted_odo'].includes(scandal.problem);
               if (scandal.problem === 'check_taped') {
                 fine = 25000;
                 repDrop = 0.5;
@@ -17036,6 +17037,30 @@
                 repDrop = 1.8;
                 const gEnd = ((scandal.buyerName?.endsWith('а') || scandal.buyerName?.endsWith('я')) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || '')) ? 'а' : '';
                 msg = `🚨 УГОЛОВНЫЙ РОЗЫСК! Экспертиза ГИБДД аннулировала учёт «${scandal.carName}»: вварена криминальная планка! ${scandal.buyerName} написал${gEnd} заявление в полицию. Убыток -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+              } else if (scandal.problem === 'pledge') {
+                fine = 30000;
+                repDrop = 0.8;
+                msg = `📩 СМС от нового владельца «${scandal.carName}»: «Машина в залоге банка, ГИБДД отказала в регистрации. Возвращайте деньги!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+              } else if (scandal.problem === 'duplicate_title') {
+                fine = 15000;
+                repDrop = 0.5;
+                msg = `📩 СМС от нового владельца «${scandal.carName}»: «ПТС оказался дубликатом, учёт не проходит. Забирайте машину обратно!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+              } else if (scandal.problem === 'rsa_claim') {
+                fine = 10000;
+                repDrop = 0.4;
+                msg = `📩 СМС от нового владельца «${scandal.carName}»: «По РСА всплыли выплаты после ДТП, страховая пересчитала полис. Скидывайте на разницу!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+              } else if (scandal.problem === 'fake_seller') {
+                fine = 20000;
+                repDrop = 0.6;
+                msg = `📩 СМС от нового владельца «${scandal.carName}»: «Машина на третье лицо, снять с учёта не могу. Верните часть денег!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+              } else if (scandal.problem === 'engine_swap') {
+                fine = 25000;
+                repDrop = 0.7;
+                msg = `📩 СМС от нового владельца «${scandal.carName}»: «Номер ДВС не сходится с ПТС, ГИБДД развернула. Компенсируйте экспертизу!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+              } else if (scandal.problem === 'twisted_odo') {
+                fine = 20000;
+                repDrop = 0.6;
+                msg = `📩 СМС от нового владельца «${scandal.carName}»: «Пробег скручен, нашёл в блоке реальные цифры. Либо скидка, либо суд!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
               } else {
                 fine = 15000;
                 repDrop = 0.6;
@@ -17049,7 +17074,7 @@
                 rep: Math.max(1.0, p.rep - repDrop)
               }));
               addBankRecord('expense', `Штраф / претензия: ${scandal.carName}`, fine, 'other'); setDailyStats(prev => ({ ...prev, fineCosts: (prev.fineCosts || 0) + fine }));
-              showPush('❌ ПОСЛЕДСТВИЯ ОБМАНА!', msg);
+              showPush(isSmsClaim ? '📩 СМС от нового владельца' : '❌ ПОСЛЕДСТВИЯ ОБМАНА!', msg);
             } else {
               remainingScandals.push(scandal);
             }
@@ -17592,90 +17617,6 @@
         }
       };
 
-      const completeDBCar = (tier, accuracy = 100) => {
-        if (!activeCar) return;
-        if (!canUseLegalTier(tier)) {
-          showUnlockRequirement('Проверка документов', `Требуется уровень ${getLegalTierRequirement(tier)} и осмотр автомобиля на месте.`);
-          return;
-        }
-        if (tier > 1 && (activeCar.legalCheckedTier || 0) < tier - 1) {
-          showPush('Проверка закрыта', `Сначала завершите проверку Тир ${tier - 1}.`);
-          return;
-        }
-        const rawCosts = { 1: 2500, 2: 6000, 3: 15000 };
-        const discount = Math.max(0.40, 1 - ((player.perks.lawyer || 0) * 0.10));
-        const hasCoupon = tier === 1 && (player.freeDbChecks || 0) > 0;
-        const cost = hasCoupon ? 0 : Math.round(rawCosts[tier] * discount);
-
-        if (tier === 2 && player.level < 3) { showPush('Нужен Ур. 3', 'РСА и Залоги доступны с 3 уровня!'); return; }
-        if (tier === 3 && player.level < 6) { showPush('Нужен Ур. 6', 'Антифрод-досье доступно с 6 уровня!'); return; }
-
-        if (!hasCoupon && player.cash < cost) { showPush('Ошибка', `Нужно ${cost.toLocaleString()} ₽ на выписку!`); return; }
-
-        sfx.playCash();
-        setPlayer(p => ({
-          ...p,
-          cash: Math.max(0, p.cash - cost),
-          freeDbChecks: hasCoupon ? Math.max(0, (p.freeDbChecks || 1) - 1) : (p.freeDbChecks || 0)
-        }));
-        if (hasCoupon) {
-          showPush('Купон применён', 'Использован бесплатный купон на проверку баз!');
-        } else {
-          addBankRecord('expense', `Проверка базы Тир ${tier}: ${activeCar.fullName}`, cost, 'db_check');
-        }
-
-        setMarketCars(prev => prev.map(c => {
-          if (c.id === activeCar.id) {
-            const defects = [...c.knownDefects];
-            const addDefect = (key, minAccuracy) => {
-              if (accuracy >= minAccuracy && !defects.includes(key)) defects.push(key);
-            };
-            // Каждая база отвечает только за свои данные, без каскада снизу
-            if (tier === 1) {
-              // ГИБДД: запреты ФССП и дубликат ПТС
-              if (c.hidden.hasLegalBan) addDefect('legal', 35);
-              if (c.hidden.isDuplicateTitle) addDefect('duplicate_title', 45);
-            }
-            if (tier === 2) {
-              // РСА и залоги: банк, страховые выплаты по ДТП, фиктивный продавец
-              if (c.hidden.hasPledge) {
-                const before = defects.length;
-                addDefect('pledge', 45);
-                if (defects.length > before) checkAchievements('bank_trap');
-              }
-              const rawAccidents = c.accidentsCount ?? c.accidents ?? (c.history && c.history.accidents ? c.history.accidents.length : 0);
-              const dtpCount = Array.isArray(rawAccidents) ? rawAccidents.length : (Number(rawAccidents) || 0);
-              const rsaKnown = Array.isArray(c.rsaHistory) && c.rsaHistory.length > 0;
-              if (dtpCount > 0 || rsaKnown) addDefect('rsa_claim', 50);
-              if (c.hidden.hasFakeSeller || c.hidden.ownerMatches === false) addDefect('fake_seller', 50);
-            }
-            if (tier === 3) {
-              // Антифрод: вварные планки VIN, свап ДВС, скрученный пробег
-              if (c.hidden.towerVinAltered || c.hidden.hasVinMismatch || c.hidden.hasAntifraudVin) {
-                const before = defects.length;
-                addDefect('vin_mismatch', 55);
-                if (defects.length > before) checkAchievements('gibdd_tears');
-              }
-              if (c.hidden.engineNumberAltered || c.hidden.hasEngineMismatch) addDefect('engine_swap', 55);
-              if (c.hidden.hasAntifraudVin) addDefect('antifraud_vin', 40);
-              if (c.hidden.hasTwistedOdo) {
-                const before = defects.length;
-                addDefect('twisted_odo', 40);
-                if (defects.length > before) checkAchievements('anti_reseller');
-              }
-            }
-
-            if (defects.length >= 2) checkAchievements('detective', defects.length);
-
-            const checkedTiers = Array.from(new Set([...(c.legalCheckedTiers || []), tier])).sort((a, b) => a - b);
-            return { ...c, legalCheckedTier: Math.max(c.legalCheckedTier || 0, tier), legalCheckedTiers: checkedTiers, knownDefects: defects };
-          }
-          return c;
-        }));
-
-        showPush('Отчёт получен', `База Тир ${tier} успешно проверена! Данные внесены в досье.`);
-      };
-
       const checkDBCar = (tier) => {
         if (!activeCar || diagnosticGame?.running) return;
 
@@ -17853,18 +17794,19 @@
 
         const verifiedDefects = [];
         const falseAccusations = [];
+        const missedIssues = [];
 
         if (tier === 1) {
-          if (findings.fsspBan || caseData.isFsspBanned) {
+          if (findings.fsspBan) {
             if (caseData.isFsspBanned) verifiedDefects.push('legal');
             else falseAccusations.push('Запрет ФССП');
           }
-          if (findings.duplicateTitle || caseData.isDuplicateTitle) {
+          if (findings.duplicateTitle) {
             if (caseData.isDuplicateTitle) verifiedDefects.push('duplicate_title');
             else falseAccusations.push('Дубликат ПТС');
           }
         } else if (tier === 2) {
-          if (findings.pledge || caseData.isPledge) {
+          if (findings.pledge) {
             if (caseData.isPledge) {
               verifiedDefects.push('pledge');
               checkAchievements('bank_trap');
@@ -17872,27 +17814,27 @@
               falseAccusations.push('Залог в банке');
             }
           }
-          if (findings.rsaClaim || (caseData.rsaClaims && caseData.rsaClaims.length > 0)) {
+          if (findings.rsaClaim) {
             if (caseData.rsaClaims && caseData.rsaClaims.length > 0) {
               verifiedDefects.push('rsa_claim');
             } else {
               falseAccusations.push('Страховые выплаты РСА');
             }
           }
-          if (findings.fakeSeller || caseData.isFakeSeller) {
+          if (findings.fakeSeller) {
             if (caseData.isFakeSeller) verifiedDefects.push('fake_seller');
             else falseAccusations.push('Чужой паспорт');
           }
         } else if (tier === 3) {
-          if (findings.vinCut || caseData.isTowerCut) {
+          if (findings.vinCut) {
             if (caseData.isTowerCut) verifiedDefects.push('vin_mismatch');
             else falseAccusations.push('Врезка стакана');
           }
-          if (findings.engineSwap || caseData.isEngineSwapped) {
+          if (findings.engineSwap) {
             if (caseData.isEngineSwapped) verifiedDefects.push('engine_swap');
             else falseAccusations.push('Замена ДВС');
           }
-          if (findings.twistedOdo || caseData.hasTwistedOdo) {
+          if (findings.twistedOdo) {
             if (caseData.hasTwistedOdo) {
               verifiedDefects.push('twisted_odo');
               checkAchievements('anti_reseller');
@@ -17900,6 +17842,19 @@
               falseAccusations.push('Скрученный пробег');
             }
           }
+        }
+
+        if (tier === 1) {
+          if (caseData.isFsspBanned && !findings.fsspBan) missedIssues.push('legal_ban');
+          if (caseData.isDuplicateTitle && !findings.duplicateTitle) missedIssues.push('duplicate_title');
+        } else if (tier === 2) {
+          if (caseData.isPledge && !findings.pledge) missedIssues.push('pledge');
+          if (caseData.rsaClaims && caseData.rsaClaims.length > 0 && !findings.rsaClaim) missedIssues.push('rsa_claim');
+          if (caseData.isFakeSeller && !findings.fakeSeller) missedIssues.push('fake_seller');
+        } else if (tier === 3) {
+          if (caseData.isTowerCut && !findings.vinCut) missedIssues.push('vin_cut');
+          if (caseData.isEngineSwapped && !findings.engineSwap) missedIssues.push('engine_swap');
+          if (caseData.hasTwistedOdo && !findings.twistedOdo) missedIssues.push('twisted_odo');
         }
 
         // Запись результатов в карточку автомобиля
@@ -17912,6 +17867,7 @@
             ...c,
             legalCheckedTiers: updatedTiers,
             legalCheckedTier: Math.max(c.legalCheckedTier || 0, tier),
+            missedLegal: Array.from(new Set([...(c.missedLegal || []), ...missedIssues])),
             knownDefects: combined
           };
         });
@@ -17925,6 +17881,8 @@
           showPush('Проверка завершена!', `Обнаружено нарушений: ${verifiedDefects.length}. Добавлено в аргументы торга! (+${xpReward} XP)`);
         } else if (falseAccusations.length > 0) {
           showPush('Ошибка сверки', `Ложное подозрение: ${falseAccusations.join(', ')}. В базах чисто. (+${xpReward} XP)`);
+        } else if (missedIssues.length > 0) {
+          showPush('Досье закрыто без отметок', 'Ни одно нарушение не отмечено. Если они были, новый владелец может предъявить претензию через день-два.');
         } else {
           showPush('Проверка завершена', `Проверка чистая! Нарушений не зафиксировано. (+${xpReward} XP)`);
         }
@@ -21991,6 +21949,29 @@
             buyerType: buyer.type,
             problem: problemType,
             dueDay: player.day + (Math.random() < 0.5 ? 1 : 2)
+          }]);
+        }
+
+        // Непроверенные или незамеченные юр-нарушения дают претензию нового владельца через 1–2 дня
+        const knownDefectsArr = Array.isArray(car.knownDefects) ? car.knownDefects : [];
+        const unreported = new Set(Array.isArray(car.missedLegal) ? car.missedLegal : []);
+        if (car.hidden?.hasLegalBan && !knownDefectsArr.includes('legal')) unreported.add('legal_ban');
+        if (car.hidden?.isDuplicateTitle && !knownDefectsArr.includes('duplicate_title')) unreported.add('duplicate_title');
+        if (car.hidden?.hasPledge && !knownDefectsArr.includes('pledge')) unreported.add('pledge');
+        if (car.hidden?.hasFakeSeller && !knownDefectsArr.includes('fake_seller')) unreported.add('fake_seller');
+        if (car.hidden?.hasEngineMismatch && !knownDefectsArr.includes('engine_swap')) unreported.add('engine_swap');
+        if ((car.hidden?.hasAntifraudVin || car.hidden?.towerVinAltered) && !knownDefectsArr.includes('vin_mismatch')) unreported.add('vin_cut');
+        if (car.hidden?.hasTwistedOdo && !knownDefectsArr.includes('twisted_odo')) unreported.add('twisted_odo');
+        const claimCandidates = Array.from(unreported).filter(problem => problem !== problemType);
+        if (claimCandidates.length > 0 && Math.random() < 0.6) {
+          const issue = claimCandidates[Math.floor(Math.random() * claimCandidates.length)];
+          setPendingScandals(prev => [...prev, {
+            id: Date.now() + Math.random(),
+            carName: car.fullName,
+            buyerName: buyer.name,
+            buyerType: buyer.type,
+            problem: issue,
+            dueDay: player.day + 1 + (Math.random() < 0.5 ? 0 : 1)
           }]);
         }
 
@@ -29842,7 +29823,7 @@
                   {/* Правая колонка: Фильтры и история операций */}
                   <div className="flex-1 min-h-0 overflow-y-auto space-y-2 custom-scrollbar pb-32">
                     {/* Фильтры выписки */}
-                    <div className="flex gap-1.5 overflow-x-auto pb-1 custom-scrollbar text-[10px] font-bold shrink-0">
+                    <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-1 custom-scrollbar text-[10px] font-bold shrink-0">
                       {[
                         { id: 'all', label: 'Все' },
                         { id: 'income', label: 'Доходы' },
