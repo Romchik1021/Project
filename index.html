@@ -6430,6 +6430,13 @@
       }
     }
 
+    // Выплата за выездной заказ с учётом «Шефа Гаража»: одна формула для начисления и UI
+    function getFreelancePayout(order, playerObj) {
+      const base = Number(order && order.price) || 0;
+      const rank = Math.max(0, Math.min(5, Number(playerObj?.perks?.garage_boss) || 0));
+      return Math.round(base * (1 + rank * 0.15));
+    }
+
     function getMarkupAnalysis(car, sellingPrice, baseCost, playerLevel = 1) {
       const marketEstimate = getCarMarketEstimate(car);
       const effectiveMarket = marketEstimate.estimate;
@@ -17341,7 +17348,7 @@
 
         sfx.playCash();
         const bossProfitMul = 1 + (Number(player.perks?.garage_boss) || 0) * 0.15;
-        const payout = Math.round(order.price * bossProfitMul);
+        const payout = getFreelancePayout(order, player);
         setPlayer(p => ({
           ...p,
           cash: p.cash + payout,
@@ -30612,7 +30619,7 @@
                               </div>
                             </div>
                             <div className="text-right shrink-0">
-                              <span className="text-xs font-black text-emerald-400 font-mono">+{order.price.toLocaleString()} ₽</span>
+                              <span className="text-xs font-black text-emerald-400 font-mono">+{getFreelancePayout(order, player).toLocaleString()} ₽</span>
                               <div className="text-[9px] text-slate-500 font-mono">разовая выплата</div>
                             </div>
                           </div>
@@ -31632,7 +31639,7 @@
                                     </div>
                                   </div>
                                   <div className="text-right shrink-0">
-                                    <span className="text-xs font-black text-emerald-400 font-mono">+{order.price.toLocaleString()} ₽</span>
+                                    <span className="text-xs font-black text-emerald-400 font-mono">+{getFreelancePayout(order, player).toLocaleString()} ₽</span>
                                     <div className="text-[9px] text-slate-500 font-mono">разовая выплата</div>
                                   </div>
                                 </div>
