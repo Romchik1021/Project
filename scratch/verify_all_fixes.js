@@ -76,6 +76,13 @@ check('Юр-проверки: тир 2 РСА и залог', () => has("addDefe
 check('Юр-проверки: тир 3 антифрод', () => has("addDefect('antifraud_vin', 40)") && has("addDefect('engine_swap', 55)"));
 check('Юр-проверки: без каскада tier >=', () => lacks('if (tier >= 1 && c.hidden.hasLegalBan'));
 check('Юр-проверки: отметка конкретного тира', () => has('legalCheckedTiers: checkedTiers'));
+check('Перки: «Глаз-алмаз» спасает от промаха', () => has('eyeSavesMiss') && has('eyeLevel * 0.15'));
+check('Перки: «IT-Диагност» усиливает кодирование', () => has('itLevel * 0.15'));
+check('Перки: «Аукционист» влияет на джекпот', () => has('auctionLuck * 0.04'));
+check('Перки: описания совпадают с кодом', () => has('Скидка -10% за ранг на платные базы') && has('Скидка -15% за ранг на запчасти и ремонт'));
+check('Ачивки: ultrasound_pro вызывается', () => has("checkAchievements('ultrasound_pro')"));
+check('Ачивки: accountant вызывается', () => has("checkAchievements('accountant')"));
+check('Ачивки: коллекционер считается за всё время', () => has('(player.collectedCars || []).length >= 105') && has('collectedCars: []'));
 check('Контейнер: город = порт аукциона', () => has("city: portCity || 'Владивосток'") && countMatches(/manifest\?\.portCity/g) >= 3);
 check('Торг: использованные фразы блокируются', () => has('disabled={isUsed}') && has('incomingCall.usedTactics.includes(tactic.key)'));
 check('Торг: «нет истории» снижает оффер', () => has('Math.round(newOffer * 0.97)'));

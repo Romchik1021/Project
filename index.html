@@ -3836,7 +3836,7 @@
       { id: 'accountant', title: 'Педантичный бухгалтер', desc: 'Воспользоваться выпиской истории операций в П-Банке', reward: 10000, xp: 30, icon: 'fa-calendar-days' },
       { id: 'fed_network', title: 'Федеральная сеть', desc: 'Приобрести автомобили минимум в 4 разных городах РФ', reward: 300000, xp: 300, icon: 'fa-map-location-dot' },
       { id: 'guild_master', title: 'Подборщик высшей гильдии', desc: 'Выполнить 5 клиентских заказов на автоподбор под ключ', reward: 200000, xp: 300, icon: 'fa-award' },
-      { id: 'all_cars_in_garage', title: 'Абсолютный коллекционер', desc: 'Собрать и удерживать в личном гараже все 105 уникальных автомобилей игры без повторов', reward: 50000000, xp: 5000, icon: 'fa-cubes-stacked' },
+      { id: 'all_cars_in_garage', title: 'Абсолютный коллекционер', desc: 'Собрать 105 разных моделей автомобилей за всё время игры', reward: 50000000, xp: 5000, icon: 'fa-cubes-stacked' },
       { id: 'baptism_by_fire', title: 'Боевое крещение', desc: 'Пройти стартовую цепочку квестов «Курс молодого перекупа»', reward: 5000, xp: 50, icon: 'fa-graduation-cap' },
       { id: 'blue_tape_master', title: 'Мастер синей изоленты', desc: 'Заглушить Check Engine и успешно продать авто', reward: 40000, xp: 80, icon: 'fa-tape' },
       { id: 'not_beaten_not_painted', title: 'Не бит, не крашен', desc: 'Продать авто со слоем шпатлёвки толще 800 мкм', reward: 45000, xp: 90, icon: 'fa-paint-roller' },
@@ -4023,9 +4023,9 @@
       { key: 'logistics', title: 'Логист', desc: 'Скидка на билеты между городами (-10% за ур., до -50%)', maxLevel: 5 },
       { key: 'media', title: 'Медиа-гуру', desc: '+25% к приросту подписчиков в блоге', maxLevel: 5 },
       { key: 'it_diagnostic', title: 'IT-Диагност', desc: '+15% точности сканера ELM 327 и +15% навара с кодирования PROS', maxLevel: 5 },
-      { key: 'lawyer', title: 'Юрист / Безопасник', desc: 'Скидка -20% на платные базы (ГИБДД, РСА, Антифрод)', maxLevel: 5 },
+      { key: 'lawyer', title: 'Юрист / Безопасник', desc: 'Скидка -10% за ранг на платные базы (ГИБДД, РСА, Антифрод), до -50%', maxLevel: 5 },
       { key: 'dismantle', title: 'Король Разборок', desc: '+20% к выручке от продажи снятых ништяков', maxLevel: 5 },
-      { key: 'garage_boss', title: 'Шеф Гаража', desc: 'Скидка -15% на запчасти и +15% навара за сервис', maxLevel: 5 },
+      { key: 'garage_boss', title: 'Шеф Гаража', desc: 'Скидка -15% за ранг на запчасти и ремонт (суммируется с «Механиком»)', maxLevel: 5 },
       { key: 'auctioneer', title: 'Аукционист', desc: 'Скидка на победную ставку в гаражах (-5% за ранг, до -25%) и шанс +4% за ранг выбить редкий джекпот/капсулу', maxLevel: 5 },
     ];
 
@@ -10139,7 +10139,7 @@
     /**
      * Генератор сбалансированной партии из 10 авто для контейнерного аукциона
      */
-    function generateContainerAuctionBatch(manifest, ticketPrice) {
+    function generateContainerAuctionBatch(manifest, ticketPrice, luckRank = 0) {
       const maxAllowedPool = ticketPrice * 10 * 1.20; // Жесткий лимит валовой прибыли партии: +20%
 
       // Допустимые пулы строго 1-3 тиров (без luxury и суперкаров > 4.5 млн)
@@ -10196,6 +10196,12 @@
         const lossPool = [...allBudget, ...allComfort.slice(0, 4)];
         const rawCar = pickRand(lossPool);
         lossCars.push(buildContainerCarInstance(rawCar, ticketPrice, 'loss', lossPrice, manifest?.portCity));
+      }
+
+      // «Аукционист»: +4% за ранг, что один «слив» окажется джекпотом
+      const auctionLuck = Math.max(0, Math.min(5, Number(luckRank) || 0));
+      if (auctionLuck > 0 && Math.random() < auctionLuck * 0.04) {
+        lossCars[0] = buildContainerCarInstance(pickRand(jackpotCandidates), ticketPrice, 'jackpot', jackpotPrice, manifest?.portCity);
       }
 
       let batch = [jackpotCar, ...profitCars, ...breakevenCars, ...lossCars];
@@ -12711,6 +12717,7 @@
           originalRepairsCount: 0,
           contractsCompleted: 0,
           boughtCities: ['Москва'],
+          collectedCars: [],
           endgameGoal: 'monopoly',
           completedEndgames: [],
           museumCars: [],
@@ -12814,6 +12821,7 @@
                 starterQuests: { ...defaultPlayer.starterQuests, ...(p.starterQuests || {}) },
                 boughtCities: Array.isArray(p.boughtCities) && p.boughtCities.length > 0 ? p.boughtCities.map(c => c === 'Подмосковье' ? 'Подольск' : c) : [(p.currentCity === 'Подмосковье' ? 'Подольск' : p.currentCity) || (p.homeCity === 'Подмосковье' ? 'Подольск' : p.homeCity) || 'Москва'],
                 svhStorage: Array.isArray(p.svhStorage) ? p.svhStorage : [],
+                collectedCars: Array.isArray(p.collectedCars) ? p.collectedCars : [],
                 unlockedAchievements: Array.isArray(p.unlockedAchievements) ? p.unlockedAchievements : [],
                 completedEndgames: Array.isArray(p.completedEndgames) ? p.completedEndgames : [],
                 museumCars: Array.isArray(p.museumCars) ? p.museumCars : [],
@@ -13666,7 +13674,7 @@
       function initContainerAuctionRound(newManifest = null, resetOpenedCount = false) {
         const manifest = newManifest || containerAuction.manifest || CONTAINER_SHIPMENTS_TEMPLATES[0];
         const ticket = manifest.ticketPrice;
-        const containers = generateContainerAuctionBatch(manifest, ticket);
+        const containers = generateContainerAuctionBatch(manifest, ticket, player.perks?.auctioneer || 0);
 
         setContainerAuction(prev => ({
           ...prev,
@@ -15472,10 +15480,6 @@
       };
       window._fn_selectEndgameGoal = selectEndgameGoal;
 
-      const uniqueCarsCount = useMemo(() => {
-        return new Set(garage.map(c => `${c.make?.trim().toLowerCase()}_${c.model?.trim().toLowerCase()}`)).size;
-      }, [garage]);
-
       const completeEndgameGoal = (goal) => {
         if (player.level < 10 || (player.completedEndgames || []).includes(goal.id)) return;
         const progress = getEndgameGoalProgress(goal, player, garage);
@@ -16504,7 +16508,7 @@
           if (ach.id === 'accountant' && (type === 'accountant' || type === 'used_calendar')) unlocked = true;
           if (ach.id === 'fed_network' && (type === 'fed_network' || (player.boughtCities || []).length >= 4)) unlocked = true;
           if (ach.id === 'guild_master' && (type === 'guild_master' || (player.contractsCompleted || 0) >= 5)) unlocked = true;
-          if (ach.id === 'all_cars_in_garage' && (type === 'all_cars_in_garage' || uniqueCarsCount >= 105)) unlocked = true;
+          if (ach.id === 'all_cars_in_garage' && (type === 'all_cars_in_garage' || (player.collectedCars || []).length >= 105)) unlocked = true;
           if (ach.id === 'baptism_by_fire' && (type === 'baptism_by_fire' || player.starterQuests?.isCompleted)) unlocked = true;
           if (ach.id === 'blue_tape_master' && (type === 'blue_tape_master' || type === 'taped_sale')) unlocked = true;
           if (ach.id === 'not_beaten_not_painted' && (type === 'not_beaten_not_painted' || type === 'putty_sale')) unlocked = true;
@@ -16550,11 +16554,11 @@
         if ((player.boughtCities || []).length >= 4) checkAchievements('fed_network');
         if ((player.originalRepairsCount || 0) >= 3) checkAchievements('white_history');
         if ((player.contractsCompleted || 0) >= 5) checkAchievements('guild_master');
-        if (uniqueCarsCount >= 105) checkAchievements('all_cars_in_garage');
+        if ((player.collectedCars || []).length >= 105) checkAchievements('all_cars_in_garage');
         if (player.equipment?.gaugeTier >= 2 && player.equipment?.obdTier >= 3 && player.equipment?.garageTier >= 3) {
           checkAchievements('workshop_max');
         }
-      }, [player.cash, player.soldCount, player.rep, player.garageCapacity, player.subscribers, player.boughtCities, player.originalRepairsCount, player.contractsCompleted, player.equipment, uniqueCarsCount]);
+      }, [player.cash, player.soldCount, player.rep, player.garageCapacity, player.subscribers, player.boughtCities, player.originalRepairsCount, player.contractsCompleted, player.equipment, player.collectedCars]);
 
       const addTime = (mins, label = '') => {
         setPlayer(p => {
@@ -17830,6 +17834,7 @@
                 if (isKorshun && (zoneKey === 'pillar_l' || zoneKey === 'pillar_r') && (c.hidden?.hasFoamInSills || c.hidden?.hasHiddenFoam) && !defects.includes('hidden_foam')) {
                   defects.push('hidden_foam');
                   showPush('УЗ-Дефектоскоп!', '⚠️ «Коршун» выявил скрытую монтажную пену в порогах!');
+                  if (typeof checkAchievements === 'function') checkAchievements('ultrasound_pro');
                 }
                 if (defects.length >= 2 && typeof checkAchievements === 'function') {
                   checkAchievements('detective', defects.length);
@@ -17967,8 +17972,10 @@
           const isCut = measuredVal > 1000 || actualVal > 1000;
           const isPutty = measuredVal > 400 || actualVal > 400;
           const isPainted = measuredVal > 180 || actualVal > 180;
-          // Промах без прибора = ошибка глазомера: вердикт пишется искажённым
-          const organolepticMiss = !hasGauge && !isHit;
+          // Промах без прибора = ошибка глазомера. «Глаз-алмаз» даёт шанс заметить дефект сквозь промах
+          const eyeLevel = Math.max(0, Math.min(5, Number(player?.perks?.eye) || 0));
+          const eyeSavesMiss = !hasGauge && !isHit && eyeLevel > 0 && Math.random() < eyeLevel * 0.15;
+          const organolepticMiss = !hasGauge && !isHit && !eyeSavesMiss;
 
           let displayVal = '';
           if (!hasGauge) {
@@ -18054,6 +18061,9 @@
           }
 
           const zoneLabel = BODY_ZONE_LABELS?.[zoneKey] || zoneKey || 'Деталь кузова';
+          if (eyeSavesMiss) {
+            showPush('👁️ Глаз-алмаз', `Промах не помешал: дефект на «${zoneLabel}» всё равно замечен (навык ${eyeLevel}/5).`);
+          }
           if (isHit) {
             addXP(hasGauge ? 25 : 15);
             if (hasGauge) {
@@ -19380,6 +19390,7 @@
           return;
         }
         sfx.playAiChime();
+        const itLevel = Math.max(0, Math.min(5, Number(player.perks?.it_diagnostic) || 0));
         setGarage(prev => prev.map(c => {
           if (c.id === carId) {
             const updated = {
@@ -19387,12 +19398,19 @@
               isCodedExtra: true,
               hasProCertificate: true
             };
-            return syncCarPriceAfterRepair(updated, player.level);
+            const coded = syncCarPriceAfterRepair(updated, player.level);
+            // «IT-Диагност»: +15% за ранг к навару от кодирования PROS
+            if (itLevel > 0) {
+              const boost = 1 + itLevel * 0.15;
+              const boostedValue = Math.round((coded.marketValue || coded.currentValue || 0) * boost);
+              return { ...coded, marketValue: boostedValue, currentValue: boostedValue };
+            }
+            return coded;
           }
           return c;
         }));
         checkAchievements('ecu_hacker');
-        showPush('PROS Адаптация!', 'Активированы скрытые опции (+8..15% к цене) и сгенерирован Экспертный сертификат!');
+        showPush('PROS Адаптация!', `Активированы скрытые опции (+8..15% к цене${itLevel > 0 ? `, IT-Диагност: ещё +${Math.round(itLevel * 15)}%` : ''}) и сгенерирован Экспертный сертификат!`);
       };
 
       const handleLegacyAmnesty = (carId) => {
@@ -21599,6 +21617,10 @@
         }, player, homeBranchId, branchesRef.current);
 
         const updatedCities = Array.from(new Set([...(player.boughtCities || []), activeCar.city]));
+        const collectedKey = `${String(activeCar.make || '').trim().toLowerCase()}_${String(activeCar.model || '').trim().toLowerCase()}`;
+        const updatedCollected = tutorialActive
+          ? (player.collectedCars || [])
+          : Array.from(new Set([...(player.collectedCars || []), collectedKey]));
 
         const actualDealCost = tutorialActive ? 0 : dealEnergyCost;
         setPlayer(p => ({
@@ -21609,7 +21631,8 @@
             bargainsCount: ((p.mastery?.bargainsCount) || 0) + 1
           },
           cash: tutorialActive ? p.cash : p.cash - finalPrice,
-          boughtCities: updatedCities
+          boughtCities: updatedCities,
+          collectedCars: updatedCollected
         }));
         setDailyStats(prev => ({
           ...prev,
@@ -29608,7 +29631,7 @@
                       ].map(f => (
                         <button
                           key={f.id}
-                          onClick={() => { sfx.playTap(); setBankFilter(f.id); }}
+                          onClick={() => { sfx.playTap(); setBankFilter(f.id); if (typeof checkAchievements === 'function') checkAchievements('accountant'); }}
                           className={`px-2.5 py-1 rounded-lg border whitespace-nowrap transition ${bankFilter === f.id ? 'bg-emerald-600 border-emerald-500 text-white shadow' : 'bg-slate-900 border-slate-800 text-slate-400'}`}
                         >
                           {f.label}
