@@ -17871,46 +17871,6 @@
               sfx.playTap();
             }
 
-            const ownedGaugeTier = player?.equipment?.gaugeTier || 0;
-            if (ownedGaugeTier >= 1) {
-              const actualVal = getPaintThickness(activeCar, zoneKey) ?? (110 + Math.floor(Math.random() * 20));
-              const isKorshun = ownedGaugeTier >= 2;
-              const isCut = actualVal > 1000;
-              const isPutty = actualVal > 400;
-              const isPainted = actualVal > 180;
-              const displayVal = isCut
-                ? `Врезка ${actualVal} мкм`
-                : isPutty
-                  ? `Шпакля ${actualVal} мкм`
-                  : isPainted
-                    ? `Окрас ${actualVal} мкм`
-                    : `${actualVal} мкм (Fe)`;
-              if (typeof sfx?.playGauge === 'function') sfx.playGauge(isPutty);
-              if (typeof triggerHaptic === 'function') triggerHaptic(isPutty ? 25 : 10);
-              updateActiveCarState(c => {
-                const probed = { ...(c.probedParts || {}), [zoneKey]: displayVal };
-                const proofs = { ...(c.probedProofs || {}), [zoneKey]: true };
-                const defects = [...(c.knownDefects || [])];
-                if ((isCut || isPutty || isPainted) && !defects.includes(zoneKey)) {
-                  defects.push(zoneKey);
-                }
-                if (isKorshun && (zoneKey === 'pillar_l' || zoneKey === 'pillar_r') && (c.hidden?.hasFoamInSills || c.hidden?.hasHiddenFoam) && !defects.includes('hidden_foam')) {
-                  defects.push('hidden_foam');
-                  showPush('УЗ-Дефектоскоп!', '⚠️ «Коршун» выявил скрытую монтажную пену в порогах!');
-                  if (typeof checkAchievements === 'function') checkAchievements('ultrasound_pro');
-                }
-                if (defects.length >= 2 && typeof checkAchievements === 'function') {
-                  checkAchievements('detective', defects.length);
-                }
-                return { ...c, probedParts: probed, probedProofs: proofs, knownDefects: defects };
-              });
-              addXP(15);
-              if (tutorialActive && (tutorialStep === 'STEP_3_PROBE' || tutorialStep === 'STEP_3_INSPECT' || tutorialStep === 3 || tutorialStep === 'sto_probe')) {
-                setTutorialStep('STEP_3_GOTO_CHAT');
-              }
-              return;
-            }
-
             // Бонус к ширине зеленой зоны от навыка «Глаз-алмаз» (+3% за каждый уровень)
             const perkEye = (player?.perks?.eye || 0) + (travelBuff?.type === 'eye_boost' ? 1 : 0);
             const eyeBonus = perkEye * 3;
@@ -18100,6 +18060,7 @@
             if (isKorshun && (zoneKey === 'pillar_l' || zoneKey === 'pillar_r') && (c.hidden?.hasFoamInSills || c.hidden?.hasHiddenFoam) && !defects.includes('hidden_foam')) {
               defects.push('hidden_foam');
               showPush('УЗ-Дефектоскоп!', '⚠️ «Коршун» выявил скрытую монтажную пену в порогах!');
+              if (typeof checkAchievements === 'function') checkAchievements('ultrasound_pro');
             }
 
             if (defects.length >= 2 && typeof checkAchievements === 'function') {

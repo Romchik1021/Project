@@ -109,6 +109,7 @@ check('Банк: отступ у фильтров', () => has('mt-2.5 flex gap-1
 check('Юр-карточки: только отмеченные нарушения', () => has("knownLegal.includes('legal')") && has('Проверено ✓'));
 check('Скрытые юр-дефекты не подмешиваются', () => lacks("if (car.hidden?.hasPledge) set.add('pledge')") && lacks("if (isTier3Checked)"));
 check('Гараж: залог только по отметке', () => has("const hasPledge = (selectedCar.knownDefects || []).includes('pledge')"));
+check('Толщиномер: замер через мини-игру', () => lacks('if (ownedGaugeTier >= 1)') && has('Калибровка толщиномера'));
 check('Экономика: XP за сделку зависит от класса', () => has('DEAL_XP_BY_TIER[car.tier]') && has('luxury: 100'));
 check('Экономика: кривая XP сглажена', () => has('180 * Math.pow(lvl, 1.35)'));
 check('Экономика: маркет гейтится по уровню', () => has('MARKET_TIER_UNLOCK') && has('getAllowedMarketCategories(playerLevel)'));
