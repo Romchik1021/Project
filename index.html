@@ -3392,7 +3392,7 @@
     }
 
     function getRequiredXP(lvl) {
-      return Math.round(200 * Math.pow(lvl, 1.5));
+      return Math.round(180 * Math.pow(lvl, 1.35));
     }
 
     function formatCompactNumber(value) {
@@ -3967,14 +3967,17 @@
     };
 
     function getSkillPointsForLevel(newLevel) {
+      let base;
       if (newLevel <= 10) {
-        return 2; // Уровни 2-10: по 2 очка за уровень (18 очков)
+        base = 2; // Уровни 2-10: по 2 очка за уровень (18 очков)
+      } else if (newLevel <= 30) {
+        base = 1; // Уровни 11-30: по 1 очку за уровень (20 очков)
+      } else {
+        base = (newLevel % 2 === 0) ? 1 : 0; // Уровни 31-50: по 1 очку только на четных уровнях (10 очков)
       }
-      if (newLevel <= 30) {
-        return 1; // Уровни 11-30: по 1 очку за уровень (20 очков)
-      }
-      // Уровни 31-50: по 1 очку только на четных уровнях (10 очков)
-      return (newLevel % 2 === 0) ? 1 : 0;
+      // Вехи 25/35/45 дают дополнительное очко: к 50-му уровню можно закрыть 10 из 11 перков
+      const milestoneBonus = (newLevel === 25 || newLevel === 35 || newLevel === 45) ? 1 : 0;
+      return base + milestoneBonus;
     }
 
     function checkLevelUp(currentXP, currentLevel, currentSP, claimedRanks = []) {
@@ -6634,8 +6637,20 @@
       };
     }
 
-    function generateCarLot(index = 1, forceCity = null, forceCategory = null) {
-      let pool = CAR_TEMPLATES;
+    // Классы авто открываются по уровню: деньги не должны заменять прогресс
+    const MARKET_TIER_UNLOCK = { budget: 1, comfort: 2, business: 4, premium: 6, sport: 8, luxury: 10 };
+    function getAllowedMarketCategories(playerLevel = 1) {
+      const lvl = Math.max(1, Number(playerLevel) || 1);
+      return Object.keys(MARKET_TIER_UNLOCK).filter(tier => lvl >= MARKET_TIER_UNLOCK[tier]);
+    }
+
+    // Опыт за сделку зависит от класса авто: дорогие машины двигают прогресс заметнее
+    const DEAL_XP_BY_TIER = { budget: 25, comfort: 35, business: 50, premium: 65, sport: 80, luxury: 100 };
+
+    function generateCarLot(index = 1, forceCity = null, forceCategory = null, playerLevel = 1) {
+      const allowedCats = getAllowedMarketCategories(playerLevel);
+      let pool = CAR_TEMPLATES.filter(t => allowedCats.includes(t.category));
+      if (pool.length === 0) pool = CAR_TEMPLATES;
       if (forceCategory) {
         const matched = CAR_TEMPLATES.filter(t => t.category === forceCategory);
         if (matched.length > 0) pool = matched;
@@ -6931,7 +6946,7 @@
       return syncCarDiagnostics(builtCar);
     }
 
-    function generateInitialMarket(count = 180, forceCity = 'Москва') {
+    function generateInitialMarket(count = 180, forceCity = 'Москва', playerLevel = 1) {
       const cars = [];
       try {
         const isDone = localStorage.getItem('reseller_tutorial_completed') === 'true' || localStorage.getItem('auto_empire_tutorial_completed') === 'true';
@@ -6941,7 +6956,7 @@
       } catch (_) { }
       const startIdx = cars.length > 0 ? 2 : 1;
       for (let i = startIdx; i <= count; i++) {
-        cars.push(generateCarLot(i));
+        cars.push(generateCarLot(i, null, null, playerLevel));
       }
       return cars;
     }
@@ -15860,7 +15875,7 @@
               });
               setMarketCars(migratedMarket.map(syncCarDiagnostics));
             } else {
-              setMarketCars(generateInitialMarket(180));
+              setMarketCars(generateInitialMarket(180, 'Москва', player?.level || 1));
             }
           } else {
             setMarketCars(generateInitialMarket(180));
@@ -16925,11 +16940,11 @@
           const needBudget = Math.max(0, 3 - localBudgetCars.length);
 
           for (let i = 0; i < needBudget; i++) {
-            remaining.push(generateCarLot(remaining.length + 1, player.currentCity, 'budget'));
+            remaining.push(generateCarLot(remaining.length + 1, player.currentCity, 'budget', player.level));
           }
 
           while (remaining.length < 180) {
-            remaining.push(generateCarLot(remaining.length + 1));
+            remaining.push(generateCarLot(remaining.length + 1, null, null, player.level));
           }
           return remaining;
         });
@@ -21815,7 +21830,7 @@
           addBankRecord('income', `Продажа ништяка: ${car.easterEgg.title}`, eggBonus, 'other');
           showPush('🎁 Ништяк продан!', `${car.easterEgg.title} принес +${eggBonus.toLocaleString()} ₽!`);
         }
-        addXP(analysis.pct >= 20 ? 40 : 25);
+        addXP((DEAL_XP_BY_TIER[car.tier] || 25) + (analysis.pct >= 20 ? 10 : 0));
         targetCar.isSold = true;
         setDeliveries(prev => prev.filter(d => d.carId !== targetCarId));
         setGarage(prev => prev.filter(c => c.id !== targetCarId));

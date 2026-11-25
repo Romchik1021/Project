@@ -87,6 +87,10 @@ check('Перки: Шеф Гаража экономит энергию на ре
 check('Перки: Шеф Гаража даёт +15% с сервисных заказов', () => has('bossProfitMul'));
 check('Перки: скидку на ремонт даёт только Механик', () => lacks('garage_boss * 0.15'));
 check('Ачивки: награды сбалансированы', () => has("reward: 60000, xp: 300") && has("reward: 10000000, xp: 5000") && has("reward: 40000, xp: 140"));
+check('Экономика: XP за сделку зависит от класса', () => has('DEAL_XP_BY_TIER[car.tier]') && has('luxury: 100'));
+check('Экономика: кривая XP сглажена', () => has('180 * Math.pow(lvl, 1.35)'));
+check('Экономика: маркет гейтится по уровню', () => has('MARKET_TIER_UNLOCK') && has('getAllowedMarketCategories(playerLevel)'));
+check('Прокачка: SP закрывает 10 из 11 перков', () => has('milestoneBonus'));
 check('Контейнер: город = порт аукциона', () => has("city: portCity || 'Владивосток'") && countMatches(/manifest\?\.portCity/g) >= 3);
 check('Торг: использованные фразы блокируются', () => has('disabled={isUsed}') && has('incomingCall.usedTactics.includes(tactic.key)'));
 check('Торг: «нет истории» снижает оффер', () => has('Math.round(newOffer * 0.97)'));
