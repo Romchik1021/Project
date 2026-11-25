@@ -11972,11 +11972,48 @@
         }, 400);
       };
 
+      // Снятый с авто номер возвращаем в хранилище как полноценную запись
+      const buildReturnedPlateEntry = (text, title) => {
+        const raw = String(text || '').trim();
+        const compact = raw.replace(/\s+/g, '');
+        const match = compact.match(/^([А-ЯЁA-Z])(\d{3})([А-ЯЁA-Z])([А-ЯЁA-Z])(\d{2,3})$/);
+        const entry = {
+          id: 'plate_ret_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          fullText: raw,
+          title: title || 'Снятый знак',
+          tier: 'cool',
+          markup: 15000,
+          pctBonus: 0.05,
+          sellPrice: 11000
+        };
+        if (match) {
+          const l1 = match[1], digits = match[2], l2 = match[3], l3 = match[4], region = match[5];
+          const ev = evaluateGostPlate(l1, digits, l2, l3, region);
+          entry.l1 = l1; entry.digits = digits; entry.l2 = l2; entry.l3 = l3; entry.region = region;
+          entry.badge = ev.badge;
+          entry.tier = ev.tier;
+          entry.markup = ev.markup;
+          entry.pctBonus = ev.pctBonus;
+          entry.sellPrice = ev.safeSellPrice;
+          entry.title = title || ev.title;
+        }
+        return entry;
+      };
+
       const handleMountPlateToCar = (car, plateItem) => {
         if (!car || !plateItem) return;
         const baseCarVal = car.marketValue || car.currentValue || car.boughtPrice || 200000;
         const pctCalculated = Math.round(baseCarVal * (plateItem.pctBonus || 0.08));
         const effectiveBonus = Math.max(plateItem.markup || 15000, Math.min(pctCalculated, (plateItem.markup || 15000) * 3));
+
+        // Снятый «блатной» знак не должен пропадать: возвращаем его в сейф, если есть ячейка
+        const oldPlateText = car.customPlate || car.mods?.coolPlateObj?.plate || '';
+        const oldPlateBonus = Number(car.plateBonus || car.mods?.coolPlateObj?.value || 0);
+        const oldPlateTitle = car.plateTitle || car.mods?.coolPlateObj?.title || '';
+        const keepOldPlate = Boolean(oldPlateText && oldPlateBonus > 0 && oldPlateText !== plateItem.fullText);
+        const currentSafe = Array.isArray(player?.plateSafe) ? player.plateSafe : [];
+        const safeAfterMount = 6 - (currentSafe.length - (currentSafe.some(i => i.id === plateItem.id) ? 1 : 0));
+        const canReturnOldPlate = keepOldPlate && safeAfterMount > 0;
 
         if (typeof setGarage === 'function') {
           setGarage(prev => (prev || []).map(c => {
@@ -12008,15 +12045,21 @@
           }));
         }
         if (typeof setPlayer === 'function') {
-          setPlayer(p => ({
-            ...p,
-            plateSafe: (p.plateSafe || []).filter(item => item.id !== plateItem.id)
-          }));
+          setPlayer(p => {
+            const safe = (p.plateSafe || []).filter(item => item.id !== plateItem.id);
+            if (!canReturnOldPlate) return { ...p, plateSafe: safe };
+            return { ...p, plateSafe: [...safe, buildReturnedPlateEntry(oldPlateText, oldPlateTitle)] };
+          });
         }
         setAssigningPlateItem(null);
         if (sfx?.playCash) sfx.playCash();
         if (typeof showPush === 'function') {
           showPush('🚗 Перевес выполнен!', `Знак ${plateItem.fullText} установлен на ${car.fullName || 'авто'}! Рыночная цена выросла на +${effectiveBonus.toLocaleString()} ₽.`);
+          if (canReturnOldPlate) {
+            showPush('📥 Снятый знак в сейфе', `Номер ${oldPlateText} возвращён в ведомственное хранилище ГРЗ.`);
+          } else if (keepOldPlate) {
+            showPush('Сейф переполнен', `Снятый знак ${oldPlateText} утерян: в сейфе нет свободной ячейки.`);
+          }
         }
       };
 

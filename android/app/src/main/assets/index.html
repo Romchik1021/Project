@@ -10167,11 +10167,48 @@ const MreoDepartmentHub = ({ player, setPlayer, garage, setGarage, settings, sfx
       setSellingPlateId(null);
     }, 400);
   };
+  const buildReturnedPlateEntry = (text, title) => {
+    const raw = String(text || "").trim();
+    const compact = raw.replace(/\s+/g, "");
+    const match = compact.match(/^([А-ЯЁA-Z])(\d{3})([А-ЯЁA-Z])([А-ЯЁA-Z])(\d{2,3})$/);
+    const entry = {
+      id: "plate_ret_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+      fullText: raw,
+      title: title || "\u0421\u043D\u044F\u0442\u044B\u0439 \u0437\u043D\u0430\u043A",
+      tier: "cool",
+      markup: 15e3,
+      pctBonus: 0.05,
+      sellPrice: 11e3
+    };
+    if (match) {
+      const l1 = match[1], digits = match[2], l2 = match[3], l3 = match[4], region = match[5];
+      const ev = evaluateGostPlate(l1, digits, l2, l3, region);
+      entry.l1 = l1;
+      entry.digits = digits;
+      entry.l2 = l2;
+      entry.l3 = l3;
+      entry.region = region;
+      entry.badge = ev.badge;
+      entry.tier = ev.tier;
+      entry.markup = ev.markup;
+      entry.pctBonus = ev.pctBonus;
+      entry.sellPrice = ev.safeSellPrice;
+      entry.title = title || ev.title;
+    }
+    return entry;
+  };
   const handleMountPlateToCar = (car, plateItem) => {
     if (!car || !plateItem) return;
     const baseCarVal = car.marketValue || car.currentValue || car.boughtPrice || 2e5;
     const pctCalculated = Math.round(baseCarVal * (plateItem.pctBonus || 0.08));
     const effectiveBonus = Math.max(plateItem.markup || 15e3, Math.min(pctCalculated, (plateItem.markup || 15e3) * 3));
+    const oldPlateText = car.customPlate || car.mods?.coolPlateObj?.plate || "";
+    const oldPlateBonus = Number(car.plateBonus || car.mods?.coolPlateObj?.value || 0);
+    const oldPlateTitle = car.plateTitle || car.mods?.coolPlateObj?.title || "";
+    const keepOldPlate = Boolean(oldPlateText && oldPlateBonus > 0 && oldPlateText !== plateItem.fullText);
+    const currentSafe = Array.isArray(player?.plateSafe) ? player.plateSafe : [];
+    const safeAfterMount = 6 - (currentSafe.length - (currentSafe.some((i) => i.id === plateItem.id) ? 1 : 0));
+    const canReturnOldPlate = keepOldPlate && safeAfterMount > 0;
     if (typeof setGarage === "function") {
       setGarage((prev) => (prev || []).map((c) => {
         if (c.id !== car.id) return c;
@@ -10200,15 +10237,21 @@ const MreoDepartmentHub = ({ player, setPlayer, garage, setGarage, settings, sfx
       }));
     }
     if (typeof setPlayer === "function") {
-      setPlayer((p) => ({
-        ...p,
-        plateSafe: (p.plateSafe || []).filter((item) => item.id !== plateItem.id)
-      }));
+      setPlayer((p) => {
+        const safe = (p.plateSafe || []).filter((item) => item.id !== plateItem.id);
+        if (!canReturnOldPlate) return { ...p, plateSafe: safe };
+        return { ...p, plateSafe: [...safe, buildReturnedPlateEntry(oldPlateText, oldPlateTitle)] };
+      });
     }
     setAssigningPlateItem(null);
     if (sfx2?.playCash) sfx2.playCash();
     if (typeof showPush === "function") {
       showPush("\u{1F697} \u041F\u0435\u0440\u0435\u0432\u0435\u0441 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D!", `\u0417\u043D\u0430\u043A ${plateItem.fullText} \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D \u043D\u0430 ${car.fullName || "\u0430\u0432\u0442\u043E"}! \u0420\u044B\u043D\u043E\u0447\u043D\u0430\u044F \u0446\u0435\u043D\u0430 \u0432\u044B\u0440\u043E\u0441\u043B\u0430 \u043D\u0430 +${effectiveBonus.toLocaleString()} \u20BD.`);
+      if (canReturnOldPlate) {
+        showPush("\u{1F4E5} \u0421\u043D\u044F\u0442\u044B\u0439 \u0437\u043D\u0430\u043A \u0432 \u0441\u0435\u0439\u0444\u0435", `\u041D\u043E\u043C\u0435\u0440 ${oldPlateText} \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D \u0432 \u0432\u0435\u0434\u043E\u043C\u0441\u0442\u0432\u0435\u043D\u043D\u043E\u0435 \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u0413\u0420\u0417.`);
+      } else if (keepOldPlate) {
+        showPush("\u0421\u0435\u0439\u0444 \u043F\u0435\u0440\u0435\u043F\u043E\u043B\u043D\u0435\u043D", `\u0421\u043D\u044F\u0442\u044B\u0439 \u0437\u043D\u0430\u043A ${oldPlateText} \u0443\u0442\u0435\u0440\u044F\u043D: \u0432 \u0441\u0435\u0439\u0444\u0435 \u043D\u0435\u0442 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E\u0439 \u044F\u0447\u0435\u0439\u043A\u0438.`);
+      }
     }
   };
   const handleExecuteClientOrder = (order) => {

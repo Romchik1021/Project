@@ -63,6 +63,8 @@ check('Регистрация не подставляет кличку по ум
 
 // ─────────────────────── Правки по ревью геймплея ───────────────────────
 check('МРЭО: легендарный номер без частичной прокрутки', () => has('const isLegendaryPlate') && has("if (mode !== 'all' && isLegendaryPlate)"));
+check('МРЭО: снятый знак возвращается в сейф', () => has('buildReturnedPlateEntry') && has('canReturnOldPlate'));
+check('МРЭО: предупреждение о полном сейфе', () => has('утерян: в сейфе нет свободной ячейки'));
 check('Контейнер: город = порт аукциона', () => has("city: portCity || 'Владивосток'") && countMatches(/manifest\?\.portCity/g) >= 3);
 check('Торг: использованные фразы блокируются', () => has('disabled={isUsed}') && has('incomingCall.usedTactics.includes(tactic.key)'));
 check('Торг: «нет истории» снижает оффер', () => has('Math.round(newOffer * 0.97)'));
