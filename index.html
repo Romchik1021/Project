@@ -18314,8 +18314,20 @@
           message = `✨ PROS Скан: прочитана теневая память ЭБУ и блоки SRS!`;
         }
 
+        // Косвенный признак эмульсии: сканеры 2–3 тира могут поймать нестабильную смесь, не называя причину
+        let nextObdErrors = Array.isArray(activeCar.obdErrors) ? activeCar.obdErrors : [];
+        const smokeHintChance = obdTier >= 3 ? 0.85 : (obdTier === 2 ? 0.6 : 0);
+        if (smokeHintChance > 0 && activeCar.hidden?.engineSmoke && !nextObdErrors.some(e => e && e.code === 'P0171') && Math.random() < smokeHintChance) {
+          const p0171 = (typeof OBD_ERRORS_DB !== 'undefined' ? OBD_ERRORS_DB : []).find(e => e.code === 'P0171');
+          if (p0171) {
+            nextObdErrors = [...nextObdErrors, p0171];
+            defectsFound.push('obd');
+            message += ' ⚠️ P0171 (бедная смесь): косвенный признак, стоит проверить масло щупом.';
+          }
+        }
+
         if (defectsFound.length >= 2) checkAchievements('detective', defectsFound.length);
-        setMarketCars(prev => prev.map(c => c.id === activeCar.id ? { ...c, obdChecked: true, knownDefects: Array.from(new Set(defectsFound)) } : c));
+        setMarketCars(prev => prev.map(c => c.id === activeCar.id ? { ...c, obdChecked: true, obdErrors: nextObdErrors, hasCheckEngine: nextObdErrors.length > 0, knownDefects: Array.from(new Set(defectsFound)) } : c));
         showPush('OBD-2 Диагностика', message);
       };
 
