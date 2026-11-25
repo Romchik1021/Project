@@ -99,6 +99,7 @@ check('Ремонт: статус «на стороне» показан в UI',
 check('Экономика: потолки наценки снижены по классам', () => has('business: 9') && has('luxury: 5'));
 check('Экономика: стоянка зависит от стоимости авто', () => has('Math.round(carValue * 0.0002)'));
 check('Экономика: уступка продавца ограничена', () => has('budget: 0.82') && has('budget: 0.12') && has('baseAsking * 0.65'));
+check('Торг: «Набить цену» — риск 50/50', () => has('newOffer * 1.08') && has('Набить цену (риск)'));
 check('Контейнер: город = порт аукциона', () => has("city: portCity || 'Владивосток'") && countMatches(/manifest\?\.portCity/g) >= 3);
 check('Торг: использованные фразы блокируются', () => has('disabled={isUsed}') && has('incomingCall.usedTactics.includes(tactic.key)'));
 check('Торг: «нет истории» снижает оффер', () => has('Math.round(newOffer * 0.97)'));

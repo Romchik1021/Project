@@ -20355,18 +20355,14 @@
             }
           }
         } else if (actionType === 'bluff_client') {
-          if (buyer.type === 'bargain' || buyer.type === 'reseller' || buyer.type === 'busy') {
-            if (Math.random() < 0.65) {
-              newOffer = Math.min(effectiveCap, Math.round(newOffer * 1.05));
-              reply = `«Эй, подожди другого, я уже выезжаю! Накину сверху до ${newOffer.toLocaleString()} ₽, только никому не отдавай!»`;
-              newPatience += 1;
-            } else {
-              reply = '«Знаем мы эти перекупские байки про "другой уже едет". Не надо мне цену набивать!»';
-              newPatience -= 2;
-            }
+          // Азартная «набивка»: 50/50 — +8% к офферу или -2 терпения
+          if (Math.random() < 0.5) {
+            newOffer = Math.min(effectiveCap, Math.round(newOffer * 1.08));
+            reply = `«Эй, подожди, у меня ещё один покупатель на проводе! Накину до ${newOffer.toLocaleString()} ₽, только никому не отдавай!»`;
+            newPatience += 1;
           } else {
-            reply = '«Ну раз есть покупатель — отдавайте ему, я навязываться не стану.»';
-            newPatience -= 1;
+            reply = '«Знаем мы эти байки про "другой уже едет". Не надо мне цену набивать!»';
+            newPatience -= 2;
           }
         } else if (actionType === 'praise_original') {
           if (car.isOriginalServiced) {
@@ -23923,7 +23919,7 @@
                       <div className="grid grid-cols-2 gap-2 text-[11px] font-bold shrink-0">
                         {[
                           { key: 'hold_price', icon: '💬', label: 'Держать цену', color: 'text-white' },
-                          { key: 'bluff_client', icon: '⚡', label: 'Сослаться на спрос', color: 'text-amber-300' },
+                          { key: 'bluff_client', icon: '🔥', label: 'Набить цену (риск)', color: 'text-rose-300' },
                           { key: 'praise_original', icon: '⭐', label: 'Показать сильные стороны', color: 'text-sky-300' },
                           { key: 'small_discount', icon: '🤝', label: 'Дать 4% скидку', color: 'text-emerald-300' },
                           { key: 'show_history', icon: '📄', label: 'Показать историю', color: 'text-indigo-300' },
