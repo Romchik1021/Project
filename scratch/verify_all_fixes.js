@@ -71,6 +71,9 @@ check('Уведомления: открытие шторки сбрасывае�
 check('Кнопка продажи: формат по настройке', () => has('settings.compactNumbers ? formatCompactNumber(incomingCall.currentOffer)'));
 check('Туториал: шаг 3 без обещания толщиномера', () => lacks('Тыкай толщиномером') && has('Оценить деталь взглядом'));
 check('Гараж: обрезка цены объясняется игроку', () => has('Цена скорректирована'));
+check('Номер: приоритет установленного из МРЭО', () => has('if (car.customPlate) return car.customPlate;'));
+check('МРЭО: пишет номер во все поля модов', () => has('customPlate: plateItem.fullText') && has('hasCoolPlate: true') && has('plate: plateItem.fullText'));
+check('Гараж: номер через единый геттер', () => has('const plateName = getCarPlateNumber(targetCar)') && has('const plateName = getCarPlateNumber(selectedCar)'));
 
 // ─────────────────────── Ориентация и вёрстка ───────────────────────
 check('Ориентация: app.json default', () => JSON.parse(read('app.json')).expo.orientation === 'default');

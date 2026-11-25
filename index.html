@@ -3933,6 +3933,8 @@
 
     function getCarPlateNumber(car) {
       if (!car) return 'А832УК154';
+      // Номер, установленный в МРЭО, имеет приоритет над сгенерированным при спавне лота
+      if (car.customPlate) return car.customPlate;
       if (car.mods?.coolPlateObj?.plate) return car.mods.coolPlateObj.plate;
       if (car.mods?.plateNumber) return car.mods.plateNumber;
       if (car.plateNumber) return car.plateNumber;
@@ -11979,18 +11981,30 @@
         if (typeof setGarage === 'function') {
           setGarage(prev => (prev || []).map(c => {
             if (c.id !== car.id) return c;
-            const oldBonus = c.plateBonus || 0;
-            const cleanBase = Math.max(50000, (c.marketValue || c.currentValue || 200000) - oldBonus);
-            const newTotal = cleanBase + effectiveBonus;
-            return {
+            // Пишем номер во ВСЕ поля, которые читают карточка, оценка и списки
+            const mods = {
+              ...(c.mods || {}),
+              plateNumber: plateItem.fullText,
+              hasCoolPlate: true,
+              coolPlateObj: {
+                ...((c.mods && c.mods.coolPlateObj) || {}),
+                plate: plateItem.fullText,
+                value: effectiveBonus,
+                title: plateItem.title
+              }
+            };
+            const patched = {
               ...c,
               plateNumber: plateItem.fullText,
+              plate: plateItem.fullText,
               customPlate: plateItem.fullText,
               plateTitle: plateItem.title,
               plateBonus: effectiveBonus,
-              marketValue: newTotal,
-              currentValue: newTotal
+              mods
             };
+            // Оценка пересчитывается из модов, чтобы бонус за номер считался ровно один раз
+            const freshEstimate = getCarMarketEstimate(patched).estimate;
+            return { ...patched, marketValue: freshEstimate, currentValue: freshEstimate };
           }));
         }
         if (typeof setPlayer === 'function') {
@@ -15699,7 +15713,7 @@
                     audio: car.mods?.audio?.name ? car.mods.audio : { name: car.mods?.hasSub ? 'Pride Quattro + Сабвуфер' : 'Штатные динамики', value: car.mods?.hasSub ? 24000 : 2500 },
                     wheels: car.mods?.wheels && car.mods.wheels.name ? car.mods.wheels : { name: car.mods?.hasWheels ? 'R17 Литые диски BBS Gold' : 'R14 Заводские штампы', value: car.mods?.hasWheels ? 35000 : 5000 },
                     coolPlateObj: car.mods?.coolPlateObj || null,
-                    plateNumber: car.mods?.plateNumber || (car.mods?.coolPlateObj?.plate || car.plateNumber || 'А832УК154'),
+                    plateNumber: car.customPlate || car.mods?.plateNumber || (car.mods?.coolPlateObj?.plate || car.plateNumber || 'А832УК154'),
                     checkTaped: !!car.mods?.checkTaped
                   },
                   seller: car.seller || {
@@ -23693,7 +23707,7 @@
                           {[
                             incomingCall.car.mods?.hasSub ? 'Саб' : null,
                             incomingCall.car.mods?.hasWheels ? 'Литьё' : null,
-                            incomingCall.car.mods?.hasCoolPlate ? incomingCall.car.mods?.plateNumber : null
+                            incomingCall.car.mods?.hasCoolPlate ? (incomingCall.car.customPlate || incomingCall.car.mods?.plateNumber) : null
                           ].filter(Boolean).join(', ') || 'Штатные'}
                         </span>
                       </div>
@@ -24737,7 +24751,7 @@
                                   </div>
                                   <div className="flex justify-between items-center">
                                     <span className="text-slate-400">Номер:</span>
-                                    <span className={`font-mono ${car.mods?.hasCoolPlate ? 'text-amber-400' : 'text-slate-400'}`}>{car.mods?.plateNumber || car.plateNumber || 'Обычный'}</span>
+                                    <span className={`font-mono ${car.mods?.hasCoolPlate ? 'text-amber-400' : 'text-slate-400'}`}>{car.customPlate || car.mods?.coolPlateObj?.plate || car.mods?.plateNumber || car.plateNumber || 'Обычный'}</span>
                                   </div>
                                 </div>
                               ) : (
@@ -24849,7 +24863,7 @@
                       const audioName = selectedCar.mods?.audio?.name || (selectedCar.mods?.hasSub ? 'Pride Quattro + Сабвуфер' : 'Штатные динамики');
 
                       const plateVal = selectedCar.mods?.coolPlateObj?.value || (selectedCar.mods?.hasCoolPlate ? 45000 : 0);
-                      const plateName = selectedCar.mods?.coolPlateObj?.plate || selectedCar.mods?.plateNumber || 'А832УК154';
+                      const plateName = getCarPlateNumber(selectedCar);
 
                       const totalModsVal = (selectedCar.mods?.hasWheels ? wheelsVal : 0) + (selectedCar.mods?.hasSub ? audioVal : 0) + (selectedCar.mods?.hasCoolPlate ? plateVal : 0);
                       const isSelectedCarInspected = isCarInspected(selectedCar);
@@ -26497,7 +26511,7 @@
                 const audioName = targetCar.mods?.audio?.name || (targetCar.mods?.hasSub ? 'Pride Quattro + Сабвуфер' : 'Штатные динамики');
 
                 const plateVal = targetCar.mods?.coolPlateObj?.value || (targetCar.mods?.hasCoolPlate ? 45000 : 0);
-                const plateName = targetCar.mods?.coolPlateObj?.plate || targetCar.mods?.plateNumber || 'А832УК154';
+                const plateName = getCarPlateNumber(targetCar);
 
                 const totalModsVal = (targetCar.mods?.hasWheels ? wheelsVal : 0) + (targetCar.mods?.hasSub ? audioVal : 0) + (targetCar.mods?.hasCoolPlate ? plateVal : 0);
 
