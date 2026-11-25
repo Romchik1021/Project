@@ -9022,6 +9022,22 @@
       };
     }
 
+    // Кнопка покупки оборудования: показывает цену или требуемый уровень и блокируется, пока он не достигнут
+    function EquipBuyButton({ player, minLvl, price, colorClass, label, onClick }) {
+      const locked = (player?.level || 1) < minLvl;
+      return (
+        <button
+          type="button"
+          disabled={locked}
+          onClick={onClick}
+          title={locked ? `Откроется на ${minLvl} уровне` : label}
+          className={`px-3 py-1.5 font-bold rounded-xl text-xs whitespace-nowrap transition shrink-0 ${locked ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : `${colorClass} active:scale-95`}`}
+        >
+          {locked ? `Ур. ${minLvl}` : `${Number(price).toLocaleString()} ₽`}
+        </button>
+      );
+    }
+
     const ChatInputBar = React.memo(function ChatInputBar({ car, isBlocked, onSendMessage, onBuyCar, currentPrice }) {
       const [text, setText] = useState('');
       const [argsOpen, setArgsOpen] = useState(false);
@@ -26492,7 +26508,7 @@
                           {/* 2. РСА/Залог ★★☆ */}
                           {(() => {
                             const isChecked2 = Boolean((activeCar.legalCheckedTiers && activeCar.legalCheckedTiers.includes(2)) || (activeCar.legalCheckedTier || 0) >= 2);
-                            const hasIssue2 = Boolean(activeCar.hidden.hasPledge || activeCar.hidden.hasFakeSeller || activeCar.hidden.ownerMatches === false);
+                            const hasIssue2 = Boolean(activeCar.hidden.hasPledge || activeCar.hidden.hasFakeSeller || activeCar.hidden.ownerMatches === false || (activeCar.knownDefects || []).includes('rsa_claim') || (Array.isArray(activeCar.rsaHistory) && activeCar.rsaHistory.length > 0));
                             return (
                               <button
                                 onClick={() => checkDBCar(2)}
@@ -26512,7 +26528,7 @@
                                 <span className="text-[10px] font-bold leading-tight break-words mt-auto">
                                   {!isChecked2
                                     ? (!canUseLegalTier(2) ? 'Ур. 3' : '6 000 ₽')
-                                    : (() => { const dtpCount = activeCar.accidentsCount || activeCar.accidents || (activeCar.history?.accidents?.length) || 0; return activeCar.hidden.hasPledge ? 'В залоге ⚠️' : (dtpCount > 0 ? `ДТП: ${dtpCount} шт. ⚠️` : 'Без залога ✓'); })()}
+                                    : (() => { const rawAcc = activeCar.accidentsCount ?? (Array.isArray(activeCar.accidents) ? activeCar.accidents.length : activeCar.accidents) ?? (activeCar.history?.accidents?.length) ?? 0; const dtpCount = Math.max(Number(rawAcc) || 0, Array.isArray(activeCar.rsaHistory) ? activeCar.rsaHistory.length : 0, (activeCar.knownDefects || []).includes('rsa_claim') ? 1 : 0); return activeCar.hidden.hasPledge ? 'В залоге ⚠️' : (dtpCount > 0 ? `ДТП: ${dtpCount} шт. ⚠️` : 'Без залога ✓'); })()}
                                 </span>
                               </button>
                             );
@@ -29439,28 +29455,24 @@
                           <div className={`p-3 rounded-2xl border flex justify-between items-center ${player.equipment.gaugeTier >= 1 ? 'bg-slate-950 border-emerald-500/40 text-emerald-300' : 'bg-slate-950/60 border-slate-800'}`}>
                             <div>
                               <div className="text-xs font-bold text-white">Цифровой толщиномер ЛКП</div>
-                              <div className="text-[10px] text-slate-400 mt-0.5">Точный замер до микрона (110–620 мкм)</div>
+                              <div className="text-[10px] text-slate-400 mt-0.5">Замер в микронах и доступ к эндоскопу (Ур. 1)</div>
                             </div>
                             {player.equipment.gaugeTier >= 1 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('gaugeTier', 1, EQUIP_PRICES.gaugeTier[1], 1, 'Цифровой толщиномер ЛКП')} className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
-                                25 000 ₽
-                              </button>
+                              <EquipBuyButton player={player} minLvl={1} price={EQUIP_PRICES.gaugeTier[1]} colorClass="bg-sky-600 hover:bg-sky-500 text-white" label="Цифровой толщиномер ЛКП" onClick={() => buyEquipment('gaugeTier', 1, EQUIP_PRICES.gaugeTier[1], 1, 'Цифровой толщиномер ЛКП')} />
                             )}
                           </div>
 
                           <div className={`p-3 rounded-2xl border flex justify-between items-center ${player.equipment.gaugeTier >= 2 ? 'bg-slate-950 border-emerald-500/40 text-emerald-300' : 'bg-slate-950/60 border-slate-800'}`}>
                             <div>
                               <div className="text-xs font-bold text-white">УЗ-дефектоскоп «Коршун»</div>
-                              <div className="text-[10px] text-slate-400 mt-0.5">Выявляет скрытую пену в порогах (Ур. 4)</div>
+                              <div className="text-[10px] text-slate-400 mt-0.5">Видит пену в порогах и точен при промахе (Ур. 4)</div>
                             </div>
                             {player.equipment.gaugeTier >= 2 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('gaugeTier', 2, EQUIP_PRICES.gaugeTier[2], 4, 'УЗ-дефектоскоп «Коршун»')} className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
-                                60 000 ₽
-                              </button>
+                              <EquipBuyButton player={player} minLvl={4} price={EQUIP_PRICES.gaugeTier[2]} colorClass="bg-sky-600 hover:bg-sky-500 text-white" label="УЗ-дефектоскоп «Коршун»" onClick={() => buyEquipment('gaugeTier', 2, EQUIP_PRICES.gaugeTier[2], 4, 'УЗ-дефектоскоп «Коршун»')} />
                             )}
                           </div>
                         </div>
@@ -29484,23 +29496,19 @@
                             {player.equipment.obdTier >= 1 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('obdTier', 1, EQUIP_PRICES.obdTier[1], 1, 'ELM 327 v1.5')} className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
-                                18 000 ₽
-                              </button>
+                              <EquipBuyButton player={player} minLvl={1} price={EQUIP_PRICES.obdTier[1]} colorClass="bg-amber-600 hover:bg-amber-500 text-white" label="ELM 327 v1.5" onClick={() => buyEquipment('obdTier', 1, EQUIP_PRICES.obdTier[1], 1, 'ELM 327 v1.5')} />
                             )}
                           </div>
 
                           <div className={`p-3 rounded-2xl border flex justify-between items-center ${player.equipment.obdTier >= 2 ? 'bg-slate-950 border-emerald-500/40 text-emerald-300' : 'bg-slate-950/60 border-slate-800'}`}>
                             <div>
                               <div className="text-xs font-bold text-white">Launch / VAS (Дилер)</div>
-                              <div className="text-[10px] text-slate-400 mt-0.5">100% определение ошибок мотора и АКПП (Ур. 3)</div>
+                              <div className="text-[10px] text-slate-400 mt-0.5">100 % ошибок и следы затёртых кодов (Ур. 3)</div>
                             </div>
                             {player.equipment.obdTier >= 2 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('obdTier', 2, EQUIP_PRICES.obdTier[2], 3, 'Launch / VAS')} className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
-                                85 000 ₽
-                              </button>
+                              <EquipBuyButton player={player} minLvl={3} price={EQUIP_PRICES.obdTier[2]} colorClass="bg-amber-600 hover:bg-amber-500 text-white" label="Launch / VAS" onClick={() => buyEquipment('obdTier', 2, EQUIP_PRICES.obdTier[2], 3, 'Launch / VAS')} />
                             )}
                           </div>
 
@@ -29512,9 +29520,7 @@
                             {player.equipment.obdTier >= 3 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('obdTier', 3, EQUIP_PRICES.obdTier[3], 6, 'LAUNCH X431 PROS')} className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
-                                250 000 ₽
-                              </button>
+                              <EquipBuyButton player={player} minLvl={6} price={EQUIP_PRICES.obdTier[3]} colorClass="bg-amber-600 hover:bg-amber-500 text-white" label="LAUNCH X431 PROS" onClick={() => buyEquipment('obdTier', 3, EQUIP_PRICES.obdTier[3], 6, 'LAUNCH X431 PROS')} />
                             )}
                           </div>
                         </div>
@@ -29533,42 +29539,36 @@
                           <div className={`p-3 rounded-2xl border flex justify-between items-center ${player.equipment.garageTier >= 1 ? 'bg-slate-950 border-emerald-500/40 text-emerald-300' : 'bg-slate-950/60 border-slate-800'}`}>
                             <div>
                               <div className="text-xs font-bold text-white">Подъёмник и стапель</div>
-                              <div className="text-[10px] text-slate-400 mt-0.5">Скидка -25% на ремонт агрегатов (Ур. 2)</div>
+                              <div className="text-[10px] text-slate-400 mt-0.5">Детейлинг −25 % и ремонт в своём цехе (Ур. 2)</div>
                             </div>
                             {player.equipment.garageTier >= 1 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('garageTier', 1, EQUIP_PRICES.garageTier[1], 2, 'Подъёмник и стапель')} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
-                                110 000 ₽
-                              </button>
+                              <EquipBuyButton player={player} minLvl={2} price={EQUIP_PRICES.garageTier[1]} colorClass="bg-emerald-600 hover:bg-emerald-500 text-white" label="Подъёмник и стапель" onClick={() => buyEquipment('garageTier', 1, EQUIP_PRICES.garageTier[1], 2, 'Подъёмник и стапель')} />
                             )}
                           </div>
 
                           <div className={`p-3 rounded-2xl border flex justify-between items-center ${player.equipment.garageTier >= 2 ? 'bg-slate-950 border-emerald-500/40 text-emerald-300' : 'bg-slate-950/60 border-slate-800'}`}>
                             <div>
                               <div className="text-xs font-bold text-white">Инструмент PRO + компрессор</div>
-                              <div className="text-[10px] text-slate-400 mt-0.5">Скидка -50% на ремонт в сервисе (Ур. 4)</div>
+                              <div className="text-[10px] text-slate-400 mt-0.5">Детейлинг −50 %, вкладыши без наценки (Ур. 5)</div>
                             </div>
                             {player.equipment.garageTier >= 2 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('garageTier', 2, EQUIP_PRICES.garageTier[2], 5, 'Инструмент PRO')} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
-                                180 000 ₽
-                              </button>
+                              <EquipBuyButton player={player} minLvl={5} price={EQUIP_PRICES.garageTier[2]} colorClass="bg-emerald-600 hover:bg-emerald-500 text-white" label="Инструмент PRO" onClick={() => buyEquipment('garageTier', 2, EQUIP_PRICES.garageTier[2], 5, 'Инструмент PRO')} />
                             )}
                           </div>
 
                           <div className={`p-3 rounded-2xl border flex justify-between items-center ${player.equipment.garageTier >= 3 ? 'bg-slate-950 border-emerald-500/40 text-emerald-300' : 'bg-slate-950/60 border-slate-800'}`}>
                             <div>
                               <div className="text-xs font-bold text-white">Моторный кран + сварка</div>
-                              <div className="text-[10px] text-slate-400 mt-0.5">Капитальный ремонт мотора любой сложности (Ур. 6)</div>
+                              <div className="text-[10px] text-slate-400 mt-0.5">Капремонт ЦПГ и ГБЦ своими силами (Ур. 8)</div>
                             </div>
                             {player.equipment.garageTier >= 3 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('garageTier', 3, EQUIP_PRICES.garageTier[3], 8, 'Моторный кран + сварка')} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
-                                400 000 ₽
-                              </button>
+                              <EquipBuyButton player={player} minLvl={8} price={EQUIP_PRICES.garageTier[3]} colorClass="bg-emerald-600 hover:bg-emerald-500 text-white" label="Моторный кран + сварка" onClick={() => buyEquipment('garageTier', 3, EQUIP_PRICES.garageTier[3], 8, 'Моторный кран + сварка')} />
                             )}
                           </div>
                         </div>
@@ -29693,7 +29693,7 @@
                       </div>
                       <div className="text-2xl font-black text-white font-mono bank-balance">{player.cash.toLocaleString()} ₽</div>
                       <div className="text-[10px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-800">
-                        <span>Чистая прибыль за всё время:</span>
+                        <span>Прибыль со сделок и ремонта:</span>
                         <strong className="text-sky-400 font-mono bank-profit">+{(Number(player.totalProfit) || 0).toLocaleString()} ₽</strong>
                       </div>
                     </div>
