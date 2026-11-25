@@ -98,6 +98,9 @@ check('Покупатель не перезванивает после отка�
 check('Соцсети: «Нельзяграм» убрана', () => lacks('Нельзяграм'));
 check('Навар дня считается по сделкам', () => has('dealProfit: (prev.dealProfit || 0) + calculatedProfit + eggBonus'));
 check('Тосты не перекрывают шапку', () => has('top-[76px]'));
+check('Стетоскоп: нужен купленный цех', () => has('player.level >= 2 && (player.equipment?.garageTier || 0) >= 1'));
+check('Эмульсия не выдаётся за стук вкладышей', () => has("car.engineDefect === 'rod_knock')) return 'rod_knock';") && lacks("hidden.engineSmoke)) return 'rod_knock';"));
+check('Щуп: эмульсия идёт в дефекты и отчёт', () => has("defects.push('smoke')") && has("knownDefects?.includes('smoke')"));
 check('Экономика: XP за сделку зависит от класса', () => has('DEAL_XP_BY_TIER[car.tier]') && has('luxury: 100'));
 check('Экономика: кривая XP сглажена', () => has('180 * Math.pow(lvl, 1.35)'));
 check('Экономика: маркет гейтится по уровню', () => has('MARKET_TIER_UNLOCK') && has('getAllowedMarketCategories(playerLevel)'));

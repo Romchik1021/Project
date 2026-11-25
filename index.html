@@ -4386,7 +4386,7 @@
     function resolveEngineFault(car) {
       const hidden = (car && car.hidden) || {};
       if (hidden.engineFault && hidden.engineFault !== 'normal') return hidden.engineFault;
-      if (car && (car.hasRodKnock || car.engineDefect === 'rod_knock' || hidden.engineSmoke)) return 'rod_knock';
+      if (car && (car.hasRodKnock || car.engineDefect === 'rod_knock')) return 'rod_knock';
       return 'normal';
     }
 
@@ -17146,8 +17146,8 @@
       };
       const isBudgetTier = activeCar?.tier === 'budget';
       const canUseEndoscope = canInspectPhysicalCar && !isBudgetTier && player.level >= 3 && (player.equipment?.gaugeTier || 0) >= 1;
-      const canUseEngineStethoscopeInfo = () => { return { allowed: player.level >= 2 }; };
-      const canUseEngineStethoscope = canInspectPhysicalCar && player.level >= 2;
+      const canUseEngineStethoscopeInfo = () => { return { allowed: player.level >= 2 && (player.equipment?.garageTier || 0) >= 1 }; };
+      const canUseEngineStethoscope = canInspectPhysicalCar && player.level >= 2 && (player.equipment?.garageTier || 0) >= 1;
       const getLegalTierRequirement = (tier) => tier === 1 ? 1 : tier === 2 ? 3 : 6;
       const canUseLegalTier = (tier) => canInspectPhysicalCar && player.level >= getLegalTierRequirement(tier);
       const canUseObd = canInspectPhysicalCar && (player.equipment?.obdTier || 0) >= 1;
@@ -18433,13 +18433,13 @@
             'Стетоскоп двигателя',
             !canInspectPhysicalCar
               ? `Нужно приехать в г. ${activeCar?.city || 'город автомобиля'}.`
-              : 'Требуется уровень 2.'
+              : 'Нужен «Подъёмник и стапель» (Ур. 2).'
           );
           return;
         }
 
         ensureInspectionEnergy(activeCar, () => {
-          const fault = (activeCar.hasRodKnock || activeCar.engineDefect === 'rod_knock' || activeCar.hidden?.engineFault === 'rod_knock' || activeCar.hidden?.engineSmoke)
+          const fault = (activeCar.hasRodKnock || activeCar.engineDefect === 'rod_knock' || activeCar.hidden?.engineFault === 'rod_knock')
             ? 'rod_knock'
             : (activeCar.hidden?.engineFault || 'normal');
           const defectAtNode = (fault === 'lifters' && nodeKey === 'gbc') ||
@@ -18511,7 +18511,7 @@
 
         // Синхронизируем звук в sfx
         const throttle = isDown ? 1 : 0;
-        const fault = activeCar?.hidden?.engineFault || (activeCar?.hidden?.engineSmoke ? 'rod_knock' : 'normal');
+        const fault = activeCar?.hidden?.engineFault || 'normal';
         const selectedNode = engineInspection.selectedNode;
         const isDefectSpot = Boolean(engineFaultAtNode(activeCar, engineInspection.selectedNode));
 
@@ -18573,7 +18573,7 @@
       const completeEngineStethoscopeInspection = (diagnosis) => completeEngineInspection(diagnosis);
       const completeEngineInspection = (diagnosis) => {
         if (!activeCar || !canUseEngineStethoscope) {
-          showUnlockRequirement('Стетоскоп двигателя', 'Требуется уровень 2.');
+          showUnlockRequirement('Стетоскоп двигателя', 'Нужен «Подъёмник и стапель» (Ур. 2).');
           return;
         }
         if (!engineInspection.selectedNode) {
@@ -18582,7 +18582,7 @@
         }
 
         if (engineInspection.completed) return;
-        const actualFault = activeCar.hidden.engineFault || (activeCar.hidden.engineSmoke ? 'rod_knock' : 'normal');
+        const actualFault = activeCar.hidden.engineFault || 'normal';
         const engineIsNormal = actualFault === 'normal';
         const isCorrect = (diagnosis === actualFault) || (actualFault === 'rod_knock' && diagnosis === 'rod_knock');
         const verdictCorrect = engineIsNormal ? (diagnosis === 'normal') : isCorrect;
