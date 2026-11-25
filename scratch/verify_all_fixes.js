@@ -94,6 +94,8 @@ check('Прокачка: SP закрывает 10 из 11 перков', () => h
 check('Оборудование: OBD2 видит затёртые ошибки', () => has("hasErasedErrors && !defectsFound.includes('erased_errors')"));
 check('Оборудование: «Коршун» точен при промахе', () => has('ultraPrecise'));
 check('Оборудование: лестница уровней открытия', () => has("garageTier', 2, EQUIP_PRICES.garageTier[2], 5") && has("garageTier', 3, EQUIP_PRICES.garageTier[3], 8"));
+check('Ремонт: слесарные работы требуют цех', () => has('const ensureRepairWorkshop') && countMatches(/if \(!ensureRepairWorkshop\(\)\) return;/g) >= 4);
+check('Ремонт: статус «на стороне» показан в UI', () => has('Слесарный ремонт недоступен') && has('Часть работ уйдёт на стороннее СТО') && has('на стороне +35%'));
 check('Контейнер: город = порт аукциона', () => has("city: portCity || 'Владивосток'") && countMatches(/manifest\?\.portCity/g) >= 3);
 check('Торг: использованные фразы блокируются', () => has('disabled={isUsed}') && has('incomingCall.usedTactics.includes(tactic.key)'));
 check('Торг: «нет истории» снижает оффер', () => has('Math.round(newOffer * 0.97)'));

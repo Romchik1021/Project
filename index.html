@@ -18875,7 +18875,16 @@
         });
       };
 
+      // Слесарные работы доступны только со своим оборудованием (цех >= 1)
+      const ensureRepairWorkshop = () => {
+        if ((player.equipment?.garageTier || 0) >= 1) return true;
+        if (sfx?.playError) sfx.playError();
+        showPush('Нужен цех', '🔒 Слесарный ремонт недоступен без оборудования: купите «Подъёмник и стапель» (110 000 ₽) в «Оснащении». Пока доступны только изолента и сброс чека через ELM.');
+        return false;
+      };
+
       const repairValveDefects = (carId) => {
+        if (!ensureRepairWorkshop()) return;
         const car = (garageRef.current || garage).find(c => c.id === carId);
         if (!car) return;
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'repair', travelStateRef.current || travelState);
@@ -18935,6 +18944,7 @@
       };
 
       const repairRodKnock = (carId) => {
+        if (!ensureRepairWorkshop()) return;
         const car = (garageRef.current || garage).find(c => c.id === carId);
         if (!car) return;
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'repair', travelStateRef.current || travelState);
@@ -18996,6 +19006,7 @@
       };
 
       const repairBodyPaint = (carId, targetPartId = null) => {
+        if (!ensureRepairWorkshop()) return;
         const car = (garageRef.current || garage).find(c => c.id === carId);
         if (!car) return;
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'repair', travelStateRef.current || travelState);
@@ -19096,6 +19107,7 @@
       };
 
       const repairFuelInjection = (carId, isUltrasound = false) => {
+        if (!ensureRepairWorkshop()) return;
         const car = (garageRef.current || garage).find(c => c.id === carId);
         if (!car) return;
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'repair', travelStateRef.current || travelState);
@@ -27193,6 +27205,22 @@
                           </div>
                         )}
 
+                        {/* Статус цеха: что можно делать своими силами, а что уйдёт на сторону */}
+                        {(() => {
+                          const gt = player.equipment?.garageTier || 0;
+                          const strip = gt === 0
+                            ? { cls: 'bg-rose-950/40 border-rose-500/40 text-rose-200', icon: 'fa-lock', text: 'Слесарный ремонт недоступен: купите «Подъёмник и стапель» (110 000 ₽). Пока доступны только изолента, сброс чека и работа с электрикой.' }
+                            : gt < 3
+                              ? { cls: 'bg-amber-950/40 border-amber-500/40 text-amber-200', icon: 'fa-truck-fast', text: 'Часть работ уйдёт на стороннее СТО с наценкой +35–40%: капремонт ЦПГ и ГБЦ, клапаны, а вкладыши — до покупки «Инструмент PRO».' }
+                              : { cls: 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200', icon: 'fa-circle-check', text: 'Свой цех: все работы выполняются без наценки стороннего СТО.' };
+                          return (
+                            <div className={`flex items-start gap-2 p-2.5 rounded-xl border text-[11px] ${strip.cls}`}>
+                              <i className={`fa-solid ${strip.icon} mt-0.5 shrink-0`}></i>
+                              <span className="leading-snug">{strip.text}</span>
+                            </div>
+                          );
+                        })()}
+
                         {/* 1. ЭЛЕКТРОННАЯ ДИАГНОСТИКА (ЭБУ / DTC) */}
                         <div className="space-y-1.5">
                           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -27443,7 +27471,7 @@
                               className="w-full py-2 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-bold rounded-xl text-xs active:scale-95 transition shadow-lg shadow-rose-950/40 flex items-center justify-center gap-1.5"
                             >
                               <i className="fa-solid fa-wrench"></i>
-                              <span>Капремонт КШМ: замена вкладышей и полировка КВ (~{targetCar.tier === 'budget' ? '16 000' : (targetCar.tier === 'comfort' ? '24 000' : '38 000')} ₽)</span>
+                              <span>Капремонт КШМ: замена вкладышей и полировка КВ (~{targetCar.tier === 'budget' ? '16 000' : (targetCar.tier === 'comfort' ? '24 000' : '38 000')} ₽{(player.equipment?.garageTier || 0) < 2 ? ', на стороне +35%' : ''})</span>
                             </button>
                           </div>
                         ) : (!targetCar.engineChecked && (targetCar.hidden?.valveDefects?.some(Boolean) || targetCar.hidden?.engineFault === 'lifters')) ? (
