@@ -3347,7 +3347,7 @@ const BALANCE_CONFIG = {
     BASE_MAX: 100,
     COFFEE_RESTORE: 20,
     // Было 30. Легкий аварийный перекус за рубли
-    COFFEE_PRICE: 1e3,
+    COFFEE_PRICE: 800,
     COFFEE_DAILY_LIMIT: 1,
     ADS_ENABLED: false,
     // Флаг монетизации под RuStore
@@ -3389,12 +3389,12 @@ const BALANCE_CONFIG = {
   },
   OVERNIGHT_EXPENSES: {
     GARAGE_RENT: {
-      yard: 500,
-      single_box: 1e3,
-      double_box: 1500,
+      yard: 150,
+      single_box: 450,
+      double_box: 1200,
       hangar: 3e3
     },
-    HOLDING_FEE_PER_CAR: 500,
+    HOLDING_FEE_PER_CAR: 50,
     LOAN_DAILY_INTEREST_RATE: 8e-3
     // 0.8% в день
   },
@@ -3629,17 +3629,17 @@ const BALANCE_CONFIG = {
     const tierKey = typeof player.garageTier === "string" ? player.garageTier : tierKeys[player.equipment?.garageTier || 0] || "yard";
     const rent = BALANCE_CONFIG.OVERNIGHT_EXPENSES.GARAGE_RENT[player.garageTier] || BALANCE_CONFIG.OVERNIGHT_EXPENSES.GARAGE_RENT[tierKey] || 150;
     const branches = player.branches || {};
-    const remoteBranchesRent = roundPrice(Object.values(branches || {}).reduce((sum, b) => {
+    const remoteBranchesRent = Object.values(branches || {}).reduce((sum, b) => {
       if (!b || b.isHome) return sum;
       return sum + (Number(b.capacity) || 2) * (BALANCE_CONFIG.BRANCHES?.DAILY_RENT_PER_SLOT || 150);
-    }, 0));
+    }, 0);
     const garageList = Array.isArray(player.garageCars) ? player.garageCars : Array.isArray(player.garage) ? player.garage : [];
     const holdingFee = garageList.reduce((sum, car) => {
       const carValue = Number(car?.marketValue || car?.currentValue || car?.buyPrice || car?.price) || 0;
-      return sum + Math.max(BALANCE_CONFIG.OVERNIGHT_EXPENSES.HOLDING_FEE_PER_CAR, roundPrice(carValue * 2e-4));
+      return sum + Math.max(BALANCE_CONFIG.OVERNIGHT_EXPENSES.HOLDING_FEE_PER_CAR, Math.round(carValue * 2e-4));
     }, 0);
-    const loanInterest = roundPrice((player.bankLoan || player.debt || 0) * BALANCE_CONFIG.OVERNIGHT_EXPENSES.LOAN_DAILY_INTEREST_RATE);
-    const blogIncome = roundPrice((player.subscribers || 0) * 3);
+    const loanInterest = Math.round((player.bankLoan || player.debt || 0) * BALANCE_CONFIG.OVERNIGHT_EXPENSES.LOAN_DAILY_INTEREST_RATE);
+    const blogIncome = Math.round((player.subscribers || 0) * 3);
     const totalExpenses = rent + remoteBranchesRent + holdingFee + loanInterest;
     const netFlow = blogIncome - totalExpenses;
     return { rent, remoteBranchesRent, holdingFee, loanInterest, blogIncome, totalExpenses, netFlow };
@@ -5682,7 +5682,7 @@ function calcBodyRepairCost(partsToFix, playerObj, isBulk = true) {
   if (isOutsourced) {
     cost = Math.round(cost * 1.4);
   }
-  return roundPrice(cost);
+  return Math.round(cost);
 }
 function getBodyRepairQuote(car, partsToFix, playerObj, isBulk = false) {
   const base = calcBodyRepairCost(partsToFix, playerObj, isBulk);
@@ -5699,7 +5699,7 @@ function getBodyRepairQuote(car, partsToFix, playerObj, isBulk = false) {
     });
     const estimateAfter = getCarMarketEstimate({ ...car, paint: simPaint, probedParts: simProbed, bodyParts: simBody }).estimate;
     const valueGain = Math.max(0, estimateAfter - estimateBefore);
-    return Math.max(base, roundPrice(valueGain * 0.9));
+    return Math.max(base, Math.round(valueGain * 0.9));
   } catch (e) {
     return base;
   }
@@ -5707,7 +5707,7 @@ function getBodyRepairQuote(car, partsToFix, playerObj, isBulk = false) {
 function getFreelancePayout(order, playerObj) {
   const base = Number(order && order.price) || 0;
   const rank = Math.max(0, Math.min(5, Number(playerObj?.perks?.garage_boss) || 0));
-  return roundPrice(base * (1 + rank * 0.15));
+  return Math.round(base * (1 + rank * 0.15));
 }
 function getMarkupAnalysis(car, sellingPrice, baseCost, playerLevel = 1) {
   const marketEstimate = getCarMarketEstimate(car);
@@ -6236,7 +6236,7 @@ function generateFreelanceOrders(city) {
       title: "\u0417\u0430\u043C\u0435\u0440 \u041B\u041A\u041F \u0442\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440\u043E\u043C",
       desc: "\u0425\u043E\u0437\u044F\u0438\u043D \u043A\u043B\u044F\u043D\u0451\u0442\u0441\u044F, \u0447\u0442\u043E \u043A\u0443\u0437\u043E\u0432 \u0432 \u0440\u043E\u0434\u043D\u043E\u0439 \u043A\u0440\u0430\u0441\u043A\u0435. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0442\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440\u043E\u043C \u043A\u0440\u044B\u043B\u044C\u044F, \u0434\u0432\u0435\u0440\u0438 \u0438 \u043A\u0430\u043F\u043E\u0442 \u043D\u0430 \u0432\u0442\u043E\u0440\u0438\u0447\u043D\u044B\u0439 \u043E\u043A\u0440\u0430\u0441 \u0438 \u0448\u043F\u0430\u0442\u043B\u0451\u0432\u043A\u0443.",
       toolReq: "\u0422\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440 \u0438\u043B\u0438 \u0434\u0435\u0444\u0435\u043A\u0442\u043E\u0441\u043A\u043E\u043F\u0438\u044F",
-      price: roundPrice(2400 + Math.floor(Math.random() * 9) * 100),
+      price: 2400 + Math.floor(Math.random() * 9) * 100,
       icon: "fa-ruler-combined",
       badgeColor: "text-amber-400 border-amber-500/40 bg-amber-500/10",
       zones: [
@@ -6251,7 +6251,7 @@ function generateFreelanceOrders(city) {
       title: "\u041A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u043D\u0430\u044F \u0434\u0438\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u043A\u0430 \u042D\u0411\u0423",
       desc: "\u041D\u0430 \u043F\u0440\u0438\u0431\u043E\u0440\u043A\u0435 \u043F\u0435\u0440\u0438\u043E\u0434\u0438\u0447\u0435\u0441\u043A\u0438 \u043C\u043E\u0440\u0433\u0430\u0435\u0442 Check Engine. \u0421\u0447\u0438\u0442\u0430\u0439\u0442\u0435 \u043E\u0448\u0438\u0431\u043A\u0438 \u0414\u0412\u0421 \u0441\u043A\u0430\u043D\u0435\u0440\u043E\u043C \u0438 \u0441\u0432\u0435\u0440\u044C\u0442\u0435 \u0440\u0435\u0430\u043B\u044C\u043D\u044B\u0439 \u043F\u0440\u043E\u0431\u0435\u0433 \u043F\u043E \u0431\u043B\u043E\u043A\u0430\u043C.",
       toolReq: "OBD-II \u0441\u043A\u0430\u043D\u0435\u0440 (ELM \u0438\u043B\u0438 Launch)",
-      price: roundPrice(3400 + Math.floor(Math.random() * 11) * 100),
+      price: 3400 + Math.floor(Math.random() * 11) * 100,
       icon: "fa-microchip",
       badgeColor: "text-sky-400 border-sky-500/40 bg-sky-500/10",
       ecuData: [
@@ -6266,7 +6266,7 @@ function generateFreelanceOrders(city) {
       title: "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0431\u0430\u0437 \u0438 \u0437\u0430\u043B\u043E\u0433\u043E\u0432",
       desc: "\u0426\u0435\u043D\u0430 \u043D\u0430 25% \u043D\u0438\u0436\u0435 \u0440\u044B\u043D\u043A\u0430. \u0421\u0440\u043E\u0447\u043D\u043E \u043F\u0440\u043E\u0431\u0435\u0439\u0442\u0435 VIN \u043F\u043E \u0431\u0430\u0437\u0430\u043C \u0413\u0418\u0411\u0414\u0414, \u0424\u0421\u0421\u041F \u0438 \u0440\u0435\u0435\u0441\u0442\u0440\u0443 \u0437\u0430\u043B\u043E\u0433\u043E\u0432 \u043D\u043E\u0442\u0430\u0440\u0438\u0430\u0442\u0430 \u043F\u0435\u0440\u0435\u0434 \u0437\u0430\u0434\u0430\u0442\u043A\u043E\u043C!",
       toolReq: "\u0411\u0430\u0437\u044B \u0434\u0430\u043D\u043D\u044B\u0445 / \u0421\u043C\u0430\u0440\u0442\u0444\u043E\u043D",
-      price: roundPrice(2100 + Math.floor(Math.random() * 7) * 100),
+      price: 2100 + Math.floor(Math.random() * 7) * 100,
       icon: "fa-file-shield",
       badgeColor: "text-emerald-400 border-emerald-500/40 bg-emerald-500/10",
       legalData: [
@@ -6281,7 +6281,7 @@ function generateFreelanceOrders(city) {
       title: "\u041A\u043E\u043C\u043F\u043B\u0435\u043A\u0441\u043D\u044B\u0439 \u043E\u0441\u043C\u043E\u0442\u0440 \u043F\u043E\u0434 \u043A\u043B\u044E\u0447",
       desc: "\u042F \u0438\u0437 \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0433\u043E\u0440\u043E\u0434\u0430, \u043D\u0435 \u0443\u0441\u043F\u0435\u0432\u0430\u044E \u0441\u0430\u043C. \u041D\u0443\u0436\u0435\u043D \u043F\u043E\u043B\u043D\u044B\u0439 \u0432\u044B\u0435\u0437\u0434\u043D\u043E\u0439 \u043E\u0441\u043C\u043E\u0442\u0440: \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043A\u0443\u0437\u043E\u0432, \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043E\u0448\u0438\u0431\u043A\u0438 \u0438 \u043F\u0440\u043E\u0431\u0438\u0442\u044C \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B.",
       toolReq: "\u0422\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440 + \u0421\u043A\u0430\u043D\u0435\u0440 + \u0411\u0430\u0437\u044B",
-      price: roundPrice(4600 + Math.floor(Math.random() * 6) * 100),
+      price: 4600 + Math.floor(Math.random() * 6) * 100,
       icon: "fa-clipboard-check",
       badgeColor: "text-purple-400 border-purple-500/40 bg-purple-500/10",
       zones: [
@@ -7398,7 +7398,7 @@ function validateSelfDrive(car, player, targetCityName, branches, garage, delive
     };
   }
   const distanceKm = getDistance(curCarCity.name, targetCity.name);
-  const fuelCost = roundPrice(distanceKm * 8);
+  const fuelCost = Math.round(distanceKm * 8);
   const energyCost = 25;
   if ((player?.cash || 0) < fuelCost) {
     return {
@@ -9841,15 +9841,15 @@ function evaluateGostPlate(l1, digits, l2, l3, region) {
   const { mult } = getRegionTariff(region);
   const scaleMarkup = (base) => mult === 1 ? base : Math.round(base * mult / 100) * 100;
   const buildResult = (tier, badge, title, baseMarkup, pctBonus) => {
-    const markup = roundPrice(scaleMarkup(baseMarkup));
+    const markup = scaleMarkup(baseMarkup);
     return {
       tier,
       badge,
       title,
       markup,
       pctBonus,
-      sellPrice: roundPrice(markup * 0.75),
-      safeSellPrice: roundPrice(markup * 0.85)
+      sellPrice: Math.round(markup * 0.75),
+      safeSellPrice: Math.round(markup * 0.85)
     };
   };
   if (series === "\u0415\u041A\u0425" && ["77", "97", "99", "177", "777"].includes(region)) {
@@ -9929,7 +9929,7 @@ function createRandomGostPlate(targetRegion = null) {
     badgeLabel: badge,
     rarityLabel: label,
     bonusPrice: bonus,
-    scrapPrice: roundPrice(scrap),
+    scrapPrice: scrap,
     sold: false,
     saved: false
   };
@@ -10201,7 +10201,7 @@ const MreoDepartmentHub = ({ player, setPlayer, garage, setGarage, settings, sfx
     if (!acquirePlateLock()) return;
     if (!plateItem || sellingPlateId === plateItem.id) return;
     setSellingPlateId(plateItem.id);
-    const payout = plateItem.sellPrice || roundPrice((plateItem.markup || 15e3) * 0.85);
+    const payout = plateItem.sellPrice || Math.round((plateItem.markup || 15e3) * 0.85);
     if (typeof sfx2?.playCash === "function") sfx2.playCash();
     else if (typeof sfx2?.playTap === "function") sfx2.playTap();
     if (typeof setPlayer === "function") {
@@ -10793,7 +10793,6 @@ function App() {
           return {
             ...defaultPlayer,
             ...p,
-            cash: roundPrice(p.cash),
             firstName: p.firstName || (p.name ? p.name.split(" ")[0] : defaultPlayer.firstName),
             nickname: p.nickname !== void 0 ? p.nickname : defaultPlayer.nickname,
             city: p.city === "\u041F\u043E\u0434\u043C\u043E\u0441\u043A\u043E\u0432\u044C\u0435" ? "\u041F\u043E\u0434\u043E\u043B\u044C\u0441\u043A" : p.city || p.homeCity || p.currentCity || defaultPlayer.city,
@@ -16590,7 +16589,7 @@ function App() {
     if (itemKey === "plate" && !canRemovePlate) return;
     sfx.playCash();
     const bonusDismantle = 1 + player.perks.dismantle * 0.2;
-    const finalIncome = roundPrice(income * bonusDismantle);
+    const finalIncome = Math.round(income * bonusDismantle);
     setPlayer((p) => ({ ...p, cash: p.cash + finalIncome, totalProfit: p.totalProfit + finalIncome }));
     addBankRecord("income", `\u0420\u0430\u0441\u043F\u0438\u043B \u0434\u043E\u043F\u043E\u0432: ${itemKey.toUpperCase()}`, finalIncome, "part_out");
     setGarage((prev) => prev.map((c) => {
@@ -16929,7 +16928,7 @@ function App() {
       travelStateRef.current || travelState
     ) : { allowed: false, reason: "NO_BRANCH", message: "\u0426\u0435\u043B\u0435\u0432\u043E\u0439 \u0444\u0438\u043B\u0438\u0430\u043B \u043D\u0435 \u0432\u044B\u0431\u0440\u0430\u043D" };
     const distanceKm = check.distanceKm || (selectedBranch ? getDistance(curCity.name, selectedBranch.cityName || selectedBranch.cityId) : 0);
-    const fuelCost = check.fuelCost !== void 0 ? check.fuelCost : roundPrice(distanceKm * 8);
+    const fuelCost = check.fuelCost !== void 0 ? check.fuelCost : Math.round(distanceKm * 8);
     const energyCost = 25;
     const freeSlots = selectedBranch ? getBranchFreeSlotsWithIncoming(currentBranches, currentGarage, currentDeliveries, selectedBranch.id) : 0;
     return /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[60] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fade-in select-none overflow-y-auto" }, /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-amber-500/40 rounded-3xl max-w-md w-full p-4 sm:p-5 space-y-4 shadow-2xl relative my-auto max-h-[92dvh] overflow-y-auto custom-scrollbar" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-start border-b border-slate-800 pb-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center text-xl shrink-0" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-car-side" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "text-base font-black text-white" }, "\u041F\u0435\u0440\u0435\u0433\u043E\u043D \u0430\u0432\u0442\u043E \u0441\u0432\u043E\u0438\u043C \u0445\u043E\u0434\u043E\u043C"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-400" }, "\u041B\u0438\u0447\u043D\u043E \u0441\u0435\u0441\u0442\u044C \u0437\u0430 \u0440\u0443\u043B\u044C \u0438 \u0434\u043E\u0435\u0445\u0430\u0442\u044C \u0432 \u0444\u0438\u043B\u0438\u0430\u043B"))), /* @__PURE__ */ React.createElement(
@@ -17532,7 +17531,7 @@ function App() {
                 }
                 const win = Math.random() < 0.65;
                 if (win) {
-                  const prize = roundPrice(15e3 + Math.floor(Math.random() * 1e4));
+                  const prize = 15e3 + Math.floor(Math.random() * 1e4);
                   setPlayer((p) => ({ ...p, cash: Math.max(0, p.cash - 5e3 + prize) }));
                   addBankRecord("income", "\u0412\u044B\u0438\u0433\u0440\u044B\u0448 \u0432 \u043A\u0430\u0440\u0442\u044B \u0443 \u0432\u0430\u0445\u0442\u043E\u0432\u0438\u043A\u043E\u0432 \u0432 \u043F\u043E\u0435\u0437\u0434\u0435", prize, "other");
                   addBankRecord("expense", "\u0421\u0442\u0430\u0432\u043A\u0430 \u0432 \u043A\u0430\u0440\u0442\u044B (\u043F\u043E\u0435\u0437\u0434)", 5e3, "other");
@@ -18742,7 +18741,7 @@ function App() {
     }
     const offer = Math.max(1e3, Math.min(contract.budget, targetPrice));
     const profit = offer - baseCost;
-    const totalIncome = roundPrice(offer + contract.reward);
+    const totalIncome = offer + contract.reward;
     sfx.playCash();
     setPlayer((p) => ({
       ...p,

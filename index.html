@@ -3532,7 +3532,7 @@
       ENERGY: {
         BASE_MAX: 100,
         COFFEE_RESTORE: 20,       // Было 30. Легкий аварийный перекус за рубли
-        COFFEE_PRICE: 1000,
+        COFFEE_PRICE: 800,
         COFFEE_DAILY_LIMIT: 1,
 
         ADS_ENABLED: false,       // Флаг монетизации под RuStore
@@ -3568,12 +3568,12 @@
 
       OVERNIGHT_EXPENSES: {
         GARAGE_RENT: {
-          yard: 500,
-          single_box: 1000,
-          double_box: 1500,
+          yard: 150,
+          single_box: 450,
+          double_box: 1200,
           hangar: 3000
         },
-        HOLDING_FEE_PER_CAR: 500,
+        HOLDING_FEE_PER_CAR: 50,
         LOAN_DAILY_INTEREST_RATE: 0.008 // 0.8% в день
       },
 
@@ -3782,18 +3782,18 @@
         const tierKey = typeof player.garageTier === 'string' ? player.garageTier : (tierKeys[player.equipment?.garageTier || 0] || 'yard');
         const rent = BALANCE_CONFIG.OVERNIGHT_EXPENSES.GARAGE_RENT[player.garageTier] || BALANCE_CONFIG.OVERNIGHT_EXPENSES.GARAGE_RENT[tierKey] || 150;
         const branches = player.branches || {};
-        const remoteBranchesRent = roundPrice(Object.values(branches || {}).reduce((sum, b) => {
+        const remoteBranchesRent = Object.values(branches || {}).reduce((sum, b) => {
           if (!b || b.isHome) return sum;
           return sum + (Number(b.capacity) || 2) * (BALANCE_CONFIG.BRANCHES?.DAILY_RENT_PER_SLOT || 150);
-        }, 0));
+        }, 0);
         const garageList = Array.isArray(player.garageCars) ? player.garageCars : (Array.isArray(player.garage) ? player.garage : []);
         // Стоянка зависит от стоимости автопарка: 0.02% в день, но не меньше базовой ставки
         const holdingFee = garageList.reduce((sum, car) => {
           const carValue = Number(car?.marketValue || car?.currentValue || car?.buyPrice || car?.price) || 0;
-          return sum + Math.max(BALANCE_CONFIG.OVERNIGHT_EXPENSES.HOLDING_FEE_PER_CAR, roundPrice(carValue * 0.0002));
+          return sum + Math.max(BALANCE_CONFIG.OVERNIGHT_EXPENSES.HOLDING_FEE_PER_CAR, Math.round(carValue * 0.0002));
         }, 0);
-        const loanInterest = roundPrice(((player.bankLoan || player.debt) || 0) * BALANCE_CONFIG.OVERNIGHT_EXPENSES.LOAN_DAILY_INTEREST_RATE);
-        const blogIncome = roundPrice((player.subscribers || 0) * 3); // 3 рубля за подписчика каждое утро
+        const loanInterest = Math.round(((player.bankLoan || player.debt) || 0) * BALANCE_CONFIG.OVERNIGHT_EXPENSES.LOAN_DAILY_INTEREST_RATE);
+        const blogIncome = Math.round((player.subscribers || 0) * 3); // 3 рубля за подписчика каждое утро
 
         const totalExpenses = rent + remoteBranchesRent + holdingFee + loanInterest;
         const netFlow = blogIncome - totalExpenses;
@@ -6410,7 +6410,7 @@
       if (isOutsourced) {
         cost = Math.round(cost * 1.40);
       }
-      return roundPrice(cost);
+      return Math.round(cost);
     }
 
     // Цена кузовного ремонта привязана к приросту рыночной оценки: ремонт не должен печатать деньги
@@ -6429,7 +6429,7 @@
         });
         const estimateAfter = getCarMarketEstimate({ ...car, paint: simPaint, probedParts: simProbed, bodyParts: simBody }).estimate;
         const valueGain = Math.max(0, estimateAfter - estimateBefore);
-        return Math.max(base, roundPrice(valueGain * 0.9));
+        return Math.max(base, Math.round(valueGain * 0.9));
       } catch (e) {
         return base;
       }
@@ -6439,7 +6439,7 @@
     function getFreelancePayout(order, playerObj) {
       const base = Number(order && order.price) || 0;
       const rank = Math.max(0, Math.min(5, Number(playerObj?.perks?.garage_boss) || 0));
-      return roundPrice(base * (1 + rank * 0.15));
+      return Math.round(base * (1 + rank * 0.15));
     }
 
     function getMarkupAnalysis(car, sellingPrice, baseCost, playerLevel = 1) {
@@ -7020,7 +7020,7 @@
           title: 'Замер ЛКП толщиномером',
           desc: 'Хозяин клянётся, что кузов в родной краске. Проверьте толщиномером крылья, двери и капот на вторичный окрас и шпатлёвку.',
           toolReq: 'Толщиномер или дефектоскопия',
-          price: roundPrice(2400 + Math.floor(Math.random() * 9) * 100),
+          price: 2400 + Math.floor(Math.random() * 9) * 100,
           icon: 'fa-ruler-combined',
           badgeColor: 'text-amber-400 border-amber-500/40 bg-amber-500/10',
           zones: [
@@ -7035,7 +7035,7 @@
           title: 'Компьютерная диагностика ЭБУ',
           desc: 'На приборке периодически моргает Check Engine. Считайте ошибки ДВС сканером и сверьте реальный пробег по блокам.',
           toolReq: 'OBD-II сканер (ELM или Launch)',
-          price: roundPrice(3400 + Math.floor(Math.random() * 11) * 100),
+          price: 3400 + Math.floor(Math.random() * 11) * 100,
           icon: 'fa-microchip',
           badgeColor: 'text-sky-400 border-sky-500/40 bg-sky-500/10',
           ecuData: [
@@ -7050,7 +7050,7 @@
           title: 'Проверка баз и залогов',
           desc: 'Цена на 25% ниже рынка. Срочно пробейте VIN по базам ГИБДД, ФССП и реестру залогов нотариата перед задатком!',
           toolReq: 'Базы данных / Смартфон',
-          price: roundPrice(2100 + Math.floor(Math.random() * 7) * 100),
+          price: 2100 + Math.floor(Math.random() * 7) * 100,
           icon: 'fa-file-shield',
           badgeColor: 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10',
           legalData: [
@@ -7065,7 +7065,7 @@
           title: 'Комплексный осмотр под ключ',
           desc: 'Я из другого города, не успеваю сам. Нужен полный выездной осмотр: проверить кузов, прочитать ошибки и пробить документы.',
           toolReq: 'Толщиномер + Сканер + Базы',
-          price: roundPrice(4600 + Math.floor(Math.random() * 6) * 100),
+          price: 4600 + Math.floor(Math.random() * 6) * 100,
           icon: 'fa-clipboard-check',
           badgeColor: 'text-purple-400 border-purple-500/40 bg-purple-500/10',
           zones: [
@@ -8344,7 +8344,7 @@
         };
       }
       const distanceKm = getDistance(curCarCity.name, targetCity.name);
-      const fuelCost = roundPrice(distanceKm * 8);
+      const fuelCost = Math.round(distanceKm * 8);
       const energyCost = 25;
       if ((player?.cash || 0) < fuelCost) {
         return {
@@ -11619,15 +11619,15 @@
       const scaleMarkup = (base) => mult === 1.0 ? base : Math.round((base * mult) / 100) * 100;
 
       const buildResult = (tier, badge, title, baseMarkup, pctBonus) => {
-        const markup = roundPrice(scaleMarkup(baseMarkup));
+        const markup = scaleMarkup(baseMarkup);
         return {
           tier,
           badge,
           title,
           markup,
           pctBonus,
-          sellPrice: roundPrice(markup * 0.75),
-          safeSellPrice: roundPrice(markup * 0.85)
+          sellPrice: Math.round(markup * 0.75),
+          safeSellPrice: Math.round(markup * 0.85)
         };
       };
 
@@ -11714,7 +11714,7 @@
         badgeLabel: badge,
         rarityLabel: label,
         bonusPrice: bonus,
-        scrapPrice: roundPrice(scrap),
+        scrapPrice: scrap,
         sold: false,
         saved: false
       };
@@ -12017,7 +12017,7 @@
         if (!plateItem || sellingPlateId === plateItem.id) return;
         setSellingPlateId(plateItem.id);
 
-        const payout = plateItem.sellPrice || roundPrice((plateItem.markup || 15000) * 0.85);
+        const payout = plateItem.sellPrice || Math.round((plateItem.markup || 15000) * 0.85);
         if (typeof sfx?.playCash === 'function') sfx.playCash();
         else if (typeof sfx?.playTap === 'function') sfx.playTap();
 
@@ -12867,7 +12867,6 @@
               return {
                 ...defaultPlayer,
                 ...p,
-                cash: roundPrice(p.cash),
                 firstName: p.firstName || (p.name ? p.name.split(' ')[0] : defaultPlayer.firstName),
                 nickname: p.nickname !== undefined ? p.nickname : defaultPlayer.nickname,
                 city: p.city === 'Подмосковье' ? 'Подольск' : (p.city || p.homeCity || p.currentCity || defaultPlayer.city),
@@ -19436,7 +19435,7 @@
 
         sfx.playCash();
         const bonusDismantle = 1 + (player.perks.dismantle * 0.20);
-        const finalIncome = roundPrice(income * bonusDismantle);
+        const finalIncome = Math.round(income * bonusDismantle);
 
         setPlayer(p => ({ ...p, cash: p.cash + finalIncome, totalProfit: p.totalProfit + finalIncome }));
         addBankRecord('income', `Распил допов: ${itemKey.toUpperCase()}`, finalIncome, 'part_out');
@@ -20002,7 +20001,7 @@
           : { allowed: false, reason: 'NO_BRANCH', message: 'Целевой филиал не выбран' };
 
         const distanceKm = check.distanceKm || (selectedBranch ? getDistance(curCity.name, selectedBranch.cityName || selectedBranch.cityId) : 0);
-        const fuelCost = check.fuelCost !== undefined ? check.fuelCost : roundPrice(distanceKm * 8);
+        const fuelCost = check.fuelCost !== undefined ? check.fuelCost : Math.round(distanceKm * 8);
         const energyCost = 25;
         const freeSlots = selectedBranch ? getBranchFreeSlotsWithIncoming(currentBranches, currentGarage, currentDeliveries, selectedBranch.id) : 0;
 
@@ -20793,7 +20792,7 @@
                     }
                     const win = Math.random() < 0.65;
                     if (win) {
-                      const prize = roundPrice(15000 + Math.floor(Math.random() * 10000));
+                      const prize = 15000 + Math.floor(Math.random() * 10000);
                       setPlayer(p => ({ ...p, cash: Math.max(0, p.cash - 5000 + prize) }));
                       addBankRecord('income', 'Выигрыш в карты у вахтовиков в поезде', prize, 'other');
                       addBankRecord('expense', 'Ставка в карты (поезд)', 5000, 'other');
@@ -22135,7 +22134,7 @@
 
         const offer = Math.max(1000, Math.min(contract.budget, targetPrice));
         const profit = offer - baseCost;
-        const totalIncome = roundPrice(offer + contract.reward);
+        const totalIncome = offer + contract.reward;
 
         sfx.playCash();
         setPlayer(p => ({

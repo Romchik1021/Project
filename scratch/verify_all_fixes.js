@@ -97,7 +97,7 @@ check('Оборудование: лестница уровней открыти�
 check('Ремонт: слесарные работы требуют цех', () => has('const ensureRepairWorkshop') && countMatches(/if \(!ensureRepairWorkshop\(\)\) return;/g) >= 4);
 check('Ремонт: статус «на стороне» показан в UI', () => has('Слесарный ремонт недоступен') && has('Часть работ уйдёт на стороннее СТО') && has('на стороне +35%'));
 check('Экономика: потолки наценки снижены по классам', () => has('business: 9') && has('luxury: 5'));
-check('Экономика: стоянка зависит от стоимости авто', () => has('roundPrice(carValue * 0.0002)'));
+check('Экономика: стоянка зависит от стоимости авто', () => has('Math.round(carValue * 0.0002)'));
 check('Экономика: уступка продавца ограничена', () => has('budget: 0.82') && has('budget: 0.12') && has('baseAsking * 0.65'));
 check('Торг: «Набить цену» — риск 50/50', () => has('newOffer * 1.08') && has('Набить цену (риск)'));
 check('Коллекция: контейнерные авто учитываются', () => has('registerCollectedCar(ownedCar)') && has('const registerCollectedCar'));
@@ -111,7 +111,8 @@ check('Деньги: обработчики защищены локом', () => 
 check('Фриланс: выплата в UI совпадает с начислением', () => has('function getFreelancePayout') && countMatches(/getFreelancePayout\(order, player\)/g) >= 3);
 check('Стетоскоп: вердикт фиксируется один раз', () => has('if (engineInspection.completed) return;') && has('const verdictCorrect'));
 check('Стетоскоп: неверный вердикт не пишет дефект', () => has('if (!verdictCorrect)') && lacks("showPush('Диагностика: Не подтвердилось', 'Характер акустического шума"));
-check('Цены: всё округляется до 500 ₽', () => has('function roundPrice') && countMatches(/roundPrice\(/g) >= 25);
+check('Цены: округление в сделках с авто', () => has('function roundPrice') && has('roundPrice(finalSafeOffer + eggBonus)'));
+check('Расходы: аренда, кофе и стоянка без округления', () => has('yard: 150') && has('COFFEE_PRICE: 800') && has('HOLDING_FEE_PER_CAR: 50') && has('Math.round(carValue * 0.0002)'));
 check('Контейнер: город = порт аукциона', () => has("city: portCity || 'Владивосток'") && countMatches(/manifest\?\.portCity/g) >= 3);
 check('Торг: использованные фразы блокируются', () => has('disabled={isUsed}') && has('incomingCall.usedTactics.includes(tactic.key)'));
 check('Торг: «нет истории» снижает оффер', () => has('Math.round(newOffer * 0.97)'));
