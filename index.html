@@ -14793,8 +14793,8 @@
             icon: '📏',
             tiers: [
               { lvl: 0, title: '0: Базовый (сток)' },
-              { lvl: 1, title: '1: Цифровой (до 620 мкм)' },
-              { lvl: 2, title: '2: УЗ «Коршун» (топ)' }
+              { lvl: 1, title: '1: Цифровой (до 620 мкм, открывает эндоскоп)' },
+              { lvl: 2, title: '2: УЗ «Коршун» (видит пену, точнее при промахе)' }
             ]
           },
           {
@@ -14803,9 +14803,9 @@
             icon: '⚙️',
             tiers: [
               { lvl: 0, title: '0: Нет' },
-              { lvl: 1, title: '1: ELM 327 v1.5' },
-              { lvl: 2, title: '2: Launch / VAS (дилер)' },
-              { lvl: 3, title: '3: LAUNCH X431 PROS' }
+              { lvl: 1, title: '1: ELM 327 v1.5 (70% точности)' },
+              { lvl: 2, title: '2: Launch / VAS (100%, затёртые ошибки)' },
+              { lvl: 3, title: '3: LAUNCH X431 PROS (скрутка, SRS, теневая память)' }
             ]
           },
           {
@@ -14814,9 +14814,9 @@
             icon: '🧰',
             tiers: [
               { lvl: 0, title: '0: Нет' },
-              { lvl: 1, title: '1: Подъёмник и стапель' },
-              { lvl: 2, title: '2: Инструмент PRO + компрессор' },
-              { lvl: 3, title: '3: Моторный кран + сварка' }
+              { lvl: 1, title: '1: Подъёмник и стапель (детейлинг −25%)' },
+              { lvl: 2, title: '2: Инструмент PRO + компрессор (детейлинг −50%, вкладыши)' },
+              { lvl: 3, title: '3: Моторный кран + сварка (капремонт ЦПГ и ГБЦ)' }
             ]
           }
         ];
@@ -17981,9 +17981,12 @@
           let measuredVal = actualVal;
 
           if (!isHit) {
-            // При промахе датчик дает погрешность +-25%
-            const errorFactor = Math.random() < 0.5 ? 0.75 : 1.25;
-            measuredVal = Math.round(actualVal * errorFactor);
+            // УЗ «Коршун» точнее: промах по зоне не искажает показание, только лишает пруфа
+            const ultraPrecise = (player?.equipment?.gaugeTier || 0) >= 2;
+            if (!ultraPrecise) {
+              const errorFactor = Math.random() < 0.5 ? 0.75 : 1.25;
+              measuredVal = Math.round(actualVal * errorFactor);
+            }
           }
 
           const gaugeTier = player?.equipment?.gaugeTier || 0;
@@ -18166,6 +18169,11 @@
             message = `⚠️ Launch VAS: 100% зафиксирована ошибка [${activeCar.obdErrors[0].code}]`;
           } else {
             message = `✓ Launch VAS: Электронные блоки работают штатно`;
+          }
+          // Дилерский сканер видит следы затёртых ошибок; PROS добавляет скрутку и SRS
+          if (activeCar.hidden.hasErasedErrors && !defectsFound.includes('erased_errors')) {
+            defectsFound.push('erased_errors');
+            message += ' ⚠️ В памяти найдены следы затёртых ошибок!';
           }
         } else if (obdTier === 3) {
           if (activeCar.obdErrors.length > 0) defectsFound.push('obd');
@@ -29418,7 +29426,7 @@
                             {player.equipment.garageTier >= 2 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('garageTier', 2, EQUIP_PRICES.garageTier[2], 4, 'Инструмент PRO')} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
+                              <button onClick={() => buyEquipment('garageTier', 2, EQUIP_PRICES.garageTier[2], 5, 'Инструмент PRO')} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
                                 180 000 ₽
                               </button>
                             )}
@@ -29432,7 +29440,7 @@
                             {player.equipment.garageTier >= 3 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
                             ) : (
-                              <button onClick={() => buyEquipment('garageTier', 3, EQUIP_PRICES.garageTier[3], 6, 'Моторный кран + сварка')} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
+                              <button onClick={() => buyEquipment('garageTier', 3, EQUIP_PRICES.garageTier[3], 8, 'Моторный кран + сварка')} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs whitespace-nowrap shrink-0 min-w-[84px] active:scale-95 transition">
                                 400 000 ₽
                               </button>
                             )}

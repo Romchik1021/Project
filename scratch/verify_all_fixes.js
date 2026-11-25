@@ -91,6 +91,9 @@ check('Экономика: XP за сделку зависит от класса
 check('Экономика: кривая XP сглажена', () => has('180 * Math.pow(lvl, 1.35)'));
 check('Экономика: маркет гейтится по уровню', () => has('MARKET_TIER_UNLOCK') && has('getAllowedMarketCategories(playerLevel)'));
 check('Прокачка: SP закрывает 10 из 11 перков', () => has('milestoneBonus'));
+check('Оборудование: OBD2 видит затёртые ошибки', () => has("hasErasedErrors && !defectsFound.includes('erased_errors')"));
+check('Оборудование: «Коршун» точен при промахе', () => has('ultraPrecise'));
+check('Оборудование: лестница уровней открытия', () => has("garageTier', 2, EQUIP_PRICES.garageTier[2], 5") && has("garageTier', 3, EQUIP_PRICES.garageTier[3], 8"));
 check('Контейнер: город = порт аукциона', () => has("city: portCity || 'Владивосток'") && countMatches(/manifest\?\.portCity/g) >= 3);
 check('Торг: использованные фразы блокируются', () => has('disabled={isUsed}') && has('incomingCall.usedTactics.includes(tactic.key)'));
 check('Торг: «нет истории» снижает оффер', () => has('Math.round(newOffer * 0.97)'));
