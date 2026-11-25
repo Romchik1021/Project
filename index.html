@@ -3505,30 +3505,14 @@
     }
 
     // 1. Расчёт стоимости доставки автомобиля автовозом
-    function getCarTransportCost(dist) {
-      return Math.round(5000 + (dist || 0) * 11.5);
-    }
+    
 
     // 2. Реалистичное время в пути для антуража билетов
-    function getFlightRealTime(dist) {
-      if (dist < 200) return null;
-      const hours = Math.round((dist / 750 + 0.8) * 10) / 10;
-      return `~${hours} ч в небе`;
-    }
+    
 
-    function getTrainRealTime(dist) {
-      if (dist <= 60) return '~45 мин в пути';
-      if (dist <= 150) return '~1.5 ч в пути';
-      const hours = Math.round(dist / 75 + 0.5);
-      if (hours >= 24) return `~${(hours / 24).toFixed(1)} сут в пути`;
-      return `~${hours} ч в пути`;
-    }
+    
 
-    function getPoputkaRealTime(dist) {
-      const hours = Math.round(dist / 80 + 0.5);
-      if (hours >= 24) return `~${(hours / 24).toFixed(1)} сут в пути`;
-      return `~${Math.max(1, hours)} ч в пути`;
-    }
+    
 
     function getMaxTravelDistByLevel(lvl) {
       if (lvl <= 1) return 950;
@@ -4158,12 +4142,7 @@
       ];
       return { values, percent: Math.min(100, Math.max(0, Math.round(Math.min(...values.map(v => (v.current / (v.target || 1)) * 100))))) };
     }
-    function formatGoalValue(value, format) {
-      const safeVal = Number(value) || 0;
-      if (format === 'money') return `${formatCompactNumber(safeVal)} ₽`;
-      if (format === 'decimal') return safeVal.toFixed(1);
-      return Math.floor(safeVal).toLocaleString('ru-RU');
-    }
+    
 
     const FIRST_NAMES = [
       'Саня', 'Лёха', 'Димон', 'Жора', 'Толян', 'Макс', 'Рома', 'Артур', 'Илья', 'Вова',
@@ -4407,6 +4386,74 @@
         if (legacy !== undefined && legacy !== null) return legacy;
       }
       return undefined;
+    }
+
+    // ── Единый источник правды по дефектам двигателя ──
+    // Стетоскоп, осциллограф, эндоскоп, OBD и сканеры читают одни и те же поля car.hidden,
+    // поэтому неисправность не может «появиться» в одной проверке и исчезнуть в другой.
+    const ENGINE_FAULT_NODES = {
+      lifters: ['gbc'],
+      rod_knock: ['sump', 'block'],
+      chain: ['timing'],
+      bearing: ['pulley']
+    };
+
+    function resolveEngineFault(car) {
+      const hidden = (car && car.hidden) || {};
+      if (hidden.engineFault && hidden.engineFault !== 'normal') return hidden.engineFault;
+      if (car && (car.hasRodKnock || car.engineDefect === 'rod_knock' || hidden.engineSmoke)) return 'rod_knock';
+      return 'normal';
+    }
+
+    function engineFaultAtNode(car, nodeKey) {
+      const fault = resolveEngineFault(car);
+      if (!nodeKey || fault === 'normal') return false;
+      return (ENGINE_FAULT_NODES[fault] || []).indexOf(nodeKey) !== -1;
+    }
+
+    // Механические коды ЭБУ: висят только при реальной неисправности и снимаются вместе с ней
+    const OBD_MECHANICAL_CODES = ['P0300', 'P0016', 'P0301', 'P0302', 'P0303', 'P0304'];
+
+    function syncCarDiagnostics(car) {
+      if (!car || typeof car !== 'object') return car;
+      const hidden = car.hidden || {};
+      const fault = resolveEngineFault(car);
+      const hasScoring = Boolean(hidden.cylinderScoring && hidden.cylinderScoring.some(Boolean));
+      const isCarb = Boolean(car.isClassicCarb || car.mechanicalDefect);
+      const hasEcu = !isCarb && car.hasEcu !== false;
+
+      let errors = Array.isArray(car.obdErrors) ? car.obdErrors.filter(e => e && e.code) : [];
+      if (!hasEcu) {
+        errors = [];
+      } else {
+        errors = errors.filter(e => OBD_MECHANICAL_CODES.indexOf(e.code) === -1);
+        const required = [];
+        if (fault === 'rod_knock' || hasScoring) required.push('P0300');
+        if (fault === 'chain' || fault === 'bearing') required.push('P0016');
+        required.forEach(code => {
+          const dbItem = OBD_ERRORS_DB.find(e => e.code === code);
+          if (dbItem && !errors.some(e => e.code === code)) errors.push(dbItem);
+        });
+      }
+      const seenCodes = new Set();
+      errors = errors.filter(e => {
+        if (seenCodes.has(e.code)) return false;
+        seenCodes.add(e.code);
+        return true;
+      });
+
+      return {
+        ...car,
+        hasEcu,
+        obdErrors: errors,
+        hasCheckEngine: errors.length > 0,
+        hasRodKnock: car.engineChecked ? fault === 'rod_knock' : Boolean(car.hasRodKnock),
+        hasValveDefect: (hidden.valveDefects || hidden.engineFault)
+          ? Boolean((hidden.valveDefects && hidden.valveDefects.some(Boolean)) || fault === 'lifters')
+          : Boolean(car.hasValveDefect),
+        hasCylinderScuffs: hidden.cylinderScoring ? hasScoring : Boolean(car.hasCylinderScuffs),
+        hasEmulsion: hidden.engineSmoke !== undefined ? Boolean(hidden.engineSmoke) : Boolean(car.hasEmulsion)
+      };
     }
 
     function getCarDiagInfo(car) {
@@ -6017,89 +6064,9 @@
       return BODY_ZONE_LABELS[defectKey] || defectKey;
     }
 
-    function getDefectUserPrompt(defectKey, car) {
-      const name = formatDefectName(defectKey, car);
+    
 
-      if (defectKey === 'vin_mismatch' || defectKey === 'antifraud_vin') {
-        return `⚠️ Экспертиза выявила [${name}]! Машина криминальная, скидывайте за огромный риск!`;
-      }
-      if (defectKey === 'engine_swap') {
-        return `⚠️ Под капотом [${name}]! Мотор не родной, в ГИБДД не зарегистрируют. Скидывайте!`;
-      }
-      if (defectKey === 'fake_seller') {
-        return `⚠️ По документам [${name}]! Вы не вписаны в ПТС. Скидывайте за перекупскую схему!`;
-      }
-      if (defectKey === 'duplicate_title') {
-        return `⚠️ Обратите внимание: [${name}]! С дубликатом цена на вторичке ниже, уступайте.`;
-      }
-      if (defectKey === 'legal' || defectKey === 'pledge') {
-        return `⚠️ В отчёте реестров: [${name}]! Скидывайте на закрытие ограничений и юристов.`;
-      }
-      if (defectKey === 'rsa_claim') {
-        return `⚠️ Страховая база РСА зафиксировала [${name}]! Машина попадала в аварии, требую скидку на последствия ДТП!`;
-      }
-      if (defectKey === 'cylinder_scoring') {
-        return `⚠️ Эндоскопия показала [${name}]! Мотор задирает, светит гильзовка. Скидывайте на капиталку!`;
-      }
-      if (defectKey === 'engine_audio') {
-        return `⚠️ Стетоскопом зафиксирован [${name}]! В агрегате явный стук, скидывайте на переборку.`;
-      }
-      if (defectKey === 'twisted_odo') {
-        return `⚠️ Сканер вскрыл блоки: [${name}]! Пробег смотан, требую соразмерную скидку!`;
-      }
-      if (defectKey === 'erased_errors') {
-        return `⚠️ В теневой памяти ЭБУ зафиксировано: [${name}]! Скидывайте на поиск скрытых неисправностей.`;
-      }
-      if (defectKey === 'masked_srs') {
-        return `⚠️ Безопасность вскрыта: [${name}]! Скидывайте на установку оригинальных подушек Airbag.`;
-      }
-      if (defectKey === 'hidden_foam') {
-        return `⚠️ Дефектоскоп выявил: [${name}]! Пороги сгнили в труху и залиты пеной, скидывайте на переварку!`;
-      }
-      if (defectKey === 'smoke' || defectKey === 'obd') {
-        return `⚠️ По технической части проблема: [${name}]! Скидывайте на ремонт в автосервисе.`;
-      }
-
-      if (car?.paint?.[defectKey] > 400) {
-        return `⚠️ На детали [${BODY_ZONE_LABELS[defectKey] || defectKey}] толстый слой шпатлёвки! Скидывайте на малярку.`;
-      }
-      if (car?.paint?.[defectKey] > 180) {
-        return `⚠️ Деталь [${BODY_ZONE_LABELS[defectKey] || defectKey}] вторично перекрашена. Скидывайте на косметику!`;
-      }
-
-      return `⚠️ Обнаружен дефект: [${name}]! Требую скидку.`;
-    }
-
-    function getDefectBadgeLabel(defectKey, car) {
-      if (BODY_ZONE_LABELS && BODY_ZONE_LABELS[defectKey]) {
-        const name = BODY_ZONE_LABELS[defectKey];
-        const val = car?.paint?.[defectKey];
-        if (val !== undefined) {
-          const type = val > 1000 ? 'Врезка' : (val > 400 ? 'Шпакля' : (val > 180 ? 'Окрас' : ''));
-          return `${name}: ${type} (${val} мкм)`;
-        }
-        return name;
-      }
-      const shortLabels = {
-        legal: 'Запрет регдействий ФССП',
-        pledge: 'Залог в банке / Лизинг',
-        rsa_claim: 'ДТП в базе РСА',
-        duplicate_title: 'Дубликат ПТС',
-        fake_seller: 'Не собственник (Перекуп)',
-        vin_mismatch: 'Врезка стакана / VIN',
-        antifraud_vin: 'Вварена планка VIN',
-        engine_swap: 'Несовпадение / Свап ДВС',
-        twisted_odo: 'Скручен реальный пробег',
-        hidden_foam: 'Монтажная пена в порогах',
-        erased_errors: 'Сброшенные ошибки ЭБУ',
-        masked_srs: 'Обманка подушек SRS',
-        cylinder_scoring: 'Задиры в цилиндрах',
-        engine_audio: 'Стук в двигателе',
-        smoke: 'Эмульсия / Дым масла',
-        obd: (car?.obdErrors?.length > 0 && car.obdErrors[0]?.code) ? `Ошибка [${car.obdErrors[0].code}]` : 'Ошибка Check Engine'
-      };
-      return shortLabels[defectKey] || formatDefectName(defectKey, car);
-    }
+    
 
     function getAllKnownDefects(car) {
       if (!car) return [];
@@ -6162,24 +6129,7 @@
       return Array.from(set);
     }
 
-    function getZoneBadgeClass(val) {
-      if (!val) return 'bg-slate-800 border-slate-700 text-slate-300';
-      if (typeof val === 'string') {
-        if (val.includes('Врезка') || val.includes('Распил')) return 'bg-purple-950 border-purple-500 text-purple-200 shadow-[0_0_8px_rgba(168,85,247,0.4)]';
-        if (val.includes('Шпакля')) return 'bg-rose-950 border-rose-500 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.4)]';
-        if (val.includes('Окрас')) return 'bg-amber-950 border-amber-500 text-amber-300';
-        if (val.includes('Fe')) return 'bg-emerald-950 border-emerald-500 text-emerald-300';
-
-        const num = parseInt(val.replace(/\D/g, ''), 10);
-        if (!isNaN(num)) {
-          if (num > 1000) return 'bg-purple-950 border-purple-500 text-purple-200';
-          if (num > 400) return 'bg-rose-950 border-rose-500 text-rose-300';
-          if (num > 180) return 'bg-amber-950 border-amber-500 text-amber-300';
-          return 'bg-emerald-950 border-emerald-500 text-emerald-300';
-        }
-      }
-      return 'bg-slate-800 border-slate-700 text-slate-300';
-    }
+    
 
     function getZoneSvgColors(val, isActive = false) {
       const value = String(val || '');
@@ -6921,7 +6871,7 @@
       const sellerFlexibility = 0.94 + Math.random() * 0.12;
       const plateNumber = (coolPlateObj && coolPlateObj.plate) ? coolPlateObj.plate : generateRandomPlateNumber(city);
 
-      return {
+      const builtCar = {
         id: 'car_' + Math.random().toString(36).substring(2, 9),
         pricingModel: 2,
         adNumber: index || Math.floor(10 + Math.random() * 900),
@@ -6998,6 +6948,7 @@
           checkTaped: false
         }
       };
+      return syncCarDiagnostics(builtCar);
     }
 
     function generateInitialMarket(count = 180, forceCity = 'Москва') {
@@ -7129,7 +7080,7 @@
       const carId = `capsule_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
       const capsulePlate = generateRandomPlateNumber(cityName);
 
-      return {
+      const capsuleCar = {
         id: carId,
         make: choice.make,
         model: choice.model,
@@ -7179,6 +7130,7 @@
         obdErrors: [],
         mods: { hasSub: false, hasWheels: false, hasCoolPlate: false, plateNumber: capsulePlate }
       };
+      return syncCarDiagnostics(capsuleCar);
     }
 
     function generateAviationLuxuryCar(cityName) {
@@ -7190,7 +7142,7 @@
       const choice = vipModels[Math.floor(Math.random() * vipModels.length)];
       const carId = `vip_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
 
-      return {
+      const aviationCar = {
         id: carId,
         make: choice.make,
         model: choice.model,
@@ -7240,6 +7192,7 @@
         obdErrors: [],
         mods: { hasSub: true, hasWheels: true, hasCoolPlate: true, plateNumber: 'Х777АА777' }
       };
+      return syncCarDiagnostics(aviationCar);
     }
 
     // Интерактивная площадка номера ДВС со слоем масляного нагара (Scratch Canvas) с поддержкой динамического ресайза
@@ -9648,7 +9601,10 @@
                 </span>
                 <h2 className="text-xl font-black text-white mt-2">Напутствие Михалыча</h2>
                 <p className="text-xs text-slate-300 mt-2 leading-relaxed">
-                  «Красава! Ты освоил полный боевой цикл перекупа: нашёл вариант на рынке, проверил кузов толщиномером, сбил цену у капота и продал авто первому клиенту с наваром!»
+                  «Красава! Ты освоил полный боевой цикл перекупа: нашёл вариант на рынке, проверил кузов толщиномером, сбил цену у капота и оформил сделку с первым клиентом!»
+                </p>
+                <p className="text-[10px] text-emerald-400/90">
+                  Деньги и опыт обучения не переносятся в игру — на старте у вас ваш собственный капитал.
                 </p>
               </div>
 
@@ -10396,7 +10352,7 @@
       const hasWheelsInst = outcomeType === 'jackpot' || outcomeType === 'profit' || Math.random() < 0.45;
       const hasCoolPlateInst = !isBudgetTier && outcomeType === 'jackpot';
       const containerPlate = hasCoolPlateInst ? 'М555ММ154' : generateRandomPlateNumber('Владивосток');
-      return {
+      const containerCar = {
         id: carId,
         make: template.make,
         model: template.model,
@@ -10511,6 +10467,7 @@
           plateNumber: containerPlate
         }
       };
+      return syncCarDiagnostics(containerCar);
     }
 
     // =========================================================================
@@ -15821,7 +15778,7 @@
                   customSellingPrice: effectiveSellingPrice
                 };
               });
-              setGarage(migratedGarage);
+              setGarage(migratedGarage.map(syncCarDiagnostics));
             }
             if (p.bankHistory) setBankHistory(p.bankHistory);
             if (p.contracts && Array.isArray(p.contracts) && p.contracts.length > 0) {
@@ -15853,7 +15810,7 @@
                   govPrice: car.govPrice || (tmpl ? (tmpl.govPrice || tmpl.maxPrice) : car.currentValue) || car.marketValue || 500000
                 };
               });
-              setMarketCars(migratedMarket);
+              setMarketCars(migratedMarket.map(syncCarDiagnostics));
             } else {
               setMarketCars(generateInitialMarket(180));
             }
@@ -18292,7 +18249,7 @@
         const throttle = isDown ? 1 : 0;
         const fault = activeCar?.hidden?.engineFault || (activeCar?.hidden?.engineSmoke ? 'rod_knock' : 'normal');
         const selectedNode = engineInspection.selectedNode;
-        const isDefectSpot = Boolean(engineInspection.hasDefectAtCurrentNode);
+        const isDefectSpot = Boolean(engineFaultAtNode(activeCar, engineInspection.selectedNode));
 
         if (typeof sfx?.updateDynamicEngineSound === 'function') {
           sfx.updateDynamicEngineSound(r, throttle, fault, selectedNode, isDefectSpot);
@@ -18311,7 +18268,7 @@
         }
 
         rpmAnimFrameRef.current = requestAnimationFrame(updateEngineLoop);
-      }, [activeCar, engineInspection.selectedNode, engineInspection.hasDefectAtCurrentNode]);
+      }, [activeCar, engineInspection.selectedNode, engineFaultAtNode(activeCar, engineInspection.selectedNode)]);
 
       const handlePedalDown = useCallback((e) => {
         if (e && e.preventDefault) e.preventDefault();
@@ -23406,8 +23363,8 @@
                       />
                       <div className="p-2 rounded-xl bg-slate-950 border border-slate-800 text-[10px] flex justify-between items-center">
                         <span className="text-slate-400">Номер ДВС в ПТС: <strong className="font-mono text-slate-200">{diagnosticGame.caseData.docEngine}</strong></span>
-                        <span className={`font-mono text-[9px] font-black px-1.5 py-0.5 rounded ${diagnosticGame.caseData.isEngineSwapped ? 'bg-rose-950 border border-rose-500 text-rose-300' : 'bg-emerald-950 border border-emerald-500 text-emerald-300'}`}>
-                          {diagnosticGame.caseData.isEngineSwapped ? 'НЕ СОВПАДАЕТ' : 'СОВПАДАЕТ'}
+                        <span className={`font-mono text-[9px] font-black px-1.5 py-0.5 rounded ${!diagnosticGame.grimeCleaned ? 'bg-slate-800 border border-slate-600 text-slate-400' : diagnosticGame.caseData.isEngineSwapped ? 'bg-rose-950 border border-rose-500 text-rose-300' : 'bg-emerald-950 border border-emerald-500 text-emerald-300'}`}>
+                          {!diagnosticGame.grimeCleaned ? 'НЕ ПРОВЕРЕНО' : (diagnosticGame.caseData.isEngineSwapped ? 'НЕ СОВПАДАЕТ' : 'СОВПАДАЕТ')}
                         </span>
                       </div>
 
@@ -25696,7 +25653,7 @@
                               </span>
                               <span className="text-[9px] font-mono text-slate-400 mt-0.5">
                                 {engineInspection.selectedNode ? (
-                                  engineInspection.hasDefectAtCurrentNode
+                                  engineFaultAtNode(activeCar, engineInspection.selectedNode)
                                     ? `Шум узла: ${Math.round(45 + (engineRpm / 6500) * 65)} дБ (Аномалия ⚠️)`
                                     : `Шум узла: ${Math.round(35 + (engineRpm / 6500) * 35)} дБ (Норма ✓)`
                                 ) : 'Щуп в воздухе'}
@@ -25875,13 +25832,13 @@
                             </span>
                             <span className={`font-mono font-bold px-2 py-0.5 rounded text-[9px] ${!engineInspection.selectedNode
                               ? 'bg-slate-900 text-slate-400 border border-slate-800'
-                              : engineInspection.hasDefectAtCurrentNode
+                              : engineFaultAtNode(activeCar, engineInspection.selectedNode)
                                 ? 'bg-rose-950 text-rose-300 border border-rose-500/40 animate-pulse'
                                 : 'bg-emerald-950 text-emerald-300 border border-emerald-500/40'
                               }`}>
                               {!engineInspection.selectedNode
                                 ? 'ОЖИДАНИЕ ЩУПА'
-                                : engineInspection.hasDefectAtCurrentNode
+                                : engineFaultAtNode(activeCar, engineInspection.selectedNode)
                                   ? `ШУМ: ${engineInspection.isRevving ? '104' : '88'} дБ (АНОМАЛИЯ ⚠️)`
                                   : `ШУМ: ${engineInspection.isRevving ? '66' : '48'} дБ (НОРМА ✓)`}
                             </span>
@@ -25889,7 +25846,7 @@
 
                           {/* Рендер Canvas волны */}
                           <EngineOscilloscope
-                            isDefect={Boolean(engineInspection.hasDefectAtCurrentNode)}
+                            isDefect={Boolean(engineFaultAtNode(activeCar, engineInspection.selectedNode))}
                             isRevving={Boolean(engineInspection.isRevving)}
                             isListening={Boolean(engineInspection.selectedNode)}
                             rpm={engineRpm}
@@ -25899,7 +25856,7 @@
                           {engineInspection.selectedNode && (
                             <div className="text-[11px] leading-tight text-slate-200 bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
                               <span className="text-slate-400">Характер шума: </span>
-                              <strong className={engineInspection.hasDefectAtCurrentNode ? 'text-amber-300' : 'text-emerald-400'}>
+                              <strong className={engineFaultAtNode(activeCar, engineInspection.selectedNode) ? 'text-amber-300' : 'text-emerald-400'}>
                                 {engineInspection.activeClue}
                               </strong>
                             </div>
@@ -27815,6 +27772,13 @@
                         </div>
 
                         {/* Протокол замеров ЛКП (Векторная схема-развёртка Авто.ру) */}
+                        {targetCar && (
+                          <InspectionBlueprintProtocol
+                            car={targetCar}
+                            title="Протокол замеров ЛКП"
+                            subtitle="Замеры толщиномером и карта дефектов кузова"
+                          />
+                        )}
 
 
                         {/* Юридические базы */}

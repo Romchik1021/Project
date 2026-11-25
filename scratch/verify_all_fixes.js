@@ -1,100 +1,221 @@
+#!/usr/bin/env node
+/**
+ * Актуальный релизный чек-лист «Барыга: Автоимперия».
+ *
+ * Проверяет состояние index.html и собранных артефактов, а также прогоняет
+ * ключевые игровые инварианты в изолированной VM (без браузера).
+ *
+ * Запуск: node scratch/verify_all_fixes.js
+ * Выход: 0 — всё зелёное, 1 — есть падения.
+ */
 const fs = require('fs');
-const content = fs.readFileSync('index.html', 'utf8');
+const path = require('path');
 
-const checks = [
-  // ── ЧАСТЬ 1: Логика и стейты
-  {
-    name: '1.1. Перенос дефекта ДВС в гараж (buyCarFinal)',
-    pass: (content.includes('engineDefect') || content.includes('detectedEngineIssue')) &&
-          content.includes('car.engineDefect')
-  },
-  {
-    name: '1.2. Исправление ложной плашки Мастерская 100%',
-    pass: !content.includes('fixed bottom-0') && 
-          /thicknessLevel\s*>=\s*2\s*&&\s*scannerLevel\s*>=\s*3\s*&&\s*workshopLevel\s*>=\s*3/.test(content)
-  },
-  {
-    name: '1.3. Дедупликация реплик в чате торга с покупателем',
-    pass: content.includes('prev.some') || content.includes('lastMsg.text ===') || content.includes('max-h-[220px]')
-  },
-  {
-    name: '1.4. Удаление дублирующего модального окна Контейнеры',
-    pass: !/setLockedFeatureModal\(true\).*showPush/s.test(content) && content.includes('Контейнеры открываются с 12-го уровня')
-  },
+const root = path.resolve(__dirname, '..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const html = read('index.html');
 
-  // ── ЧАСТЬ 2: Живое обучение и модальные оверлеи
-  {
-    name: '2.1. Прозрачный вырез SVG Spotlight (fill="black")',
-    pass: content.includes('mask id="tutorial-spotlight-mask"') && content.includes('fill="black"')
-  },
-  {
-    name: '2.2. Автопереход с Шага 3 (Толщиномер) на Шаг 4 (В чат)',
-    pass: /finishPaintProbe|handleProbeZone/.test(content) && content.includes('setFtueStep(4)')
-  },
-  {
-    name: '2.3. Динамическое позиционирование плашки Михалыча (верх/низ)',
-    pass: content.includes('innerHeight') && (content.includes('top:') || content.includes('bottom:'))
-  },
-  {
-    name: '2.4. Изоляция раздела Доп. доход от кнопки Личный кабинет',
-    pass: content.includes('showExtraIncomeModal') && content.includes('z-[120]')
-  },
-  {
-    name: '2.5. Центрирование модалки выбора региона МРЭО',
-    pass: content.includes('showRegionModal') && content.includes('items-center justify-center')
-  },
-
-  // ── ЧАСТЬ 3: Вёрстка, шрифты и Safe Area
-  {
-    name: '3.1. Тёмная тема дропдаунов Авторынка (без белых нативных select)',
-    pass: !/<select[^>]*class="[^"]*bg-white/i.test(content)
-  },
-  {
-    name: '3.2. Ликвидация обрезки имени игрока (кавычки вынесены)',
-    pass: content.includes('«{player.nickname}»') || content.includes('max-w-[110px]')
-  },
-  {
-    name: '3.3. Табы гаража переименованы в Авто и Боксы',
-    pass: content.includes('Авто ') && (content.includes('Боксы') || content.includes('Сеть'))
-  },
-  {
-    name: '3.4. Защита Safe Area (pb-24 / pb-28) в Билетах и Блоге',
-    pass: content.includes('pb-28') || content.includes('pb-24')
-  },
-  {
-    name: '3.5. Стабильная высота индикатора печати в чате торга',
-    pass: content.includes('h-6') && content.includes('печатает ответ...')
-  },
-
-  // ── ЧАСТЬ 4: Экономика, пресеты цен и грамматика
-  {
-    name: '4.1. Стоимость в очках и шкала pips в Навыках перекупа',
-    pass: content.includes('очко') && content.includes('rounded-full')
-  },
-  {
-    name: '4.2. Текст бесплатного слота в Москве (+1 место (Бесплатно))',
-    pass: content.includes('+1 место (Бесплатно)') && !content.includes('+ +1 место • 0 ₽')
-  },
-  {
-    name: '4.3. Автопересчёт пресетов цен продажи в Гараже',
-    pass: content.includes('handleRepairElement') && content.includes('marketPrice')
-  },
-  {
-    name: '4.4. Склонение элементов кузова и удаление дубля слова сегодня',
-    pass: !content.includes('сегодня сегодня') && (content.includes('элемента') || content.includes('pluralize'))
+const results = [];
+function check(name, fn) {
+  let ok = false;
+  let note = '';
+  try {
+    const r = fn();
+    if (r && typeof r === 'object') {
+      ok = Boolean(r.ok);
+      note = r.note || '';
+    } else {
+      ok = Boolean(r);
+    }
+  } catch (err) {
+    ok = false;
+    note = err.message;
   }
-];
+  results.push({ name, ok, note });
+}
 
-console.log('=== СВОДНЫЙ АУДИТ ПАТЧЕЙ INDEX.HTML ===');
-let failed = 0;
-checks.forEach(c => {
-  if (c.pass) {
-    console.log(`[PASS] ${c.name}`);
-  } else {
-    console.log(`[FAIL] ${c.name}`);
-    failed++;
-  }
+const has = (s) => html.includes(s);
+const lacks = (s) => !html.includes(s);
+const countMatches = (re) => (html.match(re) || []).length;
+
+// ─────────────────────────── Туториал ───────────────────────────
+check('Туториал: изоляция банка', () => /addBankRecord = \(type[\s\S]{0,220}tutorialActiveRef\.current\) return;/.test(html));
+check('Туториал: изоляция опыта', () => /const addXP = \(amount\) => \{[\s\S]{0,180}tutorialActiveRef\.current\) return;/.test(html));
+check('Туториал: изоляция достижений', () => /checkAchievements = \(type[\s\S]{0,180}tutorialActiveRef\.current\) return;/.test(html));
+check('Туториал: сохранение заблокировано', () => /const curPlayer = playerRef\.current \|\| player;[\s\S]{0,220}tutorialActiveRef\.current\) return;/.test(html));
+check('Туториал: покупка без списания', () => has('cash: tutorialActive ? p.cash : p.cash - finalPrice'));
+check('Туториал: история банка восстанавливается', () => has('if (tutorialHistoryRef.current) {'));
+check('Туториал: финальное сохранение', () => has('persistSoon(150);'));
+check('Туториал: капитал по сложности при потере снимка', () => has('isFreshRun') && has('tier ? tier.cash : 90000'));
+check('Туториал: шаг замера после проверки города', () => /if \(!canInspectPhysicalCar\) \{\s*showPush\('Осмотр недоступен'[\s\S]{0,400}?\}\s*if \(tutorialStep === 'STEP_3_INSPECT'\)/.test(html));
+
+// ─────────────────────── Цена учебной сделки ───────────────────────
+check('Цена 65 000: единая константа', () => has('const TUTORIAL_DEAL_PRICE = 65000'));
+check('Цена 65 000: лот использует константу', () => has('const baseAsking = TUTORIAL_DEAL_PRICE'));
+check('Цена 65 000: модалка использует константу', () => countMatches(/formatNumber\(TUTORIAL_DEAL_PRICE\)/g) >= 3);
+check('Цена 65 000: нет захардкоженных 65 000 в модалке', () => !/Продать за 65 000/.test(html));
+
+// ─────────────────────── Ориентация и вёрстка ───────────────────────
+check('Ориентация: app.json default', () => JSON.parse(read('app.json')).expo.orientation === 'default');
+check('Ориентация: манифест user', () => /screenOrientation="user"/.test(read('android/app/src/main/AndroidManifest.xml')));
+check('Вёрстка: фолбэк dvh', () => has('@supports not (height: 100dvh)'));
+check('Вёрстка: сжатие flex-детей', () => has('.app-root-shell>*'));
+check('Вёрстка: truncate сжимается', () => has('.truncate {'));
+check('Вёрстка: главный экран прокручивается', () => has('overflow-y-auto overflow-x-hidden select-none hub-screen'));
+
+// ─────────────────────────── Логистика ───────────────────────────
+check('Логистика: авто в пути не занимает бокс', () => has("if (car.logisticsStatus === 'in_carrier_delivery') return false;"));
+check('Логистика: амнистия учитывает входящие', () => has('getBranchFreeSlotsWithIncoming(branchesRef.current || branches, garageRef.current || garage, deliveriesRef.current || deliveries'));
+
+// ─────────────────────────── Экономика ───────────────────────────
+check('Рынок: порог заморозки по уровню', () => has('function calculateDealExposure(car, sellingPrice, baseCost, playerLevel = 1)') && has('calculateDealExposure(c, asking, cost, player.level)'));
+check('Гараж: нижняя граница цены', () => has('Math.max(parsed, analysis.minSellFloor)'));
+check('Рынок: брони не выпадают из ротации', () => has('!c.isBlocked && !c.isDepositPaid'));
+check('Опыт: начисление от актуального состояния', () => has('(Number(p.xp) || 0) + amount'));
+check('Достижения: опыт через addXP', () => has('if (xpBonus > 0) addXP(xpBonus);'));
+
+// ─────────────────────── Диагностика автомобиля ───────────────────────
+check('Диагностика: единый резолвер неисправности', () => has('function resolveEngineFault(car)'));
+check('Диагностика: узлы двигателя', () => has('function engineFaultAtNode(car, nodeKey)'));
+check('Диагностика: нормализатор', () => has('function syncCarDiagnostics(car)'));
+check('Диагностика: применяется к лотам', () => has('return syncCarDiagnostics(builtCar);'));
+check('Диагностика: применяется к контейнерам', () => has('return syncCarDiagnostics(containerCar);'));
+check('Диагностика: применяется при загрузке', () => countMatches(/\.map\(syncCarDiagnostics\)/g) >= 2);
+check('Диагностика: осциллограф читает неисправность', () => has('isDefect={Boolean(engineFaultAtNode(activeCar, engineInspection.selectedNode))}'));
+check('Диагностика: нет чтения устаревшего флага', () => !/engineInspection\.hasDefectAtCurrentNode\s*\?/.test(html));
+
+// ─────────────────────────── Чистота кода ───────────────────────────
+const dead = ['getCarTransportCost', 'getFlightRealTime', 'getTrainRealTime', 'getPoputkaRealTime', 'formatGoalValue', 'getDefectUserPrompt', 'getDefectBadgeLabel', 'getZoneBadgeClass'];
+check('Мёртвый код удалён', () => ({ ok: dead.every(n => !new RegExp('\\b' + n + '\\b').test(html)), note: dead.filter(n => new RegExp('\\b' + n + '\\b').test(html)).join(', ') }));
+check('Нет отладочных маркеров', () => !/\bTODO\b|\bFIXME\b|\bdebugger\b|console\.log\(|window\.confirm/.test(html));
+check('Нет остатков «13 зон»', () => !/13 зон|13 элементов/.test(html));
+check('Протокол ЛКП в гараже', () => has('title="Протокол замеров ЛКП"'));
+check('Вердикт по номеру ДВС скрыт до очистки', () => has("!diagnosticGame.grimeCleaned ? 'НЕ ПРОВЕРЕНО'"));
+check('Текст финала без обещания навара', () => lacks('с наваром!»') && has('не переносятся в игру'));
+
+// ─────────────────────── Собранные артефакты ───────────────────────
+check('Бандл: htmlContent.ts == android asset', () => {
+  const bundle = read('src/assets/htmlContent.ts');
+  let body = bundle.slice('export const htmlContent = '.length).trim();
+  if (body.endsWith(';')) body = body.slice(0, -1);
+  const prod = JSON.parse(body);
+  return { ok: prod === read('android/app/src/main/assets/index.html'), note: 'размеры: bundle=' + prod.length };
+});
+check('Бандл: Babel не попадает в прод', () => !read('src/assets/htmlContent.ts').includes('vendor/babel.min.js'));
+
+// Свежесть бандла: в нём должны быть маркеры последних правок (ASCII, т.к. esbuild экранирует кириллицу)
+check('Бандл: синхронизация диагностики внутри', () => {
+  const raw = read('src/assets/htmlContent.ts');
+  let body = raw.slice('export const htmlContent = '.length).trim();
+  if (body.endsWith(';')) body = body.slice(0, -1);
+  const prod = JSON.parse(body);
+  return {
+    ok: prod.includes('syncCarDiagnostics(builtCar)') &&
+      prod.includes('engineFaultAtNode') &&
+      !prod.includes('getFlightRealTime') &&
+      !prod.includes('getZoneBadgeClass') &&
+      (prod.match(/InspectionBlueprintProtocol/g) || []).length >= 3 &&
+      (prod.match(/grimeCleaned/g) || []).length >= 4,
+    note: 'маркеры последних правок'
+  };
 });
 
-console.log(`\nИтог: Пройдено ${checks.length - failed} из ${checks.length}`);
-process.exit(failed > 0 ? 1 : 0);
+// ─────────────────────── Инварианты в VM ───────────────────────
+function runVmChecks() {
+  let ts;
+  try {
+    ts = require('typescript');
+  } catch (_) {
+    return { ok: false, note: 'typescript не установлен — пропущено' };
+  }
+  const tag = '<script type="text/babel">';
+  const jsx = html.slice(html.indexOf(tag) + tag.length, html.lastIndexOf('</script>'));
+  const code = ts.transpileModule(jsx, {
+    compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None }
+  }).outputText;
+  const names = ['generateCarLot', 'generateTutorialCheburekLot', 'resolveEngineFault', 'engineFaultAtNode', 'syncCarDiagnostics'];
+  const appended = code + '\n;globalThis.__E=(function(){var o={},n=' + JSON.stringify(names) + ';for(var i=0;i<n.length;i++){try{o[n[i]]=eval(n[i])}catch(e){}}return o})();';
+  const el = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } }, addEventListener() {}, removeEventListener() {}, appendChild() {}, setAttribute() {}, getAttribute() { return null; }, querySelector() { return el(); }, querySelectorAll() { return []; }, getBoundingClientRect() { return { top: 0, left: 0, width: 1, height: 1, right: 1, bottom: 1 }; }, closest() { return null; }, dataset: {}, textContent: '' });
+  const noop = () => {};
+  const store = {};
+  function Base(props) { this.props = props || {}; this.state = {}; }
+  Base.prototype.setState = function (u) { this.state = Object.assign({}, this.state, u); };
+  Base.prototype.render = () => null;
+  const ReactStub = { Component: Base, PureComponent: Base, createElement: () => ({ props: {} }), Fragment: 'F', memo: (f) => f, useState: (v) => [typeof v === 'function' ? v() : v, noop], useEffect: noop, useRef: (v) => ({ current: v }), useMemo: (f) => f(), useCallback: (f) => f, useLayoutEffect: noop, useReducer: (r, i) => [i, noop], useContext: () => ({}), createContext: () => ({ Provider: () => null }), forwardRef: (f) => f, createRef: () => ({ current: null }), cloneElement: (e) => e, isValidElement: () => true, Children: { map: (c, f) => [].concat(c).map(f), toArray: (c) => [].concat(c), count: (c) => [].concat(c).length } };
+  const ctx = {
+    console: { log: noop, warn: noop, error: noop, info: noop, debug: noop },
+    React: ReactStub, ReactDOM: { createRoot: () => ({ render: noop }), render: noop },
+    document: { getElementById: () => el(), createElement: () => el(), querySelector: () => el(), querySelectorAll: () => [], addEventListener: noop, removeEventListener: noop, body: el(), head: el(), documentElement: el(), hidden: false, visibilityState: 'visible', createTextNode: () => ({}) },
+    localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; }, clear() {}, key: () => null, length: 0 },
+    sessionStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    navigator: { userAgent: 'node', vibrate: noop, maxTouchPoints: 0 },
+    location: { href: 'x', reload: noop },
+    performance: { now: () => Date.now() },
+    requestAnimationFrame: () => 0, cancelAnimationFrame: noop,
+    setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop,
+    addEventListener: noop, removeEventListener: noop,
+    AudioContext: function () { return { createOscillator: () => ({ connect: noop, start: noop, stop: noop, frequency: { setValueAtTime: noop, value: 0 } }), createGain: () => ({ connect: noop, gain: { setValueAtTime: noop, value: 0 } }), destination: {}, currentTime: 0, state: 'running', resume: () => Promise.resolve() }; },
+    Audio: function () { return { play: noop, pause: noop, addEventListener: noop }; },
+    fetch: () => Promise.resolve({ json: () => Promise.resolve({}) }),
+    btoa: (s) => Buffer.from(s).toString('base64'), atob: (s) => Buffer.from(s, 'base64').toString(),
+    alert: noop, confirm: () => true, prompt: () => '',
+    Math, Date, JSON, Intl, Number, String, Array, Object, Boolean, Error, TypeError, Map, Set, WeakMap, Symbol, Promise, RegExp, isNaN, isFinite, parseFloat, parseInt, encodeURIComponent, decodeURIComponent,
+    Blob: function () {}, URL, Uint8Array, Float32Array, Int32Array, ArrayBuffer, TextEncoder, TextDecoder,
+    crypto: { randomUUID: () => 'u' },
+    HTMLElement: function () {}, HTMLCanvasElement: function () {}, CanvasRenderingContext2D: function () {}, Image: function () { return { addEventListener: noop }; }, URLSearchParams,
+    MutationObserver: function () { this.observe = noop; this.disconnect = noop; },
+    matchMedia: () => ({ matches: false, addEventListener: noop }), getComputedStyle: () => el(),
+    devicePixelRatio: 2, innerWidth: 400, innerHeight: 800, scrollTo: noop, scrollX: 0, scrollY: 0
+  };
+  ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx;
+  const vm = require('vm');
+  vm.createContext(ctx);
+  vm.runInContext('Math.random=(function(){var s=2026;return function(){s=(s*1664525+1013904223)>>>0;return s/4294967296;};})();', ctx);
+  vm.runInContext(appended, ctx, { filename: 'game-verify.js' });
+  const E = ctx.__E;
+
+  let phantom = 0;
+  let missing = 0;
+  let idempotent = true;
+  const MECH = ['P0300', 'P0016', 'P0301', 'P0302', 'P0303', 'P0304'];
+  for (let i = 0; i < 80; i++) {
+    const car = E.generateCarLot(i + 1, 'Москва');
+    const fault = E.resolveEngineFault(car);
+    const codes = (car.obdErrors || []).map((e) => e.code);
+    const scoring = Boolean(car.hidden && car.hidden.cylinderScoring && car.hidden.cylinderScoring.some(Boolean));
+    const noEcu = Boolean(car.isClassicCarb || car.mechanicalDefect) || car.hasEcu === false;
+    if (codes.includes('P0300') && !(fault === 'rod_knock' || scoring)) phantom++;
+    if (codes.includes('P0016') && !(fault === 'chain' || fault === 'bearing')) phantom++;
+    if (!noEcu && (fault === 'rod_knock' || scoring) && !codes.includes('P0300')) missing++;
+    if (!noEcu && (fault === 'chain' || fault === 'bearing') && !codes.includes('P0016')) missing++;
+    const s2 = E.syncCarDiagnostics(car);
+    if (JSON.stringify((s2.obdErrors || []).map((e) => e.code)) !== JSON.stringify(codes)) idempotent = false;
+  }
+  const lot = E.generateTutorialCheburekLot('Москва');
+  const nodeOk =
+    E.engineFaultAtNode({ hidden: { engineFault: 'lifters' } }, 'gbc') === true &&
+    E.engineFaultAtNode({ hidden: { engineFault: 'lifters' } }, 'block') === false &&
+    E.engineFaultAtNode({ hidden: { engineFault: 'rod_knock' } }, 'block') === true &&
+    E.engineFaultAtNode({ hidden: { engineFault: 'chain' } }, 'timing') === true &&
+    E.engineFaultAtNode({ hidden: { engineFault: 'bearing' } }, 'pulley') === true &&
+    E.engineFaultAtNode({ hidden: { engineFault: 'normal' } }, 'block') === false;
+
+  return {
+    ok: phantom === 0 && missing === 0 && idempotent && lot.askingPrice === 65000 && nodeOk,
+    note: `фантомы=${phantom}, пропуски=${missing}, идемпотентность=${idempotent ? 'ok' : 'нет'}, лот=${lot.askingPrice}, узлы=${nodeOk ? 'ok' : 'нет'}`
+  };
+}
+check('VM: учебный лот 65 000 и синхронизация дефектов', runVmChecks);
+
+// ─────────────────────────── Итог ───────────────────────────
+let failed = 0;
+for (const r of results) {
+  if (!r.ok) failed++;
+  console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.note ? '  [' + r.note + ']' : ''}`);
+}
+console.log('\nИтог: ' + (results.length - failed) + ' из ' + results.length + ' проверок пройдено.');
+if (failed) {
+  console.log('Есть падения — релиз блокировать.');
+  process.exit(1);
+}
+console.log('Все проверки зелёные.');
