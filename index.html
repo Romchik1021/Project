@@ -5684,7 +5684,14 @@
       erased_errors: 'ЭБУ: Ошибки затерты перед продажей',
       masked_srs: 'Безопасность: Стреляные подушки SRS (Обманка)',
       cylinder_scoring: 'ЦПГ: Продольные задиры в цилиндрах',
-      engine_audio: 'Двигатель: Посторонний стук / шумы'
+      engine_audio: 'Двигатель: Посторонний стук / шумы',
+      valves_slack: 'Двигатель: Цокот гидрокомпенсаторов / зазоры клапанов',
+      burnt_valve: 'Двигатель: Прогар клапана',
+      carbon_deposit: 'Двигатель: Нагар на клапанах',
+      rod_knock: 'Двигатель: Стук шатунных вкладышей',
+      chain: 'Двигатель: Растянута цепь ГРМ',
+      bearing: 'Двигатель: Вой подшипника навесного',
+      lifters: 'Двигатель: Цокот гидрокомпенсаторов'
     };
 
     // --- ИНТЕРАКТИВНАЯ ВЕКТОРНАЯ СХЕМА-РАЗВЁРТКА КУЗОВА АВТО.РУ (6 ПРОЕКЦИЙ, 4 ТИПА КУЗОВА, VIEWBOX 0 0 380 500) ---
@@ -9233,7 +9240,7 @@
       STEP_3_INSPECT: {
         id: 'STEP_3_INSPECT',
         title: 'Шаг 3: СТО и выбор детали',
-        text: '«Тыкай толщиномером! Выбери заднее правое крыло — проверим, что там под краской!»',
+        text: '«Осмотрим кузов на глаз! Выбери заднее правое крыло — проверим, что там под краской!»',
         hint: 'Нажмите на заднее правое крыло на схеме кузова',
         targetSelector: '[data-ftue-target="part-fender_rr"], [data-tutorial-target="part-fender_rr"]',
         contextSelector: '[data-ftue-context="sto-body-svg"]',
@@ -9241,9 +9248,9 @@
       },
       STEP_3_PROBE: {
         id: 'STEP_3_PROBE',
-        title: 'Шаг 3: Замер толщиномером',
-        text: '«Лови бегунок в зелёной зоне и жми «Снять показание датчиком»!»',
-        hint: 'Нажмите «Снять показание датчиком»',
+        title: 'Шаг 3: Осмотр детали',
+        text: '«Оцени деталь взглядом: перекрас и шпатлёвка видны невооружённым глазом!»',
+        hint: 'Нажмите «Оценить деталь взглядом»',
         targetSelector: '[data-ftue-target="paint-probe-btn"], [data-tutorial-target="probe-zone"]',
         contextSelector: '[data-ftue-context="paint-probe-modal"]',
         dialogPos: 'top'
@@ -10155,7 +10162,7 @@
       // Выбираем топовый лот из JDM/Sport или флагманский Business/Crossover (строго не luxury)
       const jackpotCandidates = [...allSport, ...allBusiness.slice(-4), ...liquidCrossovers.slice(-3)];
       const jackpotRaw = pickRand(jackpotCandidates);
-      const jackpotCar = buildContainerCarInstance(jackpotRaw, ticketPrice, 'jackpot', jackpotPrice);
+      const jackpotCar = buildContainerCarInstance(jackpotRaw, ticketPrice, 'jackpot', jackpotPrice, manifest?.portCity);
 
       // 2. Три окупа (3 авто): строго 1.40x - 1.50x от взноса
       const profitCars = [];
@@ -10166,7 +10173,7 @@
           ? [...allBusiness, ...allComfort]
           : [...allSport, ...allBusiness, ...liquidCrossovers];
         const rawCar = pickRand(profitPool);
-        profitCars.push(buildContainerCarInstance(rawCar, ticketPrice, 'profit', profitPrice));
+        profitCars.push(buildContainerCarInstance(rawCar, ticketPrice, 'profit', profitPrice, manifest?.portCity));
       }
 
       // 3. Три «в ноль» (3 авто): строго 0.95x - 1.05x от взноса
@@ -10176,7 +10183,7 @@
         const bePrice = Math.round(ticketPrice * beMult);
         const bePool = [...allComfort, ...allBudget.slice(-4)];
         const rawCar = pickRand(bePool);
-        breakevenCars.push(buildContainerCarInstance(rawCar, ticketPrice, 'breakeven', bePrice));
+        breakevenCars.push(buildContainerCarInstance(rawCar, ticketPrice, 'breakeven', bePrice, manifest?.portCity));
       }
 
       // 4. Три «слива» (3 авто): строго 0.55x - 0.65x от взноса
@@ -10186,7 +10193,7 @@
         const lossPrice = Math.round(ticketPrice * lossMult);
         const lossPool = [...allBudget, ...allComfort.slice(0, 4)];
         const rawCar = pickRand(lossPool);
-        lossCars.push(buildContainerCarInstance(rawCar, ticketPrice, 'loss', lossPrice));
+        lossCars.push(buildContainerCarInstance(rawCar, ticketPrice, 'loss', lossPrice, manifest?.portCity));
       }
 
       let batch = [jackpotCar, ...profitCars, ...breakevenCars, ...lossCars];
@@ -10251,7 +10258,7 @@
       });
     }
 
-    function buildContainerCarInstance(template, ticketPrice, outcomeType, overridePrice = null) {
+    function buildContainerCarInstance(template, ticketPrice, outcomeType, overridePrice = null, portCity = null) {
       const carId = `cont_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
 
       // Состояние от 30% до 100%
@@ -10354,8 +10361,8 @@
         marketValue: finalVal,
         govPrice: finalVal,
         customSellingPrice: Math.round((finalVal * 1.15) / 1000) * 1000,
-        city: 'Владивосток',
-        currentCity: 'Владивосток',
+        city: portCity || 'Владивосток',
+        currentCity: portCity || 'Владивосток',
         owners: condition > 85 ? 1 : 3,
         isListed: false,
         listedAt: null,
@@ -11804,8 +11811,15 @@
 
       const effectiveDigitsCost = isHoldingRareLetters ? Math.round(activeTariff.digitsCost * 1.5) : activeTariff.digitsCost;
       const effectiveLettersCost = isHoldingRareDigits ? Math.round(activeTariff.lettersCost * 1.5) : activeTariff.lettersCost;
+      // Легендарный номер нельзя «докручивать» частично: иначе джекпот пересоздаётся за копейки
+      const isLegendaryPlate = Boolean(evalData && evalData.tier === 'legendary') && !currentPlate.sold && !currentPlate.saved;
 
       const handleSpin = (mode) => {
+        if (mode !== 'all' && isLegendaryPlate) {
+          if (sfx?.playError) sfx.playError();
+          if (typeof showPush === 'function') showPush('Легендарный номер', 'Частичную прокрутку терминал не делает: сдайте номер или крутите «Всё сразу».');
+          return;
+        }
         const cost = mode === 'digits'
           ? effectiveDigitsCost
           : mode === 'letters'
@@ -12271,8 +12285,10 @@
                     <div className="grid grid-cols-3 gap-2">
                       <button
                         type="button"
+                        disabled={isLegendaryPlate}
+                        title={isLegendaryPlate ? 'Легендарный номер: доступна только полная прокрутка' : 'Прокрутить цифры'}
                         onClick={() => handleSpin('digits')}
-                        className="py-2 px-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-sky-500/30 active:scale-95 transition text-center"
+                        className={`py-2 px-1.5 rounded-xl border transition text-center ${isLegendaryPlate ? 'bg-slate-950/60 border-slate-800 opacity-40 cursor-not-allowed' : 'bg-slate-800 hover:bg-slate-700 border-sky-500/30 active:scale-95'}`}
                       >
                         <div className="text-xs font-black text-sky-300">Цифры</div>
                         <div className="text-[10px] font-mono text-slate-300">{effectiveDigitsCost.toLocaleString()} ₽{isHoldingRareLetters ? ' 🔒' : ''}</div>
@@ -12280,8 +12296,10 @@
 
                       <button
                         type="button"
+                        disabled={isLegendaryPlate}
+                        title={isLegendaryPlate ? 'Легендарный номер: доступна только полная прокрутка' : 'Прокрутить буквы'}
                         onClick={() => handleSpin('letters')}
-                        className="py-2 px-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/30 active:scale-95 transition text-center"
+                        className={`py-2 px-1.5 rounded-xl border transition text-center ${isLegendaryPlate ? 'bg-slate-950/60 border-slate-800 opacity-40 cursor-not-allowed' : 'bg-slate-800 hover:bg-slate-700 border-amber-500/30 active:scale-95'}`}
                       >
                         <div className="text-xs font-black text-amber-300">Буквы</div>
                         <div className="text-[10px] font-mono text-slate-300">{effectiveLettersCost.toLocaleString()} ₽{isHoldingRareDigits ? ' 🔒' : ''}</div>
@@ -16326,6 +16344,12 @@
         });
       };
 
+      // Открытие шторки гасит счётчик непрочитанных: иначе бейдж копится всю сессию
+      const openNotificationDrawer = () => {
+        setIsNotificationDrawerOpen(true);
+        markAllNotificationsRead();
+      };
+
       const clearAllNotifications = () => {
         setNotifications([]);
         try { localStorage.setItem('baryga_notifications_v2', JSON.stringify([])); } catch (e) { }
@@ -20077,7 +20101,13 @@
         const effectiveMarket = marketInfo.estimate;
         const baseCost = (car.buyPrice || Math.round(effectiveMarket * 0.85)) + (car.repairSpent || 0);
         const analysis = getMarkupAnalysis(car, parsed, baseCost, player.level);
-        setGarage(prev => prev.map(c => c.id === carId ? { ...c, customSellingPrice: Math.min(Math.max(parsed, analysis.minSellFloor), analysis.maxAllowedRub) } : c));
+        const clamped = Math.min(Math.max(parsed, analysis.minSellFloor), analysis.maxAllowedRub);
+        if (clamped !== parsed) {
+          showPush('Цена скорректирована', parsed > analysis.maxAllowedRub
+            ? `Выше рыночного потолка не выставить: цена снижена до ${clamped.toLocaleString()} ₽.`
+            : `Ниже минимального порога не выставить: цена поднята до ${clamped.toLocaleString()} ₽.`);
+        }
+        setGarage(prev => prev.map(c => c.id === carId ? { ...c, customSellingPrice: clamped } : c));
       };
 
       const applyQuickMarkup = (car, markupType) => {
@@ -20189,6 +20219,7 @@
             newPatience += 1;
             reply = `«Покажу клиенту историю: вижу ${car.isOriginalServiced ? 'оригинальные чеки и гарантию' : `обслуживание на ${car.repairSpent.toLocaleString()} ₽`}. Это добавляет доверия, готов поднять до ${newOffer.toLocaleString()} ₽.»`;
           } else {
+            newOffer = Math.min(effectiveCap, Math.max(1000, Math.round(newOffer * 0.97)));
             newPatience -= 1;
             reply = '«Истории обслуживания нет? Тогда закладываю диагностику и риск в цену.»';
           }
@@ -22385,7 +22416,7 @@
         // 1. Свайп сверху вниз от верхнего края экрана (шторка уведомлений)
         const isTopEdgeSwipeDown = startY <= 100 && deltaY > 45 && Math.abs(deltaX) < 85;
         if (isTopEdgeSwipeDown) {
-          setIsNotificationDrawerOpen(true);
+          openNotificationDrawer();
           return;
         }
 
@@ -22462,7 +22493,7 @@
         >
           {settings.theme !== 'slate' && <div className="theme-atmosphere" aria-hidden="true"></div>}
           {/* 1. СТАТУС-БАР ТЕЛЕФОНА */}
-          <PhoneStatusBar unreadCount={unreadNotificationsCount} onOpenDrawer={() => setIsNotificationDrawerOpen(true)} />
+          <PhoneStatusBar unreadCount={unreadNotificationsCount} onOpenDrawer={() => openNotificationDrawer()} />
 
           {/* ПЛАВАЮЩИЙ БАННЕР АКТИВНОГО РЕЙСА/ПОЕЗДКИ */}
           {travelState?.inTransit && activeApp !== 'transport' && (
@@ -22597,7 +22628,7 @@
                 if (pushToast.id) {
                   const notif = (notifications || []).find(n => n.id === pushToast.id);
                   if (notif) setSelectedNotification(notif);
-                  setIsNotificationDrawerOpen(true);
+                  openNotificationDrawer();
                 }
                 setPushToast(null);
               }}
@@ -23703,61 +23734,30 @@
                     {/* Разные переговорные стратегии */}
                     {!incomingCall.isEnded && (
                       <div className="grid grid-cols-2 gap-2 text-[11px] font-bold shrink-0">
-                        <button
-                          disabled={incomingCall.usedTactics && incomingCall.usedTactics.includes('hold_price')}
-                          onClick={() => handleBuyerDialogAction('hold_price')}
-                          className={`py-2.5 px-2 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5 ${incomingCall.usedTactics && incomingCall.usedTactics.includes('hold_price')
-                            ? 'opacity-40 cursor-not-allowed bg-slate-900 border border-slate-800 text-slate-500'
-                            : 'bg-slate-800/90 hover:bg-slate-700 text-white'}`}
-                        >
-                          <span>{incomingCall.usedTactics && incomingCall.usedTactics.includes('hold_price') ? '✓' : '💬'}</span>
-                          <span>{incomingCall.usedTactics && incomingCall.usedTactics.includes('hold_price') ? 'Цена удержана' : 'Держать цену'}</span>
-                        </button>
-                        <button
-                          onClick={() => handleBuyerDialogAction('bluff_client')}
-                          className="py-2.5 px-2 bg-slate-800/90 hover:bg-slate-700 text-amber-300 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5"
-                        >
-                          <span>⚡</span>
-                          <span>Сослаться на спрос</span>
-                        </button>
-                        <button
-                          onClick={() => handleBuyerDialogAction('praise_original')}
-                          className="py-2.5 px-2 bg-slate-800/90 hover:bg-slate-700 text-sky-300 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5"
-                        >
-                          <span>⭐</span>
-                          <span>Показать сильные стороны</span>
-                        </button>
-                        <button
-                          onClick={() => handleBuyerDialogAction('small_discount')}
-                          className="py-2.5 px-2 bg-slate-800/90 hover:bg-slate-700 text-emerald-300 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5"
-                        >
-                          <span>🤝</span>
-                          <span>Дать 4% скидку</span>
-                        </button>
-                        <button
-                          onClick={() => handleBuyerDialogAction('show_history')}
-                          className="py-2.5 px-2 bg-slate-800/90 hover:bg-slate-700 text-indigo-300 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5"
-                        >
-                          <span>📄</span><span>Показать историю</span>
-                        </button>
-                        <button
-                          onClick={() => handleBuyerDialogAction('explain_defects')}
-                          className="py-2.5 px-2 bg-slate-800/90 hover:bg-slate-700 text-rose-300 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5"
-                        >
-                          <span>🔍</span><span>Честно о дефектах</span>
-                        </button>
-                        <button
-                          onClick={() => handleBuyerDialogAction('offer_test_drive')}
-                          className="py-2.5 px-2 bg-slate-800/90 hover:bg-slate-700 text-sky-300 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5"
-                        >
-                          <span>🚗</span><span>Тест-драйв</span>
-                        </button>
-                        <button
-                          onClick={() => handleBuyerDialogAction('rush_close')}
-                          className="py-2.5 px-2 bg-slate-800/90 hover:bg-slate-700 text-orange-300 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5"
-                        >
-                          <span>⚡</span><span>Закрыть сегодня</span>
-                        </button>
+                        {[
+                          { key: 'hold_price', icon: '💬', label: 'Держать цену', color: 'text-white' },
+                          { key: 'bluff_client', icon: '⚡', label: 'Сослаться на спрос', color: 'text-amber-300' },
+                          { key: 'praise_original', icon: '⭐', label: 'Показать сильные стороны', color: 'text-sky-300' },
+                          { key: 'small_discount', icon: '🤝', label: 'Дать 4% скидку', color: 'text-emerald-300' },
+                          { key: 'show_history', icon: '📄', label: 'Показать историю', color: 'text-indigo-300' },
+                          { key: 'explain_defects', icon: '🔍', label: 'Честно о дефектах', color: 'text-rose-300' },
+                          { key: 'offer_test_drive', icon: '🚗', label: 'Тест-драйв', color: 'text-sky-300' },
+                          { key: 'rush_close', icon: '⚡', label: 'Закрыть сегодня', color: 'text-orange-300' },
+                        ].map(tactic => {
+                          const isUsed = Boolean(incomingCall.usedTactics && incomingCall.usedTactics.includes(tactic.key));
+                          return (
+                            <button
+                              key={tactic.key}
+                              type="button"
+                              disabled={isUsed}
+                              onClick={() => handleBuyerDialogAction(tactic.key)}
+                              className={`py-2.5 px-2 rounded-xl transition flex items-center justify-center gap-1.5 ${isUsed ? 'opacity-40 cursor-not-allowed bg-slate-900 border border-slate-800 text-slate-500' : `bg-slate-800/90 hover:bg-slate-700 ${tactic.color} active:scale-95`}`}
+                            >
+                              <span>{isUsed ? '✓' : tactic.icon}</span>
+                              <span>{isUsed ? 'Использовано' : tactic.label}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -23779,7 +23779,7 @@
                       title={`Продать за ${incomingCall.currentOffer.toLocaleString('ru-RU')} ₽`}
                       className="flex-1 min-w-0 py-3 px-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-bold rounded-2xl text-xs active:scale-95 transition shadow-lg"
                     >
-                      Продать ({formatCompactNumber(incomingCall.currentOffer)} ₽)
+                      Продать ({settings.compactNumbers ? formatCompactNumber(incomingCall.currentOffer) : formatNumber(incomingCall.currentOffer)} ₽)
                     </button>
                   </div>
                 </div>

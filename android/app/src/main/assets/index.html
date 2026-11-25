@@ -5132,7 +5132,14 @@ const DEFECT_TITLES = {
   erased_errors: "\u042D\u0411\u0423: \u041E\u0448\u0438\u0431\u043A\u0438 \u0437\u0430\u0442\u0435\u0440\u0442\u044B \u043F\u0435\u0440\u0435\u0434 \u043F\u0440\u043E\u0434\u0430\u0436\u0435\u0439",
   masked_srs: "\u0411\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u044C: \u0421\u0442\u0440\u0435\u043B\u044F\u043D\u044B\u0435 \u043F\u043E\u0434\u0443\u0448\u043A\u0438 SRS (\u041E\u0431\u043C\u0430\u043D\u043A\u0430)",
   cylinder_scoring: "\u0426\u041F\u0413: \u041F\u0440\u043E\u0434\u043E\u043B\u044C\u043D\u044B\u0435 \u0437\u0430\u0434\u0438\u0440\u044B \u0432 \u0446\u0438\u043B\u0438\u043D\u0434\u0440\u0430\u0445",
-  engine_audio: "\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: \u041F\u043E\u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0438\u0439 \u0441\u0442\u0443\u043A / \u0448\u0443\u043C\u044B"
+  engine_audio: "\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: \u041F\u043E\u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0438\u0439 \u0441\u0442\u0443\u043A / \u0448\u0443\u043C\u044B",
+  valves_slack: "\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: \u0426\u043E\u043A\u043E\u0442 \u0433\u0438\u0434\u0440\u043E\u043A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0442\u043E\u0440\u043E\u0432 / \u0437\u0430\u0437\u043E\u0440\u044B \u043A\u043B\u0430\u043F\u0430\u043D\u043E\u0432",
+  burnt_valve: "\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: \u041F\u0440\u043E\u0433\u0430\u0440 \u043A\u043B\u0430\u043F\u0430\u043D\u0430",
+  carbon_deposit: "\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: \u041D\u0430\u0433\u0430\u0440 \u043D\u0430 \u043A\u043B\u0430\u043F\u0430\u043D\u0430\u0445",
+  rod_knock: "\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: \u0421\u0442\u0443\u043A \u0448\u0430\u0442\u0443\u043D\u043D\u044B\u0445 \u0432\u043A\u043B\u0430\u0434\u044B\u0448\u0435\u0439",
+  chain: "\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: \u0420\u0430\u0441\u0442\u044F\u043D\u0443\u0442\u0430 \u0446\u0435\u043F\u044C \u0413\u0420\u041C",
+  bearing: "\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: \u0412\u043E\u0439 \u043F\u043E\u0434\u0448\u0438\u043F\u043D\u0438\u043A\u0430 \u043D\u0430\u0432\u0435\u0441\u043D\u043E\u0433\u043E",
+  lifters: "\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: \u0426\u043E\u043A\u043E\u0442 \u0433\u0438\u0434\u0440\u043E\u043A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0442\u043E\u0440\u043E\u0432"
 };
 const BLUEPRINT_ZONES = [
   { id: "bumper_f", name: "\u041F\u0435\u0440\u0435\u0434\u043D\u0438\u0439 \u0431\u0430\u043C\u043F\u0435\u0440", x: 400, y: 76 },
@@ -8192,7 +8199,7 @@ const TUTORIAL_STEPS = {
   STEP_3_INSPECT: {
     id: "STEP_3_INSPECT",
     title: "\u0428\u0430\u0433 3: \u0421\u0422\u041E \u0438 \u0432\u044B\u0431\u043E\u0440 \u0434\u0435\u0442\u0430\u043B\u0438",
-    text: "\xAB\u0422\u044B\u043A\u0430\u0439 \u0442\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440\u043E\u043C! \u0412\u044B\u0431\u0435\u0440\u0438 \u0437\u0430\u0434\u043D\u0435\u0435 \u043F\u0440\u0430\u0432\u043E\u0435 \u043A\u0440\u044B\u043B\u043E \u2014 \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u043C, \u0447\u0442\u043E \u0442\u0430\u043C \u043F\u043E\u0434 \u043A\u0440\u0430\u0441\u043A\u043E\u0439!\xBB",
+    text: "\xAB\u041E\u0441\u043C\u043E\u0442\u0440\u0438\u043C \u043A\u0443\u0437\u043E\u0432 \u043D\u0430 \u0433\u043B\u0430\u0437! \u0412\u044B\u0431\u0435\u0440\u0438 \u0437\u0430\u0434\u043D\u0435\u0435 \u043F\u0440\u0430\u0432\u043E\u0435 \u043A\u0440\u044B\u043B\u043E \u2014 \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u043C, \u0447\u0442\u043E \u0442\u0430\u043C \u043F\u043E\u0434 \u043A\u0440\u0430\u0441\u043A\u043E\u0439!\xBB",
     hint: "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u0437\u0430\u0434\u043D\u0435\u0435 \u043F\u0440\u0430\u0432\u043E\u0435 \u043A\u0440\u044B\u043B\u043E \u043D\u0430 \u0441\u0445\u0435\u043C\u0435 \u043A\u0443\u0437\u043E\u0432\u0430",
     targetSelector: '[data-ftue-target="part-fender_rr"], [data-tutorial-target="part-fender_rr"]',
     contextSelector: '[data-ftue-context="sto-body-svg"]',
@@ -8200,9 +8207,9 @@ const TUTORIAL_STEPS = {
   },
   STEP_3_PROBE: {
     id: "STEP_3_PROBE",
-    title: "\u0428\u0430\u0433 3: \u0417\u0430\u043C\u0435\u0440 \u0442\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440\u043E\u043C",
-    text: "\xAB\u041B\u043E\u0432\u0438 \u0431\u0435\u0433\u0443\u043D\u043E\u043A \u0432 \u0437\u0435\u043B\u0451\u043D\u043E\u0439 \u0437\u043E\u043D\u0435 \u0438 \u0436\u043C\u0438 \xAB\u0421\u043D\u044F\u0442\u044C \u043F\u043E\u043A\u0430\u0437\u0430\u043D\u0438\u0435 \u0434\u0430\u0442\u0447\u0438\u043A\u043E\u043C\xBB!\xBB",
-    hint: "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0421\u043D\u044F\u0442\u044C \u043F\u043E\u043A\u0430\u0437\u0430\u043D\u0438\u0435 \u0434\u0430\u0442\u0447\u0438\u043A\u043E\u043C\xBB",
+    title: "\u0428\u0430\u0433 3: \u041E\u0441\u043C\u043E\u0442\u0440 \u0434\u0435\u0442\u0430\u043B\u0438",
+    text: "\xAB\u041E\u0446\u0435\u043D\u0438 \u0434\u0435\u0442\u0430\u043B\u044C \u0432\u0437\u0433\u043B\u044F\u0434\u043E\u043C: \u043F\u0435\u0440\u0435\u043A\u0440\u0430\u0441 \u0438 \u0448\u043F\u0430\u0442\u043B\u0451\u0432\u043A\u0430 \u0432\u0438\u0434\u043D\u044B \u043D\u0435\u0432\u043E\u043E\u0440\u0443\u0436\u0451\u043D\u043D\u044B\u043C \u0433\u043B\u0430\u0437\u043E\u043C!\xBB",
+    hint: "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041E\u0446\u0435\u043D\u0438\u0442\u044C \u0434\u0435\u0442\u0430\u043B\u044C \u0432\u0437\u0433\u043B\u044F\u0434\u043E\u043C\xBB",
     targetSelector: '[data-ftue-target="paint-probe-btn"], [data-tutorial-target="probe-zone"]',
     contextSelector: '[data-ftue-context="paint-probe-modal"]',
     dialogPos: "top"
@@ -8842,14 +8849,14 @@ function generateContainerAuctionBatch(manifest, ticketPrice) {
   const jackpotPrice = Math.min(rawJackpotTarget, Math.min(Math.round(ticketPrice * 2.8), 45e5));
   const jackpotCandidates = [...allSport, ...allBusiness.slice(-4), ...liquidCrossovers.slice(-3)];
   const jackpotRaw = pickRand(jackpotCandidates);
-  const jackpotCar = buildContainerCarInstance(jackpotRaw, ticketPrice, "jackpot", jackpotPrice);
+  const jackpotCar = buildContainerCarInstance(jackpotRaw, ticketPrice, "jackpot", jackpotPrice, manifest?.portCity);
   const profitCars = [];
   for (let i = 0; i < 3; i++) {
     const profitMult = 1.4 + Math.random() * 0.1;
     const profitPrice = Math.min(45e5, Math.round(ticketPrice * profitMult));
     const profitPool = manifest && manifest.primaryClasses && manifest.primaryClasses.includes("business") ? [...allBusiness, ...allComfort] : [...allSport, ...allBusiness, ...liquidCrossovers];
     const rawCar = pickRand(profitPool);
-    profitCars.push(buildContainerCarInstance(rawCar, ticketPrice, "profit", profitPrice));
+    profitCars.push(buildContainerCarInstance(rawCar, ticketPrice, "profit", profitPrice, manifest?.portCity));
   }
   const breakevenCars = [];
   for (let i = 0; i < 3; i++) {
@@ -8857,7 +8864,7 @@ function generateContainerAuctionBatch(manifest, ticketPrice) {
     const bePrice = Math.round(ticketPrice * beMult);
     const bePool = [...allComfort, ...allBudget.slice(-4)];
     const rawCar = pickRand(bePool);
-    breakevenCars.push(buildContainerCarInstance(rawCar, ticketPrice, "breakeven", bePrice));
+    breakevenCars.push(buildContainerCarInstance(rawCar, ticketPrice, "breakeven", bePrice, manifest?.portCity));
   }
   const lossCars = [];
   for (let i = 0; i < 3; i++) {
@@ -8865,7 +8872,7 @@ function generateContainerAuctionBatch(manifest, ticketPrice) {
     const lossPrice = Math.round(ticketPrice * lossMult);
     const lossPool = [...allBudget, ...allComfort.slice(0, 4)];
     const rawCar = pickRand(lossPool);
-    lossCars.push(buildContainerCarInstance(rawCar, ticketPrice, "loss", lossPrice));
+    lossCars.push(buildContainerCarInstance(rawCar, ticketPrice, "loss", lossPrice, manifest?.portCity));
   }
   let batch = [jackpotCar, ...profitCars, ...breakevenCars, ...lossCars];
   const totalBatchSum = batch.reduce((sum, c) => sum + (c.marketValue || c.currentValue || 0), 0);
@@ -8918,7 +8925,7 @@ function generateContainerAuctionBatch(manifest, ticketPrice) {
     };
   });
 }
-function buildContainerCarInstance(template, ticketPrice, outcomeType, overridePrice = null) {
+function buildContainerCarInstance(template, ticketPrice, outcomeType, overridePrice = null, portCity = null) {
   const carId = `cont_${Date.now()}_${Math.floor(Math.random() * 1e4)}`;
   let condition = 75;
   if (outcomeType === "jackpot") {
@@ -9005,8 +9012,8 @@ function buildContainerCarInstance(template, ticketPrice, outcomeType, overrideP
     marketValue: finalVal,
     govPrice: finalVal,
     customSellingPrice: Math.round(finalVal * 1.15 / 1e3) * 1e3,
-    city: "\u0412\u043B\u0430\u0434\u0438\u0432\u043E\u0441\u0442\u043E\u043A",
-    currentCity: "\u0412\u043B\u0430\u0434\u0438\u0432\u043E\u0441\u0442\u043E\u043A",
+    city: portCity || "\u0412\u043B\u0430\u0434\u0438\u0432\u043E\u0441\u0442\u043E\u043A",
+    currentCity: portCity || "\u0412\u043B\u0430\u0434\u0438\u0432\u043E\u0441\u0442\u043E\u043A",
     owners: condition > 85 ? 1 : 3,
     isListed: false,
     listedAt: null,
@@ -10015,7 +10022,13 @@ const MreoDepartmentHub = ({ player, setPlayer, garage, setGarage, settings, sfx
   const isHoldingRareLetters = !currentPlate.sold && !currentPlate.saved && ["\u0415\u041A\u0425", "\u0410\u041C\u0420", "\u0412\u041E\u0420", "\u0425\u0410\u041C", "\u0410\u0410\u0410", "\u0425\u0425\u0425", "\u041E\u041E\u041E", "\u041A\u041A\u041A", "\u0421\u0421\u0421", "\u041C\u041C\u041C"].includes(currentPlate.l1 + currentPlate.l2 + currentPlate.l3);
   const effectiveDigitsCost = isHoldingRareLetters ? Math.round(activeTariff.digitsCost * 1.5) : activeTariff.digitsCost;
   const effectiveLettersCost = isHoldingRareDigits ? Math.round(activeTariff.lettersCost * 1.5) : activeTariff.lettersCost;
+  const isLegendaryPlate = Boolean(evalData && evalData.tier === "legendary") && !currentPlate.sold && !currentPlate.saved;
   const handleSpin = (mode) => {
+    if (mode !== "all" && isLegendaryPlate) {
+      if (sfx2?.playError) sfx2.playError();
+      if (typeof showPush === "function") showPush("\u041B\u0435\u0433\u0435\u043D\u0434\u0430\u0440\u043D\u044B\u0439 \u043D\u043E\u043C\u0435\u0440", "\u0427\u0430\u0441\u0442\u0438\u0447\u043D\u0443\u044E \u043F\u0440\u043E\u043A\u0440\u0443\u0442\u043A\u0443 \u0442\u0435\u0440\u043C\u0438\u043D\u0430\u043B \u043D\u0435 \u0434\u0435\u043B\u0430\u0435\u0442: \u0441\u0434\u0430\u0439\u0442\u0435 \u043D\u043E\u043C\u0435\u0440 \u0438\u043B\u0438 \u043A\u0440\u0443\u0442\u0438\u0442\u0435 \xAB\u0412\u0441\u0451 \u0441\u0440\u0430\u0437\u0443\xBB.");
+      return;
+    }
     const cost = mode === "digits" ? effectiveDigitsCost : mode === "letters" ? effectiveLettersCost : activeTariff.allCost;
     if ((player?.cash || 0) < cost) {
       if (sfx2?.playError) sfx2.playError();
@@ -10357,8 +10370,10 @@ const MreoDepartmentHub = ({ player, setPlayer, garage, setGarage, settings, sfx
     "button",
     {
       type: "button",
+      disabled: isLegendaryPlate,
+      title: isLegendaryPlate ? "\u041B\u0435\u0433\u0435\u043D\u0434\u0430\u0440\u043D\u044B\u0439 \u043D\u043E\u043C\u0435\u0440: \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u043B\u043D\u0430\u044F \u043F\u0440\u043E\u043A\u0440\u0443\u0442\u043A\u0430" : "\u041F\u0440\u043E\u043A\u0440\u0443\u0442\u0438\u0442\u044C \u0446\u0438\u0444\u0440\u044B",
       onClick: () => handleSpin("digits"),
-      className: "py-2 px-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-sky-500/30 active:scale-95 transition text-center"
+      className: `py-2 px-1.5 rounded-xl border transition text-center ${isLegendaryPlate ? "bg-slate-950/60 border-slate-800 opacity-40 cursor-not-allowed" : "bg-slate-800 hover:bg-slate-700 border-sky-500/30 active:scale-95"}`
     },
     /* @__PURE__ */ React.createElement("div", { className: "text-xs font-black text-sky-300" }, "\u0426\u0438\u0444\u0440\u044B"),
     /* @__PURE__ */ React.createElement("div", { className: "text-[10px] font-mono text-slate-300" }, effectiveDigitsCost.toLocaleString(), " \u20BD", isHoldingRareLetters ? " \u{1F512}" : "")
@@ -10366,8 +10381,10 @@ const MreoDepartmentHub = ({ player, setPlayer, garage, setGarage, settings, sfx
     "button",
     {
       type: "button",
+      disabled: isLegendaryPlate,
+      title: isLegendaryPlate ? "\u041B\u0435\u0433\u0435\u043D\u0434\u0430\u0440\u043D\u044B\u0439 \u043D\u043E\u043C\u0435\u0440: \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u043B\u043D\u0430\u044F \u043F\u0440\u043E\u043A\u0440\u0443\u0442\u043A\u0430" : "\u041F\u0440\u043E\u043A\u0440\u0443\u0442\u0438\u0442\u044C \u0431\u0443\u043A\u0432\u044B",
       onClick: () => handleSpin("letters"),
-      className: "py-2 px-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/30 active:scale-95 transition text-center"
+      className: `py-2 px-1.5 rounded-xl border transition text-center ${isLegendaryPlate ? "bg-slate-950/60 border-slate-800 opacity-40 cursor-not-allowed" : "bg-slate-800 hover:bg-slate-700 border-amber-500/30 active:scale-95"}`
     },
     /* @__PURE__ */ React.createElement("div", { className: "text-xs font-black text-amber-300" }, "\u0411\u0443\u043A\u0432\u044B"),
     /* @__PURE__ */ React.createElement("div", { className: "text-[10px] font-mono text-slate-300" }, effectiveLettersCost.toLocaleString(), " \u20BD", isHoldingRareDigits ? " \u{1F512}" : "")
@@ -13836,6 +13853,10 @@ function App() {
       return next;
     });
   };
+  const openNotificationDrawer = () => {
+    setIsNotificationDrawerOpen(true);
+    markAllNotificationsRead();
+  };
   const clearAllNotifications = () => {
     setNotifications([]);
     try {
@@ -16923,7 +16944,11 @@ function App() {
     const effectiveMarket = marketInfo.estimate;
     const baseCost = (car.buyPrice || Math.round(effectiveMarket * 0.85)) + (car.repairSpent || 0);
     const analysis = getMarkupAnalysis(car, parsed, baseCost, player.level);
-    setGarage((prev) => prev.map((c) => c.id === carId ? { ...c, customSellingPrice: Math.min(Math.max(parsed, analysis.minSellFloor), analysis.maxAllowedRub) } : c));
+    const clamped = Math.min(Math.max(parsed, analysis.minSellFloor), analysis.maxAllowedRub);
+    if (clamped !== parsed) {
+      showPush("\u0426\u0435\u043D\u0430 \u0441\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u0430", parsed > analysis.maxAllowedRub ? `\u0412\u044B\u0448\u0435 \u0440\u044B\u043D\u043E\u0447\u043D\u043E\u0433\u043E \u043F\u043E\u0442\u043E\u043B\u043A\u0430 \u043D\u0435 \u0432\u044B\u0441\u0442\u0430\u0432\u0438\u0442\u044C: \u0446\u0435\u043D\u0430 \u0441\u043D\u0438\u0436\u0435\u043D\u0430 \u0434\u043E ${clamped.toLocaleString()} \u20BD.` : `\u041D\u0438\u0436\u0435 \u043C\u0438\u043D\u0438\u043C\u0430\u043B\u044C\u043D\u043E\u0433\u043E \u043F\u043E\u0440\u043E\u0433\u0430 \u043D\u0435 \u0432\u044B\u0441\u0442\u0430\u0432\u0438\u0442\u044C: \u0446\u0435\u043D\u0430 \u043F\u043E\u0434\u043D\u044F\u0442\u0430 \u0434\u043E ${clamped.toLocaleString()} \u20BD.`);
+    }
+    setGarage((prev) => prev.map((c) => c.id === carId ? { ...c, customSellingPrice: clamped } : c));
   };
   const applyQuickMarkup = (car, markupType) => {
     if (!car) return;
@@ -17031,6 +17056,7 @@ function App() {
         newPatience += 1;
         reply = `\xAB\u041F\u043E\u043A\u0430\u0436\u0443 \u043A\u043B\u0438\u0435\u043D\u0442\u0443 \u0438\u0441\u0442\u043E\u0440\u0438\u044E: \u0432\u0438\u0436\u0443 ${car.isOriginalServiced ? "\u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u044C\u043D\u044B\u0435 \u0447\u0435\u043A\u0438 \u0438 \u0433\u0430\u0440\u0430\u043D\u0442\u0438\u044E" : `\u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435 \u043D\u0430 ${car.repairSpent.toLocaleString()} \u20BD`}. \u042D\u0442\u043E \u0434\u043E\u0431\u0430\u0432\u043B\u044F\u0435\u0442 \u0434\u043E\u0432\u0435\u0440\u0438\u044F, \u0433\u043E\u0442\u043E\u0432 \u043F\u043E\u0434\u043D\u044F\u0442\u044C \u0434\u043E ${newOffer.toLocaleString()} \u20BD.\xBB`;
       } else {
+        newOffer = Math.min(effectiveCap, Math.max(1e3, Math.round(newOffer * 0.97)));
         newPatience -= 1;
         reply = "\xAB\u0418\u0441\u0442\u043E\u0440\u0438\u0438 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u044F \u043D\u0435\u0442? \u0422\u043E\u0433\u0434\u0430 \u0437\u0430\u043A\u043B\u0430\u0434\u044B\u0432\u0430\u044E \u0434\u0438\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u043A\u0443 \u0438 \u0440\u0438\u0441\u043A \u0432 \u0446\u0435\u043D\u0443.\xBB";
       }
@@ -18976,7 +19002,7 @@ function App() {
     const screenW = window.innerWidth || document.documentElement.clientWidth || 360;
     const isTopEdgeSwipeDown = startY <= 100 && deltaY > 45 && Math.abs(deltaX) < 85;
     if (isTopEdgeSwipeDown) {
-      setIsNotificationDrawerOpen(true);
+      openNotificationDrawer();
       return;
     }
     if (isNotificationDrawerOpen && deltaY < -40) {
@@ -19043,7 +19069,7 @@ function App() {
       className: `w-full max-w-full h-[100dvh] ${currentTheme} ${settings.reducedMotion ? "reduced-motion" : ""} ${settings.powerSave ? "power-save-mode" : ""} overflow-hidden flex flex-col relative backdrop-blur-xl app-root-shell transition-all duration-300`
     },
     settings.theme !== "slate" && /* @__PURE__ */ React.createElement("div", { className: "theme-atmosphere", "aria-hidden": "true" }),
-    /* @__PURE__ */ React.createElement(PhoneStatusBar, { unreadCount: unreadNotificationsCount, onOpenDrawer: () => setIsNotificationDrawerOpen(true) }),
+    /* @__PURE__ */ React.createElement(PhoneStatusBar, { unreadCount: unreadNotificationsCount, onOpenDrawer: () => openNotificationDrawer() }),
     travelState?.inTransit && activeApp !== "transport" && /* @__PURE__ */ React.createElement("div", { className: "bg-gradient-to-r from-indigo-950/95 via-sky-950/95 to-slate-950/95 border-b border-sky-500/50 px-3.5 py-2 flex items-center justify-between z-30 shadow-lg text-xs backdrop-blur-md travel-floating-banner" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "w-7 h-7 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 flex items-center justify-center text-xs shrink-0 animate-pulse" }, travelState.mode === "plane" ? "\u2708\uFE0F" : travelState.mode === "train" ? "\u{1F686}" : "\u{1F697}"), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "font-bold text-white text-[11px] truncate flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", null, "\u0412 \u043F\u0443\u0442\u0438 \u0432 \u0433. ", travelState.targetCity), /* @__PURE__ */ React.createElement("span", { className: "text-[9px] px-1.5 py-0.2 rounded bg-sky-900/60 text-sky-300 border border-sky-700/50" }, travelState.modeName)), /* @__PURE__ */ React.createElement("div", { className: "text-[9px] text-slate-400 font-mono flex items-center gap-2" }, /* @__PURE__ */ React.createElement("span", { className: "text-sky-400 font-bold" }, "\u041E\u0441\u0442\u0430\u043B\u043E\u0441\u044C: ", travelState.remainingSeconds, " \u0441\u0435\u043A."), travelState.isDepositPaid && /* @__PURE__ */ React.createElement("span", { className: "text-emerald-400 font-bold" }, "\u{1F6E1}\uFE0F \u0417\u0430\u0434\u0430\u0442\u043E\u043A \u0432\u043D\u0435\u0441\u0451\u043D")))), /* @__PURE__ */ React.createElement(
       "button",
       {
@@ -19094,7 +19120,7 @@ function App() {
           if (pushToast.id) {
             const notif = (notifications || []).find((n) => n.id === pushToast.id);
             if (notif) setSelectedNotification(notif);
-            setIsNotificationDrawerOpen(true);
+            openNotificationDrawer();
           }
           setPushToast(null);
         },
@@ -19466,72 +19492,30 @@ function App() {
           /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-lock" }),
           /* @__PURE__ */ React.createElement("span", null, "\u0412\u0437\u044F\u0442\u044C \u0437\u0430\u0434\u0430\u0442\u043E\u043A ", depositAmount.toLocaleString(), " \u20BD \u0438 \u0437\u0430\u0431\u0440\u043E\u043D\u0438\u0440\u043E\u0432\u0430\u0442\u044C")
         ));
-      })(), !incomingCall.isEnded && /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2 text-[11px] font-bold shrink-0" }, /* @__PURE__ */ React.createElement(
-        "button",
-        {
-          disabled: incomingCall.usedTactics && incomingCall.usedTactics.includes("hold_price"),
-          onClick: () => handleBuyerDialogAction("hold_price"),
-          className: `py-2.5 px-2 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5 ${incomingCall.usedTactics && incomingCall.usedTactics.includes("hold_price") ? "opacity-40 cursor-not-allowed bg-slate-900 border border-slate-800 text-slate-500" : "bg-slate-800/90 hover:bg-slate-700 text-white"}`
-        },
-        /* @__PURE__ */ React.createElement("span", null, incomingCall.usedTactics && incomingCall.usedTactics.includes("hold_price") ? "\u2713" : "\u{1F4AC}"),
-        /* @__PURE__ */ React.createElement("span", null, incomingCall.usedTactics && incomingCall.usedTactics.includes("hold_price") ? "\u0426\u0435\u043D\u0430 \u0443\u0434\u0435\u0440\u0436\u0430\u043D\u0430" : "\u0414\u0435\u0440\u0436\u0430\u0442\u044C \u0446\u0435\u043D\u0443")
-      ), /* @__PURE__ */ React.createElement(
-        "button",
-        {
-          onClick: () => handleBuyerDialogAction("bluff_client"),
-          className: "py-2.5 px-2 bg-slate-800/90 hover:bg-slate-700 text-amber-300 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5"
-        },
-        /* @__PURE__ */ React.createElement("span", null, "\u26A1"),
-        /* @__PURE__ */ React.createElement("span", null, "\u0421\u043E\u0441\u043B\u0430\u0442\u044C\u0441\u044F \u043D\u0430 \u0441\u043F\u0440\u043E\u0441")
-      ), /* @__PURE__ */ React.createElement(
-        "button",
-        {
-          onClick: () => handleBuyerDialogAction("praise_original"),
-          className: "py-2.5 px-2 bg-slate-800/90 hover:bg-slate-700 text-sky-300 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5"
-        },
-        /* @__PURE__ */ React.createElement("span", null, "\u2B50"),
-        /* @__PURE__ */ React.createElement("span", null, "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0441\u0438\u043B\u044C\u043D\u044B\u0435 \u0441\u0442\u043E\u0440\u043E\u043D\u044B")
-      ), /* @__PURE__ */ React.createElement(
-        "button",
-        {
-          onClick: () => handleBuyerDialogAction("small_discount"),
-          className: "py-2.5 px-2 bg-slate-800/90 hover:bg-slate-700 text-emerald-300 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5"
-        },
-        /* @__PURE__ */ React.createElement("span", null, "\u{1F91D}"),
-        /* @__PURE__ */ React.createElement("span", null, "\u0414\u0430\u0442\u044C 4% \u0441\u043A\u0438\u0434\u043A\u0443")
-      ), /* @__PURE__ */ React.createElement(
-        "button",
-        {
-          onClick: () => handleBuyerDialogAction("show_history"),
-          className: "py-2.5 px-2 bg-slate-800/90 hover:bg-slate-700 text-indigo-300 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5"
-        },
-        /* @__PURE__ */ React.createElement("span", null, "\u{1F4C4}"),
-        /* @__PURE__ */ React.createElement("span", null, "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0438\u0441\u0442\u043E\u0440\u0438\u044E")
-      ), /* @__PURE__ */ React.createElement(
-        "button",
-        {
-          onClick: () => handleBuyerDialogAction("explain_defects"),
-          className: "py-2.5 px-2 bg-slate-800/90 hover:bg-slate-700 text-rose-300 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5"
-        },
-        /* @__PURE__ */ React.createElement("span", null, "\u{1F50D}"),
-        /* @__PURE__ */ React.createElement("span", null, "\u0427\u0435\u0441\u0442\u043D\u043E \u043E \u0434\u0435\u0444\u0435\u043A\u0442\u0430\u0445")
-      ), /* @__PURE__ */ React.createElement(
-        "button",
-        {
-          onClick: () => handleBuyerDialogAction("offer_test_drive"),
-          className: "py-2.5 px-2 bg-slate-800/90 hover:bg-slate-700 text-sky-300 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5"
-        },
-        /* @__PURE__ */ React.createElement("span", null, "\u{1F697}"),
-        /* @__PURE__ */ React.createElement("span", null, "\u0422\u0435\u0441\u0442-\u0434\u0440\u0430\u0439\u0432")
-      ), /* @__PURE__ */ React.createElement(
-        "button",
-        {
-          onClick: () => handleBuyerDialogAction("rush_close"),
-          className: "py-2.5 px-2 bg-slate-800/90 hover:bg-slate-700 text-orange-300 rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5"
-        },
-        /* @__PURE__ */ React.createElement("span", null, "\u26A1"),
-        /* @__PURE__ */ React.createElement("span", null, "\u0417\u0430\u043A\u0440\u044B\u0442\u044C \u0441\u0435\u0433\u043E\u0434\u043D\u044F")
-      ))), /* @__PURE__ */ React.createElement("div", { className: "shrink-0 p-3 bg-slate-900 border-t border-slate-800 flex gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]" }, /* @__PURE__ */ React.createElement(
+      })(), !incomingCall.isEnded && /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2 text-[11px] font-bold shrink-0" }, [
+        { key: "hold_price", icon: "\u{1F4AC}", label: "\u0414\u0435\u0440\u0436\u0430\u0442\u044C \u0446\u0435\u043D\u0443", color: "text-white" },
+        { key: "bluff_client", icon: "\u26A1", label: "\u0421\u043E\u0441\u043B\u0430\u0442\u044C\u0441\u044F \u043D\u0430 \u0441\u043F\u0440\u043E\u0441", color: "text-amber-300" },
+        { key: "praise_original", icon: "\u2B50", label: "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0441\u0438\u043B\u044C\u043D\u044B\u0435 \u0441\u0442\u043E\u0440\u043E\u043D\u044B", color: "text-sky-300" },
+        { key: "small_discount", icon: "\u{1F91D}", label: "\u0414\u0430\u0442\u044C 4% \u0441\u043A\u0438\u0434\u043A\u0443", color: "text-emerald-300" },
+        { key: "show_history", icon: "\u{1F4C4}", label: "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0438\u0441\u0442\u043E\u0440\u0438\u044E", color: "text-indigo-300" },
+        { key: "explain_defects", icon: "\u{1F50D}", label: "\u0427\u0435\u0441\u0442\u043D\u043E \u043E \u0434\u0435\u0444\u0435\u043A\u0442\u0430\u0445", color: "text-rose-300" },
+        { key: "offer_test_drive", icon: "\u{1F697}", label: "\u0422\u0435\u0441\u0442-\u0434\u0440\u0430\u0439\u0432", color: "text-sky-300" },
+        { key: "rush_close", icon: "\u26A1", label: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C \u0441\u0435\u0433\u043E\u0434\u043D\u044F", color: "text-orange-300" }
+      ].map((tactic) => {
+        const isUsed = Boolean(incomingCall.usedTactics && incomingCall.usedTactics.includes(tactic.key));
+        return /* @__PURE__ */ React.createElement(
+          "button",
+          {
+            key: tactic.key,
+            type: "button",
+            disabled: isUsed,
+            onClick: () => handleBuyerDialogAction(tactic.key),
+            className: `py-2.5 px-2 rounded-xl transition flex items-center justify-center gap-1.5 ${isUsed ? "opacity-40 cursor-not-allowed bg-slate-900 border border-slate-800 text-slate-500" : `bg-slate-800/90 hover:bg-slate-700 ${tactic.color} active:scale-95`}`
+          },
+          /* @__PURE__ */ React.createElement("span", null, isUsed ? "\u2713" : tactic.icon),
+          /* @__PURE__ */ React.createElement("span", null, isUsed ? "\u0418\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u043E" : tactic.label)
+        );
+      }))), /* @__PURE__ */ React.createElement("div", { className: "shrink-0 p-3 bg-slate-900 border-t border-slate-800 flex gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]" }, /* @__PURE__ */ React.createElement(
         "button",
         {
           onClick: () => {
@@ -19550,7 +19534,7 @@ function App() {
           className: "flex-1 min-w-0 py-3 px-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-bold rounded-2xl text-xs active:scale-95 transition shadow-lg"
         },
         "\u041F\u0440\u043E\u0434\u0430\u0442\u044C (",
-        formatCompactNumber(incomingCall.currentOffer),
+        settings.compactNumbers ? formatCompactNumber(incomingCall.currentOffer) : formatNumber(incomingCall.currentOffer),
         " \u20BD)"
       ))))
     )),

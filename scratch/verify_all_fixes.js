@@ -61,6 +61,17 @@ check('Клички: нейтральный пул позывных', () => has(
 check('Имя обязательно, кличка — нет', () => has('Кличка (необязательно)') && has("setNickname('')") && has("firstName.trim() || 'Перекуп'"));
 check('Регистрация не подставляет кличку по умолчанию', () => has("const [nickname, setNickname] = useState('');"));
 
+// ─────────────────────── Правки по ревью геймплея ───────────────────────
+check('МРЭО: легендарный номер без частичной прокрутки', () => has('const isLegendaryPlate') && has("if (mode !== 'all' && isLegendaryPlate)"));
+check('Контейнер: город = порт аукциона', () => has("city: portCity || 'Владивосток'") && countMatches(/manifest\?\.portCity/g) >= 3);
+check('Торг: использованные фразы блокируются', () => has('disabled={isUsed}') && has('incomingCall.usedTactics.includes(tactic.key)'));
+check('Торг: «нет истории» снижает оффер', () => has('Math.round(newOffer * 0.97)'));
+check('Дефекты: ключи двигателя в словаре', () => has("valves_slack: 'Двигатель") && has("rod_knock: 'Двигатель") && has("chain: 'Двигатель"));
+check('Уведомления: открытие шторки сбрасывает счётчик', () => has('const openNotificationDrawer') && has('markAllNotificationsRead();'));
+check('Кнопка продажи: формат по настройке', () => has('settings.compactNumbers ? formatCompactNumber(incomingCall.currentOffer)'));
+check('Туториал: шаг 3 без обещания толщиномера', () => lacks('Тыкай толщиномером') && has('Оценить деталь взглядом'));
+check('Гараж: обрезка цены объясняется игроку', () => has('Цена скорректирована'));
+
 // ─────────────────────── Ориентация и вёрстка ───────────────────────
 check('Ориентация: app.json default', () => JSON.parse(read('app.json')).expo.orientation === 'default');
 check('Ориентация: манифест user', () => /screenOrientation="user"/.test(read('android/app/src/main/AndroidManifest.xml')));
