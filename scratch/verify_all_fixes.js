@@ -92,6 +92,12 @@ check('Торг: суммы в чате кратны 500', () => has('const disc
 check('Оборудование: цена кнопки совпадает со списанием', () => has('function EquipBuyButton') && has('Number(price).toLocaleString()'));
 check('Оборудование: блокировка по уровню видна', () => has('locked ? `Ур. ${minLvl}`'));
 check('РСА-карточка: учитывает выплаты РСА', () => has("knownDefects || []).includes('rsa_claim')") && has('rsaHistory.length'));
+check('Ачивка «Феникс» требует реальный ремонт', () => has('car.hasRealRepair === true') && countMatches(/hasRealRepair: true/g) >= 6);
+check('Продажа: кнопка учитывает ништяк', () => has('incomingCall.currentOffer + (incomingCall.car.easterEgg'));
+check('Покупатель не перезванивает после отказа', () => has('rejectedBuyers'));
+check('Соцсети: «Нельзяграм» убрана', () => lacks('Нельзяграм'));
+check('Навар дня считается по сделкам', () => has('dealProfit: (prev.dealProfit || 0) + calculatedProfit + eggBonus'));
+check('Тосты не перекрывают шапку', () => has('top-[76px]'));
 check('Экономика: XP за сделку зависит от класса', () => has('DEAL_XP_BY_TIER[car.tier]') && has('luxury: 100'));
 check('Экономика: кривая XP сглажена', () => has('180 * Math.pow(lvl, 1.35)'));
 check('Экономика: маркет гейтится по уровню', () => has('MARKET_TIER_UNLOCK') && has('getAllowedMarketCategories(playerLevel)'));
@@ -123,7 +129,7 @@ check('Торг: использованные фразы блокируются'
 check('Торг: «нет истории» снижает оффер', () => has('Math.round(newOffer * 0.97)'));
 check('Дефекты: ключи двигателя в словаре', () => has("valves_slack: 'Двигатель") && has("rod_knock: 'Двигатель") && has("chain: 'Двигатель"));
 check('Уведомления: открытие шторки сбрасывает счётчик', () => has('const openNotificationDrawer') && has('markAllNotificationsRead();'));
-check('Кнопка продажи: формат по настройке', () => has('settings.compactNumbers ? formatCompactNumber(incomingCall.currentOffer)'));
+check('Кнопка продажи: формат по настройке', () => has('settings.compactNumbers ? formatCompactNumber(incomingCall.currentOffer + (incomingCall.car.easterEgg'));
 check('Туториал: шаг 3 без обещания толщиномера', () => lacks('Тыкай толщиномером') && has('Оценить деталь взглядом'));
 check('Гараж: обрезка цены объясняется игроку', () => has('Цена скорректирована'));
 check('Номер: приоритет установленного из МРЭО', () => has('if (car.customPlate) return car.customPlate;'));

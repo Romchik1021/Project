@@ -12957,6 +12957,7 @@
         carsSold: 0,
         carPurchaseCosts: 0,
         carSalesRevenue: 0,
+        dealProfit: 0,
         bestDeal: null,
         freelanceEarnings: 0,
         repairCosts: 0,
@@ -14545,12 +14546,24 @@
         car.isSold = true;
 
         const payout = Math.round((car.currentValue || car.marketValue || car.govPrice || 50000) * 0.8);
+        const costBasis = (Number(car.buyPrice) || 0) + (Number(car.repairSpent) || 0);
+        const dealProfit = Math.max(0, payout - costBasis);
 
         // 1. Начисляем баланс строго 1 раз
         setPlayer(prev => ({
           ...prev,
-          cash: (prev.cash || 0) + payout
+          cash: (prev.cash || 0) + payout,
+          soldCount: (prev.soldCount || 0) + 1,
+          totalProfit: (prev.totalProfit || 0) + dealProfit
         }));
+        setGarage(prev => (prev || []).filter(c => c.id !== car.id));
+        setDailyStats(prev => ({
+          ...prev,
+          carsSold: (prev.carsSold || 0) + 1,
+          carSalesRevenue: (prev.carSalesRevenue || 0) + payout,
+          dealProfit: (prev.dealProfit || 0) + dealProfit
+        }));
+        checkAchievements('first_deal');
 
         if (typeof addBankRecord === 'function') {
           addBankRecord('income', `Сдача перекупам у ворот: ${car.fullName || car.name || 'Автомобиль'}`, payout, 'car_sale');
@@ -15445,6 +15458,14 @@
             const carName = prev.car?.fullName || 'Автомобиль';
             const buyerName = prev.buyer?.name || 'Покупатель';
             const offerStr = prev.currentOffer ? `${prev.currentOffer.toLocaleString()} ₽` : 'предложение цены';
+            // Не даём одному и тому же покупателю звонить по этому авто сразу после отказа
+            if (prev.car?.id && prev.buyer?.name) {
+              const remember = (c) => c.id === prev.car.id
+                ? { ...c, rejectedBuyers: [...(Array.isArray(c.rejectedBuyers) ? c.rejectedBuyers : []).filter(n => n !== prev.buyer.name), prev.buyer.name].slice(-5) }
+                : c;
+              setMarketCars(prevCars => (prevCars || []).map(remember));
+              setGarage(prevGarage => (prevGarage || []).map(remember));
+            }
             showPush('📞 Пропущенный вызов', `${buyerName} звонил по авто «${carName}». Предлагал: ${offerStr}.`, true);
           }
           return null;
@@ -16272,6 +16293,8 @@
 
         // Filter buyers strictly based on car price and category
         const eligibleBuyers = buyerArchetypes.filter(b => {
+          const rejected = Array.isArray(car.rejectedBuyers) ? car.rejectedBuyers : [];
+          if (rejected.includes(b.name)) return false;
           if (b.minBudget && safeAskingBase < b.minBudget) return false;
           if (b.maxBudget && safeAskingBase > b.maxBudget) return false;
           if (b.allowedCategories && !b.allowedCategories.includes(car.tier)) return false;
@@ -18916,6 +18939,7 @@
           setGarage(prev => prev.map(c => {
             if (c.id !== carId) return c;
             const updated = {
+              hasRealRepair: true,
               ...c,
               hasCylinderScuffs: false,
               endoscopeChecked: true,
@@ -18971,6 +18995,7 @@
           setGarage(prev => prev.map(c => {
             if (c.id !== carId) return c;
             const updated = {
+              hasRealRepair: true,
               ...c,
               hasEmulsion: false,
               dipstickChecked: true,
@@ -19035,6 +19060,7 @@
           setGarage(prev => prev.map(c => {
             if (c.id !== carId) return c;
             const updated = {
+              hasRealRepair: true,
               ...c,
               hasValveDefect: false,
               engineChecked: true,
@@ -19096,6 +19122,7 @@
           setGarage(prev => prev.map(c => {
             if (c.id !== carId) return c;
             const updated = {
+              hasRealRepair: true,
               ...c,
               hasRodKnock: false,
               engineDefect: null,
@@ -19185,6 +19212,7 @@
               paint: cleanPaint,
               probedParts: cleanProbed,
               bodyParts: newBodyParts,
+              hasRealRepair: true,
               repairSpent: (c.repairSpent || 0) + totalCost,
               knownDefects: remainingDamaged.length === 0
                 ? (c.knownDefects || []).filter(d => !bodyKeys.includes(d))
@@ -19258,6 +19286,7 @@
           setGarage(prev => prev.map(c => {
             if (c.id !== carId) return c;
             const updated = {
+              hasRealRepair: true,
               ...c,
               hasInjectorClog: false,
               repairSpent: (c.repairSpent || 0) + cost,
@@ -19435,6 +19464,7 @@
                   ...c,
                   mechanicalDefect: null,
                   isOriginalServiced: isOriginal,
+                  hasRealRepair: true,
                   repairSpent: (c.repairSpent || 0) + cost,
                   knownDefects: (c.knownDefects || []).filter(d => d !== 'obd' && d !== 'mechanical_defect' && d !== 'carb_jets')
                 };
@@ -19444,6 +19474,7 @@
                   ...c,
                   obdErrors: [],
                   isOriginalServiced: isOriginal,
+                  hasRealRepair: true,
                   repairSpent: (c.repairSpent || 0) + cost,
                   knownDefects: (c.knownDefects || []).filter(d => d !== 'obd')
                 };
@@ -20542,6 +20573,13 @@
         newOffer = mkOffer(Math.min(roundPrice(effectiveCap), Math.max(500, roundPrice(newOffer))));
 
         if (newPatience <= 0) {
+          if (car?.id && buyer?.name) {
+            const remember = (c) => c.id === car.id
+              ? { ...c, rejectedBuyers: [...(Array.isArray(c.rejectedBuyers) ? c.rejectedBuyers : []).filter(n => n !== buyer.name), buyer.name].slice(-5) }
+              : c;
+            setMarketCars(prevCars => (prevCars || []).map(remember));
+            setGarage(prevGarage => (prevGarage || []).map(remember));
+          }
           setIncomingCall(prev => ({
             ...prev,
             isEnded: true,
@@ -21581,7 +21619,7 @@
                 } else if (!hasGauge) {
                   reply = isUncertainArg
                     ? `На глаз — это не доказательство, но дефект вижу. Скину половину: ${discountAmount.toLocaleString()} ₽. Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`
-                    : `Да, на глаз разнотон и дефекты видны, отпираться не буду. Скину ${discountAmount.toLocaleString()} ₽ на полировку. Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
+                    : `Да, на глаз разнотон и дефекты видны, отпираться не буду. Скину ${discountAmount.toLocaleString()} ₽ на кузовщину. Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
                 } else {
                   reply = `По кузову косяк вижу, согласен. Скину ${discountAmount.toLocaleString()} ₽ на малярку. Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
                 }
@@ -21905,6 +21943,7 @@
             ...prev,
             carsSold: prev.carsSold + 1,
             carSalesRevenue: prev.carSalesRevenue + thisSalePrice,
+            dealProfit: (prev.dealProfit || 0) + calculatedProfit + eggBonus,
             bestDeal: isBest ? thisDeal : prev.bestDeal
           };
         });
@@ -21991,7 +22030,7 @@
         if (Object.values(car.paint || {}).some(microns => microns > 800)) checkAchievements('not_beaten_not_painted');
         if (analysis.pct >= 15) completeStarterQuestStep(3);
         if (analysis.pct >= 25) checkAchievements('profit_max', analysis.pct);
-        if (analysis.pct >= 35 && car.repairSpent > 0 && !car.elmResetUsed && !car.checkTaped) checkAchievements('phoenix_car');
+        if (analysis.pct >= 35 && car.hasRealRepair === true && !car.elmResetUsed && !car.checkTaped) checkAchievements('phoenix_car');
 
         // Проверка: редкое авто (капсулы времени, джекпоты, раритеты, люкс/спорт)
         const isRareCar = Boolean(
@@ -22020,8 +22059,9 @@
           setDealShareModal({
             carName: car.fullName,
             buyPrice: baseCost,
-            sellPrice: offerPrice,
+            sellPrice: roundPrice(offerPrice + eggBonus),
             profit: totalDealProfit,
+            eggBonus,
             marginPct: analysis.pct,
             rank: getDealRank(calculatedProfit, analysis.pct),
             playerCity: player.currentCity || player.homeCity || car.city || 'Москва',
@@ -22929,7 +22969,7 @@
                 }
                 setPushToast(null);
               }}
-              className="absolute top-16 sm:top-20 left-4 right-4 z-[200] bg-slate-900/95 border border-amber-500/50 shadow-2xl p-3 rounded-2xl flex items-center gap-3 transition-all duration-300 ease-out cursor-pointer active:scale-95 transition"
+              className="absolute top-[76px] sm:top-24 left-4 right-4 z-[200] bg-slate-900/95 border border-amber-500/50 shadow-2xl p-3 rounded-2xl flex items-center gap-3 transition-all duration-300 ease-out cursor-pointer active:scale-95 transition"
               title={pushToast.id ? "Нажмите, чтобы открыть уведомления" : "Нажмите, чтобы закрыть"}
             >
               <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
@@ -23994,6 +24034,12 @@
                           ].filter(Boolean).join(', ') || 'Штатные'}
                         </span>
                       </div>
+                      {incomingCall.car.easterEgg && (
+                        <div className="flex justify-between text-emerald-300 font-bold">
+                          <span>Ништяк в подарок:</span>
+                          <span className="truncate max-w-[200px]">+{getPerkBonusValue(incomingCall.car, incomingCall.car.easterEgg).toLocaleString()} ₽</span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="text-[10px] text-slate-500 flex items-center gap-1">
@@ -24076,7 +24122,7 @@
                       title={`Продать за ${incomingCall.currentOffer.toLocaleString('ru-RU')} ₽`}
                       className="flex-1 min-w-0 py-3 px-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-bold rounded-2xl text-xs active:scale-95 transition shadow-lg"
                     >
-                      Продать ({settings.compactNumbers ? formatCompactNumber(incomingCall.currentOffer) : formatNumber(incomingCall.currentOffer)} ₽)
+                      Продать ({settings.compactNumbers ? formatCompactNumber(incomingCall.currentOffer + (incomingCall.car.easterEgg ? getPerkBonusValue(incomingCall.car, incomingCall.car.easterEgg) : 0)) : formatNumber(incomingCall.currentOffer + (incomingCall.car.easterEgg ? getPerkBonusValue(incomingCall.car, incomingCall.car.easterEgg) : 0))} ₽)
                     </button>
                   </div>
                 </div>
@@ -26770,11 +26816,12 @@
                   ? targetCar.buyPrice
                   : Math.round(effectiveMarket * 0.85);
                 const baseCost = (carBuyPrice || 0) + (targetCar.repairSpent || 0);
+                const eggBonus = targetCar.easterEgg ? getPerkBonusValue(targetCar, targetCar.easterEgg) : 0;
                 const sellingPrice = targetCar.customSellingPrice !== undefined && targetCar.customSellingPrice !== ''
                   ? Number(targetCar.customSellingPrice)
                   : effectiveMarket;
                 const analysis = getMarkupAnalysis(targetCar, sellingPrice, baseCost, player.level);
-                const estProfit = Math.max(0, sellingPrice - baseCost);
+                const estProfit = Math.max(0, sellingPrice - baseCost + eggBonus);
                 const profitMarginPct = baseCost > 0 ? Math.round((estProfit / baseCost) * 100) : 0;
 
                 const TIER_META = {
@@ -26953,6 +27000,16 @@
                               <span>⚡</span><span>Турбо-звонок (Ad)</span>
                             </button>
                           )}
+                          <button
+                            type="button"
+                            disabled={targetCar.isLooted || targetCar.interiorSearched || targetCar.trunkInspected}
+                            onClick={() => { if (!(targetCar.isLooted || targetCar.interiorSearched || targetCar.trunkInspected)) handleSearchCarLoot(targetCar); }}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold active:scale-95 transition flex items-center gap-1.5 border ${(targetCar.isLooted || targetCar.interiorSearched || targetCar.trunkInspected) ? 'bg-slate-950/60 border-slate-800 text-slate-500' : 'bg-slate-800/90 hover:bg-slate-700 text-slate-200 border-slate-700'}`}
+                            title="Обыскать салон, бардачок и багажник в поисках забытых вещей"
+                          >
+                            <i className={`fa-solid ${(targetCar.isLooted || targetCar.interiorSearched || targetCar.trunkInspected) ? 'fa-check text-emerald-500' : 'fa-box-open text-sky-400'}`}></i>
+                            <span>{(targetCar.isLooted || targetCar.interiorSearched || targetCar.trunkInspected) ? 'Салон обыскан' : 'Обыскать'}</span>
+                          </button>
 
                           <button
                             onClick={() => {
@@ -29792,6 +29849,7 @@
                         </button>
                       ))}
                     </div>
+                    <div className="text-[9px] text-slate-500 px-1">Новые операции сверху</div>
 
                     {/* Список операций */}
                     <div className="space-y-2 flex-1">
@@ -33517,6 +33575,11 @@
                         <div className="text-[10px] font-mono text-emerald-400/90 text-right">
                           Маржа: +{dealShareModal.marginPct}%
                         </div>
+                        {dealShareModal.eggBonus > 0 && (
+                          <div className="text-[10px] font-mono text-emerald-400/70 text-right">
+                            в т.ч. ништяк: +{dealShareModal.eggBonus.toLocaleString()} ₽
+                          </div>
+                        )}
                       </div>
 
                       {dealShareModal.easterEgg && (
@@ -33544,8 +33607,8 @@
                       <i className="fa-solid fa-share-nodes text-amber-400"></i> Отправить результат:
                     </div>
 
-                    {/* Сетка мессенджеров: ТГ, WhatsApp, Insta, VK */}
-                    <div className="grid grid-cols-4 gap-1.5">
+                    {/* Сетка мессенджеров: ТГ, WhatsApp, VK */}
+                    <div className="grid grid-cols-3 gap-1.5">
                       {/* Telegram */}
                       <button
                         onClick={() => {
@@ -33574,24 +33637,6 @@
                         <span className="text-[10px] font-bold">WhatsApp</span>
                       </button>
 
-                      {/* Instagram */}
-                      <button
-                        onClick={() => {
-                          const postText = `🔥 Мой рекордный улов в игре «Барыга: Автоимперия»!\n🚗 ${dealShareModal.carName}\n💵 Чистый навар: +${dealShareModal.profit.toLocaleString()} ₽ (+${dealShareModal.marginPct}%)\n🏆 Ранг: ${dealShareModal.rank.title}\n📍 ${dealShareModal.playerCity}\n#БарыгаАвтоимперия #Перекуп #Авторынок #Спекулянт`;
-                          if (navigator.clipboard && navigator.clipboard.writeText) {
-                            navigator.clipboard.writeText(postText).catch(() => { });
-                          }
-                          showPush('📸 Instagram', 'Текст скопирован в буфер! Открываем Instagram...');
-                          setTimeout(() => {
-                            window.open('https://www.instagram.com/', '_blank');
-                          }, 400);
-                        }}
-                        className="py-2.5 px-1 bg-gradient-to-br from-pink-500/15 via-purple-500/15 to-amber-500/15 hover:from-pink-500/25 hover:to-amber-500/25 border border-pink-500/40 hover:border-pink-400 text-pink-300 rounded-xl flex flex-col items-center justify-center gap-1 active:scale-95 transition group"
-                        title="Поделиться в Instagram"
-                      >
-                        <i className="fa-brands fa-instagram text-xl text-pink-400 group-hover:scale-110 transition-transform"></i>
-                        <span className="text-[10px] font-bold">Нельзяграм</span>
-                      </button>
 
                       {/* ВКонтакте */}
                       <button
