@@ -4025,7 +4025,7 @@
       { key: 'it_diagnostic', title: 'IT-Диагност', desc: '+15% точности сканера ELM 327 и +15% навара с кодирования PROS', maxLevel: 5 },
       { key: 'lawyer', title: 'Юрист / Безопасник', desc: 'Скидка -10% за ранг на платные базы (ГИБДД, РСА, Антифрод), до -50%', maxLevel: 5 },
       { key: 'dismantle', title: 'Король Разборок', desc: '+20% к выручке от продажи снятых ништяков', maxLevel: 5 },
-      { key: 'garage_boss', title: 'Шеф Гаража', desc: 'Скидка -15% за ранг на запчасти и ремонт (суммируется с «Механиком»)', maxLevel: 5 },
+      { key: 'garage_boss', title: 'Шеф Гаража', desc: '+15% за ранг к оплате сервисных заказов и -1 ⚡ за ранг на ремонт', maxLevel: 5 },
       { key: 'auctioneer', title: 'Аукционист', desc: 'Скидка на победную ставку в гаражах (-5% за ранг, до -25%) и шанс +4% за ранг выбить редкий джекпот/капсулу', maxLevel: 5 },
     ];
 
@@ -6386,7 +6386,7 @@
 
     function calcBodyRepairCost(partsToFix, playerObj, isBulk = true) {
       if (!partsToFix || partsToFix.length === 0) return 0;
-      const discount = 1 - ((playerObj?.perks?.mechanic || 0) * 0.05) - ((playerObj?.perks?.garage_boss || 0) * 0.15);
+      const discount = 1 - ((playerObj?.perks?.mechanic || 0) * 0.05);
       const partsDiscount = (typeof BALANCE_CONFIG !== 'undefined' && BALANCE_CONFIG.getRepairPartsDiscount)
         ? BALANCE_CONFIG.getRepairPartsDiscount(playerObj?.mastery)
         : 0;
@@ -12914,7 +12914,10 @@
           if (typeof callback === 'function') callback();
           return true;
         }
-        const cost = BALANCE_CONFIG.getActionEnergyCost(actionKey, player.mastery);
+        // «Шеф Гаража» экономит энергию на ремонтах: -1 ⚡ за ранг
+        const isRepairAction = actionKey === 'REPAIR_PART' || actionKey === 'DETAILING';
+        const bossEnergyCut = isRepairAction ? Math.min(5, Number(player.perks?.garage_boss) || 0) : 0;
+        const cost = Math.max(1, BALANCE_CONFIG.getActionEnergyCost(actionKey, player.mastery) - bossEnergyCut);
         const actionInfo = BALANCE_CONFIG.ACTIONS[actionKey];
 
         if ((player.energy || 0) < cost) {
@@ -17270,18 +17273,20 @@
         }
 
         sfx.playCash();
+        const bossProfitMul = 1 + (Number(player.perks?.garage_boss) || 0) * 0.15;
+        const payout = Math.round(order.price * bossProfitMul);
         setPlayer(p => ({
           ...p,
-          cash: p.cash + order.price,
-          totalProfit: p.totalProfit + order.price,
+          cash: p.cash + payout,
+          totalProfit: p.totalProfit + payout,
           rep: Math.min(5.0, p.rep + 0.05)
         }));
         addXP(20);
-        addBankRecord('income', `Выездной осмотр: ${order.car}`, order.price, 'freelance');
-        setDailyStats(prev => ({ ...prev, freelanceEarnings: prev.freelanceEarnings + (order.price || 0) }));
+        addBankRecord('income', `Выездной осмотр: ${order.car}${bossProfitMul > 1 ? ` (Шеф Гаража +${Math.round((bossProfitMul - 1) * 100)}%)` : ''}`, payout, 'freelance');
+        setDailyStats(prev => ({ ...prev, freelanceEarnings: prev.freelanceEarnings + payout }));
         setFreelanceOrders(prev => prev.map(o => o.id === order.id ? { ...o, status: 'completed' } : o));
         setActiveFreelanceOrder(null);
-        showPush('🎉 ЗАКАЗ ВЫПОЛНЕН!', `Клиент ${order.client} перевёл ${order.price.toLocaleString()} ₽ за выездную диагностику!`);
+        showPush('🎉 ЗАКАЗ ВЫПОЛНЕН!', `Клиент ${order.client} перевёл ${payout.toLocaleString()} ₽ за выездную диагностику!`);
       };
 
       const handleCompleteRegistration = (regData) => {
@@ -18747,7 +18752,7 @@
           return;
         }
         const baseCost = car.tier === 'budget' ? 22000 : (car.tier === 'comfort' ? 32000 : 45000);
-        const discount = 1 - (player.perks.mechanic * 0.05) - (player.perks.garage_boss * 0.15);
+        const discount = 1 - (player.perks.mechanic * 0.05);
         const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
         const cost = Math.max(8000, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
 
@@ -18802,7 +18807,7 @@
           return;
         }
         const baseCost = car.tier === 'budget' ? 14000 : (car.tier === 'comfort' ? 22000 : (car.tier === 'business' ? 32000 : 48000));
-        const discount = 1 - (player.perks.mechanic * 0.05) - (player.perks.garage_boss * 0.15);
+        const discount = 1 - (player.perks.mechanic * 0.05);
         const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
         const cost = Math.max(6000, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
 
@@ -18854,7 +18859,7 @@
         if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
         const isOutsourced = (player.equipment?.garageTier || 0) < 3;
         const baseCost = car.tier === 'budget' ? 4500 : (car.tier === 'comfort' ? 12000 : 26000);
-        const discount = 1 - (player.perks.mechanic * 0.05) - (player.perks.garage_boss * 0.15);
+        const discount = 1 - (player.perks.mechanic * 0.05);
         const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
         let cost = Math.max(2500, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
         if (isOutsourced) {
@@ -18913,7 +18918,7 @@
         if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
 
         const baseCost = car.tier === 'budget' ? 16000 : (car.tier === 'comfort' ? 24000 : 38000);
-        const discount = 1 - (player.perks.mechanic * 0.05) - (player.perks.garage_boss * 0.15);
+        const discount = 1 - (player.perks.mechanic * 0.05);
         const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
         const isOutsourced = (player.equipment?.garageTier || 0) < 2;
         let cost = Math.max(5000, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
@@ -19223,7 +19228,7 @@
           defectName = `[${err.code}] ${err.name || 'Check Engine'}`;
 
           const garageTier = player.equipment?.garageTier || 0;
-          let discount = 1 - (player.perks.mechanic * 0.05) - (player.perks.garage_boss * 0.15);
+          let discount = 1 - (player.perks.mechanic * 0.05);
           if (garageTier === 1) discount *= 0.75;
           if (garageTier >= 2) discount *= 0.50;
 

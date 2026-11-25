@@ -3856,7 +3856,7 @@ const SKILLS_DB = [
   { key: "it_diagnostic", title: "IT-\u0414\u0438\u0430\u0433\u043D\u043E\u0441\u0442", desc: "+15% \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u0438 \u0441\u043A\u0430\u043D\u0435\u0440\u0430 ELM 327 \u0438 +15% \u043D\u0430\u0432\u0430\u0440\u0430 \u0441 \u043A\u043E\u0434\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u044F PROS", maxLevel: 5 },
   { key: "lawyer", title: "\u042E\u0440\u0438\u0441\u0442 / \u0411\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u0438\u043A", desc: "\u0421\u043A\u0438\u0434\u043A\u0430 -10% \u0437\u0430 \u0440\u0430\u043D\u0433 \u043D\u0430 \u043F\u043B\u0430\u0442\u043D\u044B\u0435 \u0431\u0430\u0437\u044B (\u0413\u0418\u0411\u0414\u0414, \u0420\u0421\u0410, \u0410\u043D\u0442\u0438\u0444\u0440\u043E\u0434), \u0434\u043E -50%", maxLevel: 5 },
   { key: "dismantle", title: "\u041A\u043E\u0440\u043E\u043B\u044C \u0420\u0430\u0437\u0431\u043E\u0440\u043E\u043A", desc: "+20% \u043A \u0432\u044B\u0440\u0443\u0447\u043A\u0435 \u043E\u0442 \u043F\u0440\u043E\u0434\u0430\u0436\u0438 \u0441\u043D\u044F\u0442\u044B\u0445 \u043D\u0438\u0448\u0442\u044F\u043A\u043E\u0432", maxLevel: 5 },
-  { key: "garage_boss", title: "\u0428\u0435\u0444 \u0413\u0430\u0440\u0430\u0436\u0430", desc: "\u0421\u043A\u0438\u0434\u043A\u0430 -15% \u0437\u0430 \u0440\u0430\u043D\u0433 \u043D\u0430 \u0437\u0430\u043F\u0447\u0430\u0441\u0442\u0438 \u0438 \u0440\u0435\u043C\u043E\u043D\u0442 (\u0441\u0443\u043C\u043C\u0438\u0440\u0443\u0435\u0442\u0441\u044F \u0441 \xAB\u041C\u0435\u0445\u0430\u043D\u0438\u043A\u043E\u043C\xBB)", maxLevel: 5 },
+  { key: "garage_boss", title: "\u0428\u0435\u0444 \u0413\u0430\u0440\u0430\u0436\u0430", desc: "+15% \u0437\u0430 \u0440\u0430\u043D\u0433 \u043A \u043E\u043F\u043B\u0430\u0442\u0435 \u0441\u0435\u0440\u0432\u0438\u0441\u043D\u044B\u0445 \u0437\u0430\u043A\u0430\u0437\u043E\u0432 \u0438 -1 \u26A1 \u0437\u0430 \u0440\u0430\u043D\u0433 \u043D\u0430 \u0440\u0435\u043C\u043E\u043D\u0442", maxLevel: 5 },
   { key: "auctioneer", title: "\u0410\u0443\u043A\u0446\u0438\u043E\u043D\u0438\u0441\u0442", desc: "\u0421\u043A\u0438\u0434\u043A\u0430 \u043D\u0430 \u043F\u043E\u0431\u0435\u0434\u043D\u0443\u044E \u0441\u0442\u0430\u0432\u043A\u0443 \u0432 \u0433\u0430\u0440\u0430\u0436\u0430\u0445 (-5% \u0437\u0430 \u0440\u0430\u043D\u0433, \u0434\u043E -25%) \u0438 \u0448\u0430\u043D\u0441 +4% \u0437\u0430 \u0440\u0430\u043D\u0433 \u0432\u044B\u0431\u0438\u0442\u044C \u0440\u0435\u0434\u043A\u0438\u0439 \u0434\u0436\u0435\u043A\u043F\u043E\u0442/\u043A\u0430\u043F\u0441\u0443\u043B\u0443", maxLevel: 5 }
 ];
 const ENDGAME_GOALS_DB = [
@@ -5663,7 +5663,7 @@ function getCarMarketEstimate(car, options = {}) {
 }
 function calcBodyRepairCost(partsToFix, playerObj, isBulk = true) {
   if (!partsToFix || partsToFix.length === 0) return 0;
-  const discount = 1 - (playerObj?.perks?.mechanic || 0) * 0.05 - (playerObj?.perks?.garage_boss || 0) * 0.15;
+  const discount = 1 - (playerObj?.perks?.mechanic || 0) * 0.05;
   const partsDiscount = typeof BALANCE_CONFIG !== "undefined" && BALANCE_CONFIG.getRepairPartsDiscount ? BALANCE_CONFIG.getRepairPartsDiscount(playerObj?.mastery) : 0;
   const isOutsourced = (playerObj?.equipment?.garageTier || 0) === 0;
   let cost = Math.max(
@@ -10843,7 +10843,9 @@ function App() {
       if (typeof callback === "function") callback();
       return true;
     }
-    const cost = BALANCE_CONFIG.getActionEnergyCost(actionKey, player.mastery);
+    const isRepairAction = actionKey === "REPAIR_PART" || actionKey === "DETAILING";
+    const bossEnergyCut = isRepairAction ? Math.min(5, Number(player.perks?.garage_boss) || 0) : 0;
+    const cost = Math.max(1, BALANCE_CONFIG.getActionEnergyCost(actionKey, player.mastery) - bossEnergyCut);
     const actionInfo = BALANCE_CONFIG.ACTIONS[actionKey];
     if ((player.energy || 0) < cost) {
       if (sfx?.playBuzzer) sfx.playBuzzer();
@@ -14638,18 +14640,20 @@ function App() {
       return;
     }
     sfx.playCash();
+    const bossProfitMul = 1 + (Number(player.perks?.garage_boss) || 0) * 0.15;
+    const payout = Math.round(order.price * bossProfitMul);
     setPlayer((p) => ({
       ...p,
-      cash: p.cash + order.price,
-      totalProfit: p.totalProfit + order.price,
+      cash: p.cash + payout,
+      totalProfit: p.totalProfit + payout,
       rep: Math.min(5, p.rep + 0.05)
     }));
     addXP(20);
-    addBankRecord("income", `\u0412\u044B\u0435\u0437\u0434\u043D\u043E\u0439 \u043E\u0441\u043C\u043E\u0442\u0440: ${order.car}`, order.price, "freelance");
-    setDailyStats((prev) => ({ ...prev, freelanceEarnings: prev.freelanceEarnings + (order.price || 0) }));
+    addBankRecord("income", `\u0412\u044B\u0435\u0437\u0434\u043D\u043E\u0439 \u043E\u0441\u043C\u043E\u0442\u0440: ${order.car}${bossProfitMul > 1 ? ` (\u0428\u0435\u0444 \u0413\u0430\u0440\u0430\u0436\u0430 +${Math.round((bossProfitMul - 1) * 100)}%)` : ""}`, payout, "freelance");
+    setDailyStats((prev) => ({ ...prev, freelanceEarnings: prev.freelanceEarnings + payout }));
     setFreelanceOrders((prev) => prev.map((o) => o.id === order.id ? { ...o, status: "completed" } : o));
     setActiveFreelanceOrder(null);
-    showPush("\u{1F389} \u0417\u0410\u041A\u0410\u0417 \u0412\u042B\u041F\u041E\u041B\u041D\u0415\u041D!", `\u041A\u043B\u0438\u0435\u043D\u0442 ${order.client} \u043F\u0435\u0440\u0435\u0432\u0451\u043B ${order.price.toLocaleString()} \u20BD \u0437\u0430 \u0432\u044B\u0435\u0437\u0434\u043D\u0443\u044E \u0434\u0438\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u043A\u0443!`);
+    showPush("\u{1F389} \u0417\u0410\u041A\u0410\u0417 \u0412\u042B\u041F\u041E\u041B\u041D\u0415\u041D!", `\u041A\u043B\u0438\u0435\u043D\u0442 ${order.client} \u043F\u0435\u0440\u0435\u0432\u0451\u043B ${payout.toLocaleString()} \u20BD \u0437\u0430 \u0432\u044B\u0435\u0437\u0434\u043D\u0443\u044E \u0434\u0438\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u043A\u0443!`);
   };
   const handleCompleteRegistration = (regData) => {
     const finalFirstName = (regData?.firstName || "").trim() || "\u041F\u0435\u0440\u0435\u043A\u0443\u043F";
@@ -15956,7 +15960,7 @@ function App() {
       return;
     }
     const baseCost = car.tier === "budget" ? 22e3 : car.tier === "comfort" ? 32e3 : 45e3;
-    const discount = 1 - player.perks.mechanic * 0.05 - player.perks.garage_boss * 0.15;
+    const discount = 1 - player.perks.mechanic * 0.05;
     const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
     const cost = Math.max(8e3, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
     if (player.cash < cost) {
@@ -16010,7 +16014,7 @@ function App() {
       return;
     }
     const baseCost = car.tier === "budget" ? 14e3 : car.tier === "comfort" ? 22e3 : car.tier === "business" ? 32e3 : 48e3;
-    const discount = 1 - player.perks.mechanic * 0.05 - player.perks.garage_boss * 0.15;
+    const discount = 1 - player.perks.mechanic * 0.05;
     const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
     const cost = Math.max(6e3, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
     if (player.cash < cost) {
@@ -16061,7 +16065,7 @@ function App() {
     }
     const isOutsourced = (player.equipment?.garageTier || 0) < 3;
     const baseCost = car.tier === "budget" ? 4500 : car.tier === "comfort" ? 12e3 : 26e3;
-    const discount = 1 - player.perks.mechanic * 0.05 - player.perks.garage_boss * 0.15;
+    const discount = 1 - player.perks.mechanic * 0.05;
     const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
     let cost = Math.max(2500, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
     if (isOutsourced) {
@@ -16118,7 +16122,7 @@ function App() {
       return;
     }
     const baseCost = car.tier === "budget" ? 16e3 : car.tier === "comfort" ? 24e3 : 38e3;
-    const discount = 1 - player.perks.mechanic * 0.05 - player.perks.garage_boss * 0.15;
+    const discount = 1 - player.perks.mechanic * 0.05;
     const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
     const isOutsourced = (player.equipment?.garageTier || 0) < 2;
     let cost = Math.max(5e3, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
@@ -16402,7 +16406,7 @@ function App() {
       const err = rawErr && typeof rawErr === "object" ? rawErr : { code: "P0000", name: "Check Engine", cost: 7500 };
       defectName = `[${err.code}] ${err.name || "Check Engine"}`;
       const garageTier = player.equipment?.garageTier || 0;
-      let discount = 1 - player.perks.mechanic * 0.05 - player.perks.garage_boss * 0.15;
+      let discount = 1 - player.perks.mechanic * 0.05;
       if (garageTier === 1) discount *= 0.75;
       if (garageTier >= 2) discount *= 0.5;
       const tierMultipliers = {
