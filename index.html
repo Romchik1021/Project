@@ -14871,7 +14871,7 @@
             tiers: [
               { lvl: 0, title: '0: Базовый (сток)' },
               { lvl: 1, title: '1: Цифровой (до 620 мкм, открывает эндоскоп)' },
-              { lvl: 2, title: '2: УЗ «Коршун» (видит пену, точнее при промахе)' }
+              { lvl: 2, title: '2: УЗ «Коршун» (мгновенный замер, видит пену)' }
             ]
           },
           {
@@ -17869,6 +17869,42 @@
           ensureInspectionEnergy(activeCar, () => {
             if (typeof sfx?.playTap === 'function') {
               sfx.playTap();
+            }
+
+            // «Коршун» — премиальный прибор: замер мгновенный, без калибровки бегунком
+            const ownedGaugeTier = player?.equipment?.gaugeTier || 0;
+            if (ownedGaugeTier >= 2) {
+              const actualVal = getPaintThickness(activeCar, zoneKey) ?? (110 + Math.floor(Math.random() * 20));
+              const isCut = actualVal > 1000;
+              const isPutty = actualVal > 400;
+              const isPainted = actualVal > 180;
+              const displayVal = isCut
+                ? `Врезка ${actualVal} мкм`
+                : isPutty
+                  ? `Шпакля ${actualVal} мкм`
+                  : isPainted
+                    ? `Окрас ${actualVal} мкм`
+                    : `${actualVal} мкм (Fe)`;
+              if (typeof sfx?.playGauge === 'function') sfx.playGauge(isPutty);
+              if (typeof triggerHaptic === 'function') triggerHaptic(isPutty ? 25 : 10);
+              updateActiveCarState(c => {
+                const probed = { ...(c.probedParts || {}), [zoneKey]: displayVal };
+                const proofs = { ...(c.probedProofs || {}), [zoneKey]: true };
+                const defects = [...(c.knownDefects || [])];
+                if ((isCut || isPutty || isPainted) && !defects.includes(zoneKey)) defects.push(zoneKey);
+                if ((zoneKey === 'pillar_l' || zoneKey === 'pillar_r') && (c.hidden?.hasFoamInSills || c.hidden?.hasHiddenFoam) && !defects.includes('hidden_foam')) {
+                  defects.push('hidden_foam');
+                  showPush('УЗ-Дефектоскоп!', '⚠️ «Коршун» выявил скрытую монтажную пену в порогах!');
+                  if (typeof checkAchievements === 'function') checkAchievements('ultrasound_pro');
+                }
+                if (defects.length >= 2 && typeof checkAchievements === 'function') checkAchievements('detective', defects.length);
+                return { ...c, probedParts: probed, probedProofs: proofs, knownDefects: defects };
+              });
+              addXP(15);
+              if (tutorialActive && (tutorialStep === 'STEP_3_PROBE' || tutorialStep === 'STEP_3_INSPECT' || tutorialStep === 3 || tutorialStep === 'sto_probe')) {
+                setTutorialStep('STEP_3_GOTO_CHAT');
+              }
+              return;
             }
 
             // Бонус к ширине зеленой зоны от навыка «Глаз-алмаз» (+3% за каждый уровень)
@@ -29445,7 +29481,7 @@
                           <div className={`p-3 rounded-2xl border flex justify-between items-center ${player.equipment.gaugeTier >= 2 ? 'bg-slate-950 border-emerald-500/40 text-emerald-300' : 'bg-slate-950/60 border-slate-800'}`}>
                             <div>
                               <div className="text-xs font-bold text-white">УЗ-дефектоскоп «Коршун»</div>
-                              <div className="text-[10px] text-slate-400 mt-0.5">Видит пену в порогах и точен при промахе (Ур. 4)</div>
+                              <div className="text-[10px] text-slate-400 mt-0.5">Мгновенный точный замер и поиск пены (Ур. 4)</div>
                             </div>
                             {player.equipment.gaugeTier >= 2 ? (
                               <span className="text-xs text-emerald-400 font-bold">Куплено ✓</span>
