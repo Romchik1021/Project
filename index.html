@@ -3824,14 +3824,14 @@
 
     const ACHIEVEMENTS_DB = [
       { id: 'first_deal', title: 'Первая ласточка', desc: 'Продать свой первый перепроданный автомобиль', reward: 5000, xp: 50, icon: 'fa-car' },
-      { id: 'shark_bargain', title: 'Акула перекупа', desc: 'Сбить цену в торге более чем на 15%', reward: 5000, xp: 60, icon: 'fa-handshake' },
-      { id: 'detective', title: 'Шерлок у капота', desc: 'Обнаружить 2 и более дефекта в одном автомобиле', reward: 2500, xp: 50, icon: 'fa-magnifying-glass' },
+      { id: 'shark_bargain', title: 'Акула перекупа', desc: 'Сбить цену в торге более чем на 15%', reward: 3000, xp: 60, icon: 'fa-handshake' },
+      { id: 'detective', title: 'Шерлок у капота', desc: 'Обнаружить 2 и более дефекта в одном автомобиле', reward: 2000, xp: 50, icon: 'fa-magnifying-glass' },
       { id: 'millionaire', title: 'Первый миллион', desc: 'Накопить на балансе 1 000 000 ₽', reward: 250000, xp: 200, icon: 'fa-money-bill-trend-up' },
       { id: 'garage_king', title: 'Магнат автопарка', desc: 'Расширить гараж до 4 и более мест', reward: 100000, xp: 120, icon: 'fa-warehouse' },
       { id: 'clean_rep', title: 'Кристальная репутация', desc: 'Достичь максимального рейтинга доверия 5.0 звёзд', reward: 50000, xp: 100, icon: 'fa-star' },
       { id: 'repair_master', title: 'Золотые руки', desc: 'Качественно отремонтировать Check Engine в сервисе', reward: 7000, xp: 70, icon: 'fa-wrench' },
       { id: 'media_star', title: 'Блогер миллионник', desc: 'Набрать 1 000 подписчиков в AvtoBlog', reward: 75000, xp: 150, icon: 'fa-camera-retro' },
-      { id: 'profit_max', title: 'Гений спекуляций', desc: 'Продать автомобиль с наваром от +25%', reward: 80000, xp: 160, icon: 'fa-sack-dollar' },
+      { id: 'profit_max', title: 'Гений спекуляций', desc: 'Продать автомобиль с наваром от +25%', reward: 30000, xp: 160, icon: 'fa-sack-dollar' },
       { id: 'elm_surprise', title: 'Китайский сюрприз', desc: 'Столкнуться со сбоем или возвратом ошибки сканера ELM 327', reward: 20000, xp: 40, icon: 'fa-microchip' },
       { id: 'ultrasound_pro', title: 'Рентген на колёсах', desc: 'Вскрыть скрытую пену в порогах дефектоскопом «Коршун»', reward: 45000, xp: 80, icon: 'fa-crosshairs' },
       { id: 'ecu_hacker', title: 'Хакер ЭБУ', desc: 'Успешно закодировать скрытые опции через Launch PROS', reward: 50000, xp: 90, icon: 'fa-wand-magic-sparkles' },
@@ -3841,14 +3841,14 @@
       { id: 'door_slam', title: 'Дверью хлопнул', desc: 'Получить свой первый ЧС от продавца за наглый торг', reward: 500, xp: 30, icon: 'fa-ban' },
       { id: 'stripped_car', title: 'Голый кузов', desc: 'Снять с одного автомобиля сразу все 3 типа ништяков на продажу', reward: 60000, xp: 100, icon: 'fa-scissors' },
       { id: 'white_history', title: 'Белая история', desc: 'Отремонтировать 3 автомобиля оригинальными запчастями с чеками', reward: 150000, xp: 180, icon: 'fa-file-circle-check' },
-      { id: 'phoenix_car', title: 'Восставший из пепла', desc: 'Восстановить авто с чеком и продать с наваром от +35%', reward: 25000, xp: 250, icon: 'fa-fire' },
+      { id: 'phoenix_car', title: 'Восставший из пепла', desc: 'Восстановить авто с чеком и продать с наваром от +35%', reward: 15000, xp: 250, icon: 'fa-fire' },
       { id: 'accountant', title: 'Педантичный бухгалтер', desc: 'Воспользоваться выпиской истории операций в П-Банке', reward: 10000, xp: 30, icon: 'fa-calendar-days' },
       { id: 'fed_network', title: 'Федеральная сеть', desc: 'Приобрести автомобили минимум в 4 разных городах РФ', reward: 300000, xp: 300, icon: 'fa-map-location-dot' },
       { id: 'guild_master', title: 'Подборщик высшей гильдии', desc: 'Выполнить 5 клиентских заказов на автоподбор под ключ', reward: 60000, xp: 300, icon: 'fa-award' },
       { id: 'all_cars_in_garage', title: 'Абсолютный коллекционер', desc: 'Собрать 105 разных моделей автомобилей за всё время игры', reward: 10000000, xp: 5000, icon: 'fa-cubes-stacked' },
       { id: 'baptism_by_fire', title: 'Боевое крещение', desc: 'Пройти стартовую цепочку квестов «Курс молодого перекупа»', reward: 5000, xp: 50, icon: 'fa-graduation-cap' },
       { id: 'blue_tape_master', title: 'Мастер синей изоленты', desc: 'Заглушить Check Engine и успешно продать авто', reward: 40000, xp: 80, icon: 'fa-tape' },
-      { id: 'not_beaten_not_painted', title: 'Не бит, не крашен', desc: 'Продать авто со слоем шпатлёвки толще 800 мкм', reward: 45000, xp: 90, icon: 'fa-paint-roller' },
+      { id: 'not_beaten_not_painted', title: 'Не бит, не крашен', desc: 'Продать авто со слоем шпатлёвки толще 800 мкм', reward: 20000, xp: 90, icon: 'fa-paint-roller' },
       { id: 'gibdd_tears', title: 'Слёзы в ГИБДД', desc: 'Выявить вварную номерную планку со спиленным/перебитым VIN', reward: 50000, xp: 100, icon: 'fa-triangle-exclamation' },
       { id: 'grandpa_capsule', title: 'Капсула времени', desc: 'Купить у дедушки авто старше 25 лет с пробегом до 30 000 км', reward: 120000, xp: 180, icon: 'fa-hourglass-half' },
       { id: 'auction_hunter', title: 'Охотник за боксами', desc: 'Выиграть свой первый заброшенный бокс на гаражном аукционе', reward: 35000, xp: 70, icon: 'fa-box-open' },
@@ -9024,6 +9024,7 @@
 
     const ChatInputBar = React.memo(function ChatInputBar({ car, isBlocked, onSendMessage, onBuyCar, currentPrice }) {
       const [text, setText] = useState('');
+      const [argsOpen, setArgsOpen] = useState(false);
       const discountPlaceholder = currentPrice ? Math.floor(currentPrice * 0.9) : 55000;
 
       const handleSend = () => {
@@ -9039,48 +9040,72 @@
 
       return (
         <div className="p-2.5 sm:p-3 bg-slate-900 border-t border-slate-800 flex flex-col gap-2 shrink-0">
-          {/* Ролевые кнопки торга */}
+          {/* Компактные кнопки торга: один ряд без горизонтальной прокрутки */}
           {!isBlocked && currentPrice > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-[11px]">
+            <div className="grid grid-cols-3 gap-1.5 text-[10px] font-bold">
               <button
+                type="button"
+                title="Предложить на 5% ниже"
                 onClick={() => onSendMessage(`Предлагаю ${Math.round(currentPrice * 0.95).toLocaleString()} ₽ наличными прямо сейчас!`)}
-                className="px-2.5 py-1 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/60 font-bold whitespace-nowrap active:scale-95 transition"
+                className="py-1.5 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/60 active:scale-95 transition"
               >
-                За нал (-5%)
+                Нал −5%
               </button>
               <button
+                type="button"
+                title="Предложить на 10% ниже"
                 onClick={() => onSendMessage(`Давай по-братски за ${Math.round(currentPrice * 0.90).toLocaleString()} ₽?`)}
-                className="px-2.5 py-1 rounded-lg bg-indigo-950/80 hover:bg-indigo-900 text-indigo-300 border border-indigo-700/60 font-bold whitespace-nowrap active:scale-95 transition"
+                className="py-1.5 rounded-lg bg-indigo-950/80 hover:bg-indigo-900 text-indigo-300 border border-indigo-700/60 active:scale-95 transition"
               >
-                По-братски (-10%)
+                Брат −10%
               </button>
               <button
+                type="button"
+                title="Предложить на 15% ниже"
                 onClick={() => onSendMessage(`Край в руки заберу за ${Math.round(currentPrice * 0.85).toLocaleString()} ₽!`)}
                 data-ftue-target="chat-bargain-15"
                 data-tutorial-target="bargain-action"
-                className="px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-700/60 font-bold whitespace-nowrap active:scale-95 transition"
+                className="py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-700/60 active:scale-95 transition"
               >
-                Край в руки (-15%)
+                Край −15%
               </button>
             </div>
           )}
 
-          {/* Чипсы аргументов дефектов с рублёвыми скидками */}
+          {/* Аргументы дефектов: выпадающий список вместо прокручиваемого ряда */}
           {!isBlocked && unusedDefects.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-[10px]">
-              {unusedDefects.map(dKey => {
-                const chip = getDefectChipData(dKey, car);
-                return (
-                  <button
-                    key={dKey}
-                    data-ftue-target={dKey === 'fender_rr' ? 'chat-arg-defect' : undefined}
-                    onClick={() => onSendMessage(`Скиньте за дефект (${chip.name}), тут скидка минимум ${chip.rubleDiscount.toLocaleString()} ₽!`, dKey)}
-                    className={`px-2 py-0.5 rounded-md font-bold whitespace-nowrap border active:scale-95 transition ${chip.badgeColor}`}
-                  >
-                    {chip.label}
-                  </button>
-                );
-              })}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setArgsOpen(open => !open)}
+                className="w-full py-1.5 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 border border-amber-600/50 text-amber-300 text-[10px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition"
+              >
+                <i className="fa-solid fa-triangle-exclamation"></i>
+                <span>Аргументы дефектов · {unusedDefects.length}</span>
+                <span>{argsOpen ? '▴' : '▾'}</span>
+              </button>
+              {argsOpen && (
+                <div className="absolute bottom-full left-0 right-0 mb-1 max-h-44 overflow-y-auto bg-slate-900 border border-slate-700 rounded-xl p-1.5 space-y-1 z-30 shadow-2xl">
+                  {unusedDefects.map(dKey => {
+                    const chip = getDefectChipData(dKey, car);
+                    return (
+                      <button
+                        key={dKey}
+                        type="button"
+                        data-ftue-target={dKey === 'fender_rr' ? 'chat-arg-defect' : undefined}
+                        onClick={() => {
+                          onSendMessage(`Скиньте за дефект (${chip.name}), тут скидка минимум ${chip.rubleDiscount.toLocaleString()} ₽!`, dKey);
+                          setArgsOpen(false);
+                        }}
+                        className={`w-full text-left px-2 py-1.5 rounded-lg text-[10px] font-bold border active:scale-95 transition ${chip.badgeColor}`}
+                      >
+                        <div className="truncate">{chip.name}</div>
+                        <div className="text-[9px] font-normal opacity-80">Скидка ≈ {chip.rubleDiscount.toLocaleString()} ₽</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -16259,8 +16284,8 @@
         }
 
         // Жесткое ограничение: оффер покупателя ни при каких условиях не превышает цену выставления
-        buyerOffer = Math.min(buyerOffer, asking);
-        buyerOffer = Math.max(1000, buyerOffer);
+        buyerOffer = roundPrice(Math.min(buyerOffer, asking));
+        buyerOffer = Math.max(500, buyerOffer);
         selected.offer = buyerOffer;
 
         // Синхронизация реплик покупателя с итоговым оффером
@@ -20390,6 +20415,7 @@
         let newOffer = currentOffer;
         let newPatience = (buyer.patience || 4) - (isTunnelGlitch ? 2 : 1);
         let reply = '';
+        const mkOffer = (v) => Math.min(roundPrice(effectiveCap), roundPrice(Math.max(500, v)));
 
         if (actionType === 'hold_price') {
           const hasStripped = car.strippedMods && car.strippedMods.length > 0;
@@ -20406,7 +20432,7 @@
             const hasMods = car.mods?.hasSub || car.mods?.hasWheels || car.mods?.hasCoolPlate;
             if (buyer.type === 'young') {
               if (hasMods) {
-                newOffer = Math.min(effectiveCap, Math.round(newOffer * 1.06));
+                newOffer = mkOffer(Math.min(effectiveCap, Math.round(newOffer * 1.06)));
                 reply = `«Офигеть, тут и звук, и литьё реальное! Скорость ${car.speed} км/ч валит! Поднимаю до ${newOffer.toLocaleString()} ₽!»`;
                 newPatience += 1;
               } else {
@@ -20414,7 +20440,7 @@
                 newPatience -= 1;
               }
             } else if (hasMods) {
-              newOffer = Math.min(effectiveCap, Math.round(newOffer * 1.03));
+              newOffer = mkOffer(Math.min(effectiveCap, Math.round(newOffer * 1.03)));
               reply = `«Убедили, допы действительно ценные. Подниму ставку до ${newOffer.toLocaleString()} ₽!»`;
             } else {
               reply = '«Слишком упрямитесь, комплектация самая рядовая...»';
@@ -20424,7 +20450,7 @@
         } else if (actionType === 'bluff_client') {
           // Азартная «набивка»: 50/50 — +8% к офферу или -2 терпения
           if (Math.random() < 0.5) {
-            newOffer = Math.min(effectiveCap, Math.round(newOffer * 1.08));
+            newOffer = mkOffer(Math.min(effectiveCap, Math.round(newOffer * 1.08)));
             reply = `«Эй, подожди, у меня ещё один покупатель на проводе! Накину до ${newOffer.toLocaleString()} ₽, только никому не отдавай!»`;
             newPatience += 1;
           } else {
@@ -20433,11 +20459,11 @@
           }
         } else if (actionType === 'praise_original') {
           if (car.isOriginalServiced) {
-            newOffer = Math.min(effectiveCap, Math.round(newOffer * 1.05));
+            newOffer = mkOffer(Math.min(effectiveCap, Math.round(newOffer * 1.05)));
             reply = `«Чеки и оригинальные запчасти — это редкость в наши дни! За такой уход готов дать ${newOffer.toLocaleString()} ₽!»`;
             newPatience += 1;
           } else if (!car.obdErrors || car.obdErrors.length === 0) {
-            newOffer = Math.min(effectiveCap, Math.round(newOffer * 1.02));
+            newOffer = mkOffer(Math.min(effectiveCap, Math.round(newOffer * 1.02)));
             reply = `«По технике вроде чисто, убедили немного прибавить: ${newOffer.toLocaleString()} ₽.»`;
           } else {
             reply = '«В объявлении всё красиво, а на деле ещё посмотрим ваши чеки...»';
@@ -20445,16 +20471,16 @@
           }
         } else if (actionType === 'small_discount') {
           const discount = Math.round(askingPrice * 0.04);
-          newOffer = Math.min(effectiveCap, Math.max(1000, askingPrice - discount));
+          newOffer = mkOffer(Math.min(effectiveCap, Math.max(1000, askingPrice - discount)));
           reply = `«Спасибо за адекватность! Скидка в ${discount.toLocaleString()} ₽ принимается. Забираю за ${newOffer.toLocaleString()} ₽.»`;
           newPatience += 1;
         } else if (actionType === 'show_history') {
           if (car.isOriginalServiced || car.repairSpent > 0) {
-            newOffer = Math.min(effectiveCap, Math.round(newOffer * 1.03));
+            newOffer = mkOffer(Math.min(effectiveCap, Math.round(newOffer * 1.03)));
             newPatience += 1;
             reply = `«Покажу клиенту историю: вижу ${car.isOriginalServiced ? 'оригинальные чеки и гарантию' : `обслуживание на ${car.repairSpent.toLocaleString()} ₽`}. Это добавляет доверия, готов поднять до ${newOffer.toLocaleString()} ₽.»`;
           } else {
-            newOffer = Math.min(effectiveCap, Math.max(1000, Math.round(newOffer * 0.97)));
+            newOffer = mkOffer(Math.min(effectiveCap, Math.max(1000, Math.round(newOffer * 0.97))));
             newPatience -= 1;
             reply = '«Истории обслуживания нет? Тогда закладываю диагностику и риск в цену.»';
           }
@@ -20465,7 +20491,7 @@
             checkAchievements('cold_start_king');
           }
           if (buyer.type === 'young' || buyer.type === 'clean' || buyer.type === 'family') {
-            newOffer = Math.min(effectiveCap, Math.round(newOffer * 1.02));
+            newOffer = mkOffer(Math.min(effectiveCap, Math.round(newOffer * 1.02)));
             newPatience += 1;
             reply = `«Прокатился — ${car.speed} км/ч для неё достаточно, посторонних звуков не услышал. Готов дать ${newOffer.toLocaleString()} ₽.»`;
           } else {
@@ -20476,16 +20502,16 @@
           const defects = (car.knownDefects || []).length;
           if (defects > 0) {
             const discount = Math.min(0.08, defects * 0.02);
-            newOffer = Math.min(effectiveCap, Math.max(1000, Math.round(newOffer * (1 - discount))));
+            newOffer = mkOffer(Math.min(effectiveCap, Math.max(1000, Math.round(newOffer * (1 - discount)))));
             newPatience += buyer.type === 'pro' || buyer.type === 'clean' ? 1 : 0;
             reply = `«Честно показываю ${defects} пункт(а) в досье и закладываю ремонт. За прозрачность оставляю предложение ${newOffer.toLocaleString()} ₽.»`;
           } else {
-            newOffer = Math.min(effectiveCap, Math.round(newOffer * 1.02));
+            newOffer = mkOffer(Math.min(effectiveCap, Math.round(newOffer * 1.02)));
             reply = '«Проверки чистые, это хороший знак. Могу немного добавить за прозрачную историю.»';
           }
         } else if (actionType === 'rush_close') {
           if (buyer.type === 'busy' || buyer.type === 'reseller' || buyer.type === 'bargain') {
-            newOffer = Math.min(effectiveCap, Math.round(newOffer * 1.04));
+            newOffer = mkOffer(Math.min(effectiveCap, Math.round(newOffer * 1.04)));
             newPatience += 1;
             reply = `«Оформляем сегодня, без повторного звонка и ожидания. Поднимаю ставку до ${newOffer.toLocaleString()} ₽, если фиксируем сейчас.»`;
           } else {
@@ -20495,9 +20521,9 @@
         }
 
         // Жёсткое ограничение: оффер покупателя не может превышать цену выставления игрока
-        newOffer = Math.min(newOffer, effectiveCap);
-        newOffer = Math.max(1000, newOffer);
-        newOffer = Math.min(roundPrice(effectiveCap), Math.max(500, roundPrice(newOffer)));
+        newOffer = mkOffer(Math.min(newOffer, effectiveCap));
+        newOffer = mkOffer(Math.max(1000, newOffer));
+        newOffer = mkOffer(Math.min(roundPrice(effectiveCap), Math.max(500, roundPrice(newOffer))));
 
         if (newPatience <= 0) {
           setIncomingCall(prev => ({
@@ -21418,11 +21444,11 @@
 
             if (isLegal) {
               const legalDiscountPct = 0.09 + (player.perks.bargain * 0.05) + (player.perks.lawyer * 0.03);
-              const discountAmount = Math.round(activeCar.askingPrice * legalDiscountPct * sellerConcessionFactor);
-              const flexibleFloor = Math.max(absoluteFloor, Math.round(currentFloor * 0.88));
+              const discountAmount = roundPrice(Math.round(activeCar.askingPrice * legalDiscountPct * sellerConcessionFactor));
+              const flexibleFloor = roundPrice(Math.max(absoluteFloor, currentFloor * 0.88));
 
               if (updatedAgreedPrice - discountAmount >= flexibleFloor) {
-                updatedAgreedPrice -= discountAmount;
+                updatedAgreedPrice = roundPrice(updatedAgreedPrice - discountAmount);
                 currentFloor = Math.min(currentFloor, updatedAgreedPrice);
                 if (defectArgKey === 'antifraud_vin' || defectArgKey === 'vin_mismatch') {
                   reply = `Ладно, со стаканом и планкой VIN ты меня прижал... Скину ${discountAmount.toLocaleString()} ₽ за риск, только забирай без шума! Цена: ${updatedAgreedPrice.toLocaleString()} ₽.`;
@@ -21438,22 +21464,22 @@
                   reply = `Да там копеечные штрафы у приставов висят, на днях оплачу! Скину ${discountAmount.toLocaleString()} ₽ на закрытие долгов. Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
                 }
               } else if (updatedAgreedPrice > flexibleFloor) {
-                updatedAgreedPrice = flexibleFloor;
+                updatedAgreedPrice = roundPrice(flexibleFloor);
                 currentFloor = flexibleFloor;
                 reply = `По юридической части скинул максимально до ${flexibleFloor.toLocaleString()} ₽, дальше уже совсем в минус!`;
               } else {
                 newPatience -= 1;
-                const displayFloor = Math.min(currentFloor, updatedAgreedPrice);
+                const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
                 updatedAgreedPrice = displayFloor;
                 reply = `Я и так максимально уступил по базам и документам! Меньше ${displayFloor.toLocaleString()} ₽ не отдам.`;
               }
             } else if (isTech) {
               const techDiscountPct = 0.085 + (player.perks.bargain * 0.05);
-              const discountAmount = Math.round(activeCar.askingPrice * techDiscountPct * sellerConcessionFactor);
-              const flexibleFloor = Math.max(absoluteFloor, Math.round(currentFloor * 0.90));
+              const discountAmount = roundPrice(Math.round(activeCar.askingPrice * techDiscountPct * sellerConcessionFactor));
+              const flexibleFloor = roundPrice(Math.max(absoluteFloor, currentFloor * 0.90));
 
               if (updatedAgreedPrice - discountAmount >= flexibleFloor) {
-                updatedAgreedPrice -= discountAmount;
+                updatedAgreedPrice = roundPrice(updatedAgreedPrice - discountAmount);
                 currentFloor = Math.min(currentFloor, updatedAgreedPrice);
                 if (defectArgKey === 'engine_swap') {
                   reply = `ДВС с разборки ставили, родной клина поймал. Скину ${discountAmount.toLocaleString()} ₽ на оформление в ГИБДД! Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
@@ -21469,50 +21495,50 @@
                   reply = `С технической частью (мотор/коробка/ЭБУ) действительно попадос. Скидываю ${discountAmount.toLocaleString()} ₽ на ремонт агрегатов! Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
                 }
               } else if (updatedAgreedPrice > flexibleFloor) {
-                updatedAgreedPrice = flexibleFloor;
+                updatedAgreedPrice = roundPrice(flexibleFloor);
                 currentFloor = flexibleFloor;
                 reply = `Понимаю, что ремонт агрегатов влетит в копеечку. Скину максимально до ${flexibleFloor.toLocaleString()} ₽!`;
               } else {
                 newPatience -= 1;
-                const displayFloor = Math.min(currentFloor, updatedAgreedPrice);
+                const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
                 updatedAgreedPrice = displayFloor;
                 reply = `Я и так максимально уступил с учётом состояния мотора и коробки! Ниже ${displayFloor.toLocaleString()} ₽ не подвинусь.`;
               }
             } else if (isOdo) {
               const odoDiscountPct = 0.075 + (player.perks.bargain * 0.05);
-              const discountAmount = Math.round(activeCar.askingPrice * odoDiscountPct * sellerConcessionFactor);
-              const flexibleFloor = Math.max(absoluteFloor, Math.round(currentFloor * 0.90));
+              const discountAmount = roundPrice(Math.round(activeCar.askingPrice * odoDiscountPct * sellerConcessionFactor));
+              const flexibleFloor = roundPrice(Math.max(absoluteFloor, currentFloor * 0.90));
 
               if (updatedAgreedPrice - discountAmount >= flexibleFloor) {
-                updatedAgreedPrice -= discountAmount;
+                updatedAgreedPrice = roundPrice(updatedAgreedPrice - discountAmount);
                 currentFloor = Math.min(currentFloor, updatedAgreedPrice);
                 reply = `Неужели в блоках реальный пробег сохранился? Ладно, поймал... Скину ${discountAmount.toLocaleString()} ₽ за скрутку! Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
               } else if (updatedAgreedPrice > flexibleFloor) {
-                updatedAgreedPrice = flexibleFloor;
+                updatedAgreedPrice = roundPrice(flexibleFloor);
                 currentFloor = flexibleFloor;
                 reply = `За скрутку скинул до самого пола: ${flexibleFloor.toLocaleString()} ₽! Больше не скину.`;
               } else {
                 newPatience -= 1;
-                const displayFloor = Math.min(currentFloor, updatedAgreedPrice);
+                const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
                 updatedAgreedPrice = displayFloor;
                 reply = `Даже с таким пробегом мотор шепчет! Ниже ${displayFloor.toLocaleString()} ₽ не отдам.`;
               }
             } else if (isFoam) {
               const foamDiscountPct = 0.07 + (player.perks.bargain * 0.05);
-              const discountAmount = Math.round(activeCar.askingPrice * foamDiscountPct * sellerConcessionFactor);
-              const flexibleFloor = Math.max(absoluteFloor, Math.round(currentFloor * 0.90));
+              const discountAmount = roundPrice(Math.round(activeCar.askingPrice * foamDiscountPct * sellerConcessionFactor));
+              const flexibleFloor = roundPrice(Math.max(absoluteFloor, currentFloor * 0.90));
 
               if (updatedAgreedPrice - discountAmount >= flexibleFloor) {
-                updatedAgreedPrice -= discountAmount;
+                updatedAgreedPrice = roundPrice(updatedAgreedPrice - discountAmount);
                 currentFloor = Math.min(currentFloor, updatedAgreedPrice);
                 reply = `Раскусил всё-таки пену в порогах под антигравием... Скину ${discountAmount.toLocaleString()} ₽ на переварку железа! Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
               } else if (updatedAgreedPrice > flexibleFloor) {
-                updatedAgreedPrice = flexibleFloor;
+                updatedAgreedPrice = roundPrice(flexibleFloor);
                 currentFloor = flexibleFloor;
                 reply = `Пороги переварите в любом гараже, скинул край до ${flexibleFloor.toLocaleString()} ₽.`;
               } else {
                 newPatience -= 1;
-                const displayFloor = Math.min(currentFloor, updatedAgreedPrice);
+                const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
                 updatedAgreedPrice = displayFloor;
                 reply = `По кузову ниже ${displayFloor.toLocaleString()} ₽ не уступлю!`;
               }
@@ -21525,14 +21551,14 @@
               const isUncertainArg = Boolean(activeCar.probedUncertain?.[defectArgKey]);
               const realPaint = getPaintThickness(activeCar, defectArgKey);
               const isFalseAlarm = isUncertainArg && (realPaint === undefined || Number(realPaint) <= 180);
-              const discountAmount = Math.round(activeCar.askingPrice * (0.04 + player.perks.bargain * 0.05) * sellerConcessionFactor * proofBonus * (isUncertainArg ? 0.5 : 1));
+              const discountAmount = roundPrice(Math.round(activeCar.askingPrice * (0.04 + player.perks.bargain * 0.05) * sellerConcessionFactor * proofBonus * (isUncertainArg ? 0.5 : 1)));
               if (isFalseAlarm) {
                 newPatience -= 1;
-                const displayFloor = Math.min(currentFloor, updatedAgreedPrice);
+                const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
                 updatedAgreedPrice = displayFloor;
                 reply = `«Ты чего, у меня вся машина в родне! Глазомер тебя подвёл — не выдумывай.» Мой край: ${displayFloor.toLocaleString()} ₽.`;
               } else if (updatedAgreedPrice - discountAmount >= currentFloor) {
-                updatedAgreedPrice -= discountAmount;
+                updatedAgreedPrice = roundPrice(updatedAgreedPrice - discountAmount);
                 currentFloor = Math.min(currentFloor, updatedAgreedPrice);
                 if (hasGauge && isProof) {
                   reply = `Против твоего толщиномера с замером в яблочко не попрёшь... Скинул ${discountAmount.toLocaleString()} ₽ на малярку (+50% за пруф)! Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
@@ -21544,7 +21570,7 @@
                   reply = `По кузову косяк вижу, согласен. Скину ${discountAmount.toLocaleString()} ₽ на малярку. Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
                 }
               } else {
-                const displayFloor = Math.min(currentFloor, updatedAgreedPrice);
+                const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
                 updatedAgreedPrice = displayFloor;
                 reply = `Машина не из салона, по кузову косяки уже учтены в цене! Мой край: ${displayFloor.toLocaleString()} ₽.`;
               }
@@ -21552,7 +21578,7 @@
           } else if (parsedPct && parsedPct > 0) {
             const discountAmount = Math.round(updatedAgreedPrice * (parsedPct / 100));
             if (updatedAgreedPrice - discountAmount >= currentFloor) {
-              updatedAgreedPrice -= discountAmount;
+              updatedAgreedPrice = roundPrice(updatedAgreedPrice - discountAmount);
               currentFloor = Math.min(currentFloor, updatedAgreedPrice);
               reply = `Ладно, ${parsedPct}% за быстрый расчет уступлю. По рукам: ${updatedAgreedPrice.toLocaleString()} ₽!`;
             } else if (updatedAgreedPrice > currentFloor) {
@@ -21560,14 +21586,14 @@
               reply = `Столько скинуть не могу, но уступлю до края: ${currentFloor.toLocaleString()} ₽!`;
             } else {
               newPatience -= 1;
-              const displayFloor = Math.min(currentFloor, updatedAgreedPrice);
+              const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
               updatedAgreedPrice = displayFloor;
               reply = `Куда ещё ${parsedPct}%? Цена уже на самом минимуме (${displayFloor.toLocaleString()} ₽)!`;
             }
           } else if (parsedDiscount && parsedDiscount >= 1000) {
             if (parsedDiscount > activeCar.askingPrice * 0.35) {
               newPatience -= 2;
-              const displayFloor = Math.min(currentFloor, updatedAgreedPrice);
+              const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
               updatedAgreedPrice = displayFloor;
               reply = `Скинуть сразу ${parsedDiscount.toLocaleString()} ₽?! Ты в своём уме? Столько не уступлю! Мой край: ${displayFloor.toLocaleString()} ₽.`;
             } else if (updatedAgreedPrice - parsedDiscount >= currentFloor) {
@@ -21579,7 +21605,7 @@
               reply = `Столько скинуть не могу, но уступлю до края: ${currentFloor.toLocaleString()} ₽!`;
             } else {
               newPatience -= 1;
-              const displayFloor = Math.min(currentFloor, updatedAgreedPrice);
+              const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
               updatedAgreedPrice = displayFloor;
               reply = `Куда ещё скидывать? Цена уже на самом минимуме (${displayFloor.toLocaleString()} ₽)! Ниже себестоимости не отдам.`;
             }
@@ -21587,7 +21613,7 @@
             const offeredPrice = parsedOffer || parsedGeneralNum;
             if (offeredPrice < absoluteFloor) {
               newPatience -= 2;
-              const displayFloor = Math.min(currentFloor, updatedAgreedPrice);
+              const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
               updatedAgreedPrice = displayFloor;
               reply = `За ${offeredPrice.toLocaleString()} ₽ даже не подходи! Это грабёж средь бела дня! Мой край: ${displayFloor.toLocaleString()} ₽.`;
             } else if (offeredPrice >= updatedAgreedPrice) {
@@ -21598,7 +21624,7 @@
               reply = `Твоя взяла. По рукам, отдам за ${offeredPrice.toLocaleString()} ₽ за быстрый расчет!`;
             } else {
               newPatience -= 1;
-              const displayFloor = Math.min(currentFloor, updatedAgreedPrice);
+              const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
               updatedAgreedPrice = displayFloor;
               reply = `За ${offeredPrice.toLocaleString()} ₽ не отдам, слишком мало. Мой край: ${displayFloor.toLocaleString()} ₽.`;
             }

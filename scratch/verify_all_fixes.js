@@ -86,7 +86,9 @@ check('Ачивки: коллекционер считается за всё в�
 check('Перки: Шеф Гаража экономит энергию на ремонте', () => has('bossEnergyCut'));
 check('Перки: Шеф Гаража даёт +15% с сервисных заказов', () => has('bossProfitMul'));
 check('Перки: скидку на ремонт даёт только Механик', () => lacks('garage_boss * 0.15'));
-check('Ачивки: награды сбалансированы', () => has("reward: 60000, xp: 300") && has("reward: 10000000, xp: 5000") && has("reward: 40000, xp: 140"));
+check('Ачивки: награды сбалансированы', () => has("reward: 60000, xp: 300") && has("reward: 10000000, xp: 5000") && has("reward: 40000, xp: 140") && has("reward: 30000, xp: 160") && has("reward: 20000, xp: 90"));
+check('Торг: компактные кнопки без прокрутки', () => has('Нал −5%') && has('Аргументы дефектов ·') && lacks('overflow-x-auto no-scrollbar text-[11px]'));
+check('Торг: суммы в чате кратны 500', () => has('const discountAmount = roundPrice') && has('const mkOffer'));
 check('Экономика: XP за сделку зависит от класса', () => has('DEAL_XP_BY_TIER[car.tier]') && has('luxury: 100'));
 check('Экономика: кривая XP сглажена', () => has('180 * Math.pow(lvl, 1.35)'));
 check('Экономика: маркет гейтится по уровню', () => has('MARKET_TIER_UNLOCK') && has('getAllowedMarketCategories(playerLevel)'));
