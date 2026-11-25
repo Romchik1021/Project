@@ -91,7 +91,7 @@ check('Торг: компактные кнопки без прокрутки', (
 check('Торг: суммы в чате кратны 500', () => has('const discountAmount = roundPrice') && has('const mkOffer'));
 check('Оборудование: цена кнопки совпадает со списанием', () => has('function EquipBuyButton') && has('Number(price).toLocaleString()'));
 check('Оборудование: блокировка по уровню видна', () => has('locked ? `Ур. ${minLvl}`'));
-check('РСА-карточка: учитывает выплаты РСА', () => has("knownDefects || []).includes('rsa_claim')") && has('rsaHistory.length'));
+check('РСА-карточка: учитывает отмеченные выплаты РСА', () => has("const hasRsaMarked = knownLegal.includes('rsa_claim')") && has('markedRsaCount'));
 check('Ачивка «Феникс» требует реальный ремонт', () => has('car.hasRealRepair === true') && countMatches(/hasRealRepair: true/g) >= 6);
 check('Продажа: кнопка учитывает ништяк', () => has('incomingCall.currentOffer + (incomingCall.car.easterEgg'));
 check('Покупатель не перезванивает после отказа', () => has('rejectedBuyers'));
@@ -106,6 +106,9 @@ check('Юр-проверка: нарушения только по отметк�
 check('Юр-проверка: пропуски дают претензию', () => has("missedIssues.push('legal_ban')") && has('missedLegal: Array.from'));
 check('СМС-претензии после продажи', () => has('isSmsClaim') && has("scandal.problem === 'pledge'"));
 check('Банк: отступ у фильтров', () => has('mt-2.5 flex gap-1.5 overflow-x-auto'));
+check('Юр-карточки: только отмеченные нарушения', () => has("knownLegal.includes('legal')") && has('Проверено ✓'));
+check('Скрытые юр-дефекты не подмешиваются', () => lacks("if (car.hidden?.hasPledge) set.add('pledge')") && lacks("if (isTier3Checked)"));
+check('Гараж: залог только по отметке', () => has("const hasPledge = (selectedCar.knownDefects || []).includes('pledge')"));
 check('Экономика: XP за сделку зависит от класса', () => has('DEAL_XP_BY_TIER[car.tier]') && has('luxury: 100'));
 check('Экономика: кривая XP сглажена', () => has('180 * Math.pow(lvl, 1.35)'));
 check('Экономика: маркет гейтится по уровню', () => has('MARKET_TIER_UNLOCK') && has('getAllowedMarketCategories(playerLevel)'));

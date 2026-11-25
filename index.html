@@ -6075,49 +6075,6 @@
         });
       }
 
-      // 2. Из проверок баз (если тир проверен)
-      const isTier1Checked = Boolean((car.legalCheckedTiers && car.legalCheckedTiers.includes(1)) || (car.legalCheckedTier || 0) >= 1);
-      if (isTier1Checked) {
-        if (car.hidden?.hasLegalBan) set.add('legal');
-        if (car.hidden?.isDuplicateTitle) set.add('duplicate_title');
-      }
-
-      const isTier2Checked = Boolean((car.legalCheckedTiers && car.legalCheckedTiers.includes(2)) || (car.legalCheckedTier || 0) >= 2);
-      if (isTier2Checked) {
-        if (car.hidden?.hasPledge) set.add('pledge');
-        if (car.hidden?.hasFakeSeller || car.hidden?.ownerMatches === false) set.add('fake_seller');
-        const hasRepaintOrPutty = Object.values(car.paint || {}).some(val => val > 180);
-        if (hasRepaintOrPutty) set.add('rsa_claim');
-      }
-
-      const isTier3Checked = Boolean((car.legalCheckedTiers && car.legalCheckedTiers.includes(3)) || (car.legalCheckedTier || 0) >= 3);
-      if (isTier3Checked) {
-        if (car.hidden?.towerVinAltered || car.hidden?.hasAntifraudVin || car.hidden?.hasVinMismatch) set.add('vin_mismatch');
-        if (car.hidden?.engineNumberAltered || car.hidden?.hasEngineMismatch) set.add('engine_swap');
-        if (car.hidden?.hasTwistedOdo) set.add('twisted_odo');
-      }
-
-      // 3. Из диагностики ЭБУ
-      if (car.obdChecked) {
-        if (car.obdErrors && car.obdErrors.length > 0) set.add('obd');
-        if (car.hidden?.hasTwistedOdo) set.add('twisted_odo');
-        if (car.hidden?.hasErasedErrors) set.add('erased_errors');
-        if (car.hidden?.hasMaskedSRS) set.add('masked_srs');
-      }
-
-      // 4. Из проверки стетоскопом и масляным щупом
-      if (car.engineChecked && car.hidden?.engineFault && car.hidden.engineFault !== 'normal') {
-        set.add('engine_audio');
-      }
-      if (car.dipstickChecked && car.hidden?.engineSmoke) {
-        set.add('smoke');
-      }
-
-      // 5. Из эндоскопии
-      if (car.endoscopeChecked && car.hidden?.cylinderScoring?.some(Boolean)) {
-        set.add('cylinder_scoring');
-      }
-
       return Array.from(set);
     }
 
@@ -25192,7 +25149,7 @@
 
                       const probedCount = Object.keys(selectedCar.probedParts || {}).length;
                       const hasLegalBan = selectedCar.hidden?.hasLegalBan;
-                      const hasPledge = selectedCar.hidden?.hasPledge;
+                      const hasPledge = (selectedCar.knownDefects || []).includes('pledge');
                       const isVinCut = selectedCar.hidden?.vinCut;
                       const isDublikat = selectedCar.hidden?.isDuplicateTitle || selectedCar.hidden?.hasDublikatPTS;
                       const isPtsChecked = Boolean((selectedCar.legalCheckedTiers && selectedCar.legalCheckedTiers.includes(1)) || (selectedCar.legalCheckedTier || 0) >= 1);
@@ -25398,7 +25355,7 @@
                                   <div className="min-w-0 flex-1">
                                     <div className="text-[9px] text-slate-400 uppercase font-bold tracking-wide">Реестр залогов</div>
                                     <div className="text-[11px] font-bold leading-snug">
-                                      {selectedCar.legalCheckedTier >= 2 ? (hasPledge ? '⚠️ В залоге банка' : 'Без залогов') : 'Не проверено'}
+                                      {selectedCar.legalCheckedTier >= 2 ? (hasPledge ? '⚠️ В залоге банка' : 'Проверено') : 'Не проверено'}
                                     </div>
                                   </div>
                                 </div>
@@ -26518,7 +26475,8 @@
                           {/* 1. ГИБДД ★☆☆ */}
                           {(() => {
                             const isChecked1 = Boolean((activeCar.legalCheckedTiers && activeCar.legalCheckedTiers.includes(1)) || (activeCar.legalCheckedTier || 0) >= 1);
-                            const hasIssue1 = Boolean(activeCar.hidden.hasLegalBan || activeCar.hidden.isDuplicateTitle);
+                            const knownLegal = activeCar.knownDefects || [];
+                            const hasIssue1 = Boolean(knownLegal.includes('legal') || knownLegal.includes('duplicate_title'));
                             return (
                               <button
                                 onClick={() => checkDBCar(1)}
@@ -26526,7 +26484,7 @@
                                 className={`p-2 rounded-xl border flex flex-col items-center justify-between min-h-[76px] h-full text-center active:scale-95 transition disabled:opacity-45 ${!isChecked1 && !canUseLegalTier(1)
                                   ? 'bg-slate-950 border-slate-800 text-slate-500'
                                   : isChecked1
-                                    ? (hasIssue1 ? 'bg-rose-950 border-rose-500 text-rose-300' : 'bg-emerald-950 border-emerald-500 text-emerald-300')
+                                    ? (hasIssue1 ? 'bg-rose-950 border-rose-500 text-rose-300' : 'bg-slate-950 border-slate-700 text-slate-300')
                                     : 'bg-slate-950 border-sky-500/40 text-sky-200 hover:border-sky-400'
                                   }`}
                               >
@@ -26538,7 +26496,7 @@
                                 <span className="text-[10px] font-bold leading-tight break-words mt-auto">
                                   {!isChecked1
                                     ? (!canUseLegalTier(1) ? 'Ур. 1' : '2 500 ₽')
-                                    : (activeCar.hidden.hasLegalBan ? 'Запрет ⚠️' : activeCar.hidden.isDuplicateTitle ? 'Дубликат ⚠️' : 'Чисто ✓')}
+                                    : (knownLegal.includes('legal') ? 'Запрет ⚠️' : knownLegal.includes('duplicate_title') ? 'Дубликат ⚠️' : 'Проверено ✓')}
                                 </span>
                               </button>
                             );
@@ -26547,7 +26505,12 @@
                           {/* 2. РСА/Залог ★★☆ */}
                           {(() => {
                             const isChecked2 = Boolean((activeCar.legalCheckedTiers && activeCar.legalCheckedTiers.includes(2)) || (activeCar.legalCheckedTier || 0) >= 2);
-                            const hasIssue2 = Boolean(activeCar.hidden.hasPledge || activeCar.hidden.hasFakeSeller || activeCar.hidden.ownerMatches === false || (activeCar.knownDefects || []).includes('rsa_claim') || (Array.isArray(activeCar.rsaHistory) && activeCar.rsaHistory.length > 0));
+                            const knownLegal = activeCar.knownDefects || [];
+                            const hasPledgeMarked = knownLegal.includes('pledge');
+                            const hasRsaMarked = knownLegal.includes('rsa_claim');
+                            const hasFakeMarked = knownLegal.includes('fake_seller');
+                            const hasIssue2 = Boolean(hasPledgeMarked || hasRsaMarked || hasFakeMarked);
+                            const markedRsaCount = hasRsaMarked ? Math.max(1, Array.isArray(activeCar.rsaHistory) ? activeCar.rsaHistory.length : 1) : 0;
                             return (
                               <button
                                 onClick={() => checkDBCar(2)}
@@ -26555,7 +26518,7 @@
                                 className={`p-2 rounded-xl border flex flex-col items-center justify-between min-h-[76px] h-full text-center active:scale-95 transition disabled:opacity-45 ${!isChecked2 && !canUseLegalTier(2)
                                   ? 'bg-slate-950 border-slate-800 text-slate-500'
                                   : isChecked2
-                                    ? (hasIssue2 ? 'bg-rose-950 border-rose-500 text-rose-300' : 'bg-emerald-950 border-emerald-500 text-emerald-300')
+                                    ? (hasIssue2 ? 'bg-rose-950 border-rose-500 text-rose-300' : 'bg-slate-950 border-slate-700 text-slate-300')
                                     : 'bg-slate-950 border-indigo-500/40 text-indigo-200 hover:border-indigo-400'
                                   }`}
                               >
@@ -26567,7 +26530,7 @@
                                 <span className="text-[10px] font-bold leading-tight break-words mt-auto">
                                   {!isChecked2
                                     ? (!canUseLegalTier(2) ? 'Ур. 3' : '6 000 ₽')
-                                    : (() => { const rawAcc = activeCar.accidentsCount ?? (Array.isArray(activeCar.accidents) ? activeCar.accidents.length : activeCar.accidents) ?? (activeCar.history?.accidents?.length) ?? 0; const dtpCount = Math.max(Number(rawAcc) || 0, Array.isArray(activeCar.rsaHistory) ? activeCar.rsaHistory.length : 0, (activeCar.knownDefects || []).includes('rsa_claim') ? 1 : 0); return activeCar.hidden.hasPledge ? 'В залоге ⚠️' : (dtpCount > 0 ? `ДТП: ${dtpCount} шт. ⚠️` : 'Без залога ✓'); })()}
+                                    : (hasPledgeMarked ? 'В залоге ⚠️' : hasRsaMarked ? `ДТП: ${markedRsaCount} шт. ⚠️` : hasFakeMarked ? 'Не собственник ⚠️' : 'Проверено ✓')}
                                 </span>
                               </button>
                             );
@@ -26576,7 +26539,11 @@
                           {/* 3. Антифрод ★★★ */}
                           {(() => {
                             const isChecked3 = Boolean((activeCar.legalCheckedTiers && activeCar.legalCheckedTiers.includes(3)) || (activeCar.legalCheckedTier || 0) >= 3);
-                            const hasIssue3 = Boolean(activeCar.hidden.hasAntifraudVin || activeCar.hidden.towerVinAltered || activeCar.hidden.hasVinMismatch || activeCar.hidden.engineNumberAltered || activeCar.hidden.hasEngineMismatch || activeCar.hidden.hasTwistedOdo);
+                            const knownLegal = activeCar.knownDefects || [];
+                            const hasVinMarked = knownLegal.includes('vin_mismatch') || knownLegal.includes('antifraud_vin');
+                            const hasEngineMarked = knownLegal.includes('engine_swap');
+                            const hasOdoMarked = knownLegal.includes('twisted_odo');
+                            const hasIssue3 = Boolean(hasVinMarked || hasEngineMarked || hasOdoMarked);
                             return (
                               <button
                                 onClick={() => checkDBCar(3)}
@@ -26584,7 +26551,7 @@
                                 className={`p-2 rounded-xl border flex flex-col items-center justify-between min-h-[76px] h-full text-center active:scale-95 transition disabled:opacity-45 ${!isChecked3 && !canUseLegalTier(3)
                                   ? 'bg-slate-950 border-slate-800 text-slate-500'
                                   : isChecked3
-                                    ? (hasIssue3 ? 'bg-rose-950 border-rose-500 text-rose-300' : 'bg-emerald-950 border-emerald-500 text-emerald-300')
+                                    ? (hasIssue3 ? 'bg-rose-950 border-rose-500 text-rose-300' : 'bg-slate-950 border-slate-700 text-slate-300')
                                     : 'bg-slate-950 border-amber-500/40 text-amber-200 hover:border-amber-400'
                                   }`}
                               >
@@ -26596,7 +26563,7 @@
                                 <span className="text-[10px] font-bold leading-tight break-words mt-auto">
                                   {!isChecked3
                                     ? (!canUseLegalTier(3) ? 'Ур. 6' : '15 000 ₽')
-                                    : (activeCar.hidden.hasAntifraudVin || activeCar.hidden.towerVinAltered || activeCar.hidden.hasVinMismatch ? 'Вварка ⚠️' : activeCar.hidden.engineNumberAltered || activeCar.hidden.hasEngineMismatch ? 'Свап ⚠️' : activeCar.hidden.hasTwistedOdo ? 'Скручен ⚠️' : 'Номера ОК ✓')}
+                                    : (hasVinMarked ? 'Вварка VIN ⚠️' : hasEngineMarked ? 'Свап ДВС ⚠️' : hasOdoMarked ? 'Скрутка ⚠️' : 'Проверено ✓')}
                                 </span>
                               </button>
                             );
@@ -28142,14 +28109,14 @@
                             </div>
 
                             {/* 2. Залоги / Банки */}
-                            <div className={`p-3 rounded-2xl border flex flex-col justify-between ${targetCar.hidden?.hasPledge ? 'bg-rose-950/40 border-rose-500/50 text-rose-300' : 'bg-slate-950 border-slate-800 text-slate-200'}`}>
+                            <div className={`p-3 rounded-2xl border flex flex-col justify-between ${(targetCar.knownDefects || []).includes('pledge') ? 'bg-rose-950/40 border-rose-500/50 text-rose-300' : 'bg-slate-950 border-slate-800 text-slate-200'}`}>
                               <div className="flex justify-between items-center mb-1">
                                 <span className="font-black text-[11px]">Реестр залогов</span>
                                 <span className="text-amber-400 font-mono text-[9px]">★★☆</span>
                               </div>
                               <div className="text-[10px] text-slate-400">Федеральная нотариальная палата</div>
                               <div className="mt-2 font-bold text-xs flex items-center gap-1.5">
-                                {targetCar.hidden?.hasPledge ? (
+                                {(targetCar.knownDefects || []).includes('pledge') ? (
                                   <span className="text-rose-400 flex items-center gap-1">
                                     <i className="fa-solid fa-triangle-exclamation"></i> Находится в залоге у банка
                                   </span>
