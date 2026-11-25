@@ -86,6 +86,7 @@ check('Ачивки: коллекционер считается за всё в�
 check('Перки: Шеф Гаража экономит энергию на ремонте', () => has('bossEnergyCut'));
 check('Перки: Шеф Гаража даёт +15% с сервисных заказов', () => has('bossProfitMul'));
 check('Перки: скидку на ремонт даёт только Механик', () => lacks('garage_boss * 0.15'));
+check('Ачивки: награды сбалансированы', () => has("reward: 60000, xp: 300") && has("reward: 10000000, xp: 5000") && has("reward: 40000, xp: 140"));
 check('Контейнер: город = порт аукциона', () => has("city: portCity || 'Владивосток'") && countMatches(/manifest\?\.portCity/g) >= 3);
 check('Торг: использованные фразы блокируются', () => has('disabled={isUsed}') && has('incomingCall.usedTactics.includes(tactic.key)'));
 check('Торг: «нет истории» снижает оффер', () => has('Math.round(newOffer * 0.97)'));
