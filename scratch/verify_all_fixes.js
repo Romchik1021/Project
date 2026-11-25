@@ -124,7 +124,7 @@ check('Экономика: стоянка зависит от стоимости
 check('Экономика: уступка продавца ограничена', () => has('budget: 0.82') && has('budget: 0.12') && has('baseAsking * 0.65'));
 check('Торг: «Набить цену» — риск 50/50', () => has('newOffer * 1.08') && has('Набить цену (риск)'));
 check('Коллекция: контейнерные авто учитываются', () => has('registerCollectedCar(ownedCar)') && has('const registerCollectedCar'));
-check('Версия UI совпадает с конфигом', () => has('v1.0.5') && lacks('v1.0.3'));
+check('Версия UI совпадает с конфигом', () => has('v1.0.6') && lacks('v1.0.5'));
 check('Dev: названия перков из SKILLS_DB', () => has('SKILLS_DB.find(s => s.key === key)') && has('SKILLS_DB.find(s => s.key === perkKey)'));
 check('OBD: безопасный доступ к hidden', () => has('activeCar.hidden?.hasErasedErrors') && lacks('activeCar.hidden.hasErasedErrors'));
 check('Ремонт: цена привязана к приросту оценки', () => has('function getBodyRepairQuote') && has('valueGain * 0.9') && has('getBodyRepairQuote(targetCar'));
@@ -309,6 +309,11 @@ function runVmChecks() {
   };
 }
 check('VM: учебный лот 65 000 и синхронизация дефектов', runVmChecks);
+
+check('Коршун: мгновенный замер, цифровой — мини-игра', () => has('if (ownedGaugeTier >= 2)') && lacks('if (ownedGaugeTier >= 1)'));
+check('Мёртвый код удалён', () => lacks('const probeZone = (zoneKey)') && lacks('canUseEngineStethoscopeInfo'));
+check('Претензии покрывают все типы нарушений', () => ["pledge","duplicate_title","rsa_claim","fake_seller","engine_swap","twisted_odo","legal_ban","vin_cut"].every(p => has("scandal.problem === '" + p + "'")));
+check('Версия релиза 1.0.6', () => has('v1.0.6'));
 
 // ─────────────────────────── Итог ───────────────────────────
 let failed = 0;

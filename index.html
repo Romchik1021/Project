@@ -17128,7 +17128,6 @@
       };
       const isBudgetTier = activeCar?.tier === 'budget';
       const canUseEndoscope = canInspectPhysicalCar && !isBudgetTier && player.level >= 3 && (player.equipment?.gaugeTier || 0) >= 1;
-      const canUseEngineStethoscopeInfo = () => { return { allowed: player.level >= 2 && (player.equipment?.garageTier || 0) >= 1 }; };
       const canUseEngineStethoscope = canInspectPhysicalCar && player.level >= 2 && (player.equipment?.garageTier || 0) >= 1;
       const getLegalTierRequirement = (tier) => tier === 1 ? 1 : tier === 2 ? 3 : 6;
       const canUseLegalTier = (tier) => canInspectPhysicalCar && player.level >= getLegalTierRequirement(tier);
@@ -17847,13 +17846,6 @@
         setDiagnosticGame(null);
       };
 
-      const probeZone = (zoneKey) => {
-        try {
-          openPaintProbe(zoneKey);
-        } catch (err) {
-          console.error('Ошибка замера толщиномером:', err);
-        }
-      };
 
       const openPaintProbe = (zoneKey) => {
         try {
@@ -21912,9 +21904,9 @@
         if (car.hidden?.hasLegalBan && !knownDefectsArr.includes('legal')) unreported.add('legal_ban');
         if (car.hidden?.isDuplicateTitle && !knownDefectsArr.includes('duplicate_title')) unreported.add('duplicate_title');
         if (car.hidden?.hasPledge && !knownDefectsArr.includes('pledge')) unreported.add('pledge');
-        if (car.hidden?.hasFakeSeller && !knownDefectsArr.includes('fake_seller')) unreported.add('fake_seller');
+        if ((car.hidden?.hasFakeSeller || car.hidden?.ownerMatches === false) && !knownDefectsArr.includes('fake_seller')) unreported.add('fake_seller');
         if (car.hidden?.hasEngineMismatch && !knownDefectsArr.includes('engine_swap')) unreported.add('engine_swap');
-        if ((car.hidden?.hasAntifraudVin || car.hidden?.towerVinAltered) && !knownDefectsArr.includes('vin_mismatch')) unreported.add('vin_cut');
+        if ((car.hidden?.hasAntifraudVin || car.hidden?.towerVinAltered || car.hidden?.hasVinMismatch) && !knownDefectsArr.includes('vin_mismatch')) unreported.add('vin_cut');
         if (car.hidden?.hasTwistedOdo && !knownDefectsArr.includes('twisted_odo')) unreported.add('twisted_odo');
         const claimCandidates = Array.from(unreported).filter(problem => problem !== problemType);
         if (claimCandidates.length > 0 && Math.random() < 0.6) {
@@ -31250,7 +31242,7 @@
                       onClick={handleVersionTap}
                       className="text-[11px] text-slate-500 hover:text-slate-400 font-mono transition active:scale-95 cursor-pointer"
                     >
-                      Барыга: Автоимперия <span className="font-mono text-slate-400 font-bold">v1.0.5</span>
+                      Барыга: Автоимперия <span className="font-mono text-slate-400 font-bold">v1.0.6</span>
                     </button>
                     <div>Все права защищены • Сделано для автолюбителей</div>
                   </footer>

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Барыга: Автоимперия",
     "slug": "avto-baryga",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "newArchEnabled": false,
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -26,7 +26,7 @@
     },
     "android": {
       "package": "com.baryga.game",
-      "versionCode": 111,
+      "versionCode": 112,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#030712"
