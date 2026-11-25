@@ -55,6 +55,12 @@ check('Цена 65 000: лот использует константу', () => h
 check('Цена 65 000: модалка использует константу', () => countMatches(/formatNumber\(TUTORIAL_DEAL_PRICE\)/g) >= 3);
 check('Цена 65 000: нет захардкоженных 65 000 в модалке', () => !/Продать за 65 000/.test(html));
 
+// ─────────────────────── Имена и клички ───────────────────────
+check('Клички: без автомобильного сленга', () => !has("'Турбо', 'Кабан', 'Коленвал'") && !has("'Кабан', 'Чайзер', 'Марковник'") && !has("'Саня «Кабан»'"));
+check('Клички: нейтральный пул позывных', () => has('const CALLSIGNS = [') && has("'Коммерсант'") && has("'Север'"));
+check('Имя обязательно, кличка — нет', () => has('Кличка (необязательно)') && has("setNickname('')") && has("firstName.trim() || 'Перекуп'"));
+check('Регистрация не подставляет кличку по умолчанию', () => has("const [nickname, setNickname] = useState('');"));
+
 // ─────────────────────── Ориентация и вёрстка ───────────────────────
 check('Ориентация: app.json default', () => JSON.parse(read('app.json')).expo.orientation === 'default');
 check('Ориентация: манифест user', () => /screenOrientation="user"/.test(read('android/app/src/main/AndroidManifest.xml')));
@@ -133,7 +139,7 @@ function runVmChecks() {
   const code = ts.transpileModule(jsx, {
     compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None }
   }).outputText;
-  const names = ['generateCarLot', 'generateTutorialCheburekLot', 'resolveEngineFault', 'engineFaultAtNode', 'syncCarDiagnostics'];
+  const names = ['generateCarLot', 'generateTutorialCheburekLot', 'resolveEngineFault', 'engineFaultAtNode', 'syncCarDiagnostics', 'generateRandomCallsign'];
   const appended = code + '\n;globalThis.__E=(function(){var o={},n=' + JSON.stringify(names) + ';for(var i=0;i<n.length;i++){try{o[n[i]]=eval(n[i])}catch(e){}}return o})();';
   const el = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } }, addEventListener() {}, removeEventListener() {}, appendChild() {}, setAttribute() {}, getAttribute() { return null; }, querySelector() { return el(); }, querySelectorAll() { return []; }, getBoundingClientRect() { return { top: 0, left: 0, width: 1, height: 1, right: 1, bottom: 1 }; }, closest() { return null; }, dataset: {}, textContent: '' });
   const noop = () => {};
@@ -200,9 +206,19 @@ function runVmChecks() {
     E.engineFaultAtNode({ hidden: { engineFault: 'bearing' } }, 'pulley') === true &&
     E.engineFaultAtNode({ hidden: { engineFault: 'normal' } }, 'block') === false;
 
+  // Имена: без сленга, в пределах лимита, допустимый формат
+  const slang = /Кабан|Коленвал|Толщиномер|Масложор|Чайзер|Марковник|Без-Шпакли|Скрутчик|Дядя|Батя/;
+  let nameBad = 0;
+  let withNick = 0;
+  for (let i = 0; i < 150; i++) {
+    const s = E.generateRandomCallsign();
+    if (typeof s !== 'string' || s.length > 18 || slang.test(s) || !/^[А-ЯЁа-яё]+( «[А-ЯЁа-яё\-]+»)?$/.test(s)) nameBad++;
+    if (s.includes('«')) withNick++;
+  }
+
   return {
-    ok: phantom === 0 && missing === 0 && idempotent && lot.askingPrice === 65000 && nodeOk,
-    note: `фантомы=${phantom}, пропуски=${missing}, идемпотентность=${idempotent ? 'ok' : 'нет'}, лот=${lot.askingPrice}, узлы=${nodeOk ? 'ok' : 'нет'}`
+    ok: phantom === 0 && missing === 0 && idempotent && lot.askingPrice === 65000 && nodeOk && nameBad === 0 && withNick > 0,
+    note: `фантомы=${phantom}, пропуски=${missing}, идемпотентность=${idempotent ? 'ok' : 'нет'}, лот=${lot.askingPrice}, узлы=${nodeOk ? 'ok' : 'нет'}, имена=${nameBad === 0 ? 'ok' : nameBad + ' брак'}`
   };
 }
 check('VM: учебный лот 65 000 и синхронизация дефектов', runVmChecks);

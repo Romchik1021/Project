@@ -4145,65 +4145,36 @@
     
 
     const FIRST_NAMES = [
-      'Саня', 'Лёха', 'Димон', 'Жора', 'Толян', 'Макс', 'Рома', 'Артур', 'Илья', 'Вова',
-      'Женя', 'Артём', 'Миша', 'Влад', 'Колян', 'Игорь', 'Тихон', 'Стёпа', 'Паша', 'Ваня',
-      'Гоша', 'Серёга', 'Андрюха', 'Витёк', 'Гриша', 'Боря', 'Валера', 'Гарик', 'Денис', 'Егор',
-      'Захар', 'Костя', 'Матвей', 'Никита', 'Олег', 'Петя', 'Руслан', 'Слава', 'Тимур', 'Федя',
-      'Юра', 'Ярик', 'Антон', 'Глеб', 'Даня', 'Кирилл', 'Марат', 'Семён', 'Тарас', 'Филипп'
+      'Александр', 'Алексей', 'Дмитрий', 'Владислав', 'Константин', 'Роман', 'Павел', 'Юрий',
+      'Максим', 'Артём', 'Денис', 'Сергей', 'Виктор', 'Евгений', 'Олег', 'Игорь',
+      'Михаил', 'Вадим', 'Андрей', 'Вячеслав', 'Артур', 'Пётр', 'Никита', 'Антон',
+      'Кирилл', 'Тимур', 'Руслан', 'Григорий', 'Борис', 'Фёдор', 'Семён', 'Тарас',
+      'Глеб', 'Матвей', 'Егор', 'Захар', 'Лев', 'Марк', 'Илья', 'Степан'
     ];
 
+    // Нейтральные позывные: профессия или короткий позывной, без автомобильного сленга
     const CALLSIGNS = [
-      'Турбо', 'Кабан', 'Коленвал', 'Толщиномер', 'Масложор', 'Рестайл', 'Дрифт', 'Карбюратор',
-      'Торпеда', 'Катализатор', 'Подвеска', 'Чек-Энджин', 'Скрутчик', 'Перегон', 'Автохаус', 'Без-Шпакли',
-      'Автоподбор', 'Разборка', 'Форсунка', 'Поршень', 'Редуктор', 'Кардан', 'Сцепление', 'Спойлер',
-      'Глушитель', 'Бампер', 'Коллектор', 'Трамблёр', 'Радиатор', 'Термостат', 'Свеча', 'Стартер',
-      'Генератор', 'Подсос', 'Выворот', 'Заварка', 'Развал', 'Сход', 'Ступица', 'Колодка',
-      'Суппорт', 'Маховик', 'Клапан', 'Дроссель', 'Впуск', 'Выпуск', 'Прямоток', 'Турбина',
-      'Интеркулер', 'Блокировка', 'Раздатка', 'Мост', 'Рессора', 'Пружина', 'Амортик', 'Сайлентблок',
-      'Лонжерон', 'Стакан', 'Порог', 'Арка', 'Крыло', 'Капот', 'Багажник', 'Молдинг',
-      'Литьё', 'Ковка', 'Штамп', 'Резина', 'Шип', 'Липучка', 'Тонировка', 'Атермалка',
-      'Ксенон', 'Лед', 'Галоген', 'Автодилер', 'Барыга', 'Спекулянт', 'Аукцион', 'Перехват'
+      'Мастер', 'Профи', 'Эксперт', 'Коммерсант', 'Авторитет', 'Диагност', 'Реставратор', 'Антиквар',
+      'Логист', 'Оценщик', 'Экспедитор', 'Наставник', 'Механик', 'Кузовщик', 'Электрик', 'Комиссар',
+      'Север', 'Сокол', 'Барс', 'Гром', 'Вектор', 'Орион', 'Тайфун', 'Компас',
+      'Титан', 'Кедр', 'Атлас', 'Кобальт', 'Байкал', 'Урал', 'Волга', 'Дон',
+      'Клинок', 'Корвет', 'Фрегат', 'Штурман', 'Капитан', 'Маэстро', 'Бригадир', 'Старшина'
     ];
 
-    const STATUS_PREFIXES = [
-      'Дядя', 'Шеф', 'Батя', 'Хитрый', 'Серый', 'Мастер', 'Док', 'Старый', 'Босс', 'Гуру',
-      'Эксперт', 'Профи', 'Честный', 'Фартовый', 'Быстрый', 'Чёткий', 'Лихой', 'Ловкий', 'Меткий', 'Дерзкий',
-      'Бравый', 'Старший', 'Главный', 'Козырный', 'Местный'
-    ];
-
-    const SPECIALTY_SUFFIXES = [
-      'Подбор', 'Маляр', 'Перегон', 'Автохаус', 'Разбор', 'Диагност', 'Кузовщик', 'Моторист',
-      'Рихтовщик', 'Электрик', 'Тонировщик', 'Шиномонтаж', 'Сход-Развал', 'Детейлер', 'Полировщик', 'Сварщик',
-      'Тюнинг', 'Карбюратор', 'Турбосервис', 'Автовыкуп', 'Трейд-ин', 'Автоломбард', 'Доставщик', 'Оценщик',
-      'Эксперт', 'Таможня', 'Авторынок', 'Аукцион', 'Дилер', 'Гараж'
-    ];
-
+    // Имя обязательно, позывной — по желанию. Слишком длинные сочетания не подставляем,
+    // чтобы не обрезать имя посередине.
     function generateRandomCallsign() {
       const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-      for (let attempt = 0; attempt < 30; attempt++) {
-        const formatType = Math.floor(Math.random() * 3);
-        let name = '';
-        if (formatType === 0) {
-          name = `${pick(FIRST_NAMES)} «${pick(CALLSIGNS)}»`;
-        } else if (formatType === 1) {
-          name = `${pick(STATUS_PREFIXES)} ${pick(FIRST_NAMES)}`;
-        } else {
-          name = `${pick(FIRST_NAMES)} ${pick(SPECIALTY_SUFFIXES)}`;
-        }
-        if (name && name.length <= 18) {
-          return name;
-        }
+      const firstName = pick(FIRST_NAMES);
+      if (Math.random() < 0.45) {
+        const nick = pick(CALLSIGNS);
+        const full = `${firstName} «${nick}»`;
+        if (full.length <= 18) return full;
       }
-      return `${pick(FIRST_NAMES)} «${pick(CALLSIGNS)}»`.slice(0, 18);
+      return firstName;
     }
 
-    const RANDOM_NAMES = [
-      'Саня Подборщик', 'Жора-Маляр', 'Серый Перекуп', 'Лёха Турбо',
-      'Макс Коленвал', 'Толя Толщиномер', 'Рома Без-Шпакли', 'Димон Торпеда',
-      'Артур Перегон', 'Илья Катализатор', 'Карен Автохаус', 'Вова Бла-Бла',
-      'Женя Дрифт', 'Артём Автоэксперт', 'Михаил Рестайл', 'Влад Автодилер',
-      'Колян Подвеска', 'Игорь Масложор', 'Тихон Скрутчик', 'Степан Чек-Энджин'
-    ];
+    
 
     function getCarSpecs(car) {
       if (!car) return { engineType: 'atmospheric', hasEcu: true, hasCanBus: true, transmissionType: 'automatic' };
@@ -10473,29 +10444,9 @@
     // =========================================================================
     // МОДУЛЬНЫЕ ПУЛЫ ИМЕН И КЛИЧЕК (РЕГИСТРАЦИЯ ПЕРЕКУПА)
     // =========================================================================
-    const REAL_FIRST_NAMES = [
-      'Саня', 'Лёха', 'Димон', 'Влад', 'Костя', 'Рома',
-      'Паша', 'Юра', 'Макс', 'Тёма', 'Денис', 'Серый',
-      'Витя', 'Жека', 'Олег', 'Игорь', 'Миха', 'Вадик',
-      'Андрюха', 'Слава', 'Артурчик', 'Михалыч', 'Сан Саныч', 'Дядя Юра'
-    ];
+    const REAL_FIRST_NAMES = FIRST_NAMES;
 
-    const NICKNAMES_POOL = [
-      // 1. По культовым кузовам и моторам
-      'Кабан', 'Чайзер', 'Марковник', 'Турик', 'Прадик',
-      'Бочка', 'Фокус', 'Скай', 'Супра', 'Лупатый', 'Тахо', 'Крузак',
-
-      // 2. По рыночным повадкам и фразам
-      'В-Зазор', 'Автотека', 'Без-Торга', 'Родной Окрас', 'Не-Бита',
-      'Под-Ключ', 'Срочный', 'Ликвид', 'Первый Хозяин', 'На-Зиме',
-      'Зазоры-В-Ноль', 'Без-Шпакли', 'Толщиномер',
-
-      // 3. По локации и авторынкам
-      'Зелёнка', 'Сибиряк', 'Портовый', 'Транзит', 'Мытищи', 'Южный',
-
-      // 4. По статусу эксперта
-      'Авторевизор', 'Подборщик', 'Автоэксперт', 'СТО', 'Автохаус'
-    ];
+    
 
     // 4 региональных кластера со своей спецификой
     const REGIONAL_CLUSTERS = [
@@ -10611,7 +10562,7 @@
 
     function RegistrationModal({ onComplete, sfx }) {
       const [firstName, setFirstName] = useState(() => (typeof FIRST_NAMES !== 'undefined' ? FIRST_NAMES[Math.floor(Math.random() * FIRST_NAMES.length)] : 'Саня'));
-      const [nickname, setNickname] = useState(() => (typeof CALLSIGNS !== 'undefined' ? CALLSIGNS[Math.floor(Math.random() * CALLSIGNS.length)] : 'Кабан'));
+      const [nickname, setNickname] = useState('');
 
       const [selectedCluster, setSelectedCluster] = useState(REGIONAL_CLUSTERS[0]); // По умолчанию Центр
       const [selectedCity, setSelectedCity] = useState(REGIONAL_CLUSTERS[0].cities[0]);
@@ -10628,16 +10579,19 @@
 
       const rollNickname = () => {
         if (sfx?.playDice) sfx.playDice(); else if (sfx?.playTap) sfx.playTap();
-        const available = NICKNAMES_POOL.filter(n => n !== nickname);
+        const available = CALLSIGNS.filter(n => n !== nickname);
         setNickname(available[Math.floor(Math.random() * available.length)]);
       };
 
       const rollBoth = () => {
         if (sfx?.playDice) sfx.playDice(); else if (sfx?.playTap) sfx.playTap();
         const availNames = REAL_FIRST_NAMES.filter(n => n !== firstName);
-        const availNicks = NICKNAMES_POOL.filter(n => n !== nickname);
-        setFirstName(availNames[Math.floor(Math.random() * availNames.length)]);
-        setNickname(availNicks[Math.floor(Math.random() * availNicks.length)]);
+        const nextName = availNames[Math.floor(Math.random() * availNames.length)];
+        const availNicks = CALLSIGNS.filter(n => n !== nickname);
+        const nextNick = availNicks[Math.floor(Math.random() * availNicks.length)];
+        setFirstName(nextName);
+        // Кличка необязательна: подставляем, только если визитка влезает в лимит 18 символов
+        setNickname(`${nextName} «${nextNick}»`.length <= 18 ? nextNick : '');
       };
 
       const handleClusterChange = (cluster) => {
@@ -10647,7 +10601,7 @@
       };
 
       const finalCash = selectedDiff.cash;
-      const fullCallsign = nickname.trim() ? `${firstName.trim()} «${nickname.trim()}»` : (firstName.trim() || 'Безымянный Перекуп');
+      const fullCallsign = nickname.trim() ? `${firstName.trim()} «${nickname.trim()}»` : (firstName.trim() || 'Перекуп');
 
       const handleConfirm = () => {
         if (sfx?.playCash) sfx.playCash();
@@ -10774,7 +10728,7 @@
               {/* Поле 2: Кличка / Позывной */}
               <div className="space-y-1">
                 <div className="flex justify-between items-center text-[9px] text-slate-400">
-                  <span>Кличка / Авторитет</span>
+                  <span>Кличка (необязательно)</span>
                   <span>{nickname.length}/16</span>
                 </div>
                 <div className="flex gap-1.5">
@@ -10789,6 +10743,16 @@
                       className="w-full bg-slate-900 border border-slate-800 focus:border-amber-400 rounded-xl pl-8 pr-2.5 py-1.5 text-xs text-amber-300 font-bold outline-none transition shadow-inner"
                     />
                   </div>
+                  {nickname.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => { if (sfx?.playTap) sfx.playTap(); setNickname(''); }}
+                      title="Оставить только имя"
+                      className="px-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-400 rounded-xl active:scale-95 transition flex items-center justify-center"
+                    >
+                      <i className="fa-solid fa-xmark text-xs"></i>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={rollNickname}
@@ -12624,17 +12588,17 @@
       const setTutorialActive = (val) => setTutorialStep(val ? 'STEP_1_START' : 'COMPLETED');
 
       const [player, setPlayer] = useState(() => {
-        const initialCallsign = typeof generateRandomCallsign === 'function' ? generateRandomCallsign() : 'Саня «Кабан»';
-        let initialFirstName = 'Саня';
-        let initialNickname = 'Кабан';
+        const initialCallsign = typeof generateRandomCallsign === 'function' ? generateRandomCallsign() : 'Перекуп';
+        let initialFirstName = 'Перекуп';
+        let initialNickname = '';
         if (initialCallsign.includes('«') && initialCallsign.includes('»')) {
           const parts = initialCallsign.split('«');
-          initialFirstName = parts[0].trim() || 'Саня';
-          initialNickname = parts[1].replace('»', '').trim() || 'Кабан';
+          initialFirstName = parts[0].trim() || 'Перекуп';
+          initialNickname = parts[1].replace('»', '').trim();
         } else {
           const parts = initialCallsign.split(' ');
-          initialFirstName = parts[0] || 'Саня';
-          initialNickname = parts.slice(1).join(' ') || parts[0] || 'Кабан';
+          initialFirstName = parts[0] || 'Перекуп';
+          initialNickname = parts.slice(1).join(' ') || '';
         }
         const defaultPlayer = {
           name: initialCallsign,
@@ -17234,9 +17198,9 @@
       };
 
       const handleCompleteRegistration = (regData) => {
-        const finalFirstName = (regData?.firstName || '').trim() || 'Саня';
-        const finalNickname = (regData?.nickname || '').trim() || 'Кабан';
-        const finalFullName = (regData?.name || '').trim() || `${finalFirstName} «${finalNickname}»`;
+        const finalFirstName = (regData?.firstName || '').trim() || 'Перекуп';
+        const finalNickname = (regData?.nickname || '').trim();
+        const finalFullName = (regData?.name || '').trim() || (finalNickname ? `${finalFirstName} «${finalNickname}»` : finalFirstName);
         const chosenCity = regData?.homeCity || regData?.city || regData?.currentCity || 'Москва';
         const chosenSpec = regData?.specialization || 'mechanic';
         const chosenDiff = regData?.difficulty || 'standard';
@@ -30488,7 +30452,7 @@
                                   setPlayerNicknameInput('Перекуп');
                                 }
                               }}
-                              placeholder="Позывной (например, Перекуп)"
+                              placeholder="Имя или Имя «Кличка»"
                               className="w-full bg-[#070b14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 font-medium focus:outline-none focus:border-amber-400/80 transition"
                             />
                           </div>
