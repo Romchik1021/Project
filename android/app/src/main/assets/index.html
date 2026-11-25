@@ -3435,15 +3435,15 @@ const BALANCE_CONFIG = {
       flipper: [0.98, 1.03]
     },
     MIN_FLOOR_BY_TIER: {
-      budget: 0.75,
-      comfort: 0.88,
-      business: 0.9,
-      premium: 0.91,
-      sport: 0.92,
-      luxury: 0.93
+      budget: 0.82,
+      comfort: 0.89,
+      business: 0.91,
+      premium: 0.92,
+      sport: 0.93,
+      luxury: 0.94
     },
     MAX_DEFECT_DISCOUNT: {
-      budget: 0.2,
+      budget: 0.12,
       comfort: 0.05,
       business: 0.04,
       premium: 0.04,
@@ -3453,10 +3453,10 @@ const BALANCE_CONFIG = {
     MAX_MARKUP_TIER: {
       budget: 15,
       comfort: 12,
-      business: 10,
-      premium: 10,
-      sport: 12,
-      luxury: 10
+      business: 9,
+      premium: 7,
+      sport: 6,
+      luxury: 5
     }
   },
   calculateTravel: (type, distanceKm) => {
@@ -3630,8 +3630,11 @@ const BALANCE_CONFIG = {
       if (!b || b.isHome) return sum;
       return sum + (Number(b.capacity) || 2) * (BALANCE_CONFIG.BRANCHES?.DAILY_RENT_PER_SLOT || 150);
     }, 0);
-    const carsCount = Array.isArray(player.garageCars) ? player.garageCars.length : Array.isArray(player.garage) ? player.garage.length : 0;
-    const holdingFee = carsCount * BALANCE_CONFIG.OVERNIGHT_EXPENSES.HOLDING_FEE_PER_CAR;
+    const garageList = Array.isArray(player.garageCars) ? player.garageCars : Array.isArray(player.garage) ? player.garage : [];
+    const holdingFee = garageList.reduce((sum, car) => {
+      const carValue = Number(car?.marketValue || car?.currentValue || car?.buyPrice || car?.price) || 0;
+      return sum + Math.max(BALANCE_CONFIG.OVERNIGHT_EXPENSES.HOLDING_FEE_PER_CAR, Math.round(carValue * 2e-4));
+    }, 0);
     const loanInterest = Math.round((player.bankLoan || player.debt || 0) * BALANCE_CONFIG.OVERNIGHT_EXPENSES.LOAN_DAILY_INTEREST_RATE);
     const blogIncome = Math.round((player.subscribers || 0) * 3);
     const totalExpenses = rent + remoteBranchesRent + holdingFee + loanInterest;
@@ -5771,7 +5774,7 @@ function calculateSellerFloors(baseAsking, archetype, car = null) {
     const defectLoss = Math.max(0, knownEst.estimate - fullEst.estimate);
     const maxDiscountPct = pricingCfg?.MAX_DEFECT_DISCOUNT?.[tier] || 0.06;
     const defectDiscount = Math.min(defectLoss, Math.round(baseAsking * maxDiscountPct));
-    absoluteFloor = Math.max(Math.round(baseAsking * 0.55), initialFloor - defectDiscount);
+    absoluteFloor = Math.max(Math.round(baseAsking * 0.65), initialFloor - defectDiscount);
   }
   return {
     initialFloor: Math.min(baseAsking, initialFloor),
@@ -20240,7 +20243,7 @@ function App() {
     ), /* @__PURE__ */ React.createElement(
       "button",
       {
-        onClick: buyCarFinal,
+        onClick: () => buyCarFinal(),
         disabled: activeCar.isBlocked,
         className: "px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-lg text-xs flex items-center gap-1 shadow transition active:scale-95 disabled:opacity-40"
       },

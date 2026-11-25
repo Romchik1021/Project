@@ -96,6 +96,9 @@ check('Оборудование: «Коршун» точен при промах
 check('Оборудование: лестница уровней открытия', () => has("garageTier', 2, EQUIP_PRICES.garageTier[2], 5") && has("garageTier', 3, EQUIP_PRICES.garageTier[3], 8"));
 check('Ремонт: слесарные работы требуют цех', () => has('const ensureRepairWorkshop') && countMatches(/if \(!ensureRepairWorkshop\(\)\) return;/g) >= 4);
 check('Ремонт: статус «на стороне» показан в UI', () => has('Слесарный ремонт недоступен') && has('Часть работ уйдёт на стороннее СТО') && has('на стороне +35%'));
+check('Экономика: потолки наценки снижены по классам', () => has('business: 9') && has('luxury: 5'));
+check('Экономика: стоянка зависит от стоимости авто', () => has('Math.round(carValue * 0.0002)'));
+check('Экономика: уступка продавца ограничена', () => has('budget: 0.82') && has('budget: 0.12') && has('baseAsking * 0.65'));
 check('Контейнер: город = порт аукциона', () => has("city: portCity || 'Владивосток'") && countMatches(/manifest\?\.portCity/g) >= 3);
 check('Торг: использованные фразы блокируются', () => has('disabled={isUsed}') && has('incomingCall.usedTactics.includes(tactic.key)'));
 check('Торг: «нет истории» снижает оффер', () => has('Math.round(newOffer * 0.97)'));
