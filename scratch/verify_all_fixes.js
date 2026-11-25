@@ -65,6 +65,12 @@ check('Регистрация не подставляет кличку по ум
 check('МРЭО: легендарный номер без частичной прокрутки', () => has('const isLegendaryPlate') && has("if (mode !== 'all' && isLegendaryPlate)"));
 check('МРЭО: снятый знак возвращается в сейф', () => has('buildReturnedPlateEntry') && has('canReturnOldPlate'));
 check('МРЭО: предупреждение о полном сейфе', () => has('утерян: в сейфе нет свободной ячейки'));
+check('Органолептика: промах искажает вердикт', () => has('const organolepticMiss') && has('Показался разнотон (на глаз)') && has('Заводской глянец (на глаз)'));
+check('Органолептика: усталость глаз', () => has('Глаза замылились'));
+check('Органолептика: продавец теряет терпение', () => has('Продавец нервничает'));
+check('Торг: сомнительный довод даёт половину скидки', () => has('isUncertainArg ? 0.5 : 1'));
+check('Торг: ложная тревога получает отпор', () => has('Глазомер тебя подвёл'));
+check('Осмотр: чистый вердикт снимает старый дефект', () => has('defects.splice(staleIdx, 1)'));
 check('Контейнер: город = порт аукциона', () => has("city: portCity || 'Владивосток'") && countMatches(/manifest\?\.portCity/g) >= 3);
 check('Торг: использованные фразы блокируются', () => has('disabled={isUsed}') && has('incomingCall.usedTactics.includes(tactic.key)'));
 check('Торг: «нет истории» снижает оффер', () => has('Math.round(newOffer * 0.97)'));

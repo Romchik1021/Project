@@ -15340,6 +15340,8 @@
       const paintCursorAnimFrameRef = useRef(null);
       const paintCursorElRef = useRef(null);
       const paintLastTimeRef = useRef(performance.now());
+      // Промахи «на глаз» подряд: продавец начинает нервничать
+      const organolepticMissStreakRef = useRef(0);
       const [diagnosticGame, setDiagnosticGame] = useState(null);
       const [engineInspection, setEngineInspection] = useState({ selectedNode: null, isRevving: false, diagnosis: null });
       const [engineRpm, setEngineRpm] = useState(850);
@@ -17946,11 +17948,18 @@
           const isCut = measuredVal > 1000 || actualVal > 1000;
           const isPutty = measuredVal > 400 || actualVal > 400;
           const isPainted = measuredVal > 180 || actualVal > 180;
+          // Промах без прибора = ошибка глазомера: вердикт пишется искажённым
+          const organolepticMiss = !hasGauge && !isHit;
 
           let displayVal = '';
           if (!hasGauge) {
-            // Органолептика: визуальный осмотр кузова без прибора (gaugeTier === 0)
-            if (actualVal > 400) {
+            if (organolepticMiss) {
+              if (actualVal > 180) {
+                displayVal = 'Заводской глянец (на глаз)';
+              } else {
+                displayVal = 'Показался разнотон (на глаз)';
+              }
+            } else if (actualVal > 400) {
               displayVal = 'На ощупь видна волна шпатлёвки';
             } else if (actualVal > 180) {
               displayVal = 'Заметен разнотон / шагрень';
@@ -17981,11 +17990,19 @@
           updateActiveCarState(c => {
             const probed = { ...(c.probedParts || {}), [zoneKey]: displayVal };
             const proofs = { ...(c.probedProofs || {}), [zoneKey]: isHit };
+            const uncertainMap = { ...(c.probedUncertain || {}) };
+            if (organolepticMiss) uncertainMap[zoneKey] = true; else delete uncertainMap[zoneKey];
             const defects = [...(c.knownDefects || [])];
 
-            const isDefect = isCut || isPutty || isPainted || displayVal.includes('шов') || displayVal.includes('шпатлёв') || displayVal.includes('Шпатл') || displayVal.includes('Разнотон') || displayVal.includes('разнотон');
+            const displayIsDefect = /шпатл|окрас|разнотон|врезка/i.test(displayVal);
+            const isDefect = displayIsDefect || isCut || isPutty || isPainted || displayVal.includes('шов') || displayVal.includes('шпатлёв') || displayVal.includes('Шпатл') || displayVal.includes('Разнотон') || displayVal.includes('разнотон');
             if (isDefect && !defects.includes(zoneKey)) {
               defects.push(zoneKey);
+            }
+            // Свежий чистый вердикт снимает старую ошибку осмотра, чтобы не висел фантом
+            if (!isDefect) {
+              const staleIdx = defects.indexOf(zoneKey);
+              if (staleIdx >= 0) defects.splice(staleIdx, 1);
             }
             // Проверка монтажной пены в скрытых полостях порогов разрешена только со дефектоскопом «Коршун» (gaugeTier >= 2)
             if (isKorshun && (zoneKey === 'pillar_l' || zoneKey === 'pillar_r') && (c.hidden?.hasFoamInSills || c.hidden?.hasHiddenFoam) && !defects.includes('hidden_foam')) {
@@ -17997,8 +18014,25 @@
               checkAchievements('detective', defects.length);
             }
 
-            return { ...c, probedParts: probed, probedProofs: proofs, knownDefects: defects };
+            return { ...c, probedParts: probed, probedProofs: proofs, probedUncertain: uncertainMap, knownDefects: defects };
           });
+
+          // Последствия промаха «на глаз»: усталость глаз и нервы продавца
+          if (organolepticMiss && !tutorialActiveRef.current) {
+            const extraEnergy = Math.random() < 0.5 ? 1 : 2;
+            setPlayer(p => ({ ...p, energy: Math.max(0, (p.energy || 0) - extraEnergy) }));
+            showPush('👁️ Глаза замылились', `Долго присматривался к детали — глаза устали (−${extraEnergy} ⚡).`);
+            const streak = (organolepticMissStreakRef.current || 0) + 1;
+            organolepticMissStreakRef.current = streak;
+            if (streak >= 2) {
+              organolepticMissStreakRef.current = 0;
+              updateActiveCarState(c => ({ ...c, patience: Math.max(0, Number(c.patience ?? 3) - 1) }));
+              setMarketCars(prev => (prev || []).map(c => c.id === activeCar.id ? { ...c, patience: Math.max(0, Number(c.patience ?? 3) - 1) } : c));
+              showPush('😤 Продавец нервничает', '«Хватит шагрень высматривать, без прибора всё равно не поймёшь — берёшь или нет?» (−1 терпение)');
+            }
+          } else if (isHit) {
+            organolepticMissStreakRef.current = 0;
+          }
 
           const zoneLabel = BODY_ZONE_LABELS?.[zoneKey] || zoneKey || 'Деталь кузова';
           if (isHit) {
@@ -21341,14 +21375,24 @@
               const gaugeTier = player.equipment?.gaugeTier || 0;
               const hasGauge = gaugeTier >= 1;
               const proofBonus = (hasGauge && isProof) ? 1.5 : 1.0;
-              const discountAmount = Math.round(activeCar.askingPrice * (0.04 + player.perks.bargain * 0.05) * sellerConcessionFactor * proofBonus);
-              if (updatedAgreedPrice - discountAmount >= currentFloor) {
+              const isUncertainArg = Boolean(activeCar.probedUncertain?.[defectArgKey]);
+              const realPaint = getPaintThickness(activeCar, defectArgKey);
+              const isFalseAlarm = isUncertainArg && (realPaint === undefined || Number(realPaint) <= 180);
+              const discountAmount = Math.round(activeCar.askingPrice * (0.04 + player.perks.bargain * 0.05) * sellerConcessionFactor * proofBonus * (isUncertainArg ? 0.5 : 1));
+              if (isFalseAlarm) {
+                newPatience -= 1;
+                const displayFloor = Math.min(currentFloor, updatedAgreedPrice);
+                updatedAgreedPrice = displayFloor;
+                reply = `«Ты чего, у меня вся машина в родне! Глазомер тебя подвёл — не выдумывай.» Мой край: ${displayFloor.toLocaleString()} ₽.`;
+              } else if (updatedAgreedPrice - discountAmount >= currentFloor) {
                 updatedAgreedPrice -= discountAmount;
                 currentFloor = Math.min(currentFloor, updatedAgreedPrice);
                 if (hasGauge && isProof) {
                   reply = `Против твоего толщиномера с замером в яблочко не попрёшь... Скинул ${discountAmount.toLocaleString()} ₽ на малярку (+50% за пруф)! Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
                 } else if (!hasGauge) {
-                  reply = `Да, на глаз разнотон и дефекты видны, отпираться не буду. Скину ${discountAmount.toLocaleString()} ₽ на полировку. Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
+                  reply = isUncertainArg
+                    ? `На глаз — это не доказательство, но дефект вижу. Скину половину: ${discountAmount.toLocaleString()} ₽. Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`
+                    : `Да, на глаз разнотон и дефекты видны, отпираться не буду. Скину ${discountAmount.toLocaleString()} ₽ на полировку. Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
                 } else {
                   reply = `По кузову косяк вижу, согласен. Скину ${discountAmount.toLocaleString()} ₽ на малярку. Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
                 }
