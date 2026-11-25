@@ -71,6 +71,11 @@ check('Органолептика: продавец теряет терпени�
 check('Торг: сомнительный довод даёт половину скидки', () => has('isUncertainArg ? 0.5 : 1'));
 check('Торг: ложная тревога получает отпор', () => has('Глазомер тебя подвёл'));
 check('Осмотр: чистый вердикт снимает старый дефект', () => has('defects.splice(staleIdx, 1)'));
+check('Юр-проверки: тир 1 только ГИБДД', () => has("addDefect('legal', 35)") && has("addDefect('duplicate_title', 45)"));
+check('Юр-проверки: тир 2 РСА и залог', () => has("addDefect('rsa_claim', 50)") && has("addDefect('pledge', 45)"));
+check('Юр-проверки: тир 3 антифрод', () => has("addDefect('antifraud_vin', 40)") && has("addDefect('engine_swap', 55)"));
+check('Юр-проверки: без каскада tier >=', () => lacks('if (tier >= 1 && c.hidden.hasLegalBan'));
+check('Юр-проверки: отметка конкретного тира', () => has('legalCheckedTiers: checkedTiers'));
 check('Контейнер: город = порт аукциона', () => has("city: portCity || 'Владивосток'") && countMatches(/manifest\?\.portCity/g) >= 3);
 check('Торг: использованные фразы блокируются', () => has('disabled={isUsed}') && has('incomingCall.usedTactics.includes(tactic.key)'));
 check('Торг: «нет истории» снижает оффер', () => has('Math.round(newOffer * 0.97)'));

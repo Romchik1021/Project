@@ -17475,29 +17475,48 @@
         setMarketCars(prev => prev.map(c => {
           if (c.id === activeCar.id) {
             const defects = [...c.knownDefects];
-            if (tier >= 1 && c.hidden.hasLegalBan && !defects.includes('legal') && accuracy >= 35) defects.push('legal');
-            if (tier >= 2 && c.hidden.hasPledge && !defects.includes('pledge') && accuracy >= 45) {
-              defects.push('pledge');
-              checkAchievements('bank_trap');
+            const addDefect = (key, minAccuracy) => {
+              if (accuracy >= minAccuracy && !defects.includes(key)) defects.push(key);
+            };
+            // Каждая база отвечает только за свои данные, без каскада снизу
+            if (tier === 1) {
+              // ГИБДД: запреты ФССП и дубликат ПТС
+              if (c.hidden.hasLegalBan) addDefect('legal', 35);
+              if (c.hidden.isDuplicateTitle) addDefect('duplicate_title', 45);
             }
-            if (tier >= 3 && c.hidden.hasAntifraudVin && !defects.includes('antifraud_vin') && accuracy >= 40) defects.push('antifraud_vin');
-            if (tier >= 1 && c.hidden.hasVinMismatch && !defects.includes('vin_mismatch') && accuracy >= 55) defects.push('vin_mismatch');
-            if (tier >= 2 && c.hidden.hasEngineMismatch && !defects.includes('engine_swap') && accuracy >= 55) defects.push('engine_swap');
-            if (tier >= 1 && c.hidden.hasFakeSeller && !defects.includes('fake_seller') && accuracy >= 50) defects.push('fake_seller');
-            if (tier >= 1 && c.hidden.isDuplicateTitle && !defects.includes('duplicate_title') && accuracy >= 45) defects.push('duplicate_title');
-            if (tier >= 1 && (c.hidden.towerVinAltered || c.hidden.hasAntifraudVin) && !defects.includes('vin_mismatch') && accuracy >= 55) {
-              defects.push('vin_mismatch');
-              checkAchievements('gibdd_tears');
+            if (tier === 2) {
+              // РСА и залоги: банк, страховые выплаты по ДТП, фиктивный продавец
+              if (c.hidden.hasPledge) {
+                const before = defects.length;
+                addDefect('pledge', 45);
+                if (defects.length > before) checkAchievements('bank_trap');
+              }
+              const rawAccidents = c.accidentsCount ?? c.accidents ?? (c.history && c.history.accidents ? c.history.accidents.length : 0);
+              const dtpCount = Array.isArray(rawAccidents) ? rawAccidents.length : (Number(rawAccidents) || 0);
+              const rsaKnown = Array.isArray(c.rsaHistory) && c.rsaHistory.length > 0;
+              if (dtpCount > 0 || rsaKnown) addDefect('rsa_claim', 50);
+              if (c.hidden.hasFakeSeller || c.hidden.ownerMatches === false) addDefect('fake_seller', 50);
             }
-            if (tier >= 1 && (c.hidden.engineNumberAltered || c.hidden.hasEngineMismatch) && !defects.includes('engine_swap') && accuracy >= 55) defects.push('engine_swap');
-            if (tier >= 3 && c.hidden.hasTwistedOdo && !defects.includes('twisted_odo') && accuracy >= 40) {
-              defects.push('twisted_odo');
-              checkAchievements('anti_reseller');
+            if (tier === 3) {
+              // Антифрод: вварные планки VIN, свап ДВС, скрученный пробег
+              if (c.hidden.towerVinAltered || c.hidden.hasVinMismatch || c.hidden.hasAntifraudVin) {
+                const before = defects.length;
+                addDefect('vin_mismatch', 55);
+                if (defects.length > before) checkAchievements('gibdd_tears');
+              }
+              if (c.hidden.engineNumberAltered || c.hidden.hasEngineMismatch) addDefect('engine_swap', 55);
+              if (c.hidden.hasAntifraudVin) addDefect('antifraud_vin', 40);
+              if (c.hidden.hasTwistedOdo) {
+                const before = defects.length;
+                addDefect('twisted_odo', 40);
+                if (defects.length > before) checkAchievements('anti_reseller');
+              }
             }
 
             if (defects.length >= 2) checkAchievements('detective', defects.length);
 
-            return { ...c, legalCheckedTier: Math.max(c.legalCheckedTier || 0, tier), knownDefects: defects };
+            const checkedTiers = Array.from(new Set([...(c.legalCheckedTiers || []), tier])).sort((a, b) => a - b);
+            return { ...c, legalCheckedTier: Math.max(c.legalCheckedTier || 0, tier), legalCheckedTiers: checkedTiers, knownDefects: defects };
           }
           return c;
         }));
