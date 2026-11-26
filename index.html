@@ -3528,9 +3528,6 @@
       return 99999;
     }
 
-    const NATIVE_ADS_AVAILABLE = typeof window !== 'undefined'
-      && (!!window.__DSH_NATIVE_ADS__ || !!window.ReactNativeWebView);
-
     const BALANCE_CONFIG = {
       ENERGY: {
         BASE_MAX: 100,
@@ -3538,7 +3535,7 @@
         COFFEE_PRICE: 800,
         COFFEE_DAILY_LIMIT: 1,
 
-        ADS_ENABLED: NATIVE_ADS_AVAILABLE, // Реклама доступна только внутри приложения
+        ADS_ENABLED: true,        // Кнопка видна всегда; без нативного моста покажет ошибку
         AD_ENERGY_RESTORE: 50,    // Было 35. Ровно 50% шкалы дня за просмотр ролика!
         AD_ENERGY_DAILY_LIMIT: 1
       },
@@ -15450,7 +15447,7 @@
       }, []);
 
       const requestRewardedAd = (placement) => new Promise((resolve, reject) => {
-        if (!NATIVE_ADS_AVAILABLE || !window.ReactNativeWebView) {
+        if (!window.ReactNativeWebView) {
           reject(new Error('no_native_ads'));
           return;
         }
@@ -24376,6 +24373,28 @@
                               </>
                             }
                           </button>
+
+                          {/* Компактная кнопка «Энергетик за рекламу» */}
+                          {BALANCE_CONFIG.ENERGY.ADS_ENABLED && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleWatchAdForEnergy();
+                              }}
+                              disabled={adLoading === 'energy' || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT}
+                              className={`h-8 sm:h-9 px-2 rounded-xl font-black border transition select-none shrink-0 flex items-center gap-1 shadow-md shadow-black/30 active:scale-95 ${adLoading === 'energy' || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT
+                                ? 'bg-slate-900 border-slate-800 text-slate-500 cursor-not-allowed opacity-60'
+                                : 'bg-indigo-500/15 hover:bg-indigo-500/25 border-indigo-500/40 hover:border-indigo-400 text-indigo-300'
+                                }`}
+                              title={(player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT
+                                ? 'Лимит рекламы на сегодня'
+                                : `Смотреть ролик: +${BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡`}
+                            >
+                              <i className={`fa-solid ${adLoading === 'energy' ? 'fa-spinner fa-spin' : 'fa-circle-play'} text-[11px]`}></i>
+                              <span className="text-[9px] font-mono">+{BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡</span>
+                            </button>
+                          )}
                         </div>
 
                         {/* Ряд 4: Проекция ночи и кнопка смены дня */}
