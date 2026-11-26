@@ -4,6 +4,14 @@ apply plugin: "com.facebook.react"
 
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
 
+// Локальные ключи подписи не хранятся в репозитории.
+// android/keystore.properties (gitignored) или ~/.gradle/gradle.properties
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 /**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
@@ -105,16 +113,15 @@ android {
             keyPassword 'android'
         }
         release {
-            if (project.hasProperty('MYAPP_UPLOAD_STORE_FILE')) {
-                storeFile file(MYAPP_UPLOAD_STORE_FILE)
-                storePassword MYAPP_UPLOAD_STORE_PASSWORD
-                keyAlias MYAPP_UPLOAD_KEY_ALIAS
-                keyPassword MYAPP_UPLOAD_KEY_PASSWORD
-            } else if (file('release.keystore').exists()) {
-                storeFile file('release.keystore')
-                storePassword 'baryga2026release'
-                keyAlias 'baryga-release-key'
-                keyPassword 'baryga2026release'
+            def storeFilePath = project.findProperty('MYAPP_UPLOAD_STORE_FILE') ?: keystoreProperties.getProperty('storeFile') ?: System.getenv('MYAPP_UPLOAD_STORE_FILE') ?: (file('release.keystore').exists() ? 'release.keystore' : null)
+            def storePwd = project.findProperty('MYAPP_UPLOAD_STORE_PASSWORD') ?: keystoreProperties.getProperty('storePassword') ?: System.getenv('MYAPP_UPLOAD_STORE_PASSWORD')
+            def keyAliasValue = project.findProperty('MYAPP_UPLOAD_KEY_ALIAS') ?: keystoreProperties.getProperty('keyAlias') ?: System.getenv('MYAPP_UPLOAD_KEY_ALIAS') ?: 'baryga-release-key'
+            def keyPwd = project.findProperty('MYAPP_UPLOAD_KEY_PASSWORD') ?: keystoreProperties.getProperty('keyPassword') ?: System.getenv('MYAPP_UPLOAD_KEY_PASSWORD')
+            if (storeFilePath && storePwd && keyPwd) {
+                storeFile file(storeFilePath)
+                storePassword storePwd
+                keyAlias keyAliasValue
+                keyPassword keyPwd
             }
         }
     }

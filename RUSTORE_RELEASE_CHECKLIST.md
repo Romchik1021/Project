@@ -19,8 +19,8 @@
   ```properties
   MYAPP_UPLOAD_STORE_FILE=release.keystore
   MYAPP_UPLOAD_KEY_ALIAS=baryga-release-key
-  MYAPP_UPLOAD_STORE_PASSWORD=baryga2026release
-  MYAPP_UPLOAD_KEY_PASSWORD=baryga2026release
+  MYAPP_UPLOAD_STORE_PASSWORD=<пароль>
+  MYAPP_UPLOAD_KEY_PASSWORD=<пароль>
   ```
 - [x] Настроить `signingConfigs.release` в `android/app/build.gradle`:
   ```groovy

@@ -38,3 +38,6 @@ safe_*.js
 # Ключи подписи
 android/app/release.keystore
 *.jks
+
+# Local signing credentials
+android/keystore.properties

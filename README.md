@@ -100,7 +100,16 @@ cd android
 NODE_ENV=production ./gradlew assembleRelease
 ```
 
-Подпись release-собирается из `android/app/release.keystore`. Ключ и пароли **не должны попадать в репозиторий**; файл добавлен в `.gitignore`, храните его локально и делайте резервную копию.
+Для release-сборки нужны `android/app/release.keystore` (ключ не входит в репозиторий) и локальный `android/keystore.properties` (добавлен в `.gitignore`):
+
+```properties
+storeFile=release.keystore
+storePassword=<ваш пароль>
+keyAlias=baryga-release-key
+keyPassword=<ваш пароль>
+```
+
+Альтернатива — те же значения в `~/.gradle/gradle.properties` под именами `MYAPP_UPLOAD_STORE_FILE`, `MYAPP_UPLOAD_STORE_PASSWORD`, `MYAPP_UPLOAD_KEY_ALIAS`, `MYAPP_UPLOAD_KEY_PASSWORD`. Ключ и пароли не коммитьте; храните резервную копию отдельно.
 
 ## Проверки перед релизом
 
