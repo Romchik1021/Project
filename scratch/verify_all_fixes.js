@@ -325,6 +325,8 @@ check('Реклама: турбо закрывается после ролика
 check('Энергетик: дневной лимит в ref', () => has('energyDrinksTodayRef.current >= limit') && has('energyDrinksTodayRef.current += 1'));
 check('Реклама: звонки блокируются до закрытия', () => has('if (adPausedRef.current) return;'));
 
+check('Реклама: таймаут не 15 секунд', () => lacks("ad_timeout')), 15000") && has('300000'));
+
 // ─────────────────────────── Итог ───────────────────────────
 let failed = 0;
 for (const r of results) {

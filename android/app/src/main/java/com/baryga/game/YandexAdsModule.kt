@@ -151,16 +151,28 @@ class YandexAdsModule(private val appContext: ReactApplicationContext) :
 
             override fun onAdDismissed() {
                 Log.d(tag, "dismissed $placement rewarded=$rewarded")
-                if (!settled) {
-                    settled = true
-                    if (rewarded) {
+                if (rewarded) {
+                    if (!settled) {
+                        settled = true
                         promise.resolve(true)
-                    } else {
-                        promise.reject("E_DISMISSED", "Ad dismissed without reward")
                     }
+                    ad.setAdEventListener(null)
+                    startLoad(placement)
+                } else {
+                    // Даём SDK короткое окно на поздний onRewarded после закрытия.
+                    uiHandler.postDelayed({
+                        if (!settled) {
+                            settled = true
+                            if (rewarded) {
+                                promise.resolve(true)
+                            } else {
+                                promise.reject("E_DISMISSED", "Ad dismissed without reward")
+                            }
+                        }
+                        ad.setAdEventListener(null)
+                        startLoad(placement)
+                    }, 400)
                 }
-                ad.setAdEventListener(null)
-                startLoad(placement)
             }
 
             override fun onAdClicked() {}

@@ -13050,7 +13050,7 @@ function App() {
     };
     entry.resolve = (value) => finish(resolve, value);
     entry.reject = (error) => finish(reject, error);
-    entry.timeout = setTimeout(() => entry.reject(new Error("ad_timeout")), 15e3);
+    entry.timeout = setTimeout(() => entry.reject(new Error("ad_timeout")), 3e5);
     adRequestsRef.current[requestId] = entry;
     try {
       window.ReactNativeWebView.postMessage(JSON.stringify({ type: "SHOW_REWARDED", placement, requestId }));
