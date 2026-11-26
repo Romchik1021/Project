@@ -21108,7 +21108,7 @@ function App() {
             className: "px-3 py-1.5 bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 border border-amber-500/50 text-amber-300 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shadow-sm"
           },
           /* @__PURE__ */ React.createElement("span", null, "\u26A1"),
-          /* @__PURE__ */ React.createElement("span", null, "\u0422\u0443\u0440\u0431\u043E-\u0437\u0432\u043E\u043D\u043E\u043A (Ad)")
+          /* @__PURE__ */ React.createElement("span", null, canUseAd ? "\u0422\u0443\u0440\u0431\u043E-\u0437\u0432\u043E\u043D\u043E\u043A (Ad)" : `\u0422\u0443\u0440\u0431\u043E-\u0437\u0432\u043E\u043D\u043E\u043A (${BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE.toLocaleString()} \u20BD)`)
         ), /* @__PURE__ */ React.createElement(
           "button",
           {
