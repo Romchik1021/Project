@@ -1,0 +1,149 @@
+# Барыга: Автоимперия
+
+Мобильная игра про перекупа автомобилей: рынок, торг, диагностика, ремонт, гараж, номера, контейнеры и аукционы. Проект представляет собой Expo/React Native оболочку с WebView, внутри которой работает вся игра — один самодостаточный `index.html` на React 18.
+
+<p>
+  <img src="assets/icon.png" width="96" alt="Иконка игры">
+</p>
+
+**Версия:** 1.0.6 (versionCode 112)  
+**Платформа:** Android (Expo + React Native WebView)
+
+## Возможности
+
+- Рынок автомобилей с генерацией лотов, торгом, дефектами и юридическими проверками.
+- Осмотр: органолептика, толщиномер ЛКП, «Коршун», эндоскоп, стетоскоп, щуп масла, OBD-сканеры.
+- Гараж: ремонт, детейлинг, хранение, расширение боксов, auction box.
+- MREO: постановка на учёт, госномера, сейф номеров, переоформление.
+- Контейнеры и аукционы, перегоны между городами, филиалы.
+- Экономика: банк, кредиты, энергия, кофе, ежедневные расходы, отчёты.
+- Прогрессия: уровни, навыки, достижения, репутация, автоблог.
+- Локальное сохранение прогресса в `localStorage` (ключ `baryga_ultimate_v18_save`).
+
+## Стек
+
+- **Expo 57** / **React Native 0.86** / **React 19**
+- **react-native-webview** — контейнер для игры
+- **react-native-svg**, **react-native-reanimated**, **nativewind**
+- Игра: React 18 UMD + Babel, один `index.html`
+- Сборка ассетов: **esbuild** + `scratch/sync_assets.js`
+- Проверки: Node.js-скрипты и VM smoke-тест
+
+## Структура проекта
+
+```
+.
+├── index.html                        # Единственный источник игры
+├── App.tsx                           # Expo/WebView-оболочка, сплэш, навигация
+├── src/
+│   └── assets/htmlContent.ts         # Генерируется из index.html
+├── android/
+│   └── app/src/main/assets/index.html# Генерируется из index.html
+├── scratch/
+│   ├── sync_assets.js                # Синхронизация артефактов
+│   ├── check_undeclared.js           # Проверка JSX/TS-ошибок
+│   ├── verify_all_fixes.js           # Релизный чек-лист (137 проверок)
+│   ├── release_smoke.js              # VM smoke-тест (184 проверки)
+│   └── verify_all.js                 # Обёртка над чек-листом
+├── assets/                           # Иконки, сплэш
+├── app.json / eas.json               # Конфигурация Expo и EAS
+├── openspec/                         # Спецификации и change-реквесты
+└── PRIVACY_POLICY.md, RUSTORE_*.md   # Документы для публикации
+```
+
+`index.html` — единственный файл, который нужно редактировать. `src/assets/htmlContent.ts` и `android/app/src/main/assets/index.html` **генерируются** и вручную не правятся.
+
+## Требования
+
+- Node.js 20+
+- JDK 21 (подойдёт JBR из Android Studio)
+- Android SDK: platform 36, build-tools 36.0.0, NDK 27.1.12297006
+- Переменная `ANDROID_HOME` (или `android/local.properties` с `sdk.dir`)
+
+## Быстрый старт
+
+```bash
+npm ci
+npm run sync
+npm start
+```
+
+Запуск на Android-устройстве/эмуляторе:
+
+```bash
+npm run android
+```
+
+`npm start` и `npm run android` автоматически выполняют `sync_assets.js` перед запуском.
+
+## Сборка APK
+
+```powershell
+npm ci
+npm run sync
+
+cd android
+$env:NODE_ENV = 'production'
+.\gradlew.bat assembleRelease
+```
+
+Готовый файл:
+
+```
+android/app/build/outputs/apk/release/app-release.apk
+```
+
+Для сборки в Linux/macOS:
+
+```bash
+cd android
+NODE_ENV=production ./gradlew assembleRelease
+```
+
+Подпись release-собирается из `android/app/release.keystore`. Ключ и пароли **не должны попадать в репозиторий**; файл добавлен в `.gitignore`, храните его локально и делайте резервную копию.
+
+## Проверки перед релизом
+
+```bash
+node scratch/check_undeclared.js   # 0 ошибок TS2304/2552/2588/2451
+node scratch/verify_all_fixes.js   # 137 проверок
+node scratch/release_smoke.js      # 184 VM-проверки
+```
+
+Дополнительно проверьте, что артефакты совпадают:
+
+```bash
+node -e "const fs=require('fs');const t=fs.readFileSync('src/assets/htmlContent.ts','utf8');const p=JSON.parse(t.slice(t.indexOf('\"'),t.lastIndexOf('\"')+1));const b=fs.readFileSync('android/app/src/main/assets/index.html','utf8');console.log('MATCH:',p===b)"
+```
+
+Если правили `index.html`, сначала выполните `npm run sync`, иначе APK соберётся со старой встроенной копией игры.
+
+## Управление
+
+Игра полностью сенсорная:
+
+- нижняя навигация — переходы между рынком, гаражом, банком и профилем;
+- тапы по карточкам, кнопкам и зонам кузова;
+- свайпы в списках и модальных окнах;
+- мини-игры: калибровка толщиномера, прослушивание двигателя, торг, юридические досье.
+
+Клавиатура и геймпад не используются.
+
+## Версия и релиз
+
+- Версия хранится одновременно в `package.json`, `app.json`, `android/app/build.gradle` и футере игры.
+- Перед новым релизом поднимите `version` и `versionCode` во всех местах, затем соберите APK.
+- История изменений — в `CHANGELOG.md`, релизные заметки RuStore — в `RUSTORE_UPDATE_NOTES.md`.
+
+## Документация
+
+- [CHANGELOG.md](CHANGELOG.md)
+- [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
+- [RUSTORE_RELEASE_CHECKLIST.md](RUSTORE_RELEASE_CHECKLIST.md)
+- [RUSTORE_UPDATE_NOTES.md](RUSTORE_UPDATE_NOTES.md)
+- [AUDIT_REPORT.md](AUDIT_REPORT.md)
+- [openspec/](openspec/) — спецификации и запросы на изменение
+
+## Лицензия
+
+Лицензия не указана. Проект является частной разработкой; использование и распространение без разрешения автора не подразумевается.

@@ -17,3 +17,24 @@ patch_*.js
 repair_*.js
 safe_*.js
 .idea/
+
+# Локальные временные скрипты (остаются на диске, но не в репозитории)
+/make_instant_splash.js
+/optimize_apk_weight.js
+/optimize_startup.js
+/replace_class_scroll_with_dropdown.js
+/restore_phone_exit_button.js
+/update_native_splash.js
+/android/optimize_startup.js
+/scripts/
+/scratch/*
+!/scratch/check_undeclared.js
+!/scratch/sync_assets.js
+!/scratch/verify_all_fixes.js
+!/scratch/verify_all.js
+!/scratch/release_smoke.js
+/dist/
+
+# Ключи подписи
+android/app/release.keystore
+*.jks
