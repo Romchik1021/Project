@@ -15,4 +15,5 @@ cleanup_*.js
 fix_*.js
 patch_*.js
 repair_*.js
-safe_*.js.idea/
+safe_*.js
+.idea/
