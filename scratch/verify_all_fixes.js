@@ -327,6 +327,8 @@ check('Реклама: звонки блокируются до закрытия
 
 check('Реклама: таймаут не 15 секунд', () => lacks("ad_timeout')), 15000") && has('300000'));
 
+check('Энергетик: офлайн-фолбэк', () => has('AD_ENERGY_FALLBACK_PRICE') && has('handleBuyEnergyDrinkFallback') && has('handleEnergyDrinkClick'));
+
 // ─────────────────────────── Итог ───────────────────────────
 let failed = 0;
 for (const r of results) {

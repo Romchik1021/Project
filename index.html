@@ -3537,7 +3537,8 @@
 
         ADS_ENABLED: true,        // Кнопка видна всегда; без нативного моста покажет ошибку
         AD_ENERGY_RESTORE: 50,    // Было 35. Ровно 50% шкалы дня за просмотр ролика!
-        AD_ENERGY_DAILY_LIMIT: 1
+        AD_ENERGY_DAILY_LIMIT: 1,
+        AD_ENERGY_FALLBACK_PRICE: 1200 // Офлайн/нет фила: энергетик можно купить за рубли
       },
 
       ACTIONS: {
@@ -13067,6 +13068,42 @@
         if (sfx?.playCash) sfx.playCash();
       };
 
+      // Энергетик без рекламы: офлайн или реклама не загрузилась
+      const handleBuyEnergyDrinkFallback = () => {
+        const cfg = BALANCE_CONFIG.ENERGY;
+        const limit = cfg.AD_ENERGY_DAILY_LIMIT || 1;
+        if (energyDrinksTodayRef.current >= limit) {
+          showPush('Лимит', 'Энергетик уже получен сегодня.');
+          return;
+        }
+        if ((player.energy || 0) >= cfg.BASE_MAX) {
+          showPush('Энергия полная', 'Энергетик не нужен: шкала и так заполнена.');
+          return;
+        }
+        if ((player.cash || 0) < cfg.AD_ENERGY_FALLBACK_PRICE) {
+          showPush('Нет денег', `Энергетик без рекламы стоит ${cfg.AD_ENERGY_FALLBACK_PRICE} ₽.`);
+          return;
+        }
+
+        setPlayer(prev => ({
+          ...prev,
+          cash: prev.cash - cfg.AD_ENERGY_FALLBACK_PRICE,
+          energy: Math.min(cfg.BASE_MAX, (prev.energy || 0) + cfg.AD_ENERGY_RESTORE),
+          energyDrinksToday: (prev.energyDrinksToday || 0) + 1
+        }));
+        energyDrinksTodayRef.current += 1;
+        logEnergyTransaction({
+          type: 'restore',
+          category: 'coffee',
+          actionName: 'Энергетик без рекламы',
+          target: `+${cfg.AD_ENERGY_RESTORE}⚡ бодрости за ${cfg.AD_ENERGY_FALLBACK_PRICE} ₽`,
+          amount: cfg.AD_ENERGY_RESTORE
+        });
+        setExhaustionModal(prev => ({ ...prev, isOpen: false }));
+        showPush('Энергетик куплен', `−${cfg.AD_ENERGY_FALLBACK_PRICE} ₽, +${cfg.AD_ENERGY_RESTORE}⚡`);
+        if (sfx?.playCash) sfx.playCash();
+      };
+
       // Просмотр ролика (энергетик)
       const handleWatchAdForEnergy = async () => {
         if (!BALANCE_CONFIG.ENERGY.ADS_ENABLED) return;
@@ -13104,14 +13141,27 @@
           showPush('Энергетик!', `Бодрость восстановлена (+${BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡)!`);
           if (sfx?.playSuccess) sfx.playSuccess();
         } catch (e) {
-          showPush('Реклама недоступна', 'Не удалось загрузить ролик. Попробуйте позже.');
+          setAdsUnavailable(true);
+          showPush(
+            'Реклама недоступна',
+            isOnline
+              ? `Не удалось загрузить ролик. Энергетик можно купить за ${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽.`
+              : `Нет подключения к интернету. Энергетик можно купить за ${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽.`
+          );
         } finally {
           adLockRef.current = false;
           adPausedRef.current = false;
           setAdLoading(null);
         }
       };
-      const handleEnergyDrinkAd = handleWatchAdForEnergy;
+      const handleEnergyDrinkClick = () => {
+        if (canUseAd) {
+          handleWatchAdForEnergy();
+        } else {
+          handleBuyEnergyDrinkFallback();
+        }
+      };
+      const handleEnergyDrinkAd = handleEnergyDrinkClick;
 
       // Реальный статус-бар вынесен в изолированный PhoneStatusBar (выше App)
 
@@ -15426,6 +15476,24 @@
       const [incomingCall, setIncomingCall] = useState(null);
       const [turboModalCar, setTurboModalCar] = useState(null);
       const [adLoading, setAdLoading] = useState(null);
+      const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false);
+      const [adsUnavailable, setAdsUnavailable] = useState(false);
+
+      const canUseAd = BALANCE_CONFIG.ENERGY.ADS_ENABLED && isOnline && !adsUnavailable;
+
+      useEffect(() => {
+        const handleOnline = () => {
+          setIsOnline(true);
+          setAdsUnavailable(false);
+        };
+        const handleOffline = () => setIsOnline(false);
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
+        return () => {
+          window.removeEventListener('online', handleOnline);
+          window.removeEventListener('offline', handleOffline);
+        };
+      }, []);
 
       const adRequestsRef = useRef({});
       const adRequestSeqRef = useRef(0);
@@ -24385,15 +24453,19 @@
                             {BALANCE_CONFIG.ENERGY.ADS_ENABLED && (
                               <button
                                 type="button"
-                                onClick={handleWatchAdForEnergy}
-                                disabled={adLoading === 'energy' || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT}
-                                className={`h-11 px-2 rounded-xl border font-black transition select-none flex flex-col items-center justify-center leading-tight shadow-md shadow-black/30 active:scale-95 ${adLoading === 'energy' || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT
+                                onClick={handleEnergyDrinkClick}
+                                disabled={adLoading === 'energy' || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT || (!canUseAd && (player.cash || 0) < BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE)}
+                                className={`h-11 px-2 rounded-xl border font-black transition select-none flex flex-col items-center justify-center leading-tight shadow-md shadow-black/30 active:scale-95 ${adLoading === 'energy' || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT || (!canUseAd && (player.cash || 0) < BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE)
                                   ? 'bg-slate-900 border-slate-800 text-slate-500 cursor-not-allowed opacity-60'
-                                  : 'bg-indigo-500/15 hover:bg-indigo-500/25 border-indigo-500/40 hover:border-indigo-400 text-indigo-300'
+                                  : canUseAd
+                                    ? 'bg-indigo-500/15 hover:bg-indigo-500/25 border-indigo-500/40 hover:border-indigo-400 text-indigo-300'
+                                    : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/40 hover:border-emerald-400 text-emerald-300'
                                   }`}
                                 title={(player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT
-                                  ? 'Лимит рекламы на сегодня'
-                                  : 'Выпить энергетик: +50 энергии за просмотр рекламы'}
+                                  ? 'Лимит на сегодня'
+                                  : canUseAd
+                                    ? 'Выпить энергетик: +50 энергии за просмотр рекламы'
+                                    : `Реклама недоступна. Выпить энергетик за ${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽`}
                               >
                                 <span className="text-[10px] font-black">Выпить энергетик</span>
                                 <span className="text-[9px] font-mono">
@@ -24401,7 +24473,11 @@
                                     ? 'Загрузка…'
                                     : (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT
                                       ? 'Лимит на сегодня'
-                                      : '+50⚡ за рекламу'}
+                                      : canUseAd
+                                        ? '+50⚡ за рекламу'
+                                        : (player.cash || 0) < BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE
+                                          ? 'Недостаточно денег'
+                                          : `${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽ • +${BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡`}
                                 </span>
                               </button>
                             )}
@@ -33884,27 +33960,40 @@
                       </span>
                     </button>
 
-                    {/* Видеореклама под консервацией */}
+                    {/* Видеореклама или платный энергетик, если сети нет */}
                     {BALANCE_CONFIG.ENERGY.ADS_ENABLED && (
                       <button
-                        onClick={handleWatchAdForEnergy}
-                        disabled={adLoading === 'energy' || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT}
-                        className={`w-full p-3 rounded-2xl bg-indigo-950/40 border border-indigo-500/50 hover:bg-indigo-900/40 text-left flex items-center justify-between transition active:scale-95 ${adLoading === 'energy' || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        onClick={handleEnergyDrinkClick}
+                        disabled={adLoading === 'energy' || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT || (!canUseAd && (player.cash || 0) < BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE)}
+                        className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between transition active:scale-95 ${adLoading === 'energy' || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT || (!canUseAd && (player.cash || 0) < BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE)
+                          ? 'bg-slate-950/60 border-slate-800 opacity-50 cursor-not-allowed'
+                          : canUseAd
+                            ? 'bg-indigo-950/40 border-indigo-500/50 hover:bg-indigo-900/40'
+                            : 'bg-emerald-950/40 border-emerald-500/50 hover:bg-emerald-900/40'
+                          }`}
                       >
                         <div className="flex items-center gap-2.5">
                           <span className="text-xl">🥤</span>
                           <div>
-                            <div className="text-xs font-black text-white">Энергетик за рекламу (+{BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡)</div>
+                            <div className="text-xs font-black text-white">
+                              {canUseAd ? 'Энергетик за рекламу' : 'Энергетик без рекламы'} (+{BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡)
+                            </div>
                             <div className="text-[10px] text-slate-400">
                               {adLoading === 'energy'
                                 ? 'Загружаем рекламу…'
                                 : (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT
                                   ? 'Лимит на сегодня исчерпан'
-                                  : 'Бесплатно за просмотр ролика'}
+                                  : canUseAd
+                                    ? 'Бесплатно за просмотр ролика'
+                                    : (player.cash || 0) < BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE
+                                      ? 'Недостаточно денег'
+                                      : `Реклама недоступна — ${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽`}
                             </div>
                           </div>
                         </div>
-                        <span className="font-mono font-bold text-indigo-400 text-xs">{adLoading === 'energy' ? '…' : 'Бесплатно'}</span>
+                        <span className={`font-mono font-bold text-xs ${canUseAd ? 'text-indigo-400' : 'text-emerald-400'}`}>
+                          {adLoading === 'energy' ? '…' : canUseAd ? 'Бесплатно' : `${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽`}
+                        </span>
                       </button>
                     )}
 
