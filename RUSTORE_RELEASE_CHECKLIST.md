@@ -8,14 +8,14 @@
 ### 🔴 ЭТАП 1: Критические технические исправления (Блокеры модерации)
 
 #### 1.1. Создание и настройка релизного ключа (`release.keystore`)
-> **Статус**: ✅ **ВЫПОЛНЕНО** (Ключ создан, настроен в `gradle.properties` и `build.gradle`).
+> **Статус**: ✅ **ВЫПОЛНЕНО** (Ключ создан, настроен в `android/keystore.properties` (gitignored) и `build.gradle`).
 - [x] Сгенерировать ключ через `keytool`:
   ```bash
   keytool -genkeypair -v -storetype PKCS12 -keystore release.keystore -alias baryga-release-key -keyalg RSA -keysize 2048 -validity 10000
   ```
   *(Сертификат действует до 05.02.2054, SHA256: `D2:51:9E:6D:DD:4E:1D:BA:52:A9:4E:18:83:75:B9:8D:F5:29:26:39:C1:E6:D8:2F:4A:0B:43:6A:05:3B:25:71`)*
 - [x] Поместить `release.keystore` в папку `android/app/release.keystore`.
-- [x] Добавить в `android/gradle.properties` переменные:
+- [x] Создать локальный `android/keystore.properties` (gitignored) с переменными:
   ```properties
   MYAPP_UPLOAD_STORE_FILE=release.keystore
   MYAPP_UPLOAD_KEY_ALIAS=baryga-release-key
