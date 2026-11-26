@@ -3528,6 +3528,9 @@
       return 99999;
     }
 
+    const NATIVE_ADS_AVAILABLE = typeof window !== 'undefined'
+      && (!!window.__DSH_NATIVE_ADS__ || !!window.ReactNativeWebView);
+
     const BALANCE_CONFIG = {
       ENERGY: {
         BASE_MAX: 100,
@@ -3535,7 +3538,7 @@
         COFFEE_PRICE: 800,
         COFFEE_DAILY_LIMIT: 1,
 
-        ADS_ENABLED: false,       // Флаг монетизации под RuStore
+        ADS_ENABLED: NATIVE_ADS_AVAILABLE, // Реклама доступна только внутри приложения
         AD_ENERGY_RESTORE: 50,    // Было 35. Ровно 50% шкалы дня за просмотр ролика!
         AD_ENERGY_DAILY_LIMIT: 1
       },
@@ -13068,23 +13071,41 @@
       };
 
       // Просмотр ролика (энергетик)
-      const handleWatchAdForEnergy = () => {
+      const handleWatchAdForEnergy = async () => {
         if (!BALANCE_CONFIG.ENERGY.ADS_ENABLED) return;
-        setPlayer(prev => ({
-          ...prev,
-          energy: Math.min(BALANCE_CONFIG.ENERGY.BASE_MAX, (prev.energy || 0) + BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE),
-          energyDrinksToday: (prev.energyDrinksToday || 0) + 1
-        }));
-        logEnergyTransaction({
-          type: 'restore',
-          category: 'coffee',
-          actionName: 'Банка энергетика (Видеоролик)',
-          target: `+${BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡ бодрости`,
-          amount: BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE
-        });
-        setExhaustionModal(prev => ({ ...prev, isOpen: false }));
-        showPush('Энергетик!', `Бодрость восстановлена (+${BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡)!`);
-        if (sfx?.playSuccess) sfx.playSuccess();
+        const limit = BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT || 1;
+        if ((player.energyDrinksToday || 0) >= limit) {
+          showPush('Лимит видео', 'Энергетик за рекламу уже получен сегодня.');
+          return;
+        }
+        if (adLoading) return;
+        if (adLockRef.current) return;
+
+        adLockRef.current = true;
+        setAdLoading('energy');
+        try {
+          await requestRewardedAd('energy');
+          setPlayer(prev => ({
+            ...prev,
+            energy: Math.min(BALANCE_CONFIG.ENERGY.BASE_MAX, (prev.energy || 0) + BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE),
+            energyDrinksToday: (prev.energyDrinksToday || 0) + 1
+          }));
+          logEnergyTransaction({
+            type: 'restore',
+            category: 'coffee',
+            actionName: 'Банка энергетика (Видеоролик)',
+            target: `+${BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡ бодрости`,
+            amount: BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE
+          });
+          setExhaustionModal(prev => ({ ...prev, isOpen: false }));
+          showPush('Энергетик!', `Бодрость восстановлена (+${BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡)!`);
+          if (sfx?.playSuccess) sfx.playSuccess();
+        } catch (e) {
+          showPush('Реклама недоступна', 'Не удалось загрузить ролик. Попробуйте позже.');
+        } finally {
+          adLockRef.current = false;
+          setAdLoading(null);
+        }
       };
       const handleEnergyDrinkAd = handleWatchAdForEnergy;
 
@@ -15400,6 +15421,52 @@
 
       const [incomingCall, setIncomingCall] = useState(null);
       const [turboModalCar, setTurboModalCar] = useState(null);
+      const [adLoading, setAdLoading] = useState(null);
+
+      const adRequestsRef = useRef({});
+      const adRequestSeqRef = useRef(0);
+      const adLockRef = useRef(false);
+
+      useEffect(() => {
+        window.__onAdReward = (requestId) => {
+          const pending = adRequestsRef.current[requestId];
+          if (pending) pending.resolve(true);
+        };
+        window.__onAdFailed = (requestId, reason) => {
+          const pending = adRequestsRef.current[requestId];
+          if (pending) pending.reject(new Error(reason || 'ad_failed'));
+        };
+        return () => {
+          delete window.__onAdReward;
+          delete window.__onAdFailed;
+        };
+      }, []);
+
+      const requestRewardedAd = (placement) => new Promise((resolve, reject) => {
+        if (!NATIVE_ADS_AVAILABLE || !window.ReactNativeWebView) {
+          reject(new Error('no_native_ads'));
+          return;
+        }
+        const requestId = `ad_${++adRequestSeqRef.current}_${Date.now()}`;
+        const entry = { settled: false, timeout: null };
+        const finish = (fn, value) => {
+          if (entry.settled) return;
+          entry.settled = true;
+          clearTimeout(entry.timeout);
+          delete adRequestsRef.current[requestId];
+          fn(value);
+        };
+        entry.resolve = (value) => finish(resolve, value);
+        entry.reject = (error) => finish(reject, error);
+        entry.timeout = setTimeout(() => entry.reject(new Error('ad_timeout')), 30000);
+        adRequestsRef.current[requestId] = entry;
+        try {
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SHOW_REWARDED', placement, requestId }));
+        } catch (e) {
+          entry.reject(e);
+        }
+      });
+
       const incomingCallTimerRef = useRef(null);
       const nextCallScheduleTimerRef = useRef(null);
 
@@ -23782,27 +23849,36 @@
                   <p className="text-xs text-slate-300 text-left leading-relaxed">
                     В обычном режиме покупатели звонят не сразу: отклик с авторынка занимает от нескольких десятков секунд до 1–2 игровых дней.
                     <br /><br />
-                    Вы можете поднять объявление в ТОП прямо сейчас за просмотр короткого спонсорского ролика — это гарантирует звонок платежеспособного клиента в течение 3 секунд!
+                    Вы можете поднять объявление в ТОП прямо сейчас за просмотр короткого спонсорского ролика — звонок платежеспособного клиента придёт сразу после просмотра.
                   </p>
                 </div>
 
                 <div className="space-y-2 pt-1">
                   <button
                     type="button"
-                    onClick={() => {
+                    disabled={adLoading === 'turbo'}
+                    onClick={async () => {
+                      if (adLoading || adLockRef.current) return;
                       const target = turboModalCar;
-                      setTurboModalCar(null);
-                      showPush('📢 Запуск спонсорского ролика', 'Смотрим ролик: 3 сек...');
-                      setTimeout(() => {
+                      adLockRef.current = true;
+                      setAdLoading('turbo');
+                      try {
+                        await requestRewardedAd('turbo');
+                        setTurboModalCar(null);
                         sfx?.playPhoneRing?.();
                         triggerBuyerCallForCar(target);
                         showPush('🔥 Покупатель на линии!', 'Ответьте на входящий звонок');
-                      }, 3000);
+                      } catch (e) {
+                        showPush('Реклама недоступна', 'Не удалось показать ролик. Попробуйте позже.');
+                      } finally {
+                        adLockRef.current = false;
+                        setAdLoading(null);
+                      }
                     }}
-                    className="w-full py-3 px-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs rounded-2xl active:scale-95 transition shadow-lg shadow-amber-950/50 flex items-center justify-center gap-2"
+                    className="w-full py-3 px-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs rounded-2xl active:scale-95 transition shadow-lg shadow-amber-950/50 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <span>⚡</span>
-                    <span>Смотреть рекламу (Звонок сейчас)</span>
+                    <span>{adLoading === 'turbo' ? 'Загружаем рекламу…' : 'Смотреть рекламу (Звонок сейчас)'}</span>
                   </button>
                   <button
                     type="button"
@@ -33758,16 +33834,23 @@
                     {BALANCE_CONFIG.ENERGY.ADS_ENABLED && (
                       <button
                         onClick={handleWatchAdForEnergy}
-                        className="w-full p-3 rounded-2xl bg-indigo-950/40 border border-indigo-500/50 hover:bg-indigo-900/40 text-left flex items-center justify-between transition active:scale-95"
+                        disabled={adLoading === 'energy' || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT}
+                        className={`w-full p-3 rounded-2xl bg-indigo-950/40 border border-indigo-500/50 hover:bg-indigo-900/40 text-left flex items-center justify-between transition active:scale-95 ${adLoading === 'energy' || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT ? 'opacity-50 cursor-not-allowed' : ''}`}
                       >
                         <div className="flex items-center gap-2.5">
                           <span className="text-xl">🥤</span>
                           <div>
                             <div className="text-xs font-black text-white">Энергетик (+{BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡)</div>
-                            <div className="text-[10px] text-slate-400">За просмотр ролика спонсора</div>
+                            <div className="text-[10px] text-slate-400">
+                              {adLoading === 'energy'
+                                ? 'Загружаем рекламу…'
+                                : (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT
+                                  ? 'Лимит на сегодня исчерпан'
+                                  : 'За просмотр ролика спонсора'}
+                            </div>
                           </div>
                         </div>
-                        <span className="font-mono font-bold text-indigo-400 text-xs">0 ₽</span>
+                        <span className="font-mono font-bold text-indigo-400 text-xs">{adLoading === 'energy' ? '…' : '0 ₽'}</span>
                       </button>
                     )}
 

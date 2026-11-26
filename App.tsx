@@ -14,11 +14,14 @@ import {
   Text,
   Animated,
   Easing,
+  NativeModules,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import * as SplashScreen from 'expo-splash-screen';
 import Svg, { Circle, Line, G } from 'react-native-svg';
 import { htmlContent } from './src/assets/htmlContent';
+
+const YandexAds = NativeModules.YandexAds;
 
 // Компонент нативного автомобильного колеса-лоадера (60 FPS на GPU)
 function NativeWheelLoader() {
@@ -80,6 +83,21 @@ export default function App() {
   const [canGoBack, setCanGoBack] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Предзагрузка rewarded-рекламы, чтобы показ был мгновенным
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (YandexAds?.loadRewarded) {
+        Promise.resolve(YandexAds.loadRewarded('energy')).catch(() => {});
+        Promise.resolve(YandexAds.loadRewarded('turbo')).catch(() => {});
+      }
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const injectToGame = (script: string) => {
+    webViewRef.current?.injectJavaScript(`${script}\ntrue;`);
+  };
+
   // Скрытие системной шторки Android для немедленного показа кастомного сплэша
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
@@ -118,6 +136,7 @@ export default function App() {
         ref={webViewRef}
         originWhitelist={['*']}
         source={{ html: htmlContent, baseUrl: 'file:///android_asset/' }}
+        injectedJavaScriptBeforeContentLoaded="window.__DSH_NATIVE_ADS__ = true; true;"
         javaScriptEnabled={true}
         domStorageEnabled={true}
         allowFileAccess={true}
@@ -131,14 +150,36 @@ export default function App() {
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         overScrollMode="never"
-        onMessage={(event) => {
+        onMessage={async (event) => {
+          let data: any;
           try {
-            const data = JSON.parse(event.nativeEvent.data);
-            if (data?.type === 'EXIT_APP') {
-              BackHandler.exitApp();
-            }
+            data = JSON.parse(event.nativeEvent.data);
           } catch (e) {
-            // ignore non-json messages
+            return; // ignore non-json messages
+          }
+
+          if (data?.type === 'EXIT_APP') {
+            BackHandler.exitApp();
+            return;
+          }
+
+          if (data?.type === 'SHOW_REWARDED' && data.requestId) {
+            const { placement, requestId } = data;
+            try {
+              if (!YandexAds?.showRewarded) {
+                throw new Error('ads_unavailable');
+              }
+              await YandexAds.showRewarded(placement);
+              injectToGame(
+                `window.__onAdReward && window.__onAdReward(${JSON.stringify(requestId)});`
+              );
+            } catch (e: any) {
+              injectToGame(
+                `window.__onAdFailed && window.__onAdFailed(${JSON.stringify(
+                  requestId
+                )}, ${JSON.stringify(String(e?.message || 'ad_error'))});`
+              );
+            }
           }
         }}
         onNavigationStateChange={(navState) => {
