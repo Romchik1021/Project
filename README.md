@@ -38,7 +38,7 @@
 ├── src/
 │   └── assets/htmlContent.ts         # Генерируется из index.html
 ├── android/
-│   └── app/src/main/assets/index.html# Генерируется из index.html
+│   └── app/src/main/assets/index.html  # Генерируется из index.html
 ├── scratch/
 │   ├── sync_assets.js                # Синхронизация артефактов
 │   ├── check_undeclared.js           # Проверка JSX/TS-ошибок
