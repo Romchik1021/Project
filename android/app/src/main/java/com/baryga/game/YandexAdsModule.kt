@@ -153,7 +153,11 @@ class YandexAdsModule(private val appContext: ReactApplicationContext) :
                 Log.d(tag, "dismissed $placement rewarded=$rewarded")
                 if (!settled) {
                     settled = true
-                    promise.reject("E_DISMISSED", "Ad dismissed without reward")
+                    if (rewarded) {
+                        promise.resolve(true)
+                    } else {
+                        promise.reject("E_DISMISSED", "Ad dismissed without reward")
+                    }
                 }
                 ad.setAdEventListener(null)
                 startLoad(placement)
@@ -164,12 +168,8 @@ class YandexAdsModule(private val appContext: ReactApplicationContext) :
             override fun onAdImpression(impressionData: ImpressionData?) {}
 
             override fun onRewarded(reward: Reward) {
-                Log.d(tag, "rewarded $placement")
+                Log.d(tag, "rewarded $placement (waiting for dismiss)")
                 rewarded = true
-                if (!settled) {
-                    settled = true
-                    promise.resolve(true)
-                }
             }
         })
 

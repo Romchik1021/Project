@@ -319,6 +319,9 @@ check('Схема кузова не раскрывает незамеренны�
 check('Сводка кузова не врёт без замеров', () => lacks('probedCount > 0 || (car?.paint'));
 check('Гараж: нижние действия не в 3 колонки', () => has('grid grid-cols-2 gap-2') && has('col-span-2 h-12 px-3'));
 
+check('Реклама: звонки не идут во время ролика', () => has('adPausedRef.current') && has('Boolean(adLoading)'));
+check('Реклама: турбо закрывается после ролика', () => has("await requestRewardedAd('turbo')") && has('setTurboModalCar(null)'));
+
 // ─────────────────────────── Итог ───────────────────────────
 let failed = 0;
 for (const r of results) {

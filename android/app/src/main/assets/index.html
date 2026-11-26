@@ -10990,6 +10990,11 @@ function App() {
     if (adLoading) return;
     if (adLockRef.current) return;
     adLockRef.current = true;
+    adPausedRef.current = true;
+    if (nextCallScheduleTimerRef.current) {
+      clearTimeout(nextCallScheduleTimerRef.current);
+      nextCallScheduleTimerRef.current = null;
+    }
     setAdLoading("energy");
     try {
       await requestRewardedAd("energy");
@@ -11012,6 +11017,7 @@ function App() {
       showPush("\u0420\u0435\u043A\u043B\u0430\u043C\u0430 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430", "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0440\u043E\u043B\u0438\u043A. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u043F\u043E\u0437\u0436\u0435.");
     } finally {
       adLockRef.current = false;
+      adPausedRef.current = false;
       setAdLoading(null);
     }
   };
@@ -13009,6 +13015,7 @@ function App() {
   const adRequestsRef = useRef({});
   const adRequestSeqRef = useRef(0);
   const adLockRef = useRef(false);
+  const adPausedRef = useRef(false);
   useEffect(() => {
     window.__onAdReward = (requestId) => {
       const pending = adRequestsRef.current[requestId];
@@ -13659,7 +13666,7 @@ function App() {
     return () => clearTimeout(timer);
   }, [saveNow, player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries]);
   const triggerBuyerCallForCar = (specificCar = null) => {
-    const isBusyScreen = activeApp === "settings" || activeApp === "inspect" || Boolean(activeInspectingPart || paintGame || diagnosticGame) || Boolean(tutorialActive) || !playerRef.current?.hasCompletedIntro;
+    const isBusyScreen = activeApp === "settings" || activeApp === "inspect" || Boolean(activeInspectingPart || paintGame || diagnosticGame) || Boolean(tutorialActive) || adPausedRef.current || !playerRef.current?.hasCompletedIntro;
     if (isBusyScreen) return;
     const currentGarage = garageRef.current;
     if (!currentGarage || currentGarage.length === 0) return;
@@ -13917,7 +13924,7 @@ function App() {
       nextCallScheduleTimerRef.current = null;
     }
     if (listedCars.length === 0 || incomingCall) return;
-    const isBusyScreen = activeApp === "settings" || activeApp === "inspect" || Boolean(activeInspectingPart || paintGame || diagnosticGame) || Boolean(tutorialActive) || !playerRef.current?.hasCompletedIntro;
+    const isBusyScreen = activeApp === "settings" || activeApp === "inspect" || Boolean(activeInspectingPart || paintGame || diagnosticGame) || Boolean(tutorialActive) || adPausedRef.current || !playerRef.current?.hasCompletedIntro;
     if (isBusyScreen) return;
     const now = Date.now();
     let minWaitMs = 1e4;
@@ -13946,7 +13953,7 @@ function App() {
       const freshGarage = garageRef.current || [];
       const freshPlayer = playerRef.current || player;
       const currentListed = freshGarage.filter((c) => c && c.isListed && canPerformCarAction(c, freshPlayer, "buyer_call").allowed);
-      const isCurrentlyBusy = activeApp === "settings" || activeApp === "inspect" || Boolean(activeInspectingPart || paintGame || diagnosticGame) || Boolean(tutorialActive) || !playerRef.current?.hasCompletedIntro;
+      const isCurrentlyBusy = activeApp === "settings" || activeApp === "inspect" || Boolean(activeInspectingPart || paintGame || diagnosticGame) || Boolean(tutorialActive) || adPausedRef.current || !playerRef.current?.hasCompletedIntro;
       if (currentListed.length > 0 && !incomingCall && !isCurrentlyBusy) {
         triggerBuyerCallForCar();
       }
@@ -13956,7 +13963,7 @@ function App() {
         clearTimeout(nextCallScheduleTimerRef.current);
       }
     };
-  }, [listedCarsKey, incomingCall, activeApp, activeInspectingPart, Boolean(paintGame), Boolean(diagnosticGame), tutorialActive, player?.hasCompletedIntro]);
+  }, [listedCarsKey, incomingCall, activeApp, activeInspectingPart, Boolean(paintGame), Boolean(diagnosticGame), tutorialActive, Boolean(adLoading), player?.hasCompletedIntro]);
   const addBankRecord = (type, title, amount, category = "other") => {
     if (tutorialActiveRef.current) return;
     const rec = {
@@ -19720,9 +19727,15 @@ function App() {
           if (adLoading || adLockRef.current) return;
           const target = turboModalCar;
           adLockRef.current = true;
+          adPausedRef.current = true;
+          if (nextCallScheduleTimerRef.current) {
+            clearTimeout(nextCallScheduleTimerRef.current);
+            nextCallScheduleTimerRef.current = null;
+          }
           setAdLoading("turbo");
           try {
             await requestRewardedAd("turbo");
+            adPausedRef.current = false;
             setTurboModalCar(null);
             sfx?.playPhoneRing?.();
             triggerBuyerCallForCar(target);
@@ -19731,6 +19744,7 @@ function App() {
             showPush("\u0420\u0435\u043A\u043B\u0430\u043C\u0430 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430", "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0440\u043E\u043B\u0438\u043A. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u043F\u043E\u0437\u0436\u0435.");
           } finally {
             adLockRef.current = false;
+            adPausedRef.current = false;
             setAdLoading(null);
           }
         },

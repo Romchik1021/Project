@@ -13082,6 +13082,11 @@
         if (adLockRef.current) return;
 
         adLockRef.current = true;
+        adPausedRef.current = true;
+        if (nextCallScheduleTimerRef.current) {
+          clearTimeout(nextCallScheduleTimerRef.current);
+          nextCallScheduleTimerRef.current = null;
+        }
         setAdLoading('energy');
         try {
           await requestRewardedAd('energy');
@@ -13104,6 +13109,7 @@
           showPush('Реклама недоступна', 'Не удалось загрузить ролик. Попробуйте позже.');
         } finally {
           adLockRef.current = false;
+          adPausedRef.current = false;
           setAdLoading(null);
         }
       };
@@ -15426,6 +15432,7 @@
       const adRequestsRef = useRef({});
       const adRequestSeqRef = useRef(0);
       const adLockRef = useRef(false);
+      const adPausedRef = useRef(false);
 
       useEffect(() => {
         window.__onAdReward = (requestId) => {
@@ -16127,6 +16134,7 @@
           activeApp === 'inspect' ||
           Boolean(activeInspectingPart || paintGame || diagnosticGame) ||
           Boolean(tutorialActive) ||
+          adPausedRef.current ||
           !playerRef.current?.hasCompletedIntro;
         if (isBusyScreen) return;
 
@@ -16418,6 +16426,7 @@
           activeApp === 'inspect' ||
           Boolean(activeInspectingPart || paintGame || diagnosticGame) ||
           Boolean(tutorialActive) ||
+          adPausedRef.current ||
           !playerRef.current?.hasCompletedIntro;
 
         if (isBusyScreen) return;
@@ -16461,6 +16470,7 @@
             activeApp === 'inspect' ||
             Boolean(activeInspectingPart || paintGame || diagnosticGame) ||
             Boolean(tutorialActive) ||
+            adPausedRef.current ||
             !playerRef.current?.hasCompletedIntro;
 
           if (currentListed.length > 0 && !incomingCall && !isCurrentlyBusy) {
@@ -16473,7 +16483,7 @@
             clearTimeout(nextCallScheduleTimerRef.current);
           }
         };
-      }, [listedCarsKey, incomingCall, activeApp, activeInspectingPart, Boolean(paintGame), Boolean(diagnosticGame), tutorialActive, player?.hasCompletedIntro]);
+      }, [listedCarsKey, incomingCall, activeApp, activeInspectingPart, Boolean(paintGame), Boolean(diagnosticGame), tutorialActive, Boolean(adLoading), player?.hasCompletedIntro]);
 
       const addBankRecord = (type, title, amount, category = 'other') => {
         // Финансы обучения изолированы: в реальную историю банка они не попадают
@@ -23861,9 +23871,15 @@
                       if (adLoading || adLockRef.current) return;
                       const target = turboModalCar;
                       adLockRef.current = true;
+                      adPausedRef.current = true;
+                      if (nextCallScheduleTimerRef.current) {
+                        clearTimeout(nextCallScheduleTimerRef.current);
+                        nextCallScheduleTimerRef.current = null;
+                      }
                       setAdLoading('turbo');
                       try {
                         await requestRewardedAd('turbo');
+                        adPausedRef.current = false;
                         setTurboModalCar(null);
                         sfx?.playPhoneRing?.();
                         triggerBuyerCallForCar(target);
@@ -23872,6 +23888,7 @@
                         showPush('Реклама недоступна', 'Не удалось показать ролик. Попробуйте позже.');
                       } finally {
                         adLockRef.current = false;
+                        adPausedRef.current = false;
                         setAdLoading(null);
                       }
                     }}
