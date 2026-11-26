@@ -322,6 +322,9 @@ check('Гараж: нижние действия не в 3 колонки', () =
 check('Реклама: звонки не идут во время ролика', () => has('adPausedRef.current') && has('Boolean(adLoading)'));
 check('Реклама: турбо закрывается после ролика', () => has("await requestRewardedAd('turbo')") && has('setTurboModalCar(null)'));
 
+check('Энергетик: дневной лимит в ref', () => has('energyDrinksTodayRef.current >= limit') && has('energyDrinksTodayRef.current += 1'));
+check('Реклама: звонки блокируются до закрытия', () => has('if (adPausedRef.current) return;'));
+
 // ─────────────────────────── Итог ───────────────────────────
 let failed = 0;
 for (const r of results) {

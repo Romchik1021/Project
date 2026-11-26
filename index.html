@@ -13071,7 +13071,7 @@
       const handleWatchAdForEnergy = async () => {
         if (!BALANCE_CONFIG.ENERGY.ADS_ENABLED) return;
         const limit = BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT || 1;
-        if ((player.energyDrinksToday || 0) >= limit) {
+        if (energyDrinksTodayRef.current >= limit) {
           showPush('Лимит видео', 'Энергетик за рекламу уже получен сегодня.');
           return;
         }
@@ -13087,6 +13087,7 @@
         setAdLoading('energy');
         try {
           await requestRewardedAd('energy');
+          energyDrinksTodayRef.current += 1;
           setPlayer(prev => ({
             ...prev,
             energy: Math.min(BALANCE_CONFIG.ENERGY.BASE_MAX, (prev.energy || 0) + BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE),
@@ -15430,6 +15431,11 @@
       const adRequestSeqRef = useRef(0);
       const adLockRef = useRef(false);
       const adPausedRef = useRef(false);
+      const energyDrinksTodayRef = useRef(player.energyDrinksToday || 0);
+
+      useEffect(() => {
+        energyDrinksTodayRef.current = player.energyDrinksToday || 0;
+      }, [player.energyDrinksToday]);
 
       useEffect(() => {
         window.__onAdReward = (requestId) => {
@@ -16127,6 +16133,7 @@
       }, [saveNow, player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries]);
 
       const triggerBuyerCallForCar = (specificCar = null) => {
+        if (adPausedRef.current) return;
         const isBusyScreen = activeApp === 'settings' ||
           activeApp === 'inspect' ||
           Boolean(activeInspectingPart || paintGame || diagnosticGame) ||
@@ -24389,10 +24396,13 @@
                                 }`}
                               title={(player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT
                                 ? 'Лимит рекламы на сегодня'
-                                : `Смотреть ролик: +${BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡`}
+                                : `Энергетик: +${BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE} энергии за просмотр рекламы`}
                             >
                               <i className={`fa-solid ${adLoading === 'energy' ? 'fa-spinner fa-spin' : 'fa-circle-play'} text-[11px]`}></i>
-                              <span className="text-[9px] font-mono">+{BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡</span>
+                              <span className="text-[8px] leading-[1.05] text-left">
+                                Энергетик<br />
+                                <span className="font-mono text-[9px]">+{BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡</span>
+                              </span>
                             </button>
                           )}
                         </div>

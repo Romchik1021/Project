@@ -10982,7 +10982,7 @@ function App() {
   const handleWatchAdForEnergy = async () => {
     if (!BALANCE_CONFIG.ENERGY.ADS_ENABLED) return;
     const limit = BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT || 1;
-    if ((player.energyDrinksToday || 0) >= limit) {
+    if (energyDrinksTodayRef.current >= limit) {
       showPush("\u041B\u0438\u043C\u0438\u0442 \u0432\u0438\u0434\u0435\u043E", "\u042D\u043D\u0435\u0440\u0433\u0435\u0442\u0438\u043A \u0437\u0430 \u0440\u0435\u043A\u043B\u0430\u043C\u0443 \u0443\u0436\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D \u0441\u0435\u0433\u043E\u0434\u043D\u044F.");
       return;
     }
@@ -10997,6 +10997,7 @@ function App() {
     setAdLoading("energy");
     try {
       await requestRewardedAd("energy");
+      energyDrinksTodayRef.current += 1;
       setPlayer((prev) => ({
         ...prev,
         energy: Math.min(BALANCE_CONFIG.ENERGY.BASE_MAX, (prev.energy || 0) + BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE),
@@ -13015,6 +13016,10 @@ function App() {
   const adRequestSeqRef = useRef(0);
   const adLockRef = useRef(false);
   const adPausedRef = useRef(false);
+  const energyDrinksTodayRef = useRef(player.energyDrinksToday || 0);
+  useEffect(() => {
+    energyDrinksTodayRef.current = player.energyDrinksToday || 0;
+  }, [player.energyDrinksToday]);
   useEffect(() => {
     window.__onAdReward = (requestId) => {
       const pending = adRequestsRef.current[requestId];
@@ -13665,6 +13670,7 @@ function App() {
     return () => clearTimeout(timer);
   }, [saveNow, player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries]);
   const triggerBuyerCallForCar = (specificCar = null) => {
+    if (adPausedRef.current) return;
     const isBusyScreen = activeApp === "settings" || activeApp === "inspect" || Boolean(activeInspectingPart || paintGame || diagnosticGame) || Boolean(tutorialActive) || adPausedRef.current || !playerRef.current?.hasCompletedIntro;
     if (isBusyScreen) return;
     const currentGarage = garageRef.current;
@@ -19961,10 +19967,10 @@ function App() {
             },
             disabled: adLoading === "energy" || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT,
             className: `h-8 sm:h-9 px-2 rounded-xl font-black border transition select-none shrink-0 flex items-center gap-1 shadow-md shadow-black/30 active:scale-95 ${adLoading === "energy" || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT ? "bg-slate-900 border-slate-800 text-slate-500 cursor-not-allowed opacity-60" : "bg-indigo-500/15 hover:bg-indigo-500/25 border-indigo-500/40 hover:border-indigo-400 text-indigo-300"}`,
-            title: (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT ? "\u041B\u0438\u043C\u0438\u0442 \u0440\u0435\u043A\u043B\u0430\u043C\u044B \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F" : `\u0421\u043C\u043E\u0442\u0440\u0435\u0442\u044C \u0440\u043E\u043B\u0438\u043A: +${BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}\u26A1`
+            title: (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT ? "\u041B\u0438\u043C\u0438\u0442 \u0440\u0435\u043A\u043B\u0430\u043C\u044B \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F" : `\u042D\u043D\u0435\u0440\u0433\u0435\u0442\u0438\u043A: +${BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE} \u044D\u043D\u0435\u0440\u0433\u0438\u0438 \u0437\u0430 \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440 \u0440\u0435\u043A\u043B\u0430\u043C\u044B`
           },
           /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${adLoading === "energy" ? "fa-spinner fa-spin" : "fa-circle-play"} text-[11px]` }),
-          /* @__PURE__ */ React.createElement("span", { className: "text-[9px] font-mono" }, "+", BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE, "\u26A1")
+          /* @__PURE__ */ React.createElement("span", { className: "text-[8px] leading-[1.05] text-left" }, "\u042D\u043D\u0435\u0440\u0433\u0435\u0442\u0438\u043A", /* @__PURE__ */ React.createElement("br", null), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-[9px]" }, "+", BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE, "\u26A1"))
         )
       ), /* @__PURE__ */ React.createElement("div", { className: "pt-0.5 flex items-center justify-between gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] sm:text-[11px] text-slate-400 flex items-center gap-1.5 truncate" }, /* @__PURE__ */ React.createElement("span", { className: "w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" }), /* @__PURE__ */ React.createElement("span", { className: "truncate" }, (() => {
         const overnightEst = BALANCE_CONFIG.calculateOvernightDeductions({ ...player, branches, garageCars: garage });
