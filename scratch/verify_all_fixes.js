@@ -329,6 +329,8 @@ check('Реклама: таймаут не 15 секунд', () => lacks("ad_tim
 
 check('Энергетик: офлайн-фолбэк', () => has('AD_ENERGY_FALLBACK_PRICE') && has('handleBuyEnergyDrinkFallback') && has('handleEnergyDrinkClick'));
 
+check('Турбо: офлайн-фолбэк', () => has('TURBO_FALLBACK_PRICE') && has('handleTurboFallback'));
+
 // ─────────────────────────── Итог ───────────────────────────
 let failed = 0;
 for (const r of results) {

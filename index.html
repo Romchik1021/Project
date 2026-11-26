@@ -3538,7 +3538,8 @@
         ADS_ENABLED: true,        // Кнопка видна всегда; без нативного моста покажет ошибку
         AD_ENERGY_RESTORE: 50,    // Было 35. Ровно 50% шкалы дня за просмотр ролика!
         AD_ENERGY_DAILY_LIMIT: 1,
-        AD_ENERGY_FALLBACK_PRICE: 1200 // Офлайн/нет фила: энергетик можно купить за рубли
+        AD_ENERGY_FALLBACK_PRICE: 5000, // Офлайн/нет фила: энергетик можно купить за рубли
+        TURBO_FALLBACK_PRICE: 5000      // Офлайн/нет фила: турбо-звонок за рубли
       },
 
       ACTIONS: {
@@ -13102,6 +13103,29 @@
         setExhaustionModal(prev => ({ ...prev, isOpen: false }));
         showPush('Энергетик куплен', `−${cfg.AD_ENERGY_FALLBACK_PRICE} ₽, +${cfg.AD_ENERGY_RESTORE}⚡`);
         if (sfx?.playCash) sfx.playCash();
+      };
+
+      // Турбо-звонок без рекламы: офлайн или реклама не загрузилась
+      const handleTurboFallback = () => {
+        if (!turboModalCar) return;
+        const price = BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE;
+        const actionCheck = canPerformCarAction(turboModalCar, playerRef.current || player, 'buyer_call');
+        if (!actionCheck.allowed) {
+          showPush('Недоступно', actionCheck.reason || 'Машина сейчас недоступна для звонка');
+          return;
+        }
+        if ((player.cash || 0) < price) {
+          showPush('Нет денег', `Турбо-звонок без рекламы стоит ${price.toLocaleString()} ₽.`);
+          return;
+        }
+
+        const target = turboModalCar;
+        setPlayer(prev => ({ ...prev, cash: prev.cash - price }));
+        adPausedRef.current = false;
+        setTurboModalCar(null);
+        sfx?.playPhoneRing?.();
+        triggerBuyerCallForCar(target);
+        showPush('🔥 Турбо-звонок', `−${price.toLocaleString()} ₽. Покупатель на линии!`);
       };
 
       // Просмотр ролика (энергетик)
@@ -23931,16 +23955,22 @@
                   <p className="text-xs text-slate-300 text-left leading-relaxed">
                     В обычном режиме покупатели звонят не сразу: отклик с авторынка занимает от нескольких десятков секунд до 1–2 игровых дней.
                     <br /><br />
-                    Вы можете поднять объявление в ТОП прямо сейчас за просмотр короткого спонсорского ролика — звонок платежеспособного клиента придёт сразу после просмотра.
+                    {canUseAd
+                      ? 'Вы можете поднять объявление в ТОП прямо сейчас за просмотр короткого спонсорского ролика — звонок платежеспособного клиента придёт сразу после просмотра.'
+                      : `Реклама недоступна. Можно сразу вызвать покупателя за ${BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE.toLocaleString()} ₽.`}
                   </p>
                 </div>
 
                 <div className="space-y-2 pt-1">
                   <button
                     type="button"
-                    disabled={adLoading === 'turbo'}
+                    disabled={adLoading === 'turbo' || (!canUseAd && (player.cash || 0) < BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE)}
                     onClick={async () => {
                       if (adLoading || adLockRef.current) return;
+                      if (!canUseAd) {
+                        handleTurboFallback();
+                        return;
+                      }
                       const target = turboModalCar;
                       adLockRef.current = true;
                       adPausedRef.current = true;
@@ -23957,17 +23987,32 @@
                         triggerBuyerCallForCar(target);
                         showPush('🔥 Покупатель на линии!', 'Ответьте на входящий звонок');
                       } catch (e) {
-                        showPush('Реклама недоступна', 'Не удалось показать ролик. Попробуйте позже.');
+                        setAdsUnavailable(true);
+                        showPush(
+                          'Реклама недоступна',
+                          `Не удалось показать ролик. Турбо-звонок можно купить за ${BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE.toLocaleString()} ₽.`
+                        );
                       } finally {
                         adLockRef.current = false;
                         adPausedRef.current = false;
                         setAdLoading(null);
                       }
                     }}
-                    className="w-full py-3 px-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs rounded-2xl active:scale-95 transition shadow-lg shadow-amber-950/50 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className={`w-full py-3 px-4 font-black text-xs rounded-2xl active:scale-95 transition shadow-lg flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed ${adLoading === 'turbo' || (!canUseAd && (player.cash || 0) < BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE)
+                      ? 'bg-slate-700 text-slate-400 cursor-not-allowed shadow-none'
+                      : canUseAd
+                        ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 shadow-amber-950/50'
+                        : 'bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 shadow-emerald-950/50'
+                      }`}
                   >
                     <span>⚡</span>
-                    <span>{adLoading === 'turbo' ? 'Загружаем рекламу…' : 'Смотреть рекламу (Звонок сейчас)'}</span>
+                    <span>
+                      {adLoading === 'turbo'
+                        ? 'Загружаем рекламу…'
+                        : canUseAd
+                          ? 'Смотреть рекламу (Звонок сейчас)'
+                          : `Вызвать покупателя — ${BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE.toLocaleString()} ₽`}
+                    </span>
                   </button>
                   <button
                     type="button"
