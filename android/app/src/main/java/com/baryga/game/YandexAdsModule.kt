@@ -3,6 +3,7 @@ package com.baryga.game
 import android.app.Activity
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -25,6 +26,8 @@ import com.yandex.mobile.ads.rewarded.RewardedAdLoader
  */
 class YandexAdsModule(private val appContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(appContext) {
+
+    private val tag = "YandexAds"
 
     private val uiHandler = Handler(Looper.getMainLooper())
     private var loader: RewardedAdLoader? = null
@@ -53,12 +56,14 @@ class YandexAdsModule(private val appContext: ReactApplicationContext) :
         val unitId = adUnitId(placement) ?: return
         if (loading.contains(placement)) return
         loading.add(placement)
+        Log.d(tag, "load $placement ($unitId)")
 
         ensureLoader().loadAd(
             AdRequest.Builder(unitId).build(),
             object : RewardedAdLoadListener {
                 override fun onAdLoaded(ad: RewardedAd) {
                     loading.remove(placement)
+                    Log.d(tag, "loaded $placement")
                     loadWaiters.remove(placement)?.forEach { it.resolve(true) }
 
                     val pending = pendingShows.remove(placement)
@@ -72,6 +77,7 @@ class YandexAdsModule(private val appContext: ReactApplicationContext) :
                 override fun onAdFailedToLoad(error: AdRequestError) {
                     loading.remove(placement)
                     val message = error.toString()
+                    Log.w(tag, "load failed $placement: $message")
                     loadWaiters.remove(placement)?.forEach { it.reject("E_LOAD", message) }
                     pendingShows.remove(placement)?.reject("E_LOAD", message)
                 }
@@ -106,6 +112,7 @@ class YandexAdsModule(private val appContext: ReactApplicationContext) :
                 promise.reject("E_ACTIVITY", "No current activity")
                 return@onUi
             }
+            Log.d(tag, "show requested $placement")
 
             val ad = loaded.remove(placement)
             if (ad != null) {
@@ -129,10 +136,11 @@ class YandexAdsModule(private val appContext: ReactApplicationContext) :
 
         ad.setAdEventListener(object : RewardedAdEventListener {
             override fun onAdShown() {
-                // Ролик открылся; ждём onRewarded или onAdDismissed.
+                Log.d(tag, "shown $placement")
             }
 
             override fun onAdFailedToShow(error: AdError) {
+                Log.w(tag, "show failed $placement: ${error}")
                 if (!settled) {
                     settled = true
                     promise.reject("E_SHOW", error.toString())
@@ -142,6 +150,7 @@ class YandexAdsModule(private val appContext: ReactApplicationContext) :
             }
 
             override fun onAdDismissed() {
+                Log.d(tag, "dismissed $placement rewarded=$rewarded")
                 if (!settled) {
                     settled = true
                     promise.reject("E_DISMISSED", "Ad dismissed without reward")
@@ -155,6 +164,7 @@ class YandexAdsModule(private val appContext: ReactApplicationContext) :
             override fun onAdImpression(impressionData: ImpressionData?) {}
 
             override fun onRewarded(reward: Reward) {
+                Log.d(tag, "rewarded $placement")
                 rewarded = true
                 if (!settled) {
                     settled = true

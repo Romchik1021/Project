@@ -315,6 +315,10 @@ check('Мёртвый код удалён', () => lacks('const probeZone = (zone
 check('Претензии покрывают все типы нарушений', () => ["pledge","duplicate_title","rsa_claim","fake_seller","engine_swap","twisted_odo","legal_ban","vin_cut"].every(p => has("scandal.problem === '" + p + "'")));
 check('Версия релиза 1.0.6', () => has('v1.0.6'));
 
+check('Схема кузова не раскрывает незамеренные дефекты', () => lacks('const status = carParts[zoneId]?.status') && has('if (!val) {'));
+check('Сводка кузова не врёт без замеров', () => lacks('probedCount > 0 || (car?.paint'));
+check('Гараж: нижние действия не в 3 колонки', () => has('grid grid-cols-2 gap-2') && has('col-span-2 h-12 px-3'));
+
 // ─────────────────────────── Итог ───────────────────────────
 let failed = 0;
 for (const r of results) {

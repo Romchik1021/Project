@@ -5897,7 +5897,7 @@
         };
       }, [car, profile]);
 
-      const hasProbedAny = probedCount > 0 || (car?.paint && Object.keys(car.paint).length > 0);
+      const hasProbedAny = probedCount > 0;
 
       return (
         <div className="w-full select-none">
@@ -15458,7 +15458,7 @@
         };
         entry.resolve = (value) => finish(resolve, value);
         entry.reject = (error) => finish(reject, error);
-        entry.timeout = setTimeout(() => entry.reject(new Error('ad_timeout')), 30000);
+        entry.timeout = setTimeout(() => entry.reject(new Error('ad_timeout')), 15000);
         adRequestsRef.current[requestId] = entry;
         try {
           window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SHOW_REWARDED', placement, requestId }));
@@ -27138,10 +27138,12 @@
                             const bParts = Object.values(targetCar.bodyParts || getCarBodyParts(targetCar));
                             const all13Factory = bParts.length >= getBodyZones(targetCar).length && bParts.every(p => p.status === 'factory' || (!p.status && (targetCar.paint?.[p.id] || 110) <= 160));
                             const isEngineClean = !targetCar.hasRodKnock && !targetCar.hasValveDefect && !targetCar.hasEmulsion && !targetCar.hasCylinderScuffs && (!targetCar.obdErrors || targetCar.obdErrors.length === 0);
-                            if (all13Factory && isEngineClean) {
+                            const probedCount = Object.keys(targetCar.probedParts || {}).length;
+                            const bodyChecked = probedCount >= getBodyZones(targetCar).length;
+                            if (all13Factory && isEngineClean && isDiagnosed && bodyChecked) {
                               return <div className="mt-1 text-[9px] text-emerald-400 font-bold">• Кузов и агрегаты полностью обслужены ✓</div>;
                             }
-                            if (!isDiagnosed) {
+                            if (!isDiagnosed || !bodyChecked) {
                               return <div className="mt-1 text-[9px] text-slate-500">• Скрытые дефекты: не исследованы (нужна диагностика)</div>;
                             }
                             return null;
@@ -27953,14 +27955,19 @@
 
                               const getZoneStyle = (zoneId) => {
                                 const val = probed[zoneId];
-                                const status = carParts[zoneId]?.status;
-                                if (val?.includes?.('Шпакля') || val?.includes?.('РЁРїР°РєР»СЏ') || status === 'bondo' || (typeof val === 'number' && val > 300)) {
+                                // До замера схема не должна раскрывать реальное состояние кузова
+                                if (!val) {
+                                  return { fill: 'rgba(15, 23, 42, 0.75)', stroke: '#334155', strokeWidth: 1.4 };
+                                }
+                                const str = String(val);
+                                const num = parseInt(str.replace(/\D/g, ''), 10) || 0;
+                                if (str.includes('Шпакля') || str.includes('Врезка') || num > 300) {
                                   return { fill: 'rgba(239, 68, 68, 0.45)', stroke: '#ef4444', strokeWidth: 2 };
                                 }
-                                if (val?.includes?.('Окрас') || val?.includes?.('РћРєСЂР°СЃ') || status === 'dent' || (typeof val === 'number' && val > 160)) {
+                                if (str.includes('Окрас') || num > 160) {
                                   return { fill: 'rgba(245, 158, 11, 0.4)', stroke: '#f59e0b', strokeWidth: 1.8 };
                                 }
-                                if (val?.includes?.('Завод') || (typeof val === 'number' && val > 0 && val <= 160)) {
+                                if (str.includes('Завод') || (num > 0 && num <= 160)) {
                                   return { fill: 'rgba(16, 185, 129, 0.3)', stroke: '#10b981', strokeWidth: 1.6 };
                                 }
                                 return { fill: 'rgba(15, 23, 42, 0.75)', stroke: '#334155', strokeWidth: 1.4 };
@@ -28237,8 +28244,8 @@
                       </div>
                     ) : (
                       <div className="mt-4 p-3 bg-slate-900/95 border border-slate-800 rounded-2xl shadow-xl space-y-2.5">
-                        {/* Верхний ряд: 4 основных действия с автомобилем (просторно, ровно, без среза текста) */}
-                        <div className="grid grid-cols-3 gap-2">
+                        {/* Верхний ряд: действия с автомобилем, две колонки на телефоне */}
+                        <div className="grid grid-cols-2 gap-2">
 
                           {/* 2. Бардачок / Багажник */}
                           <button
@@ -28275,7 +28282,7 @@
                           <button
                             type="button"
                             onClick={() => handleDriveCarSelf(car)}
-                            className="h-12 px-3 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-amber-900/30 active:scale-95"
+                            className="col-span-2 h-12 px-3 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-amber-900/30 active:scale-95"
                             title="Сесть за руль и лично перегнать авто в другой город (расход бензина и энергии)"
                           >
                             <i className="fa-solid fa-car-side text-sm shrink-0"></i>
@@ -28288,14 +28295,14 @@
                         <button
                           type="button"
                           onClick={() => handleScrapCar(car)}
-                          className="w-full h-11 px-4 rounded-xl bg-rose-950/30 hover:bg-rose-900/40 text-rose-300 border border-rose-800/40 hover:border-rose-600/60 font-bold text-xs transition flex items-center justify-between shadow-sm active:scale-[0.99] group"
+                          className="w-full min-h-11 h-auto py-2 px-3 rounded-xl bg-rose-950/30 hover:bg-rose-900/40 text-rose-300 border border-rose-800/40 hover:border-rose-600/60 font-bold text-xs transition flex items-center justify-between gap-2 shadow-sm active:scale-[0.99] group"
                           title="Сдать машину в утиль или на запчасти"
                         >
-                          <div className="flex items-center gap-2.5">
-                            <i className="fa-solid fa-recycle text-rose-400 text-sm group-hover:rotate-180 transition-transform duration-500"></i>
-                            <span className="text-rose-200">Сдать в утиль / на запчасти</span>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <i className="fa-solid fa-recycle text-rose-400 text-sm shrink-0 group-hover:rotate-180 transition-transform duration-500"></i>
+                            <span className="text-rose-200 leading-tight">Сдать в утиль / на запчасти</span>
                           </div>
-                          <span className="font-mono font-bold text-rose-300 text-xs bg-rose-950/80 px-2.5 py-1 rounded-lg border border-rose-800/50">
+                          <span className="font-mono font-bold text-rose-300 text-xs bg-rose-950/80 px-2 py-1 rounded-lg border border-rose-800/50 shrink-0 whitespace-nowrap">
                             ~{scrapValue.toLocaleString()} ₽
                           </span>
                         </button>
@@ -33821,7 +33828,7 @@
                           <div className="text-[10px] text-slate-400">
                             {(player.coffeeCountToday || 0) >= BALANCE_CONFIG.ENERGY.COFFEE_DAILY_LIMIT
                               ? 'Лимит 1 чашка в день исчерпан'
-                              : 'Взбодриться прямо сейчас'}
+                              : 'Платно, без рекламы'}
                           </div>
                         </div>
                       </div>
@@ -33840,17 +33847,17 @@
                         <div className="flex items-center gap-2.5">
                           <span className="text-xl">🥤</span>
                           <div>
-                            <div className="text-xs font-black text-white">Энергетик (+{BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡)</div>
+                            <div className="text-xs font-black text-white">Энергетик за рекламу (+{BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡)</div>
                             <div className="text-[10px] text-slate-400">
                               {adLoading === 'energy'
                                 ? 'Загружаем рекламу…'
                                 : (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT
                                   ? 'Лимит на сегодня исчерпан'
-                                  : 'За просмотр ролика спонсора'}
+                                  : 'Бесплатно за просмотр ролика'}
                             </div>
                           </div>
                         </div>
-                        <span className="font-mono font-bold text-indigo-400 text-xs">{adLoading === 'energy' ? '…' : '0 ₽'}</span>
+                        <span className="font-mono font-bold text-indigo-400 text-xs">{adLoading === 'energy' ? '…' : 'Бесплатно'}</span>
                       </button>
                     )}
 
