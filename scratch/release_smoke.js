@@ -224,7 +224,7 @@ okSrc('SMS claims branch', src.includes("scandal.problem === 'pledge'") && src.i
 okSrc('dealProfit tracked', src.includes('dealProfit: (prev.dealProfit || 0) + calculatedProfit + eggBonus'));
 okSrc('rejectedBuyers', src.includes('rejectedBuyers'));
 okSrc('toast below header', src.includes('top-[76px]'));
-okSrc('bank filter margin', src.includes('mt-2.5 flex gap-1.5 overflow-x-auto'));
+okSrc('bank filter margin', src.includes('mt-2.5 flex flex-wrap gap-1.5'));
 okSrc('share grid 3 cols', src.includes('grid grid-cols-3 gap-1.5'));
 okSrc('P0171 hint', src.includes('P0171 (бедная смесь): косвенный признак'));
 okSrc('stethoscope gate', src.includes('player.level >= 2 && (player.equipment?.garageTier || 0) >= 1'));

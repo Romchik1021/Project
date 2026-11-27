@@ -13049,6 +13049,7 @@
           showPush('Нет денег', 'Не хватает на кофе!');
           return;
         }
+        if (!tryAcquireActionLock(500)) return;
 
         setPlayer(prev => ({
           ...prev,
@@ -13085,6 +13086,7 @@
           showPush('Нет денег', `Энергетик без рекламы стоит ${cfg.AD_ENERGY_FALLBACK_PRICE} ₽.`);
           return;
         }
+        if (!tryAcquireActionLock(600)) return;
 
         setPlayer(prev => ({
           ...prev,
@@ -13118,6 +13120,7 @@
           showPush('Нет денег', `Турбо-звонок без рекламы стоит ${price.toLocaleString()} ₽.`);
           return;
         }
+        if (!tryAcquireActionLock(700)) return;
 
         const target = turboModalCar;
         setPlayer(prev => ({ ...prev, cash: prev.cash - price }));
@@ -17154,7 +17157,7 @@
         const seenScandalKeys = new Set();
         scandalsSnapshot.forEach(scandal => {
           if (scandal.dueDay <= nextDayNum) {
-            const claimKey = `${scandal.carName || ''}|${scandal.buyerName || ''}|${scandal.dueDay || ''}`;
+            const claimKey = `${scandal.carName || ''}|${scandal.dueDay || ''}`;
             if (!seenScandalKeys.has(claimKey)) {
               seenScandalKeys.add(claimKey);
               dueScandals.push(scandal);
@@ -18950,6 +18953,7 @@
       };
 
       const tapeCheckEngine = (carId) => {
+        if (!tryAcquireActionLock(500)) return;
         const car = (garageRef.current || garage).find(c => c.id === carId);
         if (!car) return;
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'repair', travelStateRef.current || travelState);
@@ -18963,6 +18967,7 @@
       };
 
       const clearWithELM = (carId) => {
+        if (!tryAcquireActionLock(500)) return;
         const car = (garageRef.current || garage).find(c => c.id === carId);
         if (!car) return;
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'repair', travelStateRef.current || travelState);
@@ -19005,6 +19010,7 @@
       };
 
       const repairCylinderScoring = (carId) => {
+        if (!tryAcquireActionLock(600)) return;
         const car = (garageRef.current || garage).find(c => c.id === carId);
         if (!car) return;
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'repair', travelStateRef.current || travelState);
@@ -19061,6 +19067,7 @@
       };
 
       const repairGbcEmulsion = (carId) => {
+        if (!tryAcquireActionLock(600)) return;
         const car = (garageRef.current || garage).find(c => c.id === carId);
         if (!car) return;
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'repair', travelStateRef.current || travelState);
@@ -19125,6 +19132,7 @@
       };
 
       const repairValveDefects = (carId) => {
+        if (!tryAcquireActionLock(600)) return;
         if (!ensureRepairWorkshop()) return;
         const car = (garageRef.current || garage).find(c => c.id === carId);
         if (!car) return;
@@ -19186,6 +19194,7 @@
       };
 
       const repairRodKnock = (carId) => {
+        if (!tryAcquireActionLock(600)) return;
         if (!ensureRepairWorkshop()) return;
         const car = (garageRef.current || garage).find(c => c.id === carId);
         if (!car) return;
@@ -19249,6 +19258,7 @@
       };
 
       const repairBodyPaint = (carId, targetPartId = null) => {
+        if (!tryAcquireActionLock(700)) return;
         if (!ensureRepairWorkshop()) return;
         const car = (garageRef.current || garage).find(c => c.id === carId);
         if (!car) return;
@@ -19351,6 +19361,7 @@
       };
 
       const repairFuelInjection = (carId, isUltrasound = false) => {
+        if (!tryAcquireActionLock(600)) return;
         if (!ensureRepairWorkshop()) return;
         const car = (garageRef.current || garage).find(c => c.id === carId);
         if (!car) return;
@@ -19483,6 +19494,7 @@
       };
 
       const repairCheckEngine = (carId, isOriginal = false) => {
+        if (!tryAcquireActionLock(600)) return;
         const car = (garageRef.current || garage).find(c => c.id === carId);
         if (!car) return;
         const currentEngineDefect = car.engineDefect || car.detectedEngineIssue;
@@ -21197,6 +21209,7 @@
         return executeDirectTravel(targetCityName, mode, carIdToFocus);
       };
       const executeDirectTravel = (targetCityName, mode, carIdToFocus = null) => {
+        if (!tryAcquireActionLock(900)) return;
         setFlightTerminalOpen(false);
         if (travelState?.inTransit) {
           showPush('Уже в пути!', `Вы уже находитесь в поездке в г. ${travelState.targetCity}. Дождитесь прибытия.`);
@@ -22278,6 +22291,7 @@
 
       // Детейлинг и предпродажная подготовка
       const handleDetailing = (carId) => {
+        if (!tryAcquireActionLock(600)) return;
         const car = (garageRef.current || garage).find(c => c.id === carId);
         if (!car) return;
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'detailing', travelStateRef.current || travelState);
@@ -22464,25 +22478,24 @@
       };
 
       const completeStarterQuestStep = (step) => {
+        const current = player.starterQuests || { step1Completed: false, step2Completed: false, step3Completed: false, isCompleted: false, rewardClaimed: false };
+        if (current.rewardClaimed) return;
+        let toast = null;
+        if (step === 1 && !current.step1Completed) toast = 'Шаг 1 выполнен: Куплен первый авто до 75 000 ₽!';
+        else if (step === 2 && !current.step2Completed) toast = 'Шаг 2 выполнен: Устранен дефект авто в гараже!';
+        else if (step === 3 && !current.step3Completed) toast = 'Шаг 3 выполнен: Авто продан с наваром от +15%!';
+
         setPlayer(prev => {
-          const current = prev.starterQuests || { step1Completed: false, step2Completed: false, step3Completed: false, isCompleted: false, rewardClaimed: false };
-          if (current.rewardClaimed) return prev;
-          let updated = { ...current };
-          if (step === 1 && !updated.step1Completed) {
-            updated.step1Completed = true;
-            showPush('Курс молодого перекупа', 'Шаг 1 выполнен: Куплен первый авто до 75 000 ₽!');
-          } else if (step === 2 && !updated.step2Completed) {
-            updated.step2Completed = true;
-            showPush('Курс молодого перекупа', 'Шаг 2 выполнен: Устранен дефект авто в гараже!');
-          } else if (step === 3 && !updated.step3Completed) {
-            updated.step3Completed = true;
-            showPush('Курс молодого перекупа', 'Шаг 3 выполнен: Авто продан с наваром от +15%!');
-          }
-          if (updated.step1Completed && updated.step2Completed && updated.step3Completed) {
-            updated.isCompleted = true;
-          }
+          const cur = prev.starterQuests || { step1Completed: false, step2Completed: false, step3Completed: false, isCompleted: false, rewardClaimed: false };
+          if (cur.rewardClaimed) return prev;
+          const updated = { ...cur };
+          if (step === 1) updated.step1Completed = true;
+          else if (step === 2) updated.step2Completed = true;
+          else if (step === 3) updated.step3Completed = true;
+          if (updated.step1Completed && updated.step2Completed && updated.step3Completed) updated.isCompleted = true;
           return { ...prev, starterQuests: updated };
         });
+        if (toast) showPush('Курс молодого перекупа', toast);
       };
 
       const claimStarterQuestReward = () => {
