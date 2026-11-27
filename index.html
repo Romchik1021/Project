@@ -27108,7 +27108,7 @@
                 );
 
                 return (
-                  <div className={`space-y-4 max-w-4xl mx-auto w-full ${isModal ? 'pb-10 pt-1' : 'pb-8'}`}>
+                  <div className={`space-y-4 w-full ${isModal ? 'max-w-none pb-10 pt-1' : 'max-w-4xl mx-auto pb-8'}`}>
                     {/* Если в режиме модального окна — плашка закрытия */}
                     {isModal && (
                       <div className="sticky top-0 z-30 bg-slate-950/95 backdrop-blur border-b border-slate-800 py-2.5 px-3 -mt-1 mb-3 flex justify-between items-center gap-2">
@@ -29621,7 +29621,7 @@
                         if (!modalCar) return null;
                         return (
                           <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col lg:hidden overflow-hidden">
-                            <div className="flex-1 min-h-0 overflow-y-auto p-3.5 custom-scrollbar pb-32">
+                            <div className="flex-1 min-h-0 overflow-y-auto px-0 pt-3 custom-scrollbar pb-32">
                               {renderGarageWorkstation(modalCar, true, () => { setGarageModalCarId(null); setShowGarageCarModal(false); })}
                             </div>
                           </div>
