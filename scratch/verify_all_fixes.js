@@ -105,7 +105,7 @@ check('OBD 2–3: косвенный признак эмульсии', () => has
 check('Юр-проверка: нарушения только по отметкам', () => has('if (findings.fsspBan) {') && lacks('findings.fsspBan || caseData.isFsspBanned'));
 check('Юр-проверка: пропуски дают претензию', () => has("missedIssues.push('legal_ban')") && has('missedLegal: Array.from'));
 check('СМС-претензии после продажи', () => has('isSmsClaim') && has("scandal.problem === 'pledge'"));
-check('Банк: отступ у фильтров', () => has('mt-2.5 flex gap-1.5 overflow-x-auto'));
+check('Банк: отступ у фильтров', () => has('mt-2.5 flex flex-wrap gap-1.5'));
 check('Юр-карточки: только отмеченные нарушения', () => has("knownLegal.includes('legal')") && has('Проверено ✓'));
 check('Скрытые юр-дефекты не подмешиваются', () => lacks("if (car.hidden?.hasPledge) set.add('pledge')") && lacks("if (isTier3Checked)"));
 check('Гараж: залог только по отметке', () => has("const hasPledge = (selectedCar.knownDefects || []).includes('pledge')"));
@@ -330,6 +330,11 @@ check('Реклама: таймаут не 15 секунд', () => lacks("ad_tim
 check('Энергетик: офлайн-фолбэк', () => has('AD_ENERGY_FALLBACK_PRICE') && has('handleBuyEnergyDrinkFallback') && has('handleEnergyDrinkClick'));
 
 check('Турбо: офлайн-фолбэк', () => has('TURBO_FALLBACK_PRICE') && has('handleTurboFallback'));
+
+check('Штрафы: один скандал на сделку', () => has('let saleScandalQueued = false') && has('!saleScandalQueued && claimCandidates.length'));
+check('Штрафы: без побочных эффектов в updater', () => has('dueScandals.forEach(scandal =>') && has('setPendingScandals(remainingScandals)'));
+
+check('Штрафы: дубли претензий отсекаются', () => has('seenScandalKeys') && has('claimKey'));
 
 // ─────────────────────────── Итог ───────────────────────────
 let failed = 0;

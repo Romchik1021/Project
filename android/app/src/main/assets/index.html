@@ -13446,6 +13446,7 @@ function App() {
   useEffect(() => {
     pendingScandalsRef.current = pendingScandals;
   }, [pendingScandals]);
+  const nightTransitionLockRef = useRef(0);
   const bankHistoryRef = useRef(bankHistory);
   bankHistoryRef.current = bankHistory;
   useEffect(() => {
@@ -14311,6 +14312,9 @@ function App() {
     });
   };
   const handleNightTransition = () => {
+    const nowMs = Date.now();
+    if (nowMs - nightTransitionLockRef.current < 1500) return;
+    nightTransitionLockRef.current = nowMs;
     setExhaustionModal((prev) => ({ ...prev, isOpen: false }));
     const playerWithGarage = {
       ...player,
@@ -14542,74 +14546,82 @@ function App() {
         }
       }
     }
-    setPendingScandals((prev) => {
-      const remainingScandals = [];
-      prev.forEach((scandal) => {
-        if (scandal.dueDay <= nextDayNum) {
-          sfx.playBuzzer?.();
-          let fine = 0;
-          let repDrop = 0.5;
-          let msg = "";
-          const isSmsClaim = ["pledge", "duplicate_title", "rsa_claim", "fake_seller", "engine_swap", "twisted_odo"].includes(scandal.problem);
-          if (scandal.problem === "check_taped") {
-            fine = 25e3;
-            repDrop = 0.5;
-            const gEnd = (scandal.buyerName?.endsWith("\u0430") || scandal.buyerName?.endsWith("\u044F")) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || "") ? "\u0430" : "";
-            msg = `\u26A0\uFE0F \u0421\u041A\u0410\u041D\u0414\u0410\u041B \u0418 \u0412\u041E\u0417\u0412\u0420\u0410\u0422 \u0410\u0412\u0422\u041E! ${scandal.buyerName} \u043E\u0431\u043D\u0430\u0440\u0443\u0436\u0438\u043B${gEnd} \u0441\u0438\u043D\u044E\u044E \u0438\u0437\u043E\u043B\u0435\u043D\u0442\u0443 \u043D\u0430 \u043F\u0440\u0438\u0431\u043E\u0440\u043A\u0435 \xAB${scandal.carName}\xBB! \u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044C \u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u0432\u043E\u0437\u0432\u0440\u0430\u0442 \u0434\u0435\u043D\u0435\u0433. \u0412\u044B\u043F\u043B\u0430\u0447\u0435\u043D\u0430 \u043A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
-          } else if (scandal.problem === "legal_ban") {
-            fine = 35e3;
-            repDrop = 1;
-            const gEnd = (scandal.buyerName?.endsWith("\u0430") || scandal.buyerName?.endsWith("\u044F")) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || "") ? "\u0430" : "";
-            msg = `\u26A0\uFE0F \u0421\u041A\u0410\u041D\u0414\u0410\u041B \u0412 \u0413\u0418\u0411\u0414\u0414! ${scandal.buyerName} \u043F\u043E\u043B\u0443\u0447\u0438\u043B${gEnd} \u043E\u0442\u043A\u0430\u0437 \u0432 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438 \xAB${scandal.carName}\xBB: \u043D\u0430\u043B\u043E\u0436\u0435\u043D \u0430\u0440\u0435\u0441\u0442 \u0424\u0421\u0421\u041F! \u0421\u043F\u0438\u0441\u0430\u043D \u0448\u0442\u0440\u0430\u0444 \u043F\u0440\u0438\u0441\u0442\u0430\u0432\u043E\u0432 -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
-          } else if (scandal.problem === "vin_cut") {
-            fine = 65e3;
-            repDrop = 1.8;
-            const gEnd = (scandal.buyerName?.endsWith("\u0430") || scandal.buyerName?.endsWith("\u044F")) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || "") ? "\u0430" : "";
-            msg = `\u{1F6A8} \u0423\u0413\u041E\u041B\u041E\u0412\u041D\u042B\u0419 \u0420\u041E\u0417\u042B\u0421\u041A! \u042D\u043A\u0441\u043F\u0435\u0440\u0442\u0438\u0437\u0430 \u0413\u0418\u0411\u0414\u0414 \u0430\u043D\u043D\u0443\u043B\u0438\u0440\u043E\u0432\u0430\u043B\u0430 \u0443\u0447\u0451\u0442 \xAB${scandal.carName}\xBB: \u0432\u0432\u0430\u0440\u0435\u043D\u0430 \u043A\u0440\u0438\u043C\u0438\u043D\u0430\u043B\u044C\u043D\u0430\u044F \u043F\u043B\u0430\u043D\u043A\u0430! ${scandal.buyerName} \u043D\u0430\u043F\u0438\u0441\u0430\u043B${gEnd} \u0437\u0430\u044F\u0432\u043B\u0435\u043D\u0438\u0435 \u0432 \u043F\u043E\u043B\u0438\u0446\u0438\u044E. \u0423\u0431\u044B\u0442\u043E\u043A -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
-          } else if (scandal.problem === "pledge") {
-            fine = 3e4;
-            repDrop = 0.8;
-            msg = `\u{1F4E9} \u0421\u041C\u0421 \u043E\u0442 \u043D\u043E\u0432\u043E\u0433\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430 \xAB${scandal.carName}\xBB: \xAB\u041C\u0430\u0448\u0438\u043D\u0430 \u0432 \u0437\u0430\u043B\u043E\u0433\u0435 \u0431\u0430\u043D\u043A\u0430, \u0413\u0418\u0411\u0414\u0414 \u043E\u0442\u043A\u0430\u0437\u0430\u043B\u0430 \u0432 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438. \u0412\u043E\u0437\u0432\u0440\u0430\u0449\u0430\u0439\u0442\u0435 \u0434\u0435\u043D\u044C\u0433\u0438!\xBB \u041A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
-          } else if (scandal.problem === "duplicate_title") {
-            fine = 15e3;
-            repDrop = 0.5;
-            msg = `\u{1F4E9} \u0421\u041C\u0421 \u043E\u0442 \u043D\u043E\u0432\u043E\u0433\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430 \xAB${scandal.carName}\xBB: \xAB\u041F\u0422\u0421 \u043E\u043A\u0430\u0437\u0430\u043B\u0441\u044F \u0434\u0443\u0431\u043B\u0438\u043A\u0430\u0442\u043E\u043C, \u0443\u0447\u0451\u0442 \u043D\u0435 \u043F\u0440\u043E\u0445\u043E\u0434\u0438\u0442. \u0417\u0430\u0431\u0438\u0440\u0430\u0439\u0442\u0435 \u043C\u0430\u0448\u0438\u043D\u0443 \u043E\u0431\u0440\u0430\u0442\u043D\u043E!\xBB \u041A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
-          } else if (scandal.problem === "rsa_claim") {
-            fine = 1e4;
-            repDrop = 0.4;
-            msg = `\u{1F4E9} \u0421\u041C\u0421 \u043E\u0442 \u043D\u043E\u0432\u043E\u0433\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430 \xAB${scandal.carName}\xBB: \xAB\u041F\u043E \u0420\u0421\u0410 \u0432\u0441\u043F\u043B\u044B\u043B\u0438 \u0432\u044B\u043F\u043B\u0430\u0442\u044B \u043F\u043E\u0441\u043B\u0435 \u0414\u0422\u041F, \u0441\u0442\u0440\u0430\u0445\u043E\u0432\u0430\u044F \u043F\u0435\u0440\u0435\u0441\u0447\u0438\u0442\u0430\u043B\u0430 \u043F\u043E\u043B\u0438\u0441. \u0421\u043A\u0438\u0434\u044B\u0432\u0430\u0439\u0442\u0435 \u043D\u0430 \u0440\u0430\u0437\u043D\u0438\u0446\u0443!\xBB \u041A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
-          } else if (scandal.problem === "fake_seller") {
-            fine = 2e4;
-            repDrop = 0.6;
-            msg = `\u{1F4E9} \u0421\u041C\u0421 \u043E\u0442 \u043D\u043E\u0432\u043E\u0433\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430 \xAB${scandal.carName}\xBB: \xAB\u041C\u0430\u0448\u0438\u043D\u0430 \u043D\u0430 \u0442\u0440\u0435\u0442\u044C\u0435 \u043B\u0438\u0446\u043E, \u0441\u043D\u044F\u0442\u044C \u0441 \u0443\u0447\u0451\u0442\u0430 \u043D\u0435 \u043C\u043E\u0433\u0443. \u0412\u0435\u0440\u043D\u0438\u0442\u0435 \u0447\u0430\u0441\u0442\u044C \u0434\u0435\u043D\u0435\u0433!\xBB \u041A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
-          } else if (scandal.problem === "engine_swap") {
-            fine = 25e3;
-            repDrop = 0.7;
-            msg = `\u{1F4E9} \u0421\u041C\u0421 \u043E\u0442 \u043D\u043E\u0432\u043E\u0433\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430 \xAB${scandal.carName}\xBB: \xAB\u041D\u043E\u043C\u0435\u0440 \u0414\u0412\u0421 \u043D\u0435 \u0441\u0445\u043E\u0434\u0438\u0442\u0441\u044F \u0441 \u041F\u0422\u0421, \u0413\u0418\u0411\u0414\u0414 \u0440\u0430\u0437\u0432\u0435\u0440\u043D\u0443\u043B\u0430. \u041A\u043E\u043C\u043F\u0435\u043D\u0441\u0438\u0440\u0443\u0439\u0442\u0435 \u044D\u043A\u0441\u043F\u0435\u0440\u0442\u0438\u0437\u0443!\xBB \u041A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
-          } else if (scandal.problem === "twisted_odo") {
-            fine = 2e4;
-            repDrop = 0.6;
-            msg = `\u{1F4E9} \u0421\u041C\u0421 \u043E\u0442 \u043D\u043E\u0432\u043E\u0433\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430 \xAB${scandal.carName}\xBB: \xAB\u041F\u0440\u043E\u0431\u0435\u0433 \u0441\u043A\u0440\u0443\u0447\u0435\u043D, \u043D\u0430\u0448\u0451\u043B \u0432 \u0431\u043B\u043E\u043A\u0435 \u0440\u0435\u0430\u043B\u044C\u043D\u044B\u0435 \u0446\u0438\u0444\u0440\u044B. \u041B\u0438\u0431\u043E \u0441\u043A\u0438\u0434\u043A\u0430, \u043B\u0438\u0431\u043E \u0441\u0443\u0434!\xBB \u041A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
-          } else {
-            fine = 15e3;
-            repDrop = 0.6;
-            const gEnd = scandal.buyerName?.endsWith("\u0430") || scandal.buyerName?.endsWith("\u044F") ? "\u0430" : "";
-            msg = `\u26A0\uFE0F \u041F\u0420\u0415\u0422\u0415\u041D\u0417\u0418\u042F \u041E\u0422 \u041F\u041E\u041A\u0423\u041F\u0410\u0422\u0415\u041B\u042F! \u0423 \xAB${scandal.carName}\xBB \u0441\u0433\u043E\u0440\u0435\u043B \u043C\u043E\u0442\u043E\u0440. ${scandal.buyerName} \u043D\u0430\u0448\u0451\u043B${gEnd} \u043E\u0431\u043C\u0430\u043D\u043A\u0443 \u043F\u0440\u0438\u0431\u043E\u0440\u043A\u0438 \u0438 \u0433\u0440\u043E\u0437\u0438\u0442 \u0441\u0443\u0434\u043E\u043C. \u0412\u044B\u043F\u043B\u0430\u0447\u0435\u043D\u0430 \u043A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
-          }
-          setPlayer((p) => ({
-            ...p,
-            cash: Math.max(0, p.cash - fine),
-            rep: Math.max(1, p.rep - repDrop)
-          }));
-          addBankRecord("expense", `\u0428\u0442\u0440\u0430\u0444 / \u043F\u0440\u0435\u0442\u0435\u043D\u0437\u0438\u044F: ${scandal.carName}`, fine, "other");
-          setDailyStats((prev2) => ({ ...prev2, fineCosts: (prev2.fineCosts || 0) + fine }));
-          showPush(isSmsClaim ? "\u{1F4E9} \u0421\u041C\u0421 \u043E\u0442 \u043D\u043E\u0432\u043E\u0433\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430" : "\u274C \u041F\u041E\u0421\u041B\u0415\u0414\u0421\u0422\u0412\u0418\u042F \u041E\u0411\u041C\u0410\u041D\u0410!", msg);
-        } else {
-          remainingScandals.push(scandal);
+    const scandalsSnapshot = pendingScandalsRef.current || pendingScandals || [];
+    const remainingScandals = [];
+    const dueScandals = [];
+    const seenScandalKeys = /* @__PURE__ */ new Set();
+    scandalsSnapshot.forEach((scandal) => {
+      if (scandal.dueDay <= nextDayNum) {
+        const claimKey = `${scandal.carName || ""}|${scandal.buyerName || ""}|${scandal.dueDay || ""}`;
+        if (!seenScandalKeys.has(claimKey)) {
+          seenScandalKeys.add(claimKey);
+          dueScandals.push(scandal);
         }
-      });
-      return remainingScandals;
+      } else {
+        remainingScandals.push(scandal);
+      }
     });
+    dueScandals.forEach((scandal) => {
+      sfx.playBuzzer?.();
+      let fine = 0;
+      let repDrop = 0.5;
+      let msg = "";
+      const isSmsClaim = ["pledge", "duplicate_title", "rsa_claim", "fake_seller", "engine_swap", "twisted_odo"].includes(scandal.problem);
+      if (scandal.problem === "check_taped") {
+        fine = 25e3;
+        repDrop = 0.5;
+        const gEnd = (scandal.buyerName?.endsWith("\u0430") || scandal.buyerName?.endsWith("\u044F")) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || "") ? "\u0430" : "";
+        msg = `\u26A0\uFE0F \u0421\u041A\u0410\u041D\u0414\u0410\u041B \u0418 \u0412\u041E\u0417\u0412\u0420\u0410\u0422 \u0410\u0412\u0422\u041E! ${scandal.buyerName} \u043E\u0431\u043D\u0430\u0440\u0443\u0436\u0438\u043B${gEnd} \u0441\u0438\u043D\u044E\u044E \u0438\u0437\u043E\u043B\u0435\u043D\u0442\u0443 \u043D\u0430 \u043F\u0440\u0438\u0431\u043E\u0440\u043A\u0435 \xAB${scandal.carName}\xBB! \u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044C \u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u0432\u043E\u0437\u0432\u0440\u0430\u0442 \u0434\u0435\u043D\u0435\u0433. \u0412\u044B\u043F\u043B\u0430\u0447\u0435\u043D\u0430 \u043A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === "legal_ban") {
+        fine = 35e3;
+        repDrop = 1;
+        const gEnd = (scandal.buyerName?.endsWith("\u0430") || scandal.buyerName?.endsWith("\u044F")) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || "") ? "\u0430" : "";
+        msg = `\u26A0\uFE0F \u0421\u041A\u0410\u041D\u0414\u0410\u041B \u0412 \u0413\u0418\u0411\u0414\u0414! ${scandal.buyerName} \u043F\u043E\u043B\u0443\u0447\u0438\u043B${gEnd} \u043E\u0442\u043A\u0430\u0437 \u0432 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438 \xAB${scandal.carName}\xBB: \u043D\u0430\u043B\u043E\u0436\u0435\u043D \u0430\u0440\u0435\u0441\u0442 \u0424\u0421\u0421\u041F! \u0421\u043F\u0438\u0441\u0430\u043D \u0448\u0442\u0440\u0430\u0444 \u043F\u0440\u0438\u0441\u0442\u0430\u0432\u043E\u0432 -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === "vin_cut") {
+        fine = 65e3;
+        repDrop = 1.8;
+        const gEnd = (scandal.buyerName?.endsWith("\u0430") || scandal.buyerName?.endsWith("\u044F")) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || "") ? "\u0430" : "";
+        msg = `\u{1F6A8} \u0423\u0413\u041E\u041B\u041E\u0412\u041D\u042B\u0419 \u0420\u041E\u0417\u042B\u0421\u041A! \u042D\u043A\u0441\u043F\u0435\u0440\u0442\u0438\u0437\u0430 \u0413\u0418\u0411\u0414\u0414 \u0430\u043D\u043D\u0443\u043B\u0438\u0440\u043E\u0432\u0430\u043B\u0430 \u0443\u0447\u0451\u0442 \xAB${scandal.carName}\xBB: \u0432\u0432\u0430\u0440\u0435\u043D\u0430 \u043A\u0440\u0438\u043C\u0438\u043D\u0430\u043B\u044C\u043D\u0430\u044F \u043F\u043B\u0430\u043D\u043A\u0430! ${scandal.buyerName} \u043D\u0430\u043F\u0438\u0441\u0430\u043B${gEnd} \u0437\u0430\u044F\u0432\u043B\u0435\u043D\u0438\u0435 \u0432 \u043F\u043E\u043B\u0438\u0446\u0438\u044E. \u0423\u0431\u044B\u0442\u043E\u043A -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === "pledge") {
+        fine = 3e4;
+        repDrop = 0.8;
+        msg = `\u{1F4E9} \u0421\u041C\u0421 \u043E\u0442 \u043D\u043E\u0432\u043E\u0433\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430 \xAB${scandal.carName}\xBB: \xAB\u041C\u0430\u0448\u0438\u043D\u0430 \u0432 \u0437\u0430\u043B\u043E\u0433\u0435 \u0431\u0430\u043D\u043A\u0430, \u0413\u0418\u0411\u0414\u0414 \u043E\u0442\u043A\u0430\u0437\u0430\u043B\u0430 \u0432 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438. \u0412\u043E\u0437\u0432\u0440\u0430\u0449\u0430\u0439\u0442\u0435 \u0434\u0435\u043D\u044C\u0433\u0438!\xBB \u041A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === "duplicate_title") {
+        fine = 15e3;
+        repDrop = 0.5;
+        msg = `\u{1F4E9} \u0421\u041C\u0421 \u043E\u0442 \u043D\u043E\u0432\u043E\u0433\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430 \xAB${scandal.carName}\xBB: \xAB\u041F\u0422\u0421 \u043E\u043A\u0430\u0437\u0430\u043B\u0441\u044F \u0434\u0443\u0431\u043B\u0438\u043A\u0430\u0442\u043E\u043C, \u0443\u0447\u0451\u0442 \u043D\u0435 \u043F\u0440\u043E\u0445\u043E\u0434\u0438\u0442. \u0417\u0430\u0431\u0438\u0440\u0430\u0439\u0442\u0435 \u043C\u0430\u0448\u0438\u043D\u0443 \u043E\u0431\u0440\u0430\u0442\u043D\u043E!\xBB \u041A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === "rsa_claim") {
+        fine = 1e4;
+        repDrop = 0.4;
+        msg = `\u{1F4E9} \u0421\u041C\u0421 \u043E\u0442 \u043D\u043E\u0432\u043E\u0433\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430 \xAB${scandal.carName}\xBB: \xAB\u041F\u043E \u0420\u0421\u0410 \u0432\u0441\u043F\u043B\u044B\u043B\u0438 \u0432\u044B\u043F\u043B\u0430\u0442\u044B \u043F\u043E\u0441\u043B\u0435 \u0414\u0422\u041F, \u0441\u0442\u0440\u0430\u0445\u043E\u0432\u0430\u044F \u043F\u0435\u0440\u0435\u0441\u0447\u0438\u0442\u0430\u043B\u0430 \u043F\u043E\u043B\u0438\u0441. \u0421\u043A\u0438\u0434\u044B\u0432\u0430\u0439\u0442\u0435 \u043D\u0430 \u0440\u0430\u0437\u043D\u0438\u0446\u0443!\xBB \u041A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === "fake_seller") {
+        fine = 2e4;
+        repDrop = 0.6;
+        msg = `\u{1F4E9} \u0421\u041C\u0421 \u043E\u0442 \u043D\u043E\u0432\u043E\u0433\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430 \xAB${scandal.carName}\xBB: \xAB\u041C\u0430\u0448\u0438\u043D\u0430 \u043D\u0430 \u0442\u0440\u0435\u0442\u044C\u0435 \u043B\u0438\u0446\u043E, \u0441\u043D\u044F\u0442\u044C \u0441 \u0443\u0447\u0451\u0442\u0430 \u043D\u0435 \u043C\u043E\u0433\u0443. \u0412\u0435\u0440\u043D\u0438\u0442\u0435 \u0447\u0430\u0441\u0442\u044C \u0434\u0435\u043D\u0435\u0433!\xBB \u041A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === "engine_swap") {
+        fine = 25e3;
+        repDrop = 0.7;
+        msg = `\u{1F4E9} \u0421\u041C\u0421 \u043E\u0442 \u043D\u043E\u0432\u043E\u0433\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430 \xAB${scandal.carName}\xBB: \xAB\u041D\u043E\u043C\u0435\u0440 \u0414\u0412\u0421 \u043D\u0435 \u0441\u0445\u043E\u0434\u0438\u0442\u0441\u044F \u0441 \u041F\u0422\u0421, \u0413\u0418\u0411\u0414\u0414 \u0440\u0430\u0437\u0432\u0435\u0440\u043D\u0443\u043B\u0430. \u041A\u043E\u043C\u043F\u0435\u043D\u0441\u0438\u0440\u0443\u0439\u0442\u0435 \u044D\u043A\u0441\u043F\u0435\u0440\u0442\u0438\u0437\u0443!\xBB \u041A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === "twisted_odo") {
+        fine = 2e4;
+        repDrop = 0.6;
+        msg = `\u{1F4E9} \u0421\u041C\u0421 \u043E\u0442 \u043D\u043E\u0432\u043E\u0433\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430 \xAB${scandal.carName}\xBB: \xAB\u041F\u0440\u043E\u0431\u0435\u0433 \u0441\u043A\u0440\u0443\u0447\u0435\u043D, \u043D\u0430\u0448\u0451\u043B \u0432 \u0431\u043B\u043E\u043A\u0435 \u0440\u0435\u0430\u043B\u044C\u043D\u044B\u0435 \u0446\u0438\u0444\u0440\u044B. \u041B\u0438\u0431\u043E \u0441\u043A\u0438\u0434\u043A\u0430, \u043B\u0438\u0431\u043E \u0441\u0443\u0434!\xBB \u041A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
+      } else {
+        fine = 15e3;
+        repDrop = 0.6;
+        const gEnd = scandal.buyerName?.endsWith("\u0430") || scandal.buyerName?.endsWith("\u044F") ? "\u0430" : "";
+        msg = `\u26A0\uFE0F \u041F\u0420\u0415\u0422\u0415\u041D\u0417\u0418\u042F \u041E\u0422 \u041F\u041E\u041A\u0423\u041F\u0410\u0422\u0415\u041B\u042F! \u0423 \xAB${scandal.carName}\xBB \u0441\u0433\u043E\u0440\u0435\u043B \u043C\u043E\u0442\u043E\u0440. ${scandal.buyerName} \u043D\u0430\u0448\u0451\u043B${gEnd} \u043E\u0431\u043C\u0430\u043D\u043A\u0443 \u043F\u0440\u0438\u0431\u043E\u0440\u043A\u0438 \u0438 \u0433\u0440\u043E\u0437\u0438\u0442 \u0441\u0443\u0434\u043E\u043C. \u0412\u044B\u043F\u043B\u0430\u0447\u0435\u043D\u0430 \u043A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
+      }
+      setPlayer((p) => ({
+        ...p,
+        cash: Math.max(0, p.cash - fine),
+        rep: Math.max(1, p.rep - repDrop)
+      }));
+      addBankRecord("expense", `\u0428\u0442\u0440\u0430\u0444 / \u043F\u0440\u0435\u0442\u0435\u043D\u0437\u0438\u044F: ${scandal.carName}`, fine, "other");
+      setDailyStats((prev) => ({ ...prev, fineCosts: (prev.fineCosts || 0) + fine }));
+      showPush(isSmsClaim ? "\u{1F4E9} \u0421\u041C\u0421 \u043E\u0442 \u043D\u043E\u0432\u043E\u0433\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430" : "\u274C \u041F\u041E\u0421\u041B\u0415\u0414\u0421\u0422\u0412\u0418\u042F \u041E\u0411\u041C\u0410\u041D\u0410!", msg);
+    });
+    setPendingScandals(remainingScandals);
     setMarketCars((prev) => {
       let remaining = prev.filter((c) => !c.isBlocked && !c.isDepositPaid && Math.random() > 0.2);
       const localBudgetCars = remaining.filter((c) => c.city === player.currentCity && c.tier === "budget");
@@ -18668,6 +18680,7 @@ function App() {
       showPush("\u041F\u0440\u0438\u0440\u043E\u0441\u0442 \u0431\u043B\u043E\u0433\u0430!", `\u0427\u0435\u0441\u0442\u043D\u0430\u044F \u0441\u0434\u0435\u043B\u043A\u0430 \u043F\u0440\u0438\u0432\u043B\u0435\u043A\u043B\u0430 \u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u043E\u0432 (+${subGain} \u0441\u0430\u0431\u043E\u0432)!`);
     }
     const problemType = car.mods?.elmCleared ? "elm_cleared" : car.hidden?.hasLegalBan ? "legal_ban" : car.hidden?.hasTwistedOdo ? "twisted_odo" : null;
+    let saleScandalQueued = false;
     if (car.mods?.checkTaped && Math.random() < 0.45) {
       setPendingScandals((prev) => [...prev, {
         id: Date.now() + Math.random(),
@@ -18677,6 +18690,7 @@ function App() {
         problem: "check_taped",
         dueDay: player.day + 1
       }]);
+      saleScandalQueued = true;
     } else if (problemType && (buyer.type === "simple" || buyer.type === "girl" || buyer.type === "young")) {
       setPendingScandals((prev) => [...prev, {
         id: Date.now() + Math.random(),
@@ -18686,6 +18700,7 @@ function App() {
         problem: problemType,
         dueDay: player.day + (Math.random() < 0.5 ? 1 : 2)
       }]);
+      saleScandalQueued = true;
     }
     const knownDefectsArr = Array.isArray(car.knownDefects) ? car.knownDefects : [];
     const unreported = new Set(Array.isArray(car.missedLegal) ? car.missedLegal : []);
@@ -18697,7 +18712,7 @@ function App() {
     if ((car.hidden?.hasAntifraudVin || car.hidden?.towerVinAltered || car.hidden?.hasVinMismatch) && !knownDefectsArr.includes("vin_mismatch")) unreported.add("vin_cut");
     if (car.hidden?.hasTwistedOdo && !knownDefectsArr.includes("twisted_odo")) unreported.add("twisted_odo");
     const claimCandidates = Array.from(unreported).filter((problem) => problem !== problemType);
-    if (claimCandidates.length > 0 && Math.random() < 0.6) {
+    if (!saleScandalQueued && claimCandidates.length > 0 && Math.random() < 0.6) {
       const issue = claimCandidates[Math.floor(Math.random() * claimCandidates.length)];
       setPendingScandals((prev) => [...prev, {
         id: Date.now() + Math.random(),
@@ -20330,8 +20345,7 @@ function App() {
             "data-ftue-context": car.id === "car_tutorial_cheburek" ? "tutorial-car-card" : void 0,
             className: `bg-slate-900 border rounded-2xl p-3.5 space-y-2.5 transition shadow-lg relative cursor-pointer hover:shadow-xl hover:border-slate-700/50 ${isSelected ? "ring-2 ring-amber-400 border-amber-400 bg-slate-900/95" : isTargeted ? "border-amber-400/80 ring-1 ring-amber-400/30" : "border-slate-800/90"} market-car-card`
           },
-          isTargeted && /* @__PURE__ */ React.createElement("span", { className: "absolute -top-2.5 right-3 bg-amber-500 text-slate-950 text-[9px] font-black uppercase px-2 py-0.5 rounded-full shadow" }, "\u0412\u044B\u0431\u0440\u0430\u043D\u043D\u044B\u0439 \u043B\u043E\u0442"),
-          car.isDepositPaid && /* @__PURE__ */ React.createElement("span", { className: "absolute -top-2.5 left-3 bg-emerald-500 text-slate-950 text-[9px] font-black uppercase px-2 py-0.5 rounded-full shadow flex items-center gap-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-shield-halved" }), " \u0417\u0430\u0431\u0440\u043E\u043D\u0438\u0440\u043E\u0432\u0430\u043D\u043E"),
+          (isTargeted || car.isDepositPaid) && /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-center gap-1.5 -mt-1" }, isTargeted && /* @__PURE__ */ React.createElement("span", { className: "bg-amber-500 text-slate-950 text-[9px] font-black uppercase px-2 py-0.5 rounded-full shadow whitespace-nowrap" }, "\u0412\u044B\u0431\u0440\u0430\u043D\u043D\u044B\u0439 \u043B\u043E\u0442"), car.isDepositPaid && /* @__PURE__ */ React.createElement("span", { className: "bg-emerald-500 text-slate-950 text-[9px] font-black uppercase px-2 py-0.5 rounded-full shadow flex items-center gap-1 whitespace-nowrap" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-shield-halved" }), " \u0417\u0430\u0431\u0440\u043E\u043D\u0438\u0440\u043E\u0432\u0430\u043D\u043E")),
           /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-start" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", { className: "text-sm font-black text-white truncate" }, car.fullName), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-400 font-mono shrink-0" }, "(", car.year, ")")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 flex items-center gap-2 mt-0.5" }, /* @__PURE__ */ React.createElement("span", null, car.mileage.toLocaleString(), " \u043A\u043C"), /* @__PURE__ */ React.createElement("span", { className: "text-slate-600" }, "\u2022"), /* @__PURE__ */ React.createElement("span", null, car.drive), /* @__PURE__ */ React.createElement("span", { className: "text-slate-600" }, "\u2022"), /* @__PURE__ */ React.createElement("span", { className: "flex items-center gap-0.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-gauge-high text-amber-400/80 text-[9px]" }), " ", car.speed, " \u043A\u043C/\u0447"))), /* @__PURE__ */ React.createElement("div", { className: "text-right shrink-0 ml-2" }, /* @__PURE__ */ React.createElement("span", { className: `text-[10px] font-bold px-2 py-0.5 rounded-full border ${isLocalCity ? "bg-emerald-950/70 border-emerald-500/50 text-emerald-300" : "bg-slate-950 border-slate-800 text-slate-400"}` }, "\u{1F4CD} ", carCity))),
           /* @__PURE__ */ React.createElement("div", { className: "h-32 w-full car-card-preview-stage rounded-2xl flex items-center justify-center p-1 relative overflow-hidden shadow-md border" }, /* @__PURE__ */ React.createElement(CarVector, { car, svg: car.svg, color: car.color, className: "w-full h-full drop-shadow-md" }), isInspected && hasCoolMods && /* @__PURE__ */ React.createElement("div", { className: "absolute top-2 right-2 bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[8px] font-bold px-1.5 py-0.5 rounded-full" }, "\u2B50 \u041D\u0438\u0448\u0442\u044F\u043A\u0438")),
           isInspected ? /* @__PURE__ */ React.createElement("div", { className: "bg-slate-950/80 p-2.5 rounded-xl border border-slate-800/90 text-[10px] text-slate-300 space-y-1" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-400" }, "\u0414\u0438\u0441\u043A\u0438:"), /* @__PURE__ */ React.createElement("span", { className: `font-bold truncate max-w-[140px] ${car.mods?.hasWheels ? "text-emerald-400" : "text-slate-300"}` }, car.mods?.wheels?.name || "\u0428\u0442\u0430\u043C\u043F\u044B")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-400" }, "\u041C\u0443\u0437\u044B\u043A\u0430:"), /* @__PURE__ */ React.createElement("span", { className: `font-bold truncate max-w-[140px] ${car.mods?.hasSub ? "text-emerald-400" : "text-slate-300"}` }, car.mods?.audio?.name || "\u0428\u0442\u0430\u0442\u043D\u044B\u0435 \u0434\u0438\u043D\u0430\u043C\u0438\u043A\u0438")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-400" }, "\u041D\u043E\u043C\u0435\u0440:"), /* @__PURE__ */ React.createElement("span", { className: `font-mono ${car.mods?.hasCoolPlate ? "text-amber-400" : "text-slate-400"}` }, car.customPlate || car.mods?.coolPlateObj?.plate || car.mods?.plateNumber || car.plateNumber || "\u041E\u0431\u044B\u0447\u043D\u044B\u0439"))) : /* @__PURE__ */ React.createElement("div", { className: "bg-slate-950/60 p-2.5 rounded-xl border border-dashed border-slate-800 text-[10px] flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-500 font-medium flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-lock text-[9px] text-slate-500" }), " \u0414\u043E\u043F\u044B \u0438 \u0442\u044E\u043D\u0438\u043D\u0433:"), /* @__PURE__ */ React.createElement("span", { className: "text-slate-500 italic" }, "\u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u043E\u0441\u043C\u043E\u0442\u0440")),
@@ -22191,7 +22205,7 @@ function App() {
         /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-lock" }),
         /* @__PURE__ */ React.createElement("span", null, "\u0412\u043D\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0442\u043E\u043A 5 000 \u20BD")
       ));
-    })()), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto space-y-2 custom-scrollbar pb-32" }, /* @__PURE__ */ React.createElement("div", { className: "mt-2.5 flex gap-1.5 overflow-x-auto pb-1 custom-scrollbar text-[10px] font-bold shrink-0" }, [
+    })()), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto space-y-2 custom-scrollbar pb-32" }, /* @__PURE__ */ React.createElement("div", { className: "mt-2.5 flex flex-wrap gap-1.5 pb-1 custom-scrollbar text-[10px] font-bold shrink-0" }, [
       { id: "all", label: "\u0412\u0441\u0435" },
       { id: "income", label: "\u0414\u043E\u0445\u043E\u0434\u044B" },
       { id: "expense", label: "\u0420\u0430\u0441\u0445\u043E\u0434\u044B" },
@@ -22220,7 +22234,7 @@ function App() {
       /* @__PURE__ */ React.createElement("span", null, "\u26A1"),
       /* @__PURE__ */ React.createElement("span", null, player.energy || 0),
       /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-400 font-normal" }, "/", player.maxEnergy || 100)
-    ))), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col" }, /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 p-4 rounded-3xl space-y-3.5 shadow-xl" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-3" }, /* @__PURE__ */ React.createElement("div", { className: "w-12 h-12 rounded-2xl bg-pink-500/20 border border-pink-500/40 flex items-center justify-center text-2xl text-pink-400" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-camera-retro" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "font-black text-sm text-white" }, "\u041A\u0430\u043D\u0430\u043B \xAB\u0411\u0443\u0434\u043D\u0438 \u0411\u0430\u0440\u044B\u0433\u0438\xBB"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-pink-400 font-mono font-bold" }, player.subscribers.toLocaleString(), " \u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u043E\u0432"))), /* @__PURE__ */ React.createElement("span", { className: `text-[9px] font-mono px-2 py-0.5 rounded-lg border font-bold ${player.lastVideoDay === player.day ? "bg-slate-950 text-slate-500 border-slate-800" : "bg-rose-500/20 text-rose-300 border-rose-500/40 animate-pulse"}` }, player.lastVideoDay === player.day ? "\u041A\u0430\u043C\u0435\u0440\u0430 \u043E\u0442\u0434\u044B\u0445\u0430\u0435\u0442" : "\u25CF \u0421\u0422\u0423\u0414\u0418\u042F \u0413\u041E\u0422\u041E\u0412\u0410")), /* @__PURE__ */ React.createElement("div", { className: "space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center justify-between" }, /* @__PURE__ */ React.createElement("span", null, "\u0412\u044B\u0431\u043E\u0440 \u0442\u0435\u043C\u044B \u0440\u043E\u043B\u0438\u043A\u0430 (1 \u0440\u0430\u0437 \u0432 \u0434\u0435\u043D\u044C):"), player.lastVideoDay === player.day && /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-500 font-normal lowercase" }, "\u043B\u0438\u043C\u0438\u0442 \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0438\u0441\u0447\u0435\u0440\u043F\u0430\u043D")), (() => {
+    ))), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col" }, /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 p-4 rounded-3xl space-y-3.5 shadow-xl" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-3 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "w-12 h-12 rounded-2xl bg-pink-500/20 border border-pink-500/40 flex items-center justify-center text-2xl text-pink-400 shrink-0" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-camera-retro" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "font-black text-sm text-white truncate" }, "\u041A\u0430\u043D\u0430\u043B \xAB\u0411\u0443\u0434\u043D\u0438 \u0411\u0430\u0440\u044B\u0433\u0438\xBB"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-pink-400 font-mono font-bold" }, player.subscribers.toLocaleString(), " \u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u043E\u0432"))), /* @__PURE__ */ React.createElement("span", { className: `text-[9px] font-mono px-2 py-0.5 rounded-lg border font-bold shrink-0 ${player.lastVideoDay === player.day ? "bg-slate-950 text-slate-500 border-slate-800" : "bg-rose-500/20 text-rose-300 border-rose-500/40 animate-pulse"}` }, player.lastVideoDay === player.day ? "\u041A\u0430\u043C\u0435\u0440\u0430 \u043E\u0442\u0434\u044B\u0445\u0430\u0435\u0442" : "\u25CF \u0421\u0422\u0423\u0414\u0418\u042F \u0413\u041E\u0422\u041E\u0412\u0410")), /* @__PURE__ */ React.createElement("div", { className: "space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-bold text-slate-300 uppercase tracking-wider flex flex-wrap items-start justify-between gap-x-3 gap-y-1" }, /* @__PURE__ */ React.createElement("span", { className: "min-w-0 leading-tight" }, "\u0412\u044B\u0431\u043E\u0440 \u0442\u0435\u043C\u044B \u0440\u043E\u043B\u0438\u043A\u0430 (1 \u0440\u0430\u0437 \u0432 \u0434\u0435\u043D\u044C):"), player.lastVideoDay === player.day && /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-500 font-normal lowercase text-right leading-tight shrink-0" }, "\u043B\u0438\u043C\u0438\u0442 \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0438\u0441\u0447\u0435\u0440\u043F\u0430\u043D")), (() => {
       const hasHypercar = garage.some((c) => c.currentValue >= 18e5 || c.tier === "sport" || c.tier === "luxury" || c.tier === "premium");
       const hasTrashcar = garage.some((c) => (c.buyPrice || c.currentValue) <= 22e4 || c.knownDefects && c.knownDefects.length > 0 || c.obdErrors && c.obdErrors.length > 0);
       const isDayLimit = player.lastVideoDay === player.day;
@@ -22231,8 +22245,8 @@ function App() {
           onClick: () => recordBlogVideoTheme("vlog"),
           className: `w-full p-2.5 rounded-2xl border text-left transition flex items-center justify-between gap-2.5 active:scale-98 ${isDayLimit ? "bg-slate-950/60 border-slate-800 opacity-50 cursor-not-allowed" : "bg-slate-950/90 border-slate-700/80 hover:border-pink-500/60 text-slate-200"}`
         },
-        /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "w-9 h-9 rounded-xl bg-pink-500/20 text-pink-400 flex items-center justify-center text-sm shrink-0" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-video" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "font-black text-white" }, "\xAB\u0411\u0443\u0434\u043D\u0438 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430\xBB"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 leading-tight" }, "\u0412\u043B\u043E\u0433 \u0441\u043E \u0441\u0434\u0435\u043B\u043E\u043A \u0438 \u043E\u0441\u043C\u043E\u0442\u0440\u043E\u0432 \u2022 \u0411\u0430\u0437\u043E\u0432\u044B\u0439 \u0434\u043E\u0445\u043E\u0434"))),
-        /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-mono text-emerald-400 font-bold shrink-0" }, "+30..60 \u0441\u0430\u0431\u043E\u0432")
+        /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5 min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: "w-9 h-9 rounded-xl bg-pink-500/20 text-pink-400 flex items-center justify-center text-sm shrink-0" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-video" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "font-black text-white" }, "\xAB\u0411\u0443\u0434\u043D\u0438 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430\xBB"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 leading-tight" }, "\u0412\u043B\u043E\u0433 \u0441\u043E \u0441\u0434\u0435\u043B\u043E\u043A \u0438 \u043E\u0441\u043C\u043E\u0442\u0440\u043E\u0432 \u2022 \u0411\u0430\u0437\u043E\u0432\u044B\u0439 \u0434\u043E\u0445\u043E\u0434"))),
+        /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-mono text-emerald-400 font-bold shrink-0 text-right leading-tight" }, "+30..60 \u0441\u0430\u0431\u043E\u0432")
       ), /* @__PURE__ */ React.createElement(
         "button",
         {
@@ -22240,8 +22254,8 @@ function App() {
           onClick: () => recordBlogVideoTheme("hypercar"),
           className: `w-full p-2.5 rounded-2xl border text-left transition flex items-center justify-between gap-2.5 active:scale-98 ${isDayLimit || !hasHypercar ? "bg-slate-950/40 border-slate-800 opacity-45 cursor-not-allowed" : "bg-gradient-to-r from-amber-950/70 to-slate-950 border-amber-500/60 hover:border-amber-400 text-slate-200 shadow-md shadow-amber-950/30 blog-theme-card-amber"}`
         },
-        /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: `w-9 h-9 rounded-xl flex items-center justify-center text-sm shrink-0 ${hasHypercar ? "bg-amber-500/20 text-amber-400" : "bg-slate-800 text-slate-600"}` }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-fire" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "font-black text-white flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", null, "\xAB\u041E\u0431\u0437\u043E\u0440 \u0441\u043F\u043E\u0440\u0442\u043A\u0430\u0440\u0430 / \u043F\u0440\u0435\u043C\u0438\u0443\u043C\u0430\xBB"), /* @__PURE__ */ React.createElement("span", { className: "text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-1.5 rounded font-bold" }, "\u0425\u0410\u0419\u041F")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 leading-tight" }, hasHypercar ? "\u0410\u0432\u0442\u043E \u0435\u0441\u0442\u044C \u0432 \u0433\u0430\u0440\u0430\u0436\u0435! \u0412\u0437\u0440\u044B\u0432\u043D\u043E\u0439 \u043E\u0445\u0432\u0430\u0442 \u0438 \u043C\u043E\u043D\u0435\u0442\u0438\u0437\u0430\u0446\u0438\u044F" : "\u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u0441\u043F\u043E\u0440\u0442\u043A\u0430\u0440/\u043F\u0440\u0435\u043C\u0438\u0443\u043C \u0432 \u0433\u0430\u0440\u0430\u0436\u0435 (\u043E\u0442 1.8M \u20BD)"))),
-        /* @__PURE__ */ React.createElement("span", { className: `text-[10px] font-mono font-bold shrink-0 ${hasHypercar ? "text-amber-300" : "text-slate-600"}` }, "+140..280 \u0441\u0430\u0431\u043E\u0432")
+        /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5 min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: `w-9 h-9 rounded-xl flex items-center justify-center text-sm shrink-0 ${hasHypercar ? "bg-amber-500/20 text-amber-400" : "bg-slate-800 text-slate-600"}` }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-fire" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "font-black text-white flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", null, "\xAB\u041E\u0431\u0437\u043E\u0440 \u0441\u043F\u043E\u0440\u0442\u043A\u0430\u0440\u0430 / \u043F\u0440\u0435\u043C\u0438\u0443\u043C\u0430\xBB"), /* @__PURE__ */ React.createElement("span", { className: "text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-1.5 rounded font-bold shrink-0 whitespace-nowrap" }, "\u0425\u0410\u0419\u041F")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 leading-tight" }, hasHypercar ? "\u0410\u0432\u0442\u043E \u0435\u0441\u0442\u044C \u0432 \u0433\u0430\u0440\u0430\u0436\u0435! \u0412\u0437\u0440\u044B\u0432\u043D\u043E\u0439 \u043E\u0445\u0432\u0430\u0442 \u0438 \u043C\u043E\u043D\u0435\u0442\u0438\u0437\u0430\u0446\u0438\u044F" : "\u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u0441\u043F\u043E\u0440\u0442\u043A\u0430\u0440/\u043F\u0440\u0435\u043C\u0438\u0443\u043C \u0432 \u0433\u0430\u0440\u0430\u0436\u0435 (\u043E\u0442 1.8M \u20BD)"))),
+        /* @__PURE__ */ React.createElement("span", { className: `text-[10px] font-mono font-bold shrink-0 text-right leading-tight max-w-[78px] ${hasHypercar ? "text-amber-300" : "text-slate-600"}` }, "+140..280 \u0441\u0430\u0431\u043E\u0432")
       ), /* @__PURE__ */ React.createElement(
         "button",
         {
@@ -22249,8 +22263,8 @@ function App() {
           onClick: () => recordBlogVideoTheme("trashcar"),
           className: `w-full p-2.5 rounded-2xl border text-left transition flex items-center justify-between gap-2.5 active:scale-98 ${isDayLimit || !hasTrashcar ? "bg-slate-950/40 border-slate-800 opacity-45 cursor-not-allowed" : "bg-gradient-to-r from-emerald-950/70 to-slate-950 border-emerald-500/60 hover:border-emerald-400 text-slate-200 shadow-md shadow-emerald-950/30 blog-theme-card-emerald"}`
         },
-        /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: `w-9 h-9 rounded-xl flex items-center justify-center text-sm shrink-0 ${hasTrashcar ? "bg-emerald-500/20 text-emerald-400" : "bg-slate-800 text-slate-600"}` }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-wrench" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "font-black text-white flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", null, "\xAB\u041E\u0436\u0438\u0432\u043B\u0435\u043D\u0438\u0435 \u0430\u0432\u0442\u043E\u0445\u043B\u0430\u043C\u0430 \u0437\u0430 40\u043A\xBB"), /* @__PURE__ */ React.createElement("span", { className: "text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 rounded font-bold" }, "+\u0420\u0415\u041F")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 leading-tight" }, hasTrashcar ? "\u0410\u0432\u0442\u043E\u0445\u043B\u0430\u043C \u043D\u0430\u0439\u0434\u0435\u043D \u0432 \u0433\u0430\u0440\u0430\u0436\u0435! \u041D\u0430\u0440\u043E\u0434\u043D\u0430\u044F \u043B\u044E\u0431\u043E\u0432\u044C \u0438 +\u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F" : "\u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u0431\u044E\u0434\u0436\u0435\u0442\u043A\u0430 \u0434\u043E 220\u043A \u20BD \u0438\u043B\u0438 \u0430\u0432\u0442\u043E \u0441 \u0434\u0435\u0444\u0435\u043A\u0442\u0430\u043C\u0438"))),
-        /* @__PURE__ */ React.createElement("span", { className: `text-[10px] font-mono font-bold shrink-0 ${hasTrashcar ? "text-emerald-300" : "text-slate-600"}` }, "+80..170 \u0441\u0430\u0431\u043E\u0432")
+        /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5 min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: `w-9 h-9 rounded-xl flex items-center justify-center text-sm shrink-0 ${hasTrashcar ? "bg-emerald-500/20 text-emerald-400" : "bg-slate-800 text-slate-600"}` }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-wrench" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "font-black text-white flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", null, "\xAB\u041E\u0436\u0438\u0432\u043B\u0435\u043D\u0438\u0435 \u0430\u0432\u0442\u043E\u0445\u043B\u0430\u043C\u0430 \u0437\u0430 40\u043A\xBB"), /* @__PURE__ */ React.createElement("span", { className: "text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 rounded font-bold shrink-0 whitespace-nowrap" }, "+\u0420\u0415\u041F")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 leading-tight" }, hasTrashcar ? "\u0410\u0432\u0442\u043E\u0445\u043B\u0430\u043C \u043D\u0430\u0439\u0434\u0435\u043D \u0432 \u0433\u0430\u0440\u0430\u0436\u0435! \u041D\u0430\u0440\u043E\u0434\u043D\u0430\u044F \u043B\u044E\u0431\u043E\u0432\u044C \u0438 +\u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F" : "\u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u0431\u044E\u0434\u0436\u0435\u0442\u043A\u0430 \u0434\u043E 220\u043A \u20BD \u0438\u043B\u0438 \u0430\u0432\u0442\u043E \u0441 \u0434\u0435\u0444\u0435\u043A\u0442\u0430\u043C\u0438"))),
+        /* @__PURE__ */ React.createElement("span", { className: `text-[10px] font-mono font-bold shrink-0 text-right leading-tight max-w-[78px] ${hasTrashcar ? "text-emerald-300" : "text-slate-600"}` }, "+80..170 \u0441\u0430\u0431\u043E\u0432")
       ));
     })())), /* @__PURE__ */ React.createElement("div", { className: "space-y-2.5 pb-28" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-slate-300 uppercase tracking-wider" }, "\u0417\u0430\u043A\u0430\u0437\u044B \u043D\u0430 \u043F\u043E\u0434\u0431\u043E\u0440 \u043F\u043E\u0434 \u043A\u043B\u044E\u0447:"), /* @__PURE__ */ React.createElement("button", { onClick: refreshContracts, className: "text-[10px] text-sky-400 hover:text-sky-300 font-bold flex items-center gap-1" }, "\u{1F504} \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0432\u0441\u0435")), /* @__PURE__ */ React.createElement("div", { className: "space-y-2.5" }, contracts.map((c) => {
       const matchingGarageCar = garage.find((car) => car.make === c.targetMake && car.model === c.targetModel);
