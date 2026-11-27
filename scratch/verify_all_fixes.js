@@ -340,6 +340,9 @@ check('Кузовной цех: без внутренней прокрутки',
 
 check('Гараж: модалка на всю ширину', () => has("isModal ? 'max-w-none pb-10 pt-1'") && has('overflow-y-auto px-0 pt-3'));
 
+check('Слабые устройства: low-end режим', () => has('low-end-performance') && has("classList.add('low-end')") && has('requestIdleCallback'));
+check('Слабые устройства: сплэш ждёт React', () => has('__dismissGameSplash?.()') && has('9000'));
+
 // ─────────────────────────── Итог ───────────────────────────
 let failed = 0;
 for (const r of results) {

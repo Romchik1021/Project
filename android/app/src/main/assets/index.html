@@ -2044,6 +2044,21 @@
       }
     }
   </style>
+  <style id="low-end-performance">
+    html.low-end [class*="backdrop-blur"] {
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
+    html.low-end .animate-pulse,
+    html.low-end .animate-ping,
+    html.low-end .animate-bounce,
+    html.low-end .animate-incoming-ring {
+      animation: none !important;
+    }
+    html.low-end .custom-scrollbar {
+      scroll-behavior: auto !important;
+    }
+  </style>
   <div id="game-splash"
     style="position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 9999999; background-color: #070e18; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; overflow: hidden; user-select: none; -webkit-user-select: none; transition: opacity 0.5s ease-out;">
     <!-- Постер в оригинальном масштабе без зума и срезов -->
@@ -2147,7 +2162,7 @@
         if (!isDismissed) {
           window.__dismissGameSplash();
         }
-      }, 4500);
+      }, 9000);
 
       // Пропуск по тапу
       splash.addEventListener('click', function () {
@@ -2157,6 +2172,19 @@
   </script>
 
   <div id="root" class="w-full flex justify-center items-center z-10"></div>
+
+  <script>
+    (function () {
+      try {
+        var memory = Number(navigator.deviceMemory) || 0;
+        var cores = Number(navigator.hardwareConcurrency) || 0;
+        var saveData = navigator.connection && navigator.connection.saveData;
+        if (saveData || (memory > 0 && memory <= 3) || (cores > 0 && cores <= 4)) {
+          document.documentElement.classList.add('low-end');
+        }
+      } catch (e) { }
+    })();
+  </script>
 
   <script>
 const { useState, useEffect, useRef, useMemo, useCallback } = React;
@@ -10676,6 +10704,15 @@ function App() {
   const tutorialActiveRef = useRef(tutorialActive);
   tutorialActiveRef.current = tutorialActive;
   const setTutorialActive = (val) => setTutorialStep(val ? "STEP_1_START" : "COMPLETED");
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try {
+        window.__dismissGameSplash?.();
+      } catch (e) {
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const [player, setPlayer] = useState(() => {
     const initialCallsign = typeof generateRandomCallsign === "function" ? generateRandomCallsign() : "\u041F\u0435\u0440\u0435\u043A\u0443\u043F";
     let initialFirstName = "\u041F\u0435\u0440\u0435\u043A\u0443\u043F";
@@ -13754,10 +13791,27 @@ function App() {
   }, [saveNow]);
   useEffect(() => {
     if (!player?.hasCompletedIntro) return;
+    const lowEnd = document.documentElement.classList.contains("low-end");
+    let idleId = null;
     const timer = setTimeout(() => {
-      saveNow();
-    }, 1e3);
-    return () => clearTimeout(timer);
+      const run = () => {
+        try {
+          saveNow();
+        } catch (_) {
+        }
+      };
+      if (typeof window.requestIdleCallback === "function") {
+        idleId = window.requestIdleCallback(run, { timeout: 2500 });
+      } else {
+        run();
+      }
+    }, lowEnd ? 1800 : 1e3);
+    return () => {
+      clearTimeout(timer);
+      if (idleId !== null && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleId);
+      }
+    };
   }, [saveNow, player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries]);
   const triggerBuyerCallForCar = (specificCar = null) => {
     if (adPausedRef.current) return;
