@@ -49,3 +49,6 @@ artifacts/
 # Local video work
 .video_work/
 .vscode/
+
+# Deterministic stress runner
+!/scratch/run_100_bots.js
