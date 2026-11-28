@@ -2099,6 +2099,28 @@
     .theme-light .deal-share-card .text-emerald-300 {
       color: #a7f3d0 !important;
     }
+
+    /* Схемы кузова и ДВС: светлая подложка и читаемые подписи */
+    .theme-light .car-vector-svg {
+      background: #f8fafc !important;
+    }
+
+    .theme-light .car-vector-svg text {
+      fill: #f8fafc !important;
+      paint-order: stroke;
+      stroke: rgba(15, 23, 42, 0.75);
+      stroke-width: 0.6px;
+    }
+
+    .theme-light .engine-svg [fill="#0f172a"],
+    .theme-light .engine-svg [fill="#080c14"],
+    .theme-light .engine-svg [fill="#1e293b"] {
+      fill: #e2e8f0 !important;
+    }
+
+    .theme-light .engine-svg text {
+      fill: #334155 !important;
+    }
   </style>
 </head>
 
@@ -26363,7 +26385,7 @@
                         <div className={`relative border rounded-2xl p-2 overflow-hidden transition-all duration-300 ${settings.theme === 'light' ? 'bg-slate-50 border-slate-300' : 'bg-slate-950 border-slate-800'} ${engineInspection.isRevving ? 'border-rose-500/50 shadow-[0_0_20px_rgba(244,63,94,0.15)]' : ''}`}>
                           <svg
                             viewBox="0 0 680 430"
-                            className={`w-full h-auto select-none transition-transform duration-75 ${engineInspection.isRevving ? 'translate-x-[0.5px] translate-y-[-0.5px]' : ''
+                            className={`engine-svg w-full h-auto select-none transition-transform duration-75 ${engineInspection.isRevving ? 'translate-x-[0.5px] translate-y-[-0.5px]' : ''
                               }`}
                             role="img"
                             aria-label="Схема работающего двигателя"

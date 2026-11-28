@@ -2098,6 +2098,28 @@
     .theme-light .deal-share-card .text-emerald-300 {
       color: #a7f3d0 !important;
     }
+
+    /* Схемы кузова и ДВС: светлая подложка и читаемые подписи */
+    .theme-light .car-vector-svg {
+      background: #f8fafc !important;
+    }
+
+    .theme-light .car-vector-svg text {
+      fill: #f8fafc !important;
+      paint-order: stroke;
+      stroke: rgba(15, 23, 42, 0.75);
+      stroke-width: 0.6px;
+    }
+
+    .theme-light .engine-svg [fill="#0f172a"],
+    .theme-light .engine-svg [fill="#080c14"],
+    .theme-light .engine-svg [fill="#1e293b"] {
+      fill: #e2e8f0 !important;
+    }
+
+    .theme-light .engine-svg text {
+      fill: #334155 !important;
+    }
   </style>
 
   <script>
@@ -20781,7 +20803,7 @@ function App() {
       "svg",
       {
         viewBox: "0 0 680 430",
-        className: `w-full h-auto select-none transition-transform duration-75 ${engineInspection.isRevving ? "translate-x-[0.5px] translate-y-[-0.5px]" : ""}`,
+        className: `engine-svg w-full h-auto select-none transition-transform duration-75 ${engineInspection.isRevving ? "translate-x-[0.5px] translate-y-[-0.5px]" : ""}`,
         role: "img",
         "aria-label": "\u0421\u0445\u0435\u043C\u0430 \u0440\u0430\u0431\u043E\u0442\u0430\u044E\u0449\u0435\u0433\u043E \u0434\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044F"
       },
