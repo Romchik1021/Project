@@ -25086,8 +25086,8 @@
                                 }`}
                               title={(player.coffeeCountToday || 0) >= 1 ? 'Кофе на сегодня выпит' : 'Выпить кофе: +20 энергии за 800 ₽'}
                             >
-                              <span className="text-[11px] font-black leading-tight">Выпить кофе</span>
-                              <span className="text-[10px] font-mono leading-tight">
+                              <span className="text-[12px] font-black leading-tight">Выпить кофе</span>
+                              <span className="text-[11px] font-mono leading-tight">
                                 {(player.coffeeCountToday || 0) >= 1
                                   ? 'Выпито сегодня'
                                   : (player.cash || 0) < BALANCE_CONFIG.ENERGY.COFFEE_PRICE
@@ -25113,8 +25113,8 @@
                                     ? 'Выпить энергетик: +50 энергии за просмотр рекламы'
                                     : `Реклама недоступна. Выпить энергетик за ${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽`}
                               >
-                                <span className="text-[11px] font-black leading-tight">Выпить энергетик</span>
-                                <span className="text-[10px] font-mono leading-tight">
+                                <span className="text-[12px] font-black leading-tight">Выпить энергетик</span>
+                                <span className="text-[11px] font-mono leading-tight">
                                   {adLoading === 'energy'
                                     ? 'Загрузка…'
                                     : (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT
