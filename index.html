@@ -4022,14 +4022,29 @@
       { id: 'cold_start_king', title: 'Сибирский пуск', desc: 'Запустить и протестировать старый дизельный внедорожник в Новосибирске зимой', reward: 60000, xp: 110, icon: 'fa-snowflake' }
     ];
 
+    const TRUNK_LOOT_CHANCE = 0.20;
+
     const EASTER_EGGS_POOL = [
-      { id: 'sector_gaza', title: 'Кассета «Сектор Газа» в бардачке', desc: 'Раритет! Дает пассивный бонус +5 000 ₽ к рыночной оценке и продаже.', icon: 'fa-compact-disc', bonusPrice: 5000 },
-      { id: 'antifreeze', title: 'Баклажка «Сибирь -30°» в багажнике', desc: 'Фирменная синяя незамерзайка без запаха. Приятный бонус в дорогу.', icon: 'fa-bottle-water', bonusPrice: 300 },
-      { id: 'service_book', title: 'Сервисная книжка из 90-х', desc: 'Записи о ТО с печатями! +10% к доверию покупателей.', icon: 'fa-book', bonusPrice: 1500 },
-      { id: 'cool_plate', title: 'Блатной госномер: зеркалка О707ОО', desc: 'Козырный госномер! Можно оставить себе или выгодно продать.', icon: 'fa-id-card', bonusPrice: 15000 }
+      { id: 'antifreeze', title: 'Баклажка «Сибирь -30°» в багажнике', desc: 'Фирменная синяя незамерзайка без запаха. Приятный бонус в дорогу.', icon: 'fa-bottle-water', weight: 10, minBonus: 300, maxBonus: 3000, tags: ['classic', 'budget'] },
+      { id: 'toolkit', title: 'Набор инструментов в багажнике', desc: 'Чей-то забытый чемодан с головками, трещоткой и парой рожковых ключей.', icon: 'fa-toolbox', weight: 14, minBonus: 2500, maxBonus: 4000, tags: ['classic', 'budget'] },
+      { id: 'jack', title: 'Домкрат и баллонник', desc: 'Рабочий комплект, которым явно пользовались не раз.', icon: 'fa-screwdriver-wrench', weight: 8, minBonus: 800, maxBonus: 1500 },
+      { id: 'compressor', title: 'Автомобильный компрессор', desc: 'Качает не быстро, но уверенно. В хозяйстве пригодится.', icon: 'fa-wind', weight: 6, minBonus: 2000, maxBonus: 3000, tags: ['suv', 'premium'] },
+      { id: 'first_aid', title: 'Аптечка и знак аварийной остановки', desc: 'Стандартный набор, который почему-то до сих пор лежит в багажнике.', icon: 'fa-kit-medical', weight: 8, minBonus: 300, maxBonus: 800 },
+      { id: 'jumper_cables', title: 'Провода прикуривания', desc: 'Медные, с потёртой изоляцией. Когда-то спасали не одного водителя.', icon: 'fa-bolt', weight: 6, minBonus: 500, maxBonus: 1000 },
+      { id: 'spare_wheel', title: 'Запаска в заводской упаковке', desc: 'Почти новая запаска, которую так и не достали.', icon: 'fa-circle-dot', weight: 5, minBonus: 1500, maxBonus: 2500 },
+      { id: 'dashcam', title: 'Видеорегистратор с радар-детектором', desc: 'Корейский комбо-регистратор с GPS. Может, на нём осталась чужая история.', icon: 'fa-video', weight: 4, minBonus: 3000, maxBonus: 5000 },
+      { id: 'subwoofer', title: 'Сабвуфер и моноблок', desc: 'Кастомный короб с трубой. Прошлый владелец любил бас.', icon: 'fa-volume-high', weight: 4, minBonus: 2500, maxBonus: 5000, tags: ['sport', 'premium'] },
+      { id: 'cassettes', title: 'Коллекция кассет 90-х', desc: '«Сектор Газа», «Кино», «Ария» и ещё десяток плёнок с наклейками.', icon: 'fa-compact-disc', weight: 3, minBonus: 4000, maxBonus: 7000, tags: ['classic', 'budget', 'sport'] },
+      { id: 'forged_wheels', title: 'Кованые диски R18', desc: 'Лёгкие японские диски в заводской краске. Ждут своего покупателя.', icon: 'fa-circle-notch', weight: 2, minBonus: 6000, maxBonus: 12000, tags: ['sport'] },
+      { id: 'nardi_wheel', title: 'Руль Nardi-стайл', desc: 'Деревянный обод и потёртая оплётка. Настоящий привет из 90-х.', icon: 'fa-life-ring', weight: 2, minBonus: 6000, maxBonus: 10000, tags: ['sport'] },
+      { id: 'cash_envelope', title: 'Забытый конверт с наличными', desc: 'Заначка предыдущего владельца под обшивкой багажника.', icon: 'fa-money-bill-wave', weight: 1, minBonus: 3000, maxBonus: 7000 },
+      { id: 'sector_gaza', title: 'Кассета «Сектор Газа» в бардачке', desc: 'Раритет! Даёт бонус к рыночной оценке — от 5 000 до 8 000 ₽.', icon: 'fa-compact-disc', weight: 4, minBonus: 5000, maxBonus: 8000, tags: ['classic', 'budget', 'sport'] },
+      { id: 'service_book', title: 'Сервисная книжка из 90-х', desc: 'Записи о ТО с печатями. Даёт +2,5% к рыночной оценке.', icon: 'fa-book', weight: 5, minBonus: 1500, maxBonus: 25000 },
+      { id: 'cool_plate', title: 'Красивый госномер', desc: 'Найденный в багажнике знак. Можно оставить на авто или сдать в ГРЗ.', icon: 'fa-id-card', weight: 2, minBonus: 15000, maxBonus: 50000, isPlate: true }
     ];
 
-    // Динамический бонус ништяка: % от рыночной цены авто (минимум базовый bonusPrice)
+
+    // Динамический бонус ништяка: % от рыночной цены авто (минимум minBonus, максимум maxBonus)
     const getPerkBonusValue = (car, perk) => {
       const market = (car && (car.marketPrice || car.price || car.marketValue || car.currentValue)) || 100000;
       const perkRates = {
@@ -4040,13 +4055,69 @@
         antifreeze: 0.006,     // 0.6% (мелкий бонус)
         sector_gaza: 0.008,    // 0.8%
         cool_plate: 0.05,      // 5% (блатной номер)
+        toolkit: 0.020,
+        jack: 0.008,
+        compressor: 0.018,
+        first_aid: 0.004,
+        jumper_cables: 0.005,
+        spare_wheel: 0.012,
+        dashcam: 0.025,
+        subwoofer: 0.022,
+        cassettes: 0.030,
+        forged_wheels: 0.040,
+        nardi_wheel: 0.035,
+        cash_envelope: 0.025,
         default: 0.020
       };
       const rate = perkRates[perk.id] || perkRates[perk.type] || perk.percent || perkRates.default;
       const dynamicBonus = Math.round(market * rate);
       const minBonus = perk.minBonus || perk.bonusPrice || 1500;
-      return Math.min(25000, Math.max(minBonus, Math.round(dynamicBonus / 500) * 500));
+      const maxBonus = perk.maxBonus || 25000;
+      return Math.min(maxBonus, Math.max(minBonus, Math.round(dynamicBonus / 500) * 500));
     };
+
+    function pickTrunkLoot(car) {
+      const tier = String(car?.tier || car?.category || '').toLowerCase();
+      const bodyKey = typeof getCarBodyKey === 'function' ? getCarBodyKey(car) : '';
+      const tagSet = new Set([tier, bodyKey]);
+      let pool = EASTER_EGGS_POOL.filter(item => !item.tags || item.tags.some(tag => tagSet.has(tag)));
+      if (pool.length === 0) pool = EASTER_EGGS_POOL.slice();
+      const total = pool.reduce((sum, item) => sum + (Number(item.weight) || 1), 0);
+      let roll = Math.random() * total;
+      for (const item of pool) {
+        roll -= Number(item.weight) || 1;
+        if (roll <= 0) return item;
+      }
+      return pool[pool.length - 1];
+    }
+
+    function generateFoundTrunkPlate(car) {
+      const city = car?.purchaseCity || car?.city || car?.currentCity || 'Москва';
+      const region = CITY_PLATE_REGIONS[city] || CITY_PLATE_REGIONS['Москва'] || '777';
+      const seriesPool = [
+        ['О', 'О', 'О'], ['А', 'А', 'А'], ['К', 'К', 'К'], ['М', 'М', 'М'],
+        ['Х', 'Х', 'Х'], ['В', 'О', 'Р'], ['С', 'К', 'Р'], ['Т', 'М', 'Р'],
+        ['У', 'М', 'Р'], ['Р', 'У', 'С'], ['А', 'М', 'Р'], ['Е', 'К', 'Х']
+      ];
+      const digitsPool = ['777', '001', '007', '100', '555', '888', '999', '123', '321', '456', '505', '070', '707'];
+      const [l1, l2, l3] = seriesPool[Math.floor(Math.random() * seriesPool.length)];
+      const digits = digitsPool[Math.floor(Math.random() * digitsPool.length)];
+      const ev = evaluateGostPlate(l1, digits, l2, l3, region);
+      const cappedMarkup = Math.min(50000, Math.max(15000, Number(ev.markup) || 15000));
+      return {
+        ...ev,
+        markup: cappedMarkup,
+        pctBonus: 0,
+        sellPrice: Math.round(cappedMarkup * 0.75),
+        safeSellPrice: Math.round(cappedMarkup * 0.85),
+        id: 'trunk_plate_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        l1, digits, l2, l3, region, city,
+        fullText: `${l1}${digits}${l2}${l3}${region}`,
+        isPlate: true,
+        title: ev.title
+      };
+    }
+
 
     const PLAYER_RANKS = [
       { minLvl: 1, title: 'Новичок', icon: 'fa-seedling', color: 'text-slate-400' },
@@ -13365,7 +13436,7 @@
         theme: 'slate',
         soundEnabled: true,
         soundVolume: 0.8,
-        toastDuration: 4000,
+        toastDuration: 4000,
         hapticsEnabled: true,
         showHints: true,
         compactNumbers: false,
@@ -13385,6 +13456,7 @@
       const [importSaveCode, setImportSaveCode] = useState('');
       const [resetGameModalOpen, setResetGameModalOpen] = useState(false);
       const [purchaseConfirmModal, setPurchaseConfirmModal] = useState(null);
+      const [trunkPlateModal, setTrunkPlateModal] = useState(null);
       const [dealShareModal, setDealShareModal] = useState(null);
       // Механика события «Кот в мешке: Аукцион брошенных гаражей»
       const [garageAuctionModal, setGarageAuctionModal] = useState(false);
@@ -19099,15 +19171,18 @@
       const handleInspectTrunkAndGlovebox = (car) => {
         if (!tryAcquireActionLock(500)) return;
         if (!car) return;
+        if (trunkPlateModal && trunkPlateModal.carId === car.id) return;
 
-        // Проверка: машина находится в гараже игрока
         const isOwned = Boolean(car.isOwned || (garage && garage.some(g => g.id === car.id)));
-        if (isOwned) {
-          const actionCheck = canPerformCarAction(car, playerRef.current || player, 'inspect', travelStateRef.current || travelState);
-          if (!actionCheck.allowed) {
-            showPush('Недоступно', actionCheck.reason);
-            return;
-          }
+        if (!isOwned) {
+          showToast('Недоступно', 'Сначала купите автомобиль — осмотр багажника доступен только для своего авто.', 'warning');
+          return;
+        }
+
+        const actionCheck = canPerformCarAction(car, playerRef.current || player, 'inspect', travelStateRef.current || travelState);
+        if (!actionCheck.allowed) {
+          showPush('Недоступно', actionCheck.reason);
+          return;
         }
 
         if (car.interiorSearched || car.trunkInspected) {
@@ -19115,50 +19190,108 @@
           return;
         }
 
-        // Логика обнаружения пасхалки/предмета
-        const drop = EASTER_EGGS_POOL[Math.floor(Math.random() * EASTER_EGGS_POOL.length)];
-
-        // Обновляем автомобиль в источнике (гараж или рынок)
-        if (isOwned) {
+        const markInspected = (extra = {}) => {
           setGarage(prev => prev.map(c => {
-            if (c.id === car.id) {
-              const updated = {
-                ...c,
-                interiorSearched: true,
-                trunkInspected: true,
-                isGloveBoxChecked: true,
-                discoveredEasterEgg: drop,
-                easterEgg: drop
-              };
-              return syncCarPriceAfterRepair(updated, player.level);
-            }
-            return c;
+            if (c.id !== car.id) return c;
+            const updated = {
+              ...c,
+              interiorSearched: true,
+              trunkInspected: true,
+              isGloveBoxChecked: true,
+              ...extra
+            };
+            return typeof syncCarPriceAfterRepair === 'function'
+              ? syncCarPriceAfterRepair(updated, player.level)
+              : updated;
           }));
-        } else {
-          setMarketCars(prev => prev.map(c => {
-            if (c.id === car.id) {
-              return {
-                ...c,
-                interiorSearched: true,
-                trunkInspected: true,
-                isGloveBoxChecked: true,
-                discoveredEasterEgg: drop,
-                easterEgg: drop
-              };
-            }
-            return c;
-          }));
+        };
+
+        // Шанс находки 20%, а не 100%
+        if (Math.random() >= TRUNK_LOOT_CHANCE) {
+          markInspected({ trunkLootNote: 'В багажнике и бардачке ничего ценного' });
+          showToast('Пусто', 'В багажнике и бардачке ничего ценного.', 'info');
+          return;
         }
 
-        if (drop.type === 'cash' || drop.cash) {
-          const sum = drop.cash || drop.bonusPrice || 5000;
-          setPlayer(p => ({ ...p, cash: (p.cash || 0) + sum }));
-          showToast('Находка!', `В бардачке найдено: ${drop.title} (+${sum.toLocaleString()} ₽)!`, 'success');
-        } else {
-          showToast('Находка!', `Найдено: ${drop.title} (${drop.desc})!`, 'success');
+        const drop = pickTrunkLoot(car);
+
+        if (drop.isPlate) {
+          const plate = generateFoundTrunkPlate(car);
+          const bonus = Math.min(50000, Math.max(15000, Number(plate.markup) || 15000));
+          setTrunkPlateModal({ carId: car.id, plate, bonus });
+          if (sfx?.playSuccess) sfx.playSuccess();
+          else if (sfx?.playCash) sfx.playCash();
+          return;
         }
+
+        markInspected({ easterEgg: drop, trunkLootNote: drop.title });
+        showToast('Находка!', `Найдено: ${drop.title} (${drop.desc})!`, 'success');
         if (sfx?.playSuccess) sfx.playSuccess();
         else if (sfx?.playCash) sfx.playCash();
+      };
+
+      const handleKeepFoundPlate = () => {
+        const pending = trunkPlateModal;
+        if (!pending) return;
+        const { carId, plate, bonus } = pending;
+        setGarage(prev => prev.map(c => {
+          if (c.id !== carId) return c;
+          const mods = {
+            ...(c.mods || {}),
+            plateNumber: plate.fullText,
+            hasCoolPlate: true,
+            coolPlateObj: {
+              ...((c.mods && c.mods.coolPlateObj) || {}),
+              plate: plate.fullText,
+              value: bonus,
+              title: plate.title
+            }
+          };
+          const patched = {
+            ...c,
+            customPlate: plate.fullText,
+            plateNumber: plate.fullText,
+            plate: plate.fullText,
+            plateTitle: plate.title,
+            plateBonus: bonus,
+            interiorSearched: true,
+            trunkInspected: true,
+            isGloveBoxChecked: true,
+            trunkLootNote: 'Номер оставлен на автомобиле',
+            mods
+          };
+          const freshEstimate = getCarMarketEstimate(patched).estimate;
+          return { ...patched, marketValue: freshEstimate, currentValue: freshEstimate };
+        }));
+        setTrunkPlateModal(null);
+        showPush('🚗 Номер оставлен на авто', `${plate.fullText} установлен. Оценка автомобиля выросла на +${bonus.toLocaleString()} ₽.`);
+      };
+
+      const handleSendFoundPlateToGrZ = () => {
+        const pending = trunkPlateModal;
+        if (!pending) return;
+        const safe = Array.isArray(player?.plateSafe) ? player.plateSafe : [];
+        if (safe.length >= 6) {
+          showPush('Сейф ГРЗ заполнен', 'В ведомственном хранилище нет свободной ячейки. Оставьте номер на авто или освободите слот.');
+          return;
+        }
+        const { plate } = pending;
+        const entry = {
+          ...plate,
+          id: 'plate_trunk_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          fullText: plate.fullText,
+          sellPrice: plate.safeSellPrice || Math.round((plate.markup || 0) * 0.85)
+        };
+        setPlayer(p => ({ ...p, plateSafe: [...(p.plateSafe || []), entry] }));
+        setGarage(prev => prev.map(c => c.id === pending.carId ? {
+          ...c,
+          interiorSearched: true,
+          trunkInspected: true,
+          isGloveBoxChecked: true,
+          trunkLootNote: 'Номер сдан в ГРЗ'
+        } : c));
+        setTrunkPlateModal(null);
+        showPush('📥 Номер сдан в ГРЗ', `${plate.fullText} сохранён в сейфе. Бонус к стоимости автомобиля не начислен.`);
       };
       const inspectTrunkAndCabin = () => handleInspectTrunkAndGlovebox(activeCar || selectedCar);
 
@@ -22145,6 +22278,7 @@
           currentValue: activeCar.marketValue,
           customSellingPrice: defaultCustomPrice,
           currentCity: activeCar.city,
+          purchaseCity: activeCar.city || playerRef.current?.currentCity || player.currentCity,
           isListed: false,
           listedAt: null,
           repairSpent: 0,
@@ -26340,7 +26474,7 @@
                             <i className="fa-solid fa-box-open text-amber-400"></i>
                             <span>Осмотр багажника и салона</span>
                           </span>
-                          <span className="text-[10px] text-amber-400/80 font-medium">Шанс находок: 15%</span>
+                          <span className="text-[10px] text-amber-400/80 font-medium">Шанс находок: {Math.round(TRUNK_LOOT_CHANCE * 100)}%</span>
                         </div>
                         {!(activeCar.isOwned || garage.some(c => c.id === activeCar.id)) ? (
                           <div className="p-3 bg-slate-950/70 border border-slate-800/80 rounded-xl flex items-center gap-2.5 text-slate-500">
@@ -26364,7 +26498,7 @@
                         ) : activeCar.trunkInspected ? (
                           <div className="p-2.5 bg-slate-950/60 border border-slate-800 rounded-xl text-center text-xs text-slate-400 flex items-center justify-center gap-2">
                             <i className="fa-solid fa-check text-slate-500"></i>
-                            <span>Багажник и салон осмотрены (ценных артефактов не найдено)</span>
+                            <span>{activeCar.trunkLootNote || 'Багажник и салон осмотрены'}</span>
                           </div>
                         ) : (
                           <button
@@ -32224,6 +32358,50 @@
                       className="w-1/2 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs uppercase transition active:scale-95 shadow-md"
                     >
                       Купить
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* МОДАЛЬНОЕ ОКНО: НАЙДЕННЫЙ В БАГАЖНИКЕ НОМЕР */}
+            {trunkPlateModal && (
+              <div className="fixed inset-0 z-[130] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+                <div className={`border rounded-3xl p-5 max-w-sm w-full space-y-3 shadow-2xl ${settings.theme === 'light' ? 'bg-white border-amber-300 text-slate-900' : 'bg-slate-900 border-amber-500/50 text-white'}`}>
+                  <div className="text-center space-y-1">
+                    <div className="w-11 h-11 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-lg mx-auto border border-amber-500/40">
+                      <i className="fa-solid fa-id-card"></i>
+                    </div>
+                    <h3 className="text-xs font-black uppercase tracking-wider">Находка в багажнике</h3>
+                    <p className={`text-[10px] ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>
+                      Госномер с регионом города покупки: {trunkPlateModal.plate.city} ({trunkPlateModal.plate.region})
+                    </p>
+                  </div>
+                  <div className="bg-white text-slate-950 rounded-xl border-2 border-slate-900 px-3 py-2 text-center font-mono font-black text-xl tracking-wider">
+                    {trunkPlateModal.plate.fullText}
+                  </div>
+                  <div className={`text-center text-[10px] font-bold ${settings.theme === 'light' ? 'text-amber-700' : 'text-amber-300'}`}>
+                    {trunkPlateModal.plate.badge || 'ГОСНОМЕР'} · {trunkPlateModal.plate.title}
+                  </div>
+                  <div className={`text-[11px] leading-snug rounded-xl p-2.5 ${settings.theme === 'light' ? 'bg-amber-50 text-slate-700' : 'bg-slate-950/80 text-slate-300'}`}>
+                    Оставить на авто: <b>+{trunkPlateModal.bonus.toLocaleString()} ₽</b> к оценке.
+                    Сдать в ГРЗ: номер попадёт в сейф, но <b>бонус к авто не начислится</b>.
+                  </div>
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={handleKeepFoundPlate}
+                      className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs active:scale-95 transition"
+                    >
+                      Оставить на автомобиле
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSendFoundPlateToGrZ}
+                      disabled={(player?.plateSafe || []).length >= 6}
+                      className={`w-full py-2.5 rounded-xl font-black text-xs active:scale-95 transition ${(player?.plateSafe || []).length >= 6 ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-sky-500 hover:bg-sky-400 text-slate-950'}`}
+                    >
+                      {(player?.plateSafe || []).length >= 6 ? 'Сейф ГРЗ заполнен' : `Забрать в ГРЗ (${(player?.plateSafe || []).length}/6)`}
                     </button>
                   </div>
                 </div>

@@ -3884,11 +3884,24 @@ const ACHIEVEMENTS_DB = [
   { id: "valve_whisperer", title: "\u041A\u043B\u0430\u043F\u0430\u043D\u043D\u044B\u0439 \u0448\u0435\u043F\u0442\u0443\u043D", desc: "\u041E\u0431\u043D\u0430\u0440\u0443\u0436\u0438\u0442\u044C \u0434\u0435\u0444\u0435\u043A\u0442 \u043A\u043B\u0430\u043F\u0430\u043D\u0430 (\u043F\u0440\u043E\u0433\u0430\u0440 \u0438\u043B\u0438 \u043D\u0430\u0433\u0430\u0440) \u0447\u0435\u0440\u0435\u0437 \u044D\u043D\u0434\u043E\u0441\u043A\u043E\u043F", reward: 4e4, xp: 80, icon: "fa-microscope" },
   { id: "cold_start_king", title: "\u0421\u0438\u0431\u0438\u0440\u0441\u043A\u0438\u0439 \u043F\u0443\u0441\u043A", desc: "\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u0438 \u043F\u0440\u043E\u0442\u0435\u0441\u0442\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0441\u0442\u0430\u0440\u044B\u0439 \u0434\u0438\u0437\u0435\u043B\u044C\u043D\u044B\u0439 \u0432\u043D\u0435\u0434\u043E\u0440\u043E\u0436\u043D\u0438\u043A \u0432 \u041D\u043E\u0432\u043E\u0441\u0438\u0431\u0438\u0440\u0441\u043A\u0435 \u0437\u0438\u043C\u043E\u0439", reward: 6e4, xp: 110, icon: "fa-snowflake" }
 ];
+const TRUNK_LOOT_CHANCE = 0.2;
 const EASTER_EGGS_POOL = [
-  { id: "sector_gaza", title: "\u041A\u0430\u0441\u0441\u0435\u0442\u0430 \xAB\u0421\u0435\u043A\u0442\u043E\u0440 \u0413\u0430\u0437\u0430\xBB \u0432 \u0431\u0430\u0440\u0434\u0430\u0447\u043A\u0435", desc: "\u0420\u0430\u0440\u0438\u0442\u0435\u0442! \u0414\u0430\u0435\u0442 \u043F\u0430\u0441\u0441\u0438\u0432\u043D\u044B\u0439 \u0431\u043E\u043D\u0443\u0441 +5 000 \u20BD \u043A \u0440\u044B\u043D\u043E\u0447\u043D\u043E\u0439 \u043E\u0446\u0435\u043D\u043A\u0435 \u0438 \u043F\u0440\u043E\u0434\u0430\u0436\u0435.", icon: "fa-compact-disc", bonusPrice: 5e3 },
-  { id: "antifreeze", title: "\u0411\u0430\u043A\u043B\u0430\u0436\u043A\u0430 \xAB\u0421\u0438\u0431\u0438\u0440\u044C -30\xB0\xBB \u0432 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0435", desc: "\u0424\u0438\u0440\u043C\u0435\u043D\u043D\u0430\u044F \u0441\u0438\u043D\u044F\u044F \u043D\u0435\u0437\u0430\u043C\u0435\u0440\u0437\u0430\u0439\u043A\u0430 \u0431\u0435\u0437 \u0437\u0430\u043F\u0430\u0445\u0430. \u041F\u0440\u0438\u044F\u0442\u043D\u044B\u0439 \u0431\u043E\u043D\u0443\u0441 \u0432 \u0434\u043E\u0440\u043E\u0433\u0443.", icon: "fa-bottle-water", bonusPrice: 300 },
-  { id: "service_book", title: "\u0421\u0435\u0440\u0432\u0438\u0441\u043D\u0430\u044F \u043A\u043D\u0438\u0436\u043A\u0430 \u0438\u0437 90-\u0445", desc: "\u0417\u0430\u043F\u0438\u0441\u0438 \u043E \u0422\u041E \u0441 \u043F\u0435\u0447\u0430\u0442\u044F\u043C\u0438! +10% \u043A \u0434\u043E\u0432\u0435\u0440\u0438\u044E \u043F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u0435\u0439.", icon: "fa-book", bonusPrice: 1500 },
-  { id: "cool_plate", title: "\u0411\u043B\u0430\u0442\u043D\u043E\u0439 \u0433\u043E\u0441\u043D\u043E\u043C\u0435\u0440: \u0437\u0435\u0440\u043A\u0430\u043B\u043A\u0430 \u041E707\u041E\u041E", desc: "\u041A\u043E\u0437\u044B\u0440\u043D\u044B\u0439 \u0433\u043E\u0441\u043D\u043E\u043C\u0435\u0440! \u041C\u043E\u0436\u043D\u043E \u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u0441\u0435\u0431\u0435 \u0438\u043B\u0438 \u0432\u044B\u0433\u043E\u0434\u043D\u043E \u043F\u0440\u043E\u0434\u0430\u0442\u044C.", icon: "fa-id-card", bonusPrice: 15e3 }
+  { id: "antifreeze", title: "\u0411\u0430\u043A\u043B\u0430\u0436\u043A\u0430 \xAB\u0421\u0438\u0431\u0438\u0440\u044C -30\xB0\xBB \u0432 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0435", desc: "\u0424\u0438\u0440\u043C\u0435\u043D\u043D\u0430\u044F \u0441\u0438\u043D\u044F\u044F \u043D\u0435\u0437\u0430\u043C\u0435\u0440\u0437\u0430\u0439\u043A\u0430 \u0431\u0435\u0437 \u0437\u0430\u043F\u0430\u0445\u0430. \u041F\u0440\u0438\u044F\u0442\u043D\u044B\u0439 \u0431\u043E\u043D\u0443\u0441 \u0432 \u0434\u043E\u0440\u043E\u0433\u0443.", icon: "fa-bottle-water", weight: 10, minBonus: 300, maxBonus: 3e3, tags: ["classic", "budget"] },
+  { id: "toolkit", title: "\u041D\u0430\u0431\u043E\u0440 \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u043E\u0432 \u0432 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0435", desc: "\u0427\u0435\u0439-\u0442\u043E \u0437\u0430\u0431\u044B\u0442\u044B\u0439 \u0447\u0435\u043C\u043E\u0434\u0430\u043D \u0441 \u0433\u043E\u043B\u043E\u0432\u043A\u0430\u043C\u0438, \u0442\u0440\u0435\u0449\u043E\u0442\u043A\u043E\u0439 \u0438 \u043F\u0430\u0440\u043E\u0439 \u0440\u043E\u0436\u043A\u043E\u0432\u044B\u0445 \u043A\u043B\u044E\u0447\u0435\u0439.", icon: "fa-toolbox", weight: 14, minBonus: 2500, maxBonus: 4e3, tags: ["classic", "budget"] },
+  { id: "jack", title: "\u0414\u043E\u043C\u043A\u0440\u0430\u0442 \u0438 \u0431\u0430\u043B\u043B\u043E\u043D\u043D\u0438\u043A", desc: "\u0420\u0430\u0431\u043E\u0447\u0438\u0439 \u043A\u043E\u043C\u043F\u043B\u0435\u043A\u0442, \u043A\u043E\u0442\u043E\u0440\u044B\u043C \u044F\u0432\u043D\u043E \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043B\u0438\u0441\u044C \u043D\u0435 \u0440\u0430\u0437.", icon: "fa-screwdriver-wrench", weight: 8, minBonus: 800, maxBonus: 1500 },
+  { id: "compressor", title: "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0439 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u0440", desc: "\u041A\u0430\u0447\u0430\u0435\u0442 \u043D\u0435 \u0431\u044B\u0441\u0442\u0440\u043E, \u043D\u043E \u0443\u0432\u0435\u0440\u0435\u043D\u043D\u043E. \u0412 \u0445\u043E\u0437\u044F\u0439\u0441\u0442\u0432\u0435 \u043F\u0440\u0438\u0433\u043E\u0434\u0438\u0442\u0441\u044F.", icon: "fa-wind", weight: 6, minBonus: 2e3, maxBonus: 3e3, tags: ["suv", "premium"] },
+  { id: "first_aid", title: "\u0410\u043F\u0442\u0435\u0447\u043A\u0430 \u0438 \u0437\u043D\u0430\u043A \u0430\u0432\u0430\u0440\u0438\u0439\u043D\u043E\u0439 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0438", desc: "\u0421\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u044B\u0439 \u043D\u0430\u0431\u043E\u0440, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u043F\u043E\u0447\u0435\u043C\u0443-\u0442\u043E \u0434\u043E \u0441\u0438\u0445 \u043F\u043E\u0440 \u043B\u0435\u0436\u0438\u0442 \u0432 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0435.", icon: "fa-kit-medical", weight: 8, minBonus: 300, maxBonus: 800 },
+  { id: "jumper_cables", title: "\u041F\u0440\u043E\u0432\u043E\u0434\u0430 \u043F\u0440\u0438\u043A\u0443\u0440\u0438\u0432\u0430\u043D\u0438\u044F", desc: "\u041C\u0435\u0434\u043D\u044B\u0435, \u0441 \u043F\u043E\u0442\u0451\u0440\u0442\u043E\u0439 \u0438\u0437\u043E\u043B\u044F\u0446\u0438\u0435\u0439. \u041A\u043E\u0433\u0434\u0430-\u0442\u043E \u0441\u043F\u0430\u0441\u0430\u043B\u0438 \u043D\u0435 \u043E\u0434\u043D\u043E\u0433\u043E \u0432\u043E\u0434\u0438\u0442\u0435\u043B\u044F.", icon: "fa-bolt", weight: 6, minBonus: 500, maxBonus: 1e3 },
+  { id: "spare_wheel", title: "\u0417\u0430\u043F\u0430\u0441\u043A\u0430 \u0432 \u0437\u0430\u0432\u043E\u0434\u0441\u043A\u043E\u0439 \u0443\u043F\u0430\u043A\u043E\u0432\u043A\u0435", desc: "\u041F\u043E\u0447\u0442\u0438 \u043D\u043E\u0432\u0430\u044F \u0437\u0430\u043F\u0430\u0441\u043A\u0430, \u043A\u043E\u0442\u043E\u0440\u0443\u044E \u0442\u0430\u043A \u0438 \u043D\u0435 \u0434\u043E\u0441\u0442\u0430\u043B\u0438.", icon: "fa-circle-dot", weight: 5, minBonus: 1500, maxBonus: 2500 },
+  { id: "dashcam", title: "\u0412\u0438\u0434\u0435\u043E\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440 \u0441 \u0440\u0430\u0434\u0430\u0440-\u0434\u0435\u0442\u0435\u043A\u0442\u043E\u0440\u043E\u043C", desc: "\u041A\u043E\u0440\u0435\u0439\u0441\u043A\u0438\u0439 \u043A\u043E\u043C\u0431\u043E-\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440 \u0441 GPS. \u041C\u043E\u0436\u0435\u0442, \u043D\u0430 \u043D\u0451\u043C \u043E\u0441\u0442\u0430\u043B\u0430\u0441\u044C \u0447\u0443\u0436\u0430\u044F \u0438\u0441\u0442\u043E\u0440\u0438\u044F.", icon: "fa-video", weight: 4, minBonus: 3e3, maxBonus: 5e3 },
+  { id: "subwoofer", title: "\u0421\u0430\u0431\u0432\u0443\u0444\u0435\u0440 \u0438 \u043C\u043E\u043D\u043E\u0431\u043B\u043E\u043A", desc: "\u041A\u0430\u0441\u0442\u043E\u043C\u043D\u044B\u0439 \u043A\u043E\u0440\u043E\u0431 \u0441 \u0442\u0440\u0443\u0431\u043E\u0439. \u041F\u0440\u043E\u0448\u043B\u044B\u0439 \u0432\u043B\u0430\u0434\u0435\u043B\u0435\u0446 \u043B\u044E\u0431\u0438\u043B \u0431\u0430\u0441.", icon: "fa-volume-high", weight: 4, minBonus: 2500, maxBonus: 5e3, tags: ["sport", "premium"] },
+  { id: "cassettes", title: "\u041A\u043E\u043B\u043B\u0435\u043A\u0446\u0438\u044F \u043A\u0430\u0441\u0441\u0435\u0442 90-\u0445", desc: "\xAB\u0421\u0435\u043A\u0442\u043E\u0440 \u0413\u0430\u0437\u0430\xBB, \xAB\u041A\u0438\u043D\u043E\xBB, \xAB\u0410\u0440\u0438\u044F\xBB \u0438 \u0435\u0449\u0451 \u0434\u0435\u0441\u044F\u0442\u043E\u043A \u043F\u043B\u0451\u043D\u043E\u043A \u0441 \u043D\u0430\u043A\u043B\u0435\u0439\u043A\u0430\u043C\u0438.", icon: "fa-compact-disc", weight: 3, minBonus: 4e3, maxBonus: 7e3, tags: ["classic", "budget", "sport"] },
+  { id: "forged_wheels", title: "\u041A\u043E\u0432\u0430\u043D\u044B\u0435 \u0434\u0438\u0441\u043A\u0438 R18", desc: "\u041B\u0451\u0433\u043A\u0438\u0435 \u044F\u043F\u043E\u043D\u0441\u043A\u0438\u0435 \u0434\u0438\u0441\u043A\u0438 \u0432 \u0437\u0430\u0432\u043E\u0434\u0441\u043A\u043E\u0439 \u043A\u0440\u0430\u0441\u043A\u0435. \u0416\u0434\u0443\u0442 \u0441\u0432\u043E\u0435\u0433\u043E \u043F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044F.", icon: "fa-circle-notch", weight: 2, minBonus: 6e3, maxBonus: 12e3, tags: ["sport"] },
+  { id: "nardi_wheel", title: "\u0420\u0443\u043B\u044C Nardi-\u0441\u0442\u0430\u0439\u043B", desc: "\u0414\u0435\u0440\u0435\u0432\u044F\u043D\u043D\u044B\u0439 \u043E\u0431\u043E\u0434 \u0438 \u043F\u043E\u0442\u0451\u0440\u0442\u0430\u044F \u043E\u043F\u043B\u0451\u0442\u043A\u0430. \u041D\u0430\u0441\u0442\u043E\u044F\u0449\u0438\u0439 \u043F\u0440\u0438\u0432\u0435\u0442 \u0438\u0437 90-\u0445.", icon: "fa-life-ring", weight: 2, minBonus: 6e3, maxBonus: 1e4, tags: ["sport"] },
+  { id: "cash_envelope", title: "\u0417\u0430\u0431\u044B\u0442\u044B\u0439 \u043A\u043E\u043D\u0432\u0435\u0440\u0442 \u0441 \u043D\u0430\u043B\u0438\u0447\u043D\u044B\u043C\u0438", desc: "\u0417\u0430\u043D\u0430\u0447\u043A\u0430 \u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0435\u0433\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0430 \u043F\u043E\u0434 \u043E\u0431\u0448\u0438\u0432\u043A\u043E\u0439 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0430.", icon: "fa-money-bill-wave", weight: 1, minBonus: 3e3, maxBonus: 7e3 },
+  { id: "sector_gaza", title: "\u041A\u0430\u0441\u0441\u0435\u0442\u0430 \xAB\u0421\u0435\u043A\u0442\u043E\u0440 \u0413\u0430\u0437\u0430\xBB \u0432 \u0431\u0430\u0440\u0434\u0430\u0447\u043A\u0435", desc: "\u0420\u0430\u0440\u0438\u0442\u0435\u0442! \u0414\u0430\u0451\u0442 \u0431\u043E\u043D\u0443\u0441 \u043A \u0440\u044B\u043D\u043E\u0447\u043D\u043E\u0439 \u043E\u0446\u0435\u043D\u043A\u0435 \u2014 \u043E\u0442 5 000 \u0434\u043E 8 000 \u20BD.", icon: "fa-compact-disc", weight: 4, minBonus: 5e3, maxBonus: 8e3, tags: ["classic", "budget", "sport"] },
+  { id: "service_book", title: "\u0421\u0435\u0440\u0432\u0438\u0441\u043D\u0430\u044F \u043A\u043D\u0438\u0436\u043A\u0430 \u0438\u0437 90-\u0445", desc: "\u0417\u0430\u043F\u0438\u0441\u0438 \u043E \u0422\u041E \u0441 \u043F\u0435\u0447\u0430\u0442\u044F\u043C\u0438. \u0414\u0430\u0451\u0442 +2,5% \u043A \u0440\u044B\u043D\u043E\u0447\u043D\u043E\u0439 \u043E\u0446\u0435\u043D\u043A\u0435.", icon: "fa-book", weight: 5, minBonus: 1500, maxBonus: 25e3 },
+  { id: "cool_plate", title: "\u041A\u0440\u0430\u0441\u0438\u0432\u044B\u0439 \u0433\u043E\u0441\u043D\u043E\u043C\u0435\u0440", desc: "\u041D\u0430\u0439\u0434\u0435\u043D\u043D\u044B\u0439 \u0432 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0435 \u0437\u043D\u0430\u043A. \u041C\u043E\u0436\u043D\u043E \u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u043D\u0430 \u0430\u0432\u0442\u043E \u0438\u043B\u0438 \u0441\u0434\u0430\u0442\u044C \u0432 \u0413\u0420\u0417.", icon: "fa-id-card", weight: 2, minBonus: 15e3, maxBonus: 5e4, isPlate: true }
 ];
 const getPerkBonusValue = (car, perk) => {
   const market = car && (car.marketPrice || car.price || car.marketValue || car.currentValue) || 1e5;
@@ -3907,13 +3920,80 @@ const getPerkBonusValue = (car, perk) => {
     // 0.8%
     cool_plate: 0.05,
     // 5% (блатной номер)
+    toolkit: 0.02,
+    jack: 8e-3,
+    compressor: 0.018,
+    first_aid: 4e-3,
+    jumper_cables: 5e-3,
+    spare_wheel: 0.012,
+    dashcam: 0.025,
+    subwoofer: 0.022,
+    cassettes: 0.03,
+    forged_wheels: 0.04,
+    nardi_wheel: 0.035,
+    cash_envelope: 0.025,
     default: 0.02
   };
   const rate = perkRates[perk.id] || perkRates[perk.type] || perk.percent || perkRates.default;
   const dynamicBonus = Math.round(market * rate);
   const minBonus = perk.minBonus || perk.bonusPrice || 1500;
-  return Math.min(25e3, Math.max(minBonus, Math.round(dynamicBonus / 500) * 500));
+  const maxBonus = perk.maxBonus || 25e3;
+  return Math.min(maxBonus, Math.max(minBonus, Math.round(dynamicBonus / 500) * 500));
 };
+function pickTrunkLoot(car) {
+  const tier = String(car?.tier || car?.category || "").toLowerCase();
+  const bodyKey = typeof getCarBodyKey === "function" ? getCarBodyKey(car) : "";
+  const tagSet = /* @__PURE__ */ new Set([tier, bodyKey]);
+  let pool = EASTER_EGGS_POOL.filter((item) => !item.tags || item.tags.some((tag) => tagSet.has(tag)));
+  if (pool.length === 0) pool = EASTER_EGGS_POOL.slice();
+  const total = pool.reduce((sum, item) => sum + (Number(item.weight) || 1), 0);
+  let roll = Math.random() * total;
+  for (const item of pool) {
+    roll -= Number(item.weight) || 1;
+    if (roll <= 0) return item;
+  }
+  return pool[pool.length - 1];
+}
+function generateFoundTrunkPlate(car) {
+  const city = car?.purchaseCity || car?.city || car?.currentCity || "\u041C\u043E\u0441\u043A\u0432\u0430";
+  const region = CITY_PLATE_REGIONS[city] || CITY_PLATE_REGIONS["\u041C\u043E\u0441\u043A\u0432\u0430"] || "777";
+  const seriesPool = [
+    ["\u041E", "\u041E", "\u041E"],
+    ["\u0410", "\u0410", "\u0410"],
+    ["\u041A", "\u041A", "\u041A"],
+    ["\u041C", "\u041C", "\u041C"],
+    ["\u0425", "\u0425", "\u0425"],
+    ["\u0412", "\u041E", "\u0420"],
+    ["\u0421", "\u041A", "\u0420"],
+    ["\u0422", "\u041C", "\u0420"],
+    ["\u0423", "\u041C", "\u0420"],
+    ["\u0420", "\u0423", "\u0421"],
+    ["\u0410", "\u041C", "\u0420"],
+    ["\u0415", "\u041A", "\u0425"]
+  ];
+  const digitsPool = ["777", "001", "007", "100", "555", "888", "999", "123", "321", "456", "505", "070", "707"];
+  const [l1, l2, l3] = seriesPool[Math.floor(Math.random() * seriesPool.length)];
+  const digits = digitsPool[Math.floor(Math.random() * digitsPool.length)];
+  const ev = evaluateGostPlate(l1, digits, l2, l3, region);
+  const cappedMarkup = Math.min(5e4, Math.max(15e3, Number(ev.markup) || 15e3));
+  return {
+    ...ev,
+    markup: cappedMarkup,
+    pctBonus: 0,
+    sellPrice: Math.round(cappedMarkup * 0.75),
+    safeSellPrice: Math.round(cappedMarkup * 0.85),
+    id: "trunk_plate_" + Date.now() + "_" + Math.floor(Math.random() * 1e3),
+    l1,
+    digits,
+    l2,
+    l3,
+    region,
+    city,
+    fullText: `${l1}${digits}${l2}${l3}${region}`,
+    isPlate: true,
+    title: ev.title
+  };
+}
 const PLAYER_RANKS = [
   { minLvl: 1, title: "\u041D\u043E\u0432\u0438\u0447\u043E\u043A", icon: "fa-seedling", color: "text-slate-400" },
   { minLvl: 3, title: "\u041F\u0435\u0440\u0435\u043A\u0443\u043F", icon: "fa-car-side", color: "text-sky-400" },
@@ -11309,6 +11389,7 @@ function App() {
   const [importSaveCode, setImportSaveCode] = useState("");
   const [resetGameModalOpen, setResetGameModalOpen] = useState(false);
   const [purchaseConfirmModal, setPurchaseConfirmModal] = useState(null);
+  const [trunkPlateModal, setTrunkPlateModal] = useState(null);
   const [dealShareModal, setDealShareModal] = useState(null);
   const [garageAuctionModal, setGarageAuctionModal] = useState(false);
   const [containerAuction, setContainerAuction] = useState(() => {
@@ -16292,58 +16373,114 @@ function App() {
   const handleInspectTrunkAndGlovebox = (car) => {
     if (!tryAcquireActionLock(500)) return;
     if (!car) return;
+    if (trunkPlateModal && trunkPlateModal.carId === car.id) return;
     const isOwned = Boolean(car.isOwned || garage && garage.some((g) => g.id === car.id));
-    if (isOwned) {
-      const actionCheck = canPerformCarAction(car, playerRef.current || player, "inspect", travelStateRef.current || travelState);
-      if (!actionCheck.allowed) {
-        showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E", actionCheck.reason);
-        return;
-      }
+    if (!isOwned) {
+      showToast("\u041D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E", "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043A\u0443\u043F\u0438\u0442\u0435 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u2014 \u043E\u0441\u043C\u043E\u0442\u0440 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0430 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043B\u044F \u0441\u0432\u043E\u0435\u0433\u043E \u0430\u0432\u0442\u043E.", "warning");
+      return;
+    }
+    const actionCheck = canPerformCarAction(car, playerRef.current || player, "inspect", travelStateRef.current || travelState);
+    if (!actionCheck.allowed) {
+      showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E", actionCheck.reason);
+      return;
     }
     if (car.interiorSearched || car.trunkInspected) {
       showToast("\u041F\u0443\u0441\u0442\u043E", "\u0412\u044B \u0443\u0436\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u043B\u0438 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A \u0438 \u0431\u0430\u0440\u0434\u0430\u0447\u043E\u043A \u044D\u0442\u043E\u0439 \u043C\u0430\u0448\u0438\u043D\u044B.", "info");
       return;
     }
-    const drop = EASTER_EGGS_POOL[Math.floor(Math.random() * EASTER_EGGS_POOL.length)];
-    if (isOwned) {
+    const markInspected = (extra = {}) => {
       setGarage((prev) => prev.map((c) => {
-        if (c.id === car.id) {
-          const updated = {
-            ...c,
-            interiorSearched: true,
-            trunkInspected: true,
-            isGloveBoxChecked: true,
-            discoveredEasterEgg: drop,
-            easterEgg: drop
-          };
-          return syncCarPriceAfterRepair(updated, player.level);
-        }
-        return c;
+        if (c.id !== car.id) return c;
+        const updated = {
+          ...c,
+          interiorSearched: true,
+          trunkInspected: true,
+          isGloveBoxChecked: true,
+          ...extra
+        };
+        return typeof syncCarPriceAfterRepair === "function" ? syncCarPriceAfterRepair(updated, player.level) : updated;
       }));
-    } else {
-      setMarketCars((prev) => prev.map((c) => {
-        if (c.id === car.id) {
-          return {
-            ...c,
-            interiorSearched: true,
-            trunkInspected: true,
-            isGloveBoxChecked: true,
-            discoveredEasterEgg: drop,
-            easterEgg: drop
-          };
-        }
-        return c;
-      }));
+    };
+    if (Math.random() >= TRUNK_LOOT_CHANCE) {
+      markInspected({ trunkLootNote: "\u0412 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0435 \u0438 \u0431\u0430\u0440\u0434\u0430\u0447\u043A\u0435 \u043D\u0438\u0447\u0435\u0433\u043E \u0446\u0435\u043D\u043D\u043E\u0433\u043E" });
+      showToast("\u041F\u0443\u0441\u0442\u043E", "\u0412 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0435 \u0438 \u0431\u0430\u0440\u0434\u0430\u0447\u043A\u0435 \u043D\u0438\u0447\u0435\u0433\u043E \u0446\u0435\u043D\u043D\u043E\u0433\u043E.", "info");
+      return;
     }
-    if (drop.type === "cash" || drop.cash) {
-      const sum = drop.cash || drop.bonusPrice || 5e3;
-      setPlayer((p) => ({ ...p, cash: (p.cash || 0) + sum }));
-      showToast("\u041D\u0430\u0445\u043E\u0434\u043A\u0430!", `\u0412 \u0431\u0430\u0440\u0434\u0430\u0447\u043A\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E: ${drop.title} (+${sum.toLocaleString()} \u20BD)!`, "success");
-    } else {
-      showToast("\u041D\u0430\u0445\u043E\u0434\u043A\u0430!", `\u041D\u0430\u0439\u0434\u0435\u043D\u043E: ${drop.title} (${drop.desc})!`, "success");
+    const drop = pickTrunkLoot(car);
+    if (drop.isPlate) {
+      const plate = generateFoundTrunkPlate(car);
+      const bonus = Math.min(5e4, Math.max(15e3, Number(plate.markup) || 15e3));
+      setTrunkPlateModal({ carId: car.id, plate, bonus });
+      if (sfx?.playSuccess) sfx.playSuccess();
+      else if (sfx?.playCash) sfx.playCash();
+      return;
     }
+    markInspected({ easterEgg: drop, trunkLootNote: drop.title });
+    showToast("\u041D\u0430\u0445\u043E\u0434\u043A\u0430!", `\u041D\u0430\u0439\u0434\u0435\u043D\u043E: ${drop.title} (${drop.desc})!`, "success");
     if (sfx?.playSuccess) sfx.playSuccess();
     else if (sfx?.playCash) sfx.playCash();
+  };
+  const handleKeepFoundPlate = () => {
+    const pending = trunkPlateModal;
+    if (!pending) return;
+    const { carId, plate, bonus } = pending;
+    setGarage((prev) => prev.map((c) => {
+      if (c.id !== carId) return c;
+      const mods = {
+        ...c.mods || {},
+        plateNumber: plate.fullText,
+        hasCoolPlate: true,
+        coolPlateObj: {
+          ...c.mods && c.mods.coolPlateObj || {},
+          plate: plate.fullText,
+          value: bonus,
+          title: plate.title
+        }
+      };
+      const patched = {
+        ...c,
+        customPlate: plate.fullText,
+        plateNumber: plate.fullText,
+        plate: plate.fullText,
+        plateTitle: plate.title,
+        plateBonus: bonus,
+        interiorSearched: true,
+        trunkInspected: true,
+        isGloveBoxChecked: true,
+        trunkLootNote: "\u041D\u043E\u043C\u0435\u0440 \u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D \u043D\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u0435",
+        mods
+      };
+      const freshEstimate = getCarMarketEstimate(patched).estimate;
+      return { ...patched, marketValue: freshEstimate, currentValue: freshEstimate };
+    }));
+    setTrunkPlateModal(null);
+    showPush("\u{1F697} \u041D\u043E\u043C\u0435\u0440 \u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D \u043D\u0430 \u0430\u0432\u0442\u043E", `${plate.fullText} \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D. \u041E\u0446\u0435\u043D\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F \u0432\u044B\u0440\u043E\u0441\u043B\u0430 \u043D\u0430 +${bonus.toLocaleString()} \u20BD.`);
+  };
+  const handleSendFoundPlateToGrZ = () => {
+    const pending = trunkPlateModal;
+    if (!pending) return;
+    const safe = Array.isArray(player?.plateSafe) ? player.plateSafe : [];
+    if (safe.length >= 6) {
+      showPush("\u0421\u0435\u0439\u0444 \u0413\u0420\u0417 \u0437\u0430\u043F\u043E\u043B\u043D\u0435\u043D", "\u0412 \u0432\u0435\u0434\u043E\u043C\u0441\u0442\u0432\u0435\u043D\u043D\u043E\u043C \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u043D\u0435\u0442 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E\u0439 \u044F\u0447\u0435\u0439\u043A\u0438. \u041E\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u043D\u043E\u043C\u0435\u0440 \u043D\u0430 \u0430\u0432\u0442\u043E \u0438\u043B\u0438 \u043E\u0441\u0432\u043E\u0431\u043E\u0434\u0438\u0442\u0435 \u0441\u043B\u043E\u0442.");
+      return;
+    }
+    const { plate } = pending;
+    const entry = {
+      ...plate,
+      id: "plate_trunk_" + Date.now() + "_" + Math.floor(Math.random() * 1e3),
+      fullText: plate.fullText,
+      sellPrice: plate.safeSellPrice || Math.round((plate.markup || 0) * 0.85)
+    };
+    setPlayer((p) => ({ ...p, plateSafe: [...p.plateSafe || [], entry] }));
+    setGarage((prev) => prev.map((c) => c.id === pending.carId ? {
+      ...c,
+      interiorSearched: true,
+      trunkInspected: true,
+      isGloveBoxChecked: true,
+      trunkLootNote: "\u041D\u043E\u043C\u0435\u0440 \u0441\u0434\u0430\u043D \u0432 \u0413\u0420\u0417"
+    } : c));
+    setTrunkPlateModal(null);
+    showPush("\u{1F4E5} \u041D\u043E\u043C\u0435\u0440 \u0441\u0434\u0430\u043D \u0432 \u0413\u0420\u0417", `${plate.fullText} \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D \u0432 \u0441\u0435\u0439\u0444\u0435. \u0411\u043E\u043D\u0443\u0441 \u043A \u0441\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u0438 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D.`);
   };
   const inspectTrunkAndCabin = () => handleInspectTrunkAndGlovebox(activeCar || selectedCar);
   const openGloveBoxModal = (car) => {
@@ -18805,6 +18942,7 @@ function App() {
       currentValue: activeCar.marketValue,
       customSellingPrice: defaultCustomPrice,
       currentCity: activeCar.city,
+      purchaseCity: activeCar.city || playerRef.current?.currentCity || player.currentCity,
       isListed: false,
       listedAt: null,
       repairSpent: 0,
@@ -20926,7 +21064,7 @@ function App() {
       },
       /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-wand-magic-sparkles" }),
       /* @__PURE__ */ React.createElement("span", null, aiLoading ? "\u0418\u0418 \u0434\u0443\u043C\u0430\u0435\u0442..." : "\u0418\u0418-\u0421\u043E\u0432\u0435\u0442")
-    )), aiAdvisorData && /* @__PURE__ */ React.createElement("div", { className: "bg-indigo-950/60 border border-indigo-500/50 p-3 rounded-2xl text-xs space-y-1.5" }, /* @__PURE__ */ React.createElement("div", { className: "text-indigo-300 font-bold flex items-center gap-1 text-[11px]" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-robot" }), " \u0421\u0442\u0440\u0430\u0442\u0435\u0433\u0438\u044F \u0418\u0418-\u0410\u0432\u0442\u043E\u044D\u043A\u0441\u043F\u0435\u0440\u0442\u0430"), /* @__PURE__ */ React.createElement("div", { className: "text-slate-200 text-[11px] leading-relaxed" }, aiAdvisorData.tacticAdvice), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-amber-300 font-mono pt-1 border-t border-indigo-800/60" }, "\u0420\u0435\u043A\u043E\u043C\u0435\u043D\u0434\u0443\u0435\u043C\u044B\u0439 \u043F\u043E\u0440\u043E\u0433: ", /* @__PURE__ */ React.createElement("strong", null, aiAdvisorData.targetBuyPrice.toLocaleString(), " \u20BD"), " (\u041F\u0440\u0438\u0431\u044B\u043B\u044C: +", aiAdvisorData.estimatedProfit.toLocaleString(), " \u20BD)")), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 p-3 rounded-2xl text-[11px] space-y-1.5 text-slate-300 shadow-md" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5 font-bold text-sky-300" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-ruler-combined text-sky-400" }), /* @__PURE__ */ React.createElement("span", null, "\u0428\u043A\u0430\u043B\u0430 \u0442\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440\u0430 \u041B\u041A\u041F:")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 leading-relaxed space-y-0.5" }, /* @__PURE__ */ React.createElement("div", null, "\u2022 ", /* @__PURE__ */ React.createElement("span", { className: "text-emerald-400 font-bold" }, "80\u2013160 \u043C\u043A\u043C"), ": \u0417\u0430\u0432\u043E\u0434\u0441\u043A\u043E\u0439 \u0441\u043B\u043E\u0439 \u043A\u0440\u0430\u0441\u043A\u0438"), /* @__PURE__ */ React.createElement("div", null, "\u2022 ", /* @__PURE__ */ React.createElement("span", { className: "text-sky-400 font-bold" }, "170\u2013300 \u043C\u043A\u043C"), ": \u0412\u0442\u043E\u0440\u0438\u0447\u043D\u044B\u0439 \u043A\u043E\u0441\u043C\u0435\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u043E\u043A\u0440\u0430\u0441"), /* @__PURE__ */ React.createElement("div", null, "\u2022 ", /* @__PURE__ */ React.createElement("span", { className: "text-amber-400 font-bold" }, ">350 \u043C\u043A\u043C"), ": \u0421\u043B\u043E\u0439 \u0448\u043F\u0430\u0442\u043B\u0451\u0432\u043A\u0438, ", /* @__PURE__ */ React.createElement("span", { className: "text-rose-400 font-bold" }, ">800 \u043C\u043A\u043C"), ": \u0421\u0438\u043B\u044C\u043D\u044B\u0439 \u0443\u0434\u0430\u0440 \u043A\u0443\u0437\u043E\u0432\u0430"))), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-box-open text-amber-400" }), /* @__PURE__ */ React.createElement("span", null, "\u041E\u0441\u043C\u043E\u0442\u0440 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0430 \u0438 \u0441\u0430\u043B\u043E\u043D\u0430")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-amber-400/80 font-medium" }, "\u0428\u0430\u043D\u0441 \u043D\u0430\u0445\u043E\u0434\u043E\u043A: 15%")), !(activeCar.isOwned || garage.some((c) => c.id === activeCar.id)) ? /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950/70 border border-slate-800/80 rounded-xl flex items-center gap-2.5 text-slate-500" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-lock text-slate-600 text-sm" }), /* @__PURE__ */ React.createElement("span", { className: "text-xs font-medium" }, "\u041E\u0441\u043C\u043E\u0442\u0440 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0430 \u0438 \u0441\u0430\u043B\u043E\u043D\u0430 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u0441\u043B\u0435 \u043F\u043E\u043A\u0443\u043F\u043A\u0438 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F")) : activeCar.easterEgg ? /* @__PURE__ */ React.createElement("div", { className: `p-3 ${settings.theme === "light" ? "bg-amber-50/90 border-amber-300" : "bg-slate-900 border-amber-500/30"} border rounded-2xl flex items-center gap-3 shadow-sm` }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 text-lg shrink-0" }, /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${activeCar.easterEgg.icon}` })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: `text-xs ${settings.theme === "light" ? "text-amber-950 font-black" : "text-white font-black"}` }, activeCar.easterEgg.title), /* @__PURE__ */ React.createElement("div", { className: `text-[10px] mt-0.5 ${settings.theme === "light" ? "text-amber-900/80" : "text-slate-300"}` }, activeCar.easterEgg.desc), /* @__PURE__ */ React.createElement("div", { className: "mt-1" }, /* @__PURE__ */ React.createElement("span", { className: "px-2 py-0.5 rounded-lg bg-amber-500 text-slate-950 font-black font-mono text-xs shrink-0" }, "+", getPerkBonusValue(activeCar, activeCar.easterEgg).toLocaleString(), " \u20BD \u043A \u043F\u0440\u043E\u0434\u0430\u0436\u0435")))) : activeCar.trunkInspected ? /* @__PURE__ */ React.createElement("div", { className: "p-2.5 bg-slate-950/60 border border-slate-800 rounded-xl text-center text-xs text-slate-400 flex items-center justify-center gap-2" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-check text-slate-500" }), /* @__PURE__ */ React.createElement("span", null, "\u0411\u0430\u0433\u0430\u0436\u043D\u0438\u043A \u0438 \u0441\u0430\u043B\u043E\u043D \u043E\u0441\u043C\u043E\u0442\u0440\u0435\u043D\u044B (\u0446\u0435\u043D\u043D\u044B\u0445 \u0430\u0440\u0442\u0435\u0444\u0430\u043A\u0442\u043E\u0432 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E)")) : /* @__PURE__ */ React.createElement(
+    )), aiAdvisorData && /* @__PURE__ */ React.createElement("div", { className: "bg-indigo-950/60 border border-indigo-500/50 p-3 rounded-2xl text-xs space-y-1.5" }, /* @__PURE__ */ React.createElement("div", { className: "text-indigo-300 font-bold flex items-center gap-1 text-[11px]" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-robot" }), " \u0421\u0442\u0440\u0430\u0442\u0435\u0433\u0438\u044F \u0418\u0418-\u0410\u0432\u0442\u043E\u044D\u043A\u0441\u043F\u0435\u0440\u0442\u0430"), /* @__PURE__ */ React.createElement("div", { className: "text-slate-200 text-[11px] leading-relaxed" }, aiAdvisorData.tacticAdvice), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-amber-300 font-mono pt-1 border-t border-indigo-800/60" }, "\u0420\u0435\u043A\u043E\u043C\u0435\u043D\u0434\u0443\u0435\u043C\u044B\u0439 \u043F\u043E\u0440\u043E\u0433: ", /* @__PURE__ */ React.createElement("strong", null, aiAdvisorData.targetBuyPrice.toLocaleString(), " \u20BD"), " (\u041F\u0440\u0438\u0431\u044B\u043B\u044C: +", aiAdvisorData.estimatedProfit.toLocaleString(), " \u20BD)")), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 p-3 rounded-2xl text-[11px] space-y-1.5 text-slate-300 shadow-md" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5 font-bold text-sky-300" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-ruler-combined text-sky-400" }), /* @__PURE__ */ React.createElement("span", null, "\u0428\u043A\u0430\u043B\u0430 \u0442\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440\u0430 \u041B\u041A\u041F:")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 leading-relaxed space-y-0.5" }, /* @__PURE__ */ React.createElement("div", null, "\u2022 ", /* @__PURE__ */ React.createElement("span", { className: "text-emerald-400 font-bold" }, "80\u2013160 \u043C\u043A\u043C"), ": \u0417\u0430\u0432\u043E\u0434\u0441\u043A\u043E\u0439 \u0441\u043B\u043E\u0439 \u043A\u0440\u0430\u0441\u043A\u0438"), /* @__PURE__ */ React.createElement("div", null, "\u2022 ", /* @__PURE__ */ React.createElement("span", { className: "text-sky-400 font-bold" }, "170\u2013300 \u043C\u043A\u043C"), ": \u0412\u0442\u043E\u0440\u0438\u0447\u043D\u044B\u0439 \u043A\u043E\u0441\u043C\u0435\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u043E\u043A\u0440\u0430\u0441"), /* @__PURE__ */ React.createElement("div", null, "\u2022 ", /* @__PURE__ */ React.createElement("span", { className: "text-amber-400 font-bold" }, ">350 \u043C\u043A\u043C"), ": \u0421\u043B\u043E\u0439 \u0448\u043F\u0430\u0442\u043B\u0451\u0432\u043A\u0438, ", /* @__PURE__ */ React.createElement("span", { className: "text-rose-400 font-bold" }, ">800 \u043C\u043A\u043C"), ": \u0421\u0438\u043B\u044C\u043D\u044B\u0439 \u0443\u0434\u0430\u0440 \u043A\u0443\u0437\u043E\u0432\u0430"))), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-box-open text-amber-400" }), /* @__PURE__ */ React.createElement("span", null, "\u041E\u0441\u043C\u043E\u0442\u0440 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0430 \u0438 \u0441\u0430\u043B\u043E\u043D\u0430")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-amber-400/80 font-medium" }, "\u0428\u0430\u043D\u0441 \u043D\u0430\u0445\u043E\u0434\u043E\u043A: ", Math.round(TRUNK_LOOT_CHANCE * 100), "%")), !(activeCar.isOwned || garage.some((c) => c.id === activeCar.id)) ? /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950/70 border border-slate-800/80 rounded-xl flex items-center gap-2.5 text-slate-500" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-lock text-slate-600 text-sm" }), /* @__PURE__ */ React.createElement("span", { className: "text-xs font-medium" }, "\u041E\u0441\u043C\u043E\u0442\u0440 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0430 \u0438 \u0441\u0430\u043B\u043E\u043D\u0430 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u0441\u043B\u0435 \u043F\u043E\u043A\u0443\u043F\u043A\u0438 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F")) : activeCar.easterEgg ? /* @__PURE__ */ React.createElement("div", { className: `p-3 ${settings.theme === "light" ? "bg-amber-50/90 border-amber-300" : "bg-slate-900 border-amber-500/30"} border rounded-2xl flex items-center gap-3 shadow-sm` }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 text-lg shrink-0" }, /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${activeCar.easterEgg.icon}` })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: `text-xs ${settings.theme === "light" ? "text-amber-950 font-black" : "text-white font-black"}` }, activeCar.easterEgg.title), /* @__PURE__ */ React.createElement("div", { className: `text-[10px] mt-0.5 ${settings.theme === "light" ? "text-amber-900/80" : "text-slate-300"}` }, activeCar.easterEgg.desc), /* @__PURE__ */ React.createElement("div", { className: "mt-1" }, /* @__PURE__ */ React.createElement("span", { className: "px-2 py-0.5 rounded-lg bg-amber-500 text-slate-950 font-black font-mono text-xs shrink-0" }, "+", getPerkBonusValue(activeCar, activeCar.easterEgg).toLocaleString(), " \u20BD \u043A \u043F\u0440\u043E\u0434\u0430\u0436\u0435")))) : activeCar.trunkInspected ? /* @__PURE__ */ React.createElement("div", { className: "p-2.5 bg-slate-950/60 border border-slate-800 rounded-xl text-center text-xs text-slate-400 flex items-center justify-center gap-2" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-check text-slate-500" }), /* @__PURE__ */ React.createElement("span", null, activeCar.trunkLootNote || "\u0411\u0430\u0433\u0430\u0436\u043D\u0438\u043A \u0438 \u0441\u0430\u043B\u043E\u043D \u043E\u0441\u043C\u043E\u0442\u0440\u0435\u043D\u044B")) : /* @__PURE__ */ React.createElement(
       "button",
       {
         onClick: () => handleInspectTrunkAndGlovebox(activeCar || selectedCar),
@@ -23336,6 +23474,23 @@ function App() {
         className: "w-1/2 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs uppercase transition active:scale-95 shadow-md"
       },
       "\u041A\u0443\u043F\u0438\u0442\u044C"
+    )))), trunkPlateModal && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[130] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4" }, /* @__PURE__ */ React.createElement("div", { className: `border rounded-3xl p-5 max-w-sm w-full space-y-3 shadow-2xl ${settings.theme === "light" ? "bg-white border-amber-300 text-slate-900" : "bg-slate-900 border-amber-500/50 text-white"}` }, /* @__PURE__ */ React.createElement("div", { className: "text-center space-y-1" }, /* @__PURE__ */ React.createElement("div", { className: "w-11 h-11 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-lg mx-auto border border-amber-500/40" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-id-card" })), /* @__PURE__ */ React.createElement("h3", { className: "text-xs font-black uppercase tracking-wider" }, "\u041D\u0430\u0445\u043E\u0434\u043A\u0430 \u0432 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0435"), /* @__PURE__ */ React.createElement("p", { className: `text-[10px] ${settings.theme === "light" ? "text-slate-500" : "text-slate-400"}` }, "\u0413\u043E\u0441\u043D\u043E\u043C\u0435\u0440 \u0441 \u0440\u0435\u0433\u0438\u043E\u043D\u043E\u043C \u0433\u043E\u0440\u043E\u0434\u0430 \u043F\u043E\u043A\u0443\u043F\u043A\u0438: ", trunkPlateModal.plate.city, " (", trunkPlateModal.plate.region, ")")), /* @__PURE__ */ React.createElement("div", { className: "bg-white text-slate-950 rounded-xl border-2 border-slate-900 px-3 py-2 text-center font-mono font-black text-xl tracking-wider" }, trunkPlateModal.plate.fullText), /* @__PURE__ */ React.createElement("div", { className: `text-center text-[10px] font-bold ${settings.theme === "light" ? "text-amber-700" : "text-amber-300"}` }, trunkPlateModal.plate.badge || "\u0413\u041E\u0421\u041D\u041E\u041C\u0415\u0420", " \xB7 ", trunkPlateModal.plate.title), /* @__PURE__ */ React.createElement("div", { className: `text-[11px] leading-snug rounded-xl p-2.5 ${settings.theme === "light" ? "bg-amber-50 text-slate-700" : "bg-slate-950/80 text-slate-300"}` }, "\u041E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u043D\u0430 \u0430\u0432\u0442\u043E: ", /* @__PURE__ */ React.createElement("b", null, "+", trunkPlateModal.bonus.toLocaleString(), " \u20BD"), " \u043A \u043E\u0446\u0435\u043D\u043A\u0435. \u0421\u0434\u0430\u0442\u044C \u0432 \u0413\u0420\u0417: \u043D\u043E\u043C\u0435\u0440 \u043F\u043E\u043F\u0430\u0434\u0451\u0442 \u0432 \u0441\u0435\u0439\u0444, \u043D\u043E ", /* @__PURE__ */ React.createElement("b", null, "\u0431\u043E\u043D\u0443\u0441 \u043A \u0430\u0432\u0442\u043E \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0438\u0442\u0441\u044F"), "."), /* @__PURE__ */ React.createElement("div", { className: "space-y-2" }, /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        onClick: handleKeepFoundPlate,
+        className: "w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs active:scale-95 transition"
+      },
+      "\u041E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u043D\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u0435"
+    ), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        onClick: handleSendFoundPlateToGrZ,
+        disabled: (player?.plateSafe || []).length >= 6,
+        className: `w-full py-2.5 rounded-xl font-black text-xs active:scale-95 transition ${(player?.plateSafe || []).length >= 6 ? "bg-slate-800 text-slate-500 cursor-not-allowed" : "bg-sky-500 hover:bg-sky-400 text-slate-950"}`
+      },
+      (player?.plateSafe || []).length >= 6 ? "\u0421\u0435\u0439\u0444 \u0413\u0420\u0417 \u0437\u0430\u043F\u043E\u043B\u043D\u0435\u043D" : `\u0417\u0430\u0431\u0440\u0430\u0442\u044C \u0432 \u0413\u0420\u0417 (${(player?.plateSafe || []).length}/6)`
     )))), showExtraIncomeModal && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[120] bg-slate-950 flex flex-col overflow-hidden animate-in fade-in duration-200" }, /* @__PURE__ */ React.createElement("div", { className: `w-full h-full ${settings.theme === "light" ? "bg-slate-100 text-slate-800" : "bg-[#090e1c] text-slate-100"} flex flex-col overflow-hidden relative` }, /* @__PURE__ */ React.createElement("div", { className: `p-3 sm:p-4 ${settings.theme === "light" ? "bg-white border-slate-200" : "bg-slate-950/95 border-slate-800"} border-b space-y-2.5 shrink-0` }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement(
       "button",
       {
