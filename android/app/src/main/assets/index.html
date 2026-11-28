@@ -925,27 +925,30 @@
 
     /* ── Экран «П-Банк» (Банковская карта) ── */
     .theme-light .bank-account-card {
-      background: linear-gradient(135deg, #059669 0%, #0d9488 100%) !important;
-      border: 1px solid rgba(255, 255, 255, 0.3) !important;
-      box-shadow: 0 10px 25px -5px rgba(5, 150, 105, 0.35), 0 8px 10px -6px rgba(5, 150, 105, 0.2) !important;
+      background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%) !important;
+      border: 1px solid #a7f3d0 !important;
+      box-shadow: 0 10px 25px -5px rgba(5, 150, 105, 0.12), 0 8px 10px -6px rgba(5, 150, 105, 0.08) !important;
       border-radius: 24px !important;
     }
 
     .theme-light .bank-account-card * {
-      color: #ffffff !important;
+      color: #0f172a !important;
     }
 
-    .theme-light .bank-account-card span,
-    .theme-light .bank-account-card strong,
-    .theme-light .bank-account-card div,
-    .theme-light .bank-account-card .bank-balance,
-    .theme-light .bank-account-card .bank-status-active,
+    .theme-light .bank-account-card .bank-status-active {
+      color: #047857 !important;
+    }
+
+    .theme-light .bank-account-card .bank-balance {
+      color: #0f172a !important;
+    }
+
     .theme-light .bank-account-card .bank-profit {
-      color: #ffffff !important;
+      color: #0284c7 !important;
     }
 
     .theme-light .bank-account-card .border-t {
-      border-color: rgba(255, 255, 255, 0.25) !important;
+      border-color: #d1fae5 !important;
     }
 
     /* ── Экран «Билеты & Перегон» (Кнопки транспорта) ── */
@@ -1998,7 +2001,6 @@
       }
     }
 
-    @media (min-width: 768px) {
     /* ── Светлая тема: контраст цветных кнопок и тёмных карточек ── */
     .theme-light .overlay-solid {
       background-color: rgba(15, 23, 42, 0.62) !important;
@@ -2072,11 +2074,11 @@
       background-image: linear-gradient(90deg, #ffffff 0%, #f8fafc 100%) !important;
     }
 
-    /* Карточка «Улов перекупа» всегда остаётся тёмной */
+    /* Карточка «Улов перекупа» — тоже в светлой палитре */
     .theme-light .deal-share-card {
-      background-image: linear-gradient(180deg, #0f172a 0%, #020617 100%) !important;
-      border-color: rgba(245, 158, 11, 0.6) !important;
-      color: #ffffff !important;
+      background-image: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
+      border-color: rgba(245, 158, 11, 0.55) !important;
+      color: #0f172a !important;
     }
 
     .theme-light .deal-share-card .text-white,
@@ -2085,19 +2087,19 @@
     .theme-light .deal-share-card .text-slate-400,
     .theme-light .deal-share-card .text-slate-500,
     .theme-light .deal-share-card .text-slate-600 {
-      color: #e2e8f0 !important;
+      color: #334155 !important;
     }
 
     .theme-light .deal-share-card .text-amber-300 {
-      color: #fcd34d !important;
+      color: #b45309 !important;
     }
 
     .theme-light .deal-share-card .text-purple-300 {
-      color: #e9d5ff !important;
+      color: #7e22ce !important;
     }
 
     .theme-light .deal-share-card .text-emerald-300 {
-      color: #a7f3d0 !important;
+      color: #047857 !important;
     }
 
     /* Схемы кузова и ДВС: светлая подложка и читаемые подписи */
@@ -2106,10 +2108,20 @@
     }
 
     .theme-light .sto-body-svg text {
+      fill: #334155 !important;
+      stroke: none !important;
+    }
+
+    .theme-light .sto-body-svg [fill="#0f172a"] {
+      fill: #e2e8f0 !important;
+    }
+
+    .theme-light .sto-body-svg [fill="#020617"] {
       fill: #f8fafc !important;
-      paint-order: stroke;
-      stroke: rgba(15, 23, 42, 0.75);
-      stroke-width: 0.6px;
+    }
+
+    .theme-light .sto-body-svg [fill="#1e293b"] {
+      fill: #cbd5e1 !important;
     }
 
     .theme-light .engine-svg [fill="#0f172a"],
@@ -2121,6 +2133,40 @@
     .theme-light .engine-svg text {
       fill: #334155 !important;
     }
+
+    /* Контейнерный аукцион: убираем тёмные окна и плашки */
+    .theme-light .container-auction-modal {
+      background: #ffffff !important;
+      border-color: #e2e8f0 !important;
+      color: #0f172a !important;
+    }
+
+    .theme-light .container-auction-modal [class*="bg-[#0"] {
+      background-color: #f8fafc !important;
+    }
+
+    .theme-light .container-auction-modal .text-slate-100,
+    .theme-light .container-auction-modal .text-slate-200,
+    .theme-light .container-auction-modal .text-slate-300 {
+      color: #334155 !important;
+    }
+
+    .theme-light .container-auction-modal .text-slate-400,
+    .theme-light .container-auction-modal .text-slate-500 {
+      color: #64748b !important;
+    }
+
+    .theme-light .container-auction-modal [class*="border-slate-700"],
+    .theme-light .container-auction-modal [class*="border-slate-800"] {
+      border-color: #e2e8f0 !important;
+    }
+
+    .theme-light button:disabled {
+      background-color: #f1f5f9 !important;
+      border-color: #cbd5e1 !important;
+      color: #475569 !important;
+      opacity: 1 !important;
+      box-shadow: none !important;
     }
   </style>
 
@@ -22377,7 +22423,7 @@ function App() {
         /* @__PURE__ */ React.createElement("span", null, cur >= maxRank ? "\u0418\u0437\u0443\u0447\u0435\u043D\u043E" : "+ \u041A\u0430\u0447\u0430\u0442\u044C"),
         cur < maxRank && /* @__PURE__ */ React.createElement("span", { className: "px-1.5 py-0.5 rounded-md bg-purple-950/60 text-[10px] text-purple-200 border border-purple-400/20" }, skillCost, " ", skillCost === 1 ? "\u043E\u0447\u043A\u043E" : "\u043E\u0447\u043A\u0430")
       ));
-    })))), activeApp === "bank" && /* @__PURE__ */ React.createElement("div", { className: "flex-1 flex flex-col h-full min-h-0 overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950 border-b border-slate-800 flex justify-between items-center shrink-0 gap-2" }, /* @__PURE__ */ React.createElement("button", { onClick: navigateBack, className: "font-bold text-xs text-slate-400 hover:text-white flex items-center gap-1.5 shrink-0 active:scale-95 transition" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-arrow-left" }), " \u041C\u0435\u043D\u044E"), /* @__PURE__ */ React.createElement("span", { className: "font-bold text-xs text-emerald-400 uppercase tracking-wider hidden sm:inline" }, "\u041F-\u0411\u0430\u043D\u043A \u041E\u043D\u043B\u0430\u0439\u043D"), /* @__PURE__ */ React.createElement(EnergyWidget, { player, onBuyCoffee: handleBuyCoffee, energyLossEffect, onOpenStatement: () => setEnergyStatementState({ isOpen: true, day: "all" }) })), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col md:flex-row md:gap-3" }, /* @__PURE__ */ React.createElement("div", { className: "w-full md:w-80 lg:w-96 flex flex-col space-y-3.5 md:overflow-y-auto custom-scrollbar md:pr-1 shrink-0" }, /* @__PURE__ */ React.createElement("div", { className: "bg-gradient-to-tr from-emerald-950 via-slate-900 to-slate-900 p-4 rounded-3xl border border-emerald-500/40 shadow-xl space-y-2 bank-account-card" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center text-xs text-slate-400" }, /* @__PURE__ */ React.createElement("span", null, "\u0420\u0430\u0441\u0447\u0435\u0442\u043D\u044B\u0439 \u0441\u0447\u0435\u0442 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430"), /* @__PURE__ */ React.createElement("span", { className: "text-emerald-400 font-bold bank-status-active" }, "\u0410\u043A\u0442\u0438\u0432\u0435\u043D \u2713")), /* @__PURE__ */ React.createElement("div", { className: "text-2xl font-black text-white font-mono bank-balance" }, player.cash.toLocaleString(), " \u20BD"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-800" }, /* @__PURE__ */ React.createElement("span", null, "\u041F\u0440\u0438\u0431\u044B\u043B\u044C \u0441\u043E \u0441\u0434\u0435\u043B\u043E\u043A \u0438 \u0440\u0435\u043C\u043E\u043D\u0442\u0430:"), /* @__PURE__ */ React.createElement("strong", { className: "text-sky-400 font-mono bank-profit" }, "+", (Number(player.totalProfit) || 0).toLocaleString(), " \u20BD"))), Number(player.debt || player.bankLoan || 0) > 0 && (() => {
+    })))), activeApp === "bank" && /* @__PURE__ */ React.createElement("div", { className: "flex-1 flex flex-col h-full min-h-0 overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950 border-b border-slate-800 flex justify-between items-center shrink-0 gap-2" }, /* @__PURE__ */ React.createElement("button", { onClick: navigateBack, className: "font-bold text-xs text-slate-400 hover:text-white flex items-center gap-1.5 shrink-0 active:scale-95 transition" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-arrow-left" }), " \u041C\u0435\u043D\u044E"), /* @__PURE__ */ React.createElement("span", { className: "font-bold text-xs text-emerald-400 uppercase tracking-wider hidden sm:inline" }, "\u041F-\u0411\u0430\u043D\u043A \u041E\u043D\u043B\u0430\u0439\u043D"), /* @__PURE__ */ React.createElement(EnergyWidget, { player, onBuyCoffee: handleBuyCoffee, energyLossEffect, onOpenStatement: () => setEnergyStatementState({ isOpen: true, day: "all" }) })), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto custom-scrollbar grid grid-cols-1 md:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)] gap-3" }, /* @__PURE__ */ React.createElement("div", { className: "w-full min-w-0 flex flex-col space-y-3.5 md:overflow-y-auto custom-scrollbar md:pr-1" }, /* @__PURE__ */ React.createElement("div", { className: "bg-gradient-to-tr from-emerald-950 via-slate-900 to-slate-900 p-4 rounded-3xl border border-emerald-500/40 shadow-xl space-y-2 bank-account-card" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center text-xs text-slate-400" }, /* @__PURE__ */ React.createElement("span", null, "\u0420\u0430\u0441\u0447\u0435\u0442\u043D\u044B\u0439 \u0441\u0447\u0435\u0442 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430"), /* @__PURE__ */ React.createElement("span", { className: "text-emerald-400 font-bold bank-status-active" }, "\u0410\u043A\u0442\u0438\u0432\u0435\u043D \u2713")), /* @__PURE__ */ React.createElement("div", { className: "text-2xl font-black text-white font-mono bank-balance" }, player.cash.toLocaleString(), " \u20BD"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-800" }, /* @__PURE__ */ React.createElement("span", null, "\u041F\u0440\u0438\u0431\u044B\u043B\u044C \u0441\u043E \u0441\u0434\u0435\u043B\u043E\u043A \u0438 \u0440\u0435\u043C\u043E\u043D\u0442\u0430:"), /* @__PURE__ */ React.createElement("strong", { className: "text-sky-400 font-mono bank-profit" }, "+", (Number(player.totalProfit) || 0).toLocaleString(), " \u20BD"))), Number(player.debt || player.bankLoan || 0) > 0 && (() => {
       const debtNow = Math.max(0, Number(player.debt || player.bankLoan || 0));
       const rate = typeof BALANCE_CONFIG !== "undefined" && BALANCE_CONFIG.OVERNIGHT_EXPENSES && BALANCE_CONFIG.OVERNIGHT_EXPENSES.LOAN_DAILY_INTEREST_RATE || 8e-3;
       const dailyInterest = Math.round(debtNow * rate);
@@ -22404,7 +22450,7 @@ function App() {
         /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-lock" }),
         /* @__PURE__ */ React.createElement("span", null, "\u0412\u043D\u0435\u0441\u0442\u0438 \u0437\u0430\u0434\u0430\u0442\u043E\u043A 5 000 \u20BD")
       ));
-    })()), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto space-y-2 custom-scrollbar pb-32" }, /* @__PURE__ */ React.createElement("div", { className: "mt-2.5 flex flex-wrap gap-1.5 pb-1 custom-scrollbar text-[10px] font-bold shrink-0" }, [
+    })()), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1 min-h-0 overflow-y-auto space-y-2 custom-scrollbar pb-32" }, /* @__PURE__ */ React.createElement("div", { className: "mt-2.5 flex flex-wrap gap-1.5 pb-1 custom-scrollbar text-[10px] font-bold shrink-0" }, [
       { id: "all", label: "\u0412\u0441\u0435" },
       { id: "income", label: "\u0414\u043E\u0445\u043E\u0434\u044B" },
       { id: "expense", label: "\u0420\u0430\u0441\u0445\u043E\u0434\u044B" },
@@ -23427,7 +23473,7 @@ function App() {
         className: "px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white font-bold text-xs transition"
       },
       "\u041F\u043E\u0437\u0436\u0435"
-    )))), containerAuction.isOpen && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[105] bg-black/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto" }, /* @__PURE__ */ React.createElement("div", { className: "w-full max-w-5xl bg-[#090e1c] border border-slate-700/80 rounded-3xl shadow-2xl p-4 sm:p-6 flex flex-col gap-4 text-slate-100 max-h-[96vh] overflow-y-auto custom-scrollbar relative" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3 pb-3 border-b border-slate-800 shrink-0" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-2xl bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 flex items-center justify-center text-xl shrink-0 shadow-lg shadow-cyan-500/10" }, "\u{1F6A2}"), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 flex-wrap" }, /* @__PURE__ */ React.createElement("span", { className: "text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30" }, "\u0422\u0410\u041C\u041E\u0416\u0415\u041D\u041D\u042B\u0419 \u0422\u0415\u0420\u041C\u0418\u041D\u0410\u041B"), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-mono text-slate-400 truncate" }, containerAuction.portTitle, " \u2022 \u0433. ", containerAuction.portCity)), /* @__PURE__ */ React.createElement("h2", { className: "text-base sm:text-lg font-black text-white tracking-tight flex items-center gap-1.5 truncate" }, "\u0411\u0418\u0422\u0412\u0410 \u0417\u0410 \u041A\u041E\u041D\u0422\u0415\u0419\u041D\u0415\u0420\u042B ", /* @__PURE__ */ React.createElement("span", { className: "text-amber-400" }, "(", (containerAuction.totalPoolTarget || 8e6).toLocaleString(), " \u20BD)")))), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-3 shrink-0" }, /* @__PURE__ */ React.createElement(EnergyWidget, { player, onBuyCoffee: handleBuyCoffee, energyLossEffect, onOpenStatement: () => setEnergyStatementState({ isOpen: true, day: "all" }) }), /* @__PURE__ */ React.createElement("div", { className: "hidden sm:flex flex-col items-end" }, /* @__PURE__ */ React.createElement("span", { className: "text-[9px] uppercase font-bold text-slate-400" }, "\u041A\u0430\u043F\u0438\u0442\u0430\u043B"), /* @__PURE__ */ React.createElement("span", { className: "text-xs font-black font-mono text-emerald-400" }, player.cash.toLocaleString(), " \u20BD")), containerAuction.phase !== "overflow_lock" && /* @__PURE__ */ React.createElement(
+    )))), containerAuction.isOpen && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[105] bg-black/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto" }, /* @__PURE__ */ React.createElement("div", { className: "container-auction-modal w-full max-w-5xl bg-[#090e1c] border border-slate-700/80 rounded-3xl shadow-2xl p-4 sm:p-6 flex flex-col gap-4 text-slate-100 max-h-[96vh] overflow-y-auto custom-scrollbar relative" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3 pb-3 border-b border-slate-800 shrink-0" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-2xl bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 flex items-center justify-center text-xl shrink-0 shadow-lg shadow-cyan-500/10" }, "\u{1F6A2}"), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 flex-wrap" }, /* @__PURE__ */ React.createElement("span", { className: "text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30" }, "\u0422\u0410\u041C\u041E\u0416\u0415\u041D\u041D\u042B\u0419 \u0422\u0415\u0420\u041C\u0418\u041D\u0410\u041B"), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-mono text-slate-400 truncate" }, containerAuction.portTitle, " \u2022 \u0433. ", containerAuction.portCity)), /* @__PURE__ */ React.createElement("h2", { className: "text-base sm:text-lg font-black text-white tracking-tight flex items-center gap-1.5 truncate" }, "\u0411\u0418\u0422\u0412\u0410 \u0417\u0410 \u041A\u041E\u041D\u0422\u0415\u0419\u041D\u0415\u0420\u042B ", /* @__PURE__ */ React.createElement("span", { className: "text-amber-400" }, "(", (containerAuction.totalPoolTarget || 8e6).toLocaleString(), " \u20BD)")))), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-3 shrink-0" }, /* @__PURE__ */ React.createElement(EnergyWidget, { player, onBuyCoffee: handleBuyCoffee, energyLossEffect, onOpenStatement: () => setEnergyStatementState({ isOpen: true, day: "all" }) }), /* @__PURE__ */ React.createElement("div", { className: "hidden sm:flex flex-col items-end" }, /* @__PURE__ */ React.createElement("span", { className: "text-[9px] uppercase font-bold text-slate-400" }, "\u041A\u0430\u043F\u0438\u0442\u0430\u043B"), /* @__PURE__ */ React.createElement("span", { className: "text-xs font-black font-mono text-emerald-400" }, player.cash.toLocaleString(), " \u20BD")), containerAuction.phase !== "overflow_lock" && /* @__PURE__ */ React.createElement(
       "button",
       {
         onClick: () => {
