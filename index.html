@@ -14790,7 +14790,7 @@
           showPush('🎁 Бонус из багажника!', `В багажнике найден «${car.trunkLoot.name}» стоимостью +${car.trunkLoot.value.toLocaleString()} ₽!`);
         }
         const { homeBranchId } = getHomeBranchInfo(player);
-        const ownedCar = withLogisticsDefaults({ ...car, isOwned: true, pricingModel: car.pricingModel ?? 2 }, player, homeBranchId, branches);
+        const ownedCar = withLogisticsDefaults({ ...car, isOwned: true, pricingModel: car.pricingModel ?? 2, boughtDay: player.day, buyPrice: Number(car.buyPrice || car.price || car.askingPrice || 0) }, player, homeBranchId, branches);
         setSelectedGarageCarId(ownedCar.id);
         setGarage(prev => [...prev, ownedCar]);
         registerCollectedCar(ownedCar);
@@ -22137,6 +22137,7 @@
           ...activeCar,
           pricingModel: 2,
           isOwned: true,
+          boughtDay: player.day,
           buyPrice: finalPrice,
           currentValue: activeCar.marketValue,
           customSellingPrice: defaultCustomPrice,
@@ -29816,7 +29817,66 @@
                             })
                           )}
                         </div>
-                      </div>
+
+                      {/* История выбранного авто — только для широких экранов */}
+                      {selectedCar && (() => {
+                        const car = selectedCar;
+                        const carName = car.fullName || '';
+                        const records = (bankHistory || []).filter(r => r && r.title && carName && r.title.includes(carName)).slice(0, 6);
+                        const purchaseRecord = records.find(r => String(r.title).startsWith('Покупка автомобиля:'));
+                        const purchaseDay = Number(car.boughtDay) || Number(purchaseRecord?.day) || null;
+                        const daysOwned = purchaseDay ? Math.max(0, (Number(player.day) || 1) - purchaseDay) : null;
+                        const buyPrice = Number(car.buyPrice) || 0;
+                        const repairSpent = Number(car.repairSpent) || records.filter(r => r.category === 'repair').reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+                        const invested = buyPrice + repairSpent;
+                        return (
+                          <div className="hidden lg:flex shrink-0 flex-col border-t border-slate-800 bg-slate-950/70 px-3 py-2.5 gap-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                                <i className="fa-solid fa-clock-rotate-left text-amber-400"></i> История авто
+                              </span>
+                              <span className="text-[10px] font-bold text-amber-300 truncate max-w-[180px]">{carName}</span>
+                            </div>
+                            <div className="grid grid-cols-4 gap-1.5">
+                              <div className="rounded-lg bg-slate-900 border border-slate-800 px-2 py-1">
+                                <div className="text-[8px] uppercase text-slate-500 font-bold">Куплено</div>
+                                <div className="text-[10px] font-mono font-black text-slate-200">{buyPrice ? buyPrice.toLocaleString() + ' ₽' : '—'}</div>
+                              </div>
+                              <div className="rounded-lg bg-slate-900 border border-slate-800 px-2 py-1">
+                                <div className="text-[8px] uppercase text-slate-500 font-bold">Ремонт</div>
+                                <div className="text-[10px] font-mono font-black text-rose-300">{repairSpent ? repairSpent.toLocaleString() + ' ₽' : '0 ₽'}</div>
+                              </div>
+                              <div className="rounded-lg bg-slate-900 border border-slate-800 px-2 py-1">
+                                <div className="text-[8px] uppercase text-slate-500 font-bold">Вложено</div>
+                                <div className="text-[10px] font-mono font-black text-amber-300">{invested ? invested.toLocaleString() + ' ₽' : '—'}</div>
+                              </div>
+                              <div className="rounded-lg bg-slate-900 border border-slate-800 px-2 py-1">
+                                <div className="text-[8px] uppercase text-slate-500 font-bold">В гараже</div>
+                                <div className="text-[10px] font-mono font-black text-sky-300">{daysOwned === null ? '—' : daysOwned + ' дн.'}</div>
+                              </div>
+                            </div>
+                            <div className="max-h-32 overflow-y-auto custom-scrollbar space-y-1 pr-0.5">
+                              {records.length === 0 ? (
+                                <div className="text-[10px] text-slate-500 py-1">Покупка и ремонты появятся здесь.</div>
+                              ) : records.map(r => {
+                                const icon = r.category === 'repair' ? 'fa-wrench' : r.category === 'car_buy' ? 'fa-key' : r.category === 'inspection' ? 'fa-magnifying-glass' : 'fa-receipt';
+                                const label = String(r.title).replace(carName, '').replace(/^[\s:—-]+/, '').trim() || 'Событие';
+                                return (
+                                  <div key={r.id} className="flex items-center gap-1.5 text-[10px] py-0.5 border-b border-slate-900 last:border-0">
+                                    <i className={`fa-solid ${icon} text-[9px] text-slate-500 w-3 shrink-0`}></i>
+                                    <span className="text-slate-400 font-mono shrink-0">Д{r.day}</span>
+                                    <span className="text-slate-300 truncate flex-1">{label}</span>
+                                    <span className={`font-mono font-bold shrink-0 ${r.type === 'income' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                      {r.type === 'income' ? '+' : '-'}{Number(r.amount || 0).toLocaleString()} ₽
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
 
                       {/* ПРАВАЯ КОЛОНКА (MASTER-DETAIL): Интерактивный верстак и инспектор выбранного автомобиля в гараже */}
                       <div className={`flex-1 flex-col bg-slate-950/40 overflow-y-auto p-3 sm:p-4 custom-scrollbar w-full ${mobileGarageDetailOpen ? 'flex' : 'hidden lg:flex'}`}>

@@ -12542,7 +12542,7 @@ function App() {
       showPush("\u{1F381} \u0411\u043E\u043D\u0443\u0441 \u0438\u0437 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0430!", `\u0412 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \xAB${car.trunkLoot.name}\xBB \u0441\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C\u044E +${car.trunkLoot.value.toLocaleString()} \u20BD!`);
     }
     const { homeBranchId } = getHomeBranchInfo(player);
-    const ownedCar = withLogisticsDefaults({ ...car, isOwned: true, pricingModel: car.pricingModel ?? 2 }, player, homeBranchId, branches);
+    const ownedCar = withLogisticsDefaults({ ...car, isOwned: true, pricingModel: car.pricingModel ?? 2, boughtDay: player.day, buyPrice: Number(car.buyPrice || car.price || car.askingPrice || 0) }, player, homeBranchId, branches);
     setSelectedGarageCarId(ownedCar.id);
     setGarage((prev) => [...prev, ownedCar]);
     registerCollectedCar(ownedCar);
@@ -18773,6 +18773,7 @@ function App() {
       ...activeCar,
       pricingModel: 2,
       isOwned: true,
+      boughtDay: player.day,
       buyPrice: finalPrice,
       currentValue: activeCar.marketValue,
       customSellingPrice: defaultCustomPrice,
@@ -22350,7 +22351,22 @@ function App() {
             )));
           })()
         );
-      }))), /* @__PURE__ */ React.createElement("div", { className: `flex-1 flex-col bg-slate-950/40 overflow-y-auto p-3 sm:p-4 custom-scrollbar w-full ${mobileGarageDetailOpen ? "flex" : "hidden lg:flex"}` }, /* @__PURE__ */ React.createElement("div", { className: "lg:hidden mb-2.5 shrink-0" }, /* @__PURE__ */ React.createElement(
+      })), selectedCar2 && (() => {
+        const car = selectedCar2;
+        const carName = car.fullName || "";
+        const records = (bankHistory || []).filter((r) => r && r.title && carName && r.title.includes(carName)).slice(0, 6);
+        const purchaseRecord = records.find((r) => String(r.title).startsWith("\u041F\u043E\u043A\u0443\u043F\u043A\u0430 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F:"));
+        const purchaseDay = Number(car.boughtDay) || Number(purchaseRecord?.day) || null;
+        const daysOwned = purchaseDay ? Math.max(0, (Number(player.day) || 1) - purchaseDay) : null;
+        const buyPrice = Number(car.buyPrice) || 0;
+        const repairSpent = Number(car.repairSpent) || records.filter((r) => r.category === "repair").reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+        const invested = buyPrice + repairSpent;
+        return /* @__PURE__ */ React.createElement("div", { className: "hidden lg:flex shrink-0 flex-col border-t border-slate-800 bg-slate-950/70 px-3 py-2.5 gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-2" }, /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-clock-rotate-left text-amber-400" }), " \u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0430\u0432\u0442\u043E"), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-bold text-amber-300 truncate max-w-[180px]" }, carName)), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-4 gap-1.5" }, /* @__PURE__ */ React.createElement("div", { className: "rounded-lg bg-slate-900 border border-slate-800 px-2 py-1" }, /* @__PURE__ */ React.createElement("div", { className: "text-[8px] uppercase text-slate-500 font-bold" }, "\u041A\u0443\u043F\u043B\u0435\u043D\u043E"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] font-mono font-black text-slate-200" }, buyPrice ? buyPrice.toLocaleString() + " \u20BD" : "\u2014")), /* @__PURE__ */ React.createElement("div", { className: "rounded-lg bg-slate-900 border border-slate-800 px-2 py-1" }, /* @__PURE__ */ React.createElement("div", { className: "text-[8px] uppercase text-slate-500 font-bold" }, "\u0420\u0435\u043C\u043E\u043D\u0442"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] font-mono font-black text-rose-300" }, repairSpent ? repairSpent.toLocaleString() + " \u20BD" : "0 \u20BD")), /* @__PURE__ */ React.createElement("div", { className: "rounded-lg bg-slate-900 border border-slate-800 px-2 py-1" }, /* @__PURE__ */ React.createElement("div", { className: "text-[8px] uppercase text-slate-500 font-bold" }, "\u0412\u043B\u043E\u0436\u0435\u043D\u043E"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] font-mono font-black text-amber-300" }, invested ? invested.toLocaleString() + " \u20BD" : "\u2014")), /* @__PURE__ */ React.createElement("div", { className: "rounded-lg bg-slate-900 border border-slate-800 px-2 py-1" }, /* @__PURE__ */ React.createElement("div", { className: "text-[8px] uppercase text-slate-500 font-bold" }, "\u0412 \u0433\u0430\u0440\u0430\u0436\u0435"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] font-mono font-black text-sky-300" }, daysOwned === null ? "\u2014" : daysOwned + " \u0434\u043D."))), /* @__PURE__ */ React.createElement("div", { className: "max-h-32 overflow-y-auto custom-scrollbar space-y-1 pr-0.5" }, records.length === 0 ? /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-500 py-1" }, "\u041F\u043E\u043A\u0443\u043F\u043A\u0430 \u0438 \u0440\u0435\u043C\u043E\u043D\u0442\u044B \u043F\u043E\u044F\u0432\u044F\u0442\u0441\u044F \u0437\u0434\u0435\u0441\u044C.") : records.map((r) => {
+          const icon = r.category === "repair" ? "fa-wrench" : r.category === "car_buy" ? "fa-key" : r.category === "inspection" ? "fa-magnifying-glass" : "fa-receipt";
+          const label = String(r.title).replace(carName, "").replace(/^[\s:—-]+/, "").trim() || "\u0421\u043E\u0431\u044B\u0442\u0438\u0435";
+          return /* @__PURE__ */ React.createElement("div", { key: r.id, className: "flex items-center gap-1.5 text-[10px] py-0.5 border-b border-slate-900 last:border-0" }, /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${icon} text-[9px] text-slate-500 w-3 shrink-0` }), /* @__PURE__ */ React.createElement("span", { className: "text-slate-400 font-mono shrink-0" }, "\u0414", r.day), /* @__PURE__ */ React.createElement("span", { className: "text-slate-300 truncate flex-1" }, label), /* @__PURE__ */ React.createElement("span", { className: `font-mono font-bold shrink-0 ${r.type === "income" ? "text-emerald-400" : "text-rose-400"}` }, r.type === "income" ? "+" : "-", Number(r.amount || 0).toLocaleString(), " \u20BD"));
+        })));
+      })()), /* @__PURE__ */ React.createElement("div", { className: `flex-1 flex-col bg-slate-950/40 overflow-y-auto p-3 sm:p-4 custom-scrollbar w-full ${mobileGarageDetailOpen ? "flex" : "hidden lg:flex"}` }, /* @__PURE__ */ React.createElement("div", { className: "lg:hidden mb-2.5 shrink-0" }, /* @__PURE__ */ React.createElement(
         "button",
         {
           type: "button",
