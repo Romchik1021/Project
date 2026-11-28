@@ -43,12 +43,11 @@
 ├── scratch/
 │   ├── sync_assets.js                # Синхронизация артефактов
 │   ├── check_undeclared.js           # Проверка JSX/TS-ошибок
-│   ├── verify_all_fixes.js           # Релизный чек-лист (137 проверок)
+│   ├── verify_all_fixes.js           # Релизный чек-лист (160 проверок)
 │   ├── release_smoke.js              # VM smoke-тест (184 проверки)
 │   └── verify_all.js                 # Обёртка над чек-листом
 ├── assets/                           # Иконки, сплэш
 ├── app.json / eas.json               # Конфигурация Expo и EAS
-├── openspec/                         # Спецификации и change-реквесты
 └── PRIVACY_POLICY.md, RUSTORE_*.md   # Документы для публикации
 ```
 

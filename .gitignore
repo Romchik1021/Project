@@ -42,3 +42,6 @@ android/app/release.keystore
 
 # Local signing credentials
 android/keystore.properties
+
+# Build artifacts
+artifacts/

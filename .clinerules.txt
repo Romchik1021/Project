@@ -1,3 +1,0 @@
-- **CRITICAL - No Full Rewrites:** Never rewrite or output the entire `index.html` file. Always use precise `search_and_replace` operations to modify only the targeted lines.
-- **Token Efficiency:** Keep conversational responses extremely brief. Focus entirely on code execution and bug fixes.
-- **Targeted Scope:** Do not read or scan unrelated files in the workspace unless strictly necessary for the current task.
