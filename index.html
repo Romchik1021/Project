@@ -1998,6 +1998,107 @@
         font-size: 13.5px;
       }
     }
+
+    /* ── Светлая тема: контраст цветных кнопок и тёмных карточек ── */
+    .theme-light .overlay-solid {
+      background-color: rgba(15, 23, 42, 0.62) !important;
+    }
+
+    .theme-light button[class*="from-blue-6"],
+    .theme-light button[class*="from-indigo-6"],
+    .theme-light button[class*="from-violet-6"],
+    .theme-light button[class*="from-purple-6"],
+    .theme-light button[class*="from-fuchsia-6"],
+    .theme-light button[class*="from-rose-6"],
+    .theme-light button[class*="from-red-6"],
+    .theme-light [class~="bg-blue-600"],
+    .theme-light [class~="bg-indigo-600"],
+    .theme-light [class~="bg-violet-600"],
+    .theme-light [class~="bg-purple-600"],
+    .theme-light [class~="bg-rose-600"],
+    .theme-light [class~="bg-red-600"],
+    .theme-light [class~="bg-sky-600"],
+    .theme-light [class~="bg-emerald-600"] {
+      color: #ffffff !important;
+    }
+
+    .theme-light button[class*="from-blue-6"] *,
+    .theme-light button[class*="from-indigo-6"] *,
+    .theme-light button[class*="from-violet-6"] *,
+    .theme-light button[class*="from-purple-6"] *,
+    .theme-light button[class*="from-fuchsia-6"] *,
+    .theme-light button[class*="from-rose-6"] *,
+    .theme-light button[class*="from-red-6"] *,
+    .theme-light [class~="bg-blue-600"] *,
+    .theme-light [class~="bg-indigo-600"] *,
+    .theme-light [class~="bg-violet-600"] *,
+    .theme-light [class~="bg-purple-600"] *,
+    .theme-light [class~="bg-rose-600"] *,
+    .theme-light [class~="bg-red-600"] *,
+    .theme-light [class~="bg-sky-600"] *,
+    .theme-light [class~="bg-emerald-600"] * {
+      color: #ffffff !important;
+    }
+
+    /* exact 500 action buttons */
+    .theme-light [class~="bg-blue-500"],
+    .theme-light [class~="bg-indigo-500"],
+    .theme-light [class~="bg-violet-500"],
+    .theme-light [class~="bg-purple-500"],
+    .theme-light [class~="bg-sky-500"],
+    .theme-light [class~="bg-cyan-500"],
+    .theme-light [class~="bg-teal-500"],
+    .theme-light [class~="bg-emerald-500"],
+    .theme-light [class~="bg-rose-500"] {
+      color: #ffffff !important;
+    }
+    .theme-light [class~="bg-blue-500"] *,
+    .theme-light [class~="bg-indigo-500"] *,
+    .theme-light [class~="bg-violet-500"] *,
+    .theme-light [class~="bg-purple-500"] *,
+    .theme-light [class~="bg-sky-500"] *,
+    .theme-light [class~="bg-cyan-500"] *,
+    .theme-light [class~="bg-teal-500"] *,
+    .theme-light [class~="bg-emerald-500"] *,
+    .theme-light [class~="bg-rose-500"] * {
+      color: #ffffff !important;
+    }
+
+    /* Тёмные градиентные карточки перекрашиваем в светлые */
+    .theme-light [class*="from-slate-950"],
+    .theme-light [class*="via-slate-950"],
+    .theme-light [class*="from-slate-900"],
+    .theme-light [class*="via-slate-900"] {
+      background-image: linear-gradient(90deg, #ffffff 0%, #f8fafc 100%) !important;
+    }
+
+    /* Карточка «Улов перекупа» всегда остаётся тёмной */
+    .theme-light .deal-share-card {
+      background-image: linear-gradient(180deg, #0f172a 0%, #020617 100%) !important;
+      border-color: rgba(245, 158, 11, 0.6) !important;
+      color: #ffffff !important;
+    }
+
+    .theme-light .deal-share-card .text-white,
+    .theme-light .deal-share-card .text-slate-200,
+    .theme-light .deal-share-card .text-slate-300,
+    .theme-light .deal-share-card .text-slate-400,
+    .theme-light .deal-share-card .text-slate-500,
+    .theme-light .deal-share-card .text-slate-600 {
+      color: #e2e8f0 !important;
+    }
+
+    .theme-light .deal-share-card .text-amber-300 {
+      color: #fcd34d !important;
+    }
+
+    .theme-light .deal-share-card .text-purple-300 {
+      color: #e9d5ff !important;
+    }
+
+    .theme-light .deal-share-card .text-emerald-300 {
+      color: #a7f3d0 !important;
+    }
   </style>
 </head>
 
@@ -17886,7 +17987,11 @@
         const isFsspBanned = Boolean(activeCar?.hidden?.hasLegalBan);
         const isPledge = Boolean(activeCar?.hidden?.hasPledge);
         const hasTwistedOdo = Boolean(activeCar?.hidden?.hasTwistedOdo || ((activeCar?.realMileage || 0) - (activeCar?.mileage || 0)) > 15000);
-        const realOdo = activeCar.realMileage || (activeCar.mileage + (activeCar.hidden?.realMileageDelta || 38000));
+        const baseMileage = Math.max(0, Number(activeCar.mileage) || 0);
+        const deltaOdo = Math.max(0, Number(activeCar.hidden?.realMileageDelta) || 38000);
+        const realOdo = hasTwistedOdo
+          ? Math.max(baseMileage + 1000, Number(activeCar.realMileage) || 0, baseMileage + deltaOdo)
+          : baseMileage;
         const plateNumber = getCarPlateNumber(activeCar);
         const ownersCount = Math.min(5, Math.max(1, Math.floor((2026 - activeCar.year) / 3)));
 
@@ -17943,6 +18048,7 @@
             isPledge,
             hasTwistedOdo,
             realOdo,
+            baseMileage,
             plateNumber,
             ownersCount,
             rsaClaims
@@ -23164,7 +23270,7 @@
                 }
                 setPushToast(null);
               }}
-              className="absolute top-[76px] sm:top-24 left-4 right-4 z-[200] bg-slate-900/95 border border-amber-500/50 shadow-2xl p-3 rounded-2xl flex items-center gap-3 transition-all duration-300 ease-out cursor-pointer active:scale-95 transition"
+              className="absolute top-[76px] sm:top-24 left-4 right-4 z-40 bg-slate-900/95 border border-amber-500/50 shadow-2xl p-3 rounded-2xl flex items-center gap-3 transition-all duration-300 ease-out cursor-pointer active:scale-95 transition"
               title={pushToast.id ? "Нажмите, чтобы открыть уведомления" : "Нажмите, чтобы закрыть"}
             >
               <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
@@ -23453,7 +23559,7 @@
 
           {diagnosticGame?.running && (
             <div className="absolute inset-0 z-50 bg-slate-950 overlay-solid p-4 flex items-center justify-center">
-              <div className="w-full max-w-sm bg-slate-900 border border-amber-500/50 rounded-3xl p-5 shadow-2xl space-y-4">
+              <div className="w-full max-w-sm max-h-[92vh] overflow-y-auto custom-scrollbar bg-slate-900 border border-amber-500/50 rounded-3xl p-5 shadow-2xl space-y-4">
                 <div className="text-center">
                   <div className={`w-14 h-14 rounded-2xl ${diagnosticGame.mode === 'legal-forensics'
                     ? (diagnosticGame.tier === 1 ? 'bg-sky-500/15 border-sky-500/40 text-sky-300' : diagnosticGame.tier === 2 ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-300' : 'bg-amber-500/15 border-amber-500/40 text-amber-300')
@@ -23566,7 +23672,7 @@
                   </>
                 ) : diagnosticGame.mode === 'legal-forensics' ? (
                   diagnosticGame.tier === 1 ? (
-                    <div className="space-y-3 text-left max-h-[72vh] overflow-y-auto pr-1 custom-scrollbar">
+                    <div className="space-y-3 text-left">
                       {/* Вкладки Тир 1 */}
                       <div className="flex gap-1">
                         {[
@@ -23706,7 +23812,7 @@
                       </button>
                     </div>
                   ) : diagnosticGame.tier === 2 ? (
-                    <div className="space-y-3 text-left max-h-[72vh] overflow-y-auto pr-1 custom-scrollbar">
+                    <div className="space-y-3 text-left">
                       {/* Вкладки Тир 2 */}
                       <div className="flex gap-1">
                         {[
@@ -23882,7 +23988,7 @@
                       </button>
                     </div>
                   ) : (
-                    <div className="space-y-3 text-left max-h-[72vh] overflow-y-auto pr-1 custom-scrollbar">
+                    <div className="space-y-3 text-left">
                       {/* 1. ИНТЕРАКТИВНАЯ ПЛОЩАДКА НОМЕРА ДВС (SCRATCH CANVAS) */}
                       <GrimeCanvasPad
                         engineNumber={diagnosticGame.caseData.engineEngraved}
@@ -23950,7 +24056,7 @@
                         <div className="p-2 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
                           <div className="flex justify-between text-slate-400">
                             <span>Одометр панели:</span>
-                            <strong className="text-white font-sans">{activeCar.mileage.toLocaleString()} км</strong>
+                            <strong className="text-white font-sans">{diagnosticGame.caseData.baseMileage.toLocaleString()} км</strong>
                           </div>
                           <div className="flex justify-between text-slate-400">
                             <span>Теневой пробег (SRS/ABS):</span>
@@ -23960,7 +24066,7 @@
                           </div>
                           {diagnosticGame.caseData.hasTwistedOdo ? (
                             <div className="text-[9px] text-rose-400 font-sans font-bold pt-1 border-t border-slate-800">
-                              ⚠️ Обнаружена скрутка пробега! Разница: ~{(diagnosticGame.caseData.realOdo - activeCar.mileage).toLocaleString()} км.
+                              ⚠️ Обнаружена скрутка пробега! Разница: ~{Math.max(0, diagnosticGame.caseData.realOdo - diagnosticGame.caseData.baseMileage).toLocaleString()} км.
                             </div>
                           ) : (
                             <div className="text-[9px] text-emerald-400 font-sans pt-1 border-t border-slate-800">
@@ -27457,9 +27563,10 @@
                         </div>
                         <div className="flex items-center gap-2">
                           <input
-                            type="number"
-                            value={targetCar.customSellingPrice !== undefined ? targetCar.customSellingPrice : ''}
-                            onChange={(e) => updateGarageCustomPrice(targetCar.id, e.target.value)}
+                            type="text"
+                            inputMode="numeric"
+                            value={targetCar.customSellingPrice !== undefined && targetCar.customSellingPrice !== '' ? Number(targetCar.customSellingPrice).toLocaleString('ru-RU') : ''}
+                            onChange={(e) => updateGarageCustomPrice(targetCar.id, e.target.value.replace(/[^\d]/g, ''))}
                             placeholder="Введите цену продажи ₽"
                             className="min-w-0 flex-1 bg-slate-900 border border-slate-700/80 px-3.5 py-2.5 rounded-xl font-mono font-bold text-white text-sm outline-none focus:border-amber-500 shadow-inner"
                           />
@@ -27602,7 +27709,7 @@
                             <div className="p-2 rounded-xl bg-slate-950 border border-slate-800/80">
                               <div className="text-[9px] text-slate-500 uppercase font-bold">Статус стоянки</div>
                               <div className="font-semibold text-slate-300 mt-0.5 text-[10px]">
-                                {car.branchId ? 'В боксе филиала' : (car.logisticsStatus === 'at_seller_lot' ? 'Стоянка продавца' : 'Личный гараж')}
+                                {car.branchId ? 'В боксе филиала' : (car.logisticsStatus === 'at_seller_lot' && !car.isAuctionCar && !car.fromAuction ? 'Стоянка продавца' : 'Личный гараж')}
                               </div>
                             </div>
 
@@ -27813,17 +27920,17 @@
                             <div className="min-w-0 pr-2">
                               <div className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
                                 <i className="fa-solid fa-microscope text-amber-400"></i>
-                                <span>ЦПГ: Требуется дефектовка узла</span>
+                                <span>ЦПГ: не проверялась</span>
                               </div>
                               <div className="text-[10px] text-slate-400 truncate">
-                                Цилиндры не проверялись эндоскопом при покупке. Возможны скрытые задиры.
+                                Цилиндры не проверялись эндоскопом. Возможны скрытые задиры.
                               </div>
                             </div>
                             <button
                               onClick={() => runWorkbenchDefectInspection(targetCar.id, 'endoscope')}
                               className="shrink-0 px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 rounded-xl text-[11px] font-bold transition active:scale-95"
                             >
-                              Дефектовка (1 500 ₽)
+                              Проверить (1 500 ₽)
                             </button>
                           </div>
                         ) : null}
@@ -30026,7 +30133,7 @@
                   <EnergyWidget player={player} onBuyCoffee={handleBuyCoffee} energyLossEffect={energyLossEffect} onOpenStatement={() => setEnergyStatementState({ isOpen: true, day: 'all' })} />
                 </div>
 
-                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col">
+                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col md:flex-row md:gap-3">
                   {/* Левая колонка: Баланс и депозит */}
                   <div className="w-full md:w-80 lg:w-96 flex flex-col space-y-3.5 md:overflow-y-auto custom-scrollbar md:pr-1 shrink-0">
                     {/* Баланс карточка */}
@@ -30081,16 +30188,16 @@
                         if (!tCar) return null;
                         return (
                           <div className="bg-slate-900/90 border border-emerald-500/50 p-3.5 rounded-2xl shadow-lg space-y-2">
-                            <div className="flex justify-between items-center">
-                              <span className="text-[11px] font-black text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                                <i className="fa-solid fa-shield-halved"></i> Удалённый задаток (5 000 ₽)
+                            <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                              <span className="text-[11px] font-black text-emerald-400 uppercase tracking-wider flex items-center gap-1.5 min-w-0 leading-tight">
+                                <i className="fa-solid fa-shield-halved shrink-0"></i> Удалённый задаток (5 000 ₽)
                               </span>
                               {tCar.isDepositPaid ? (
-                                <span className="text-[10px] text-emerald-400 font-bold bg-emerald-950 px-2 py-0.5 rounded-full border border-emerald-500/40">
+                                <span className="text-[10px] text-emerald-400 font-bold bg-emerald-950 px-2 py-0.5 rounded-full border border-emerald-500/40 shrink-0">
                                   ✓ Забронировано
                                 </span>
                               ) : (
-                                <span className="text-[10px] text-amber-400 font-bold">100% защита от перекупа</span>
+                                <span className="text-[10px] text-amber-400 font-bold shrink-0 text-right">100% защита от перекупа</span>
                               )}
                             </div>
                             <div className="text-xs text-white font-bold truncate">{tCar.fullName}</div>
@@ -33814,7 +33921,7 @@
               <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
                 <div className="w-full max-w-[340px] flex flex-col items-center space-y-2.5 my-auto py-2">
                   {/* 9:16 Карточка «Улов перекупа» */}
-                  <div id="shareDealCard" className="w-full bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border-2 border-amber-500/60 rounded-3xl p-4 sm:p-5 flex flex-col justify-between shadow-2xl shadow-amber-500/20 relative overflow-hidden text-center min-h-[390px]">
+                  <div id="shareDealCard" className="deal-share-card w-full bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border-2 border-amber-500/60 rounded-3xl p-4 sm:p-5 flex flex-col justify-between shadow-2xl shadow-amber-500/20 relative overflow-hidden text-center min-h-[390px]">
                     {/* Фоновые декорации */}
                     <div className="absolute -top-12 -right-12 w-40 h-40 bg-amber-500/10 rounded-full blur-2xl pointer-events-none"></div>
                     <div className="absolute -bottom-12 -left-12 w-40 h-40 bg-sky-500/10 rounded-full blur-2xl pointer-events-none"></div>
@@ -34349,7 +34456,7 @@
                       ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                       : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
                       }`}>
-                      {dailyReportModal.summary.netDayProfit >= 0 ? 'ПРИБЫЛЬ 📈' : 'УБЫТОК 📉'}
+                      {dailyReportModal.summary.netDayProfit >= 0 ? 'ПРИБЫЛЬ ▲' : 'УБЫТОК ▼'}
                     </div>
                   </div>
 

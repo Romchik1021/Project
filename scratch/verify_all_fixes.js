@@ -343,6 +343,11 @@ check('Гараж: модалка на всю ширину', () => has("isModal 
 check('Слабые устройства: low-end режим', () => has('low-end-performance') && has("classList.add('low-end')") && has('requestIdleCallback'));
 check('Слабые устройства: сплэш ждёт React', () => has('__dismissGameSplash?.()') && has('9000'));
 
+check('Светлая тема: контраст кнопок', () => has('theme-light button[class*="from-blue-6"]') && has('theme-light .overlay-solid'));
+check('Светлая тема: тёмная карточка улова', () => has('deal-share-card') && has('theme-light .deal-share-card'));
+check('Гараж: цена с разделителем', () => has('inputMode="numeric"') && has("toLocaleString('ru-RU')"));
+check('Антифрод: один скролл', () => has('max-h-[92vh] overflow-y-auto custom-scrollbar bg-slate-900 border border-amber-500/50'));
+
 // ─────────────────────────── Итог ───────────────────────────
 let failed = 0;
 for (const r of results) {
