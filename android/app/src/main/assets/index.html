@@ -22620,7 +22620,7 @@ function App() {
             )));
           })()
         );
-      })), selectedCar2 && (() => {
+      }), selectedCar2 && (() => {
         const car = selectedCar2;
         const carName = car.fullName || "";
         const records = (bankHistory || []).filter((r) => r && r.title && carName && r.title.includes(carName)).slice(0, 6);
@@ -22635,7 +22635,7 @@ function App() {
           const label = String(r.title).replace(carName, "").replace(/^[\s:—-]+/, "").trim() || "\u0421\u043E\u0431\u044B\u0442\u0438\u0435";
           return /* @__PURE__ */ React.createElement("div", { key: r.id, className: "flex items-center gap-1.5 text-[10px] py-0.5 border-b border-slate-900 last:border-0" }, /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${icon} text-[9px] text-slate-500 w-3 shrink-0` }), /* @__PURE__ */ React.createElement("span", { className: "text-slate-400 font-mono shrink-0" }, "\u0414", r.day), /* @__PURE__ */ React.createElement("span", { className: "text-slate-300 truncate flex-1" }, label), /* @__PURE__ */ React.createElement("span", { className: `font-mono font-bold shrink-0 ${r.type === "income" ? "text-emerald-400" : "text-rose-400"}` }, r.type === "income" ? "+" : "-", Number(r.amount || 0).toLocaleString(), " \u20BD"));
         })));
-      })()), /* @__PURE__ */ React.createElement("div", { className: `flex-1 flex-col bg-slate-950/40 overflow-y-auto p-3 sm:p-4 custom-scrollbar w-full ${mobileGarageDetailOpen ? "flex" : "hidden lg:flex"}` }, /* @__PURE__ */ React.createElement("div", { className: "lg:hidden mb-2.5 shrink-0" }, /* @__PURE__ */ React.createElement(
+      })())), /* @__PURE__ */ React.createElement("div", { className: `flex-1 flex-col bg-slate-950/40 overflow-y-auto p-3 sm:p-4 custom-scrollbar w-full ${mobileGarageDetailOpen ? "flex" : "hidden lg:flex"}` }, /* @__PURE__ */ React.createElement("div", { className: "lg:hidden mb-2.5 shrink-0" }, /* @__PURE__ */ React.createElement(
         "button",
         {
           type: "button",
