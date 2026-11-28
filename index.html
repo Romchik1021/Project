@@ -27750,9 +27750,9 @@
                                 <i className={`fa-solid ${car.easterEgg.icon}`}></i>
                               </div>
                               <div className="min-w-0 flex-1">
-                                <div className="text-xs font-black text-white flex items-center justify-between gap-1">
-                                  <span className="truncate">{car.easterEgg.title}</span>
-                                  <span className="text-[10px] font-mono text-amber-400 font-bold shrink-0">
+                                <div className="text-xs font-black text-white flex items-start justify-between gap-1">
+                                  <span className="min-w-0 leading-tight break-words">{car.easterEgg.title}</span>
+                                  <span className="text-[10px] font-mono text-amber-400 font-bold shrink-0 text-right">
                                     +{getPerkBonusValue(car, car.easterEgg).toLocaleString()} ₽ к продаже
                                   </span>
                                 </div>
