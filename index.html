@@ -2101,11 +2101,11 @@
     }
 
     /* Схемы кузова и ДВС: светлая подложка и читаемые подписи */
-    .theme-light .car-vector-svg {
+    .theme-light .sto-body-svg {
       background: #f8fafc !important;
     }
 
-    .theme-light .car-vector-svg text {
+    .theme-light .sto-body-svg text {
       fill: #f8fafc !important;
       paint-order: stroke;
       stroke: rgba(15, 23, 42, 0.75);
@@ -15659,6 +15659,7 @@
       const achievementClaimedRef = useRef(new Set());
       // Кэш последнего сохранённого состояния в RAM (без блокирующего чтения диска)
       const lastSavedPayloadRef = useRef('');
+      const bankRecordSeqRef = useRef(0);
 
 
       const [incomingCall, setIncomingCall] = useState(null);
@@ -16766,7 +16767,7 @@
         const rec = {
           id: 'tx_' + Math.random().toString(36).substring(2, 9),
           day: player.day,
-          time: `${String(player.hour).padStart(2, '0')}:${String(player.minute).padStart(2, '0')}`,
+          time: `${String(player.hour).padStart(2, '0')}:${String(player.minute).padStart(2, '0')}:${String((new Date().getSeconds() + bankRecordSeqRef.current++) % 60).padStart(2, '0')}`,
           type,
           title,
           amount,
@@ -26047,7 +26048,7 @@
                 <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 custom-scrollbar pb-32">
                   <div className="flex flex-col md:flex-row gap-4 fold-split-screen">
                     {/* КОЛОНКА 1: Визуальный осмотр кузова, толщиномер и звук мотора */}
-                    <div className="w-full md:w-1/2 flex flex-col space-y-4 md:overflow-y-auto custom-scrollbar md:pr-1">
+                    <div className="w-full md:w-1/2 min-w-0 flex flex-col space-y-4 md:overflow-y-auto custom-scrollbar md:pr-1">
                       {!canInspectPhysicalCar && (
                         <div className="bg-indigo-950/70 border border-indigo-500/50 p-3 rounded-2xl text-[11px] space-y-2">
                           <div className="flex items-center gap-2 text-indigo-200 font-bold">
@@ -26195,7 +26196,7 @@
                               : <path key={pfx + i} d={p.d} fill={p.fill || 'none'} stroke={p.stroke || 'none'} strokeWidth={p.sw || 1} opacity={p.op ?? 1} strokeLinecap="round" pointerEvents="none" />);
                             const LBL = new Proxy({ z: ['#4ade80', 10, 700], zs: ['#4ade80', 8, 700], g: ['#94a3b8', 7, 400], pl: ['#38bdf8', 7, 700], pr: ['#38bdf8', 7, 700] }, { get: (o, k) => o[k] || ['#94a3b8', 8, 500] });
                             return (
-                              <svg viewBox="0 0 320 534" data-ftue-context="sto-body-svg" className="car-vector-svg w-full h-auto rounded-xl border p-2 select-none" role="img" aria-label="Схема кузова автомобиля сверху">
+                              <svg viewBox="0 0 320 534" data-ftue-context="sto-body-svg" className="sto-body-svg car-vector-svg w-full h-auto rounded-xl border p-2 select-none" role="img" aria-label="Схема кузова автомобиля сверху">
                                 <defs>
                                   <linearGradient id="windshieldGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#08182b" /><stop offset="45%" stopColor="#0e2a47" /><stop offset="55%" stopColor="#1e3a5f" /><stop offset="100%" stopColor="#08182b" /></linearGradient>
                                   <linearGradient id="rearGlassGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stopColor="#0c1f36" /><stop offset="100%" stopColor="#08182b" /></linearGradient>
@@ -26639,7 +26640,7 @@
                     </div>
 
                     {/* КОЛОНКА 2: Диагностика, Замеры, Эндоскопия, Базы и Сделка */}
-                    <div className="w-full md:w-1/2 flex flex-col space-y-4 md:overflow-y-auto custom-scrollbar md:pl-1">
+                    <div className="w-full md:w-1/2 min-w-0 flex flex-col space-y-4 md:overflow-y-auto custom-scrollbar md:pl-1">
                       {/* Протокол замеров ЛКП по деталям кузова (Информационный отчет, замер только на кузове) */}
                       <div className={`p-3.5 rounded-2xl space-y-3 shadow-lg border ${settings.theme === 'light' ? 'bg-slate-100 border-slate-300 text-slate-800' : 'bg-slate-900 border-slate-800 text-slate-100'}`}>
                         {/* 1. Заголовок протокола с типом прибора */}
