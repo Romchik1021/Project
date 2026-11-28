@@ -19822,11 +19822,11 @@ function App() {
           }
           setPushToast(null);
         },
-        className: `absolute top-[76px] sm:top-24 left-4 right-4 z-40 bg-slate-900/95 border border-amber-500/50 shadow-2xl ${notifSettings.compact ? "p-2.5" : "p-3"} rounded-2xl flex items-center gap-3 transition-all duration-300 ease-out cursor-pointer active:scale-95 transition`,
+        className: "absolute top-[76px] sm:top-24 left-4 right-4 z-40 bg-slate-900/95 border border-amber-500/50 shadow-2xl p-3 rounded-2xl flex items-start gap-3 transition-all duration-300 ease-out cursor-pointer active:scale-95 max-h-[70vh] overflow-y-auto custom-scrollbar",
         title: pushToast.id ? "\u041D\u0430\u0436\u043C\u0438\u0442\u0435, \u0447\u0442\u043E\u0431\u044B \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F" : "\u041D\u0430\u0436\u043C\u0438\u0442\u0435, \u0447\u0442\u043E\u0431\u044B \u0437\u0430\u043A\u0440\u044B\u0442\u044C"
       },
-      /* @__PURE__ */ React.createElement("div", { className: `w-8 h-8 rounded-xl ${getCategoryIcon(pushToast.category).bg} ${getCategoryIcon(pushToast.category).text} border ${getCategoryIcon(pushToast.category).border} flex items-center justify-center shrink-0` }, /* @__PURE__ */ React.createElement("i", { className: `${getCategoryIcon(pushToast.category).icon} text-sm` })),
-      /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: "text-[8px] uppercase tracking-wider text-slate-500 font-bold" }, NOTIF_TYPE_META.find((t) => t.key === (pushToast.category || "system"))?.label || "\u0421\u0438\u0441\u0442\u0435\u043C\u0430"), /* @__PURE__ */ React.createElement("div", { className: "text-xs font-black text-white truncate" }, pushToast.title), /* @__PURE__ */ React.createElement("div", { className: `text-slate-300 leading-tight text-xs ${notifSettings.compact ? "line-clamp-1" : "line-clamp-2"}` }, pushToast.desc)),
+      /* @__PURE__ */ React.createElement("div", { className: `w-8 h-8 rounded-xl ${getCategoryIcon(pushToast.category).bg} ${getCategoryIcon(pushToast.category).text} border ${getCategoryIcon(pushToast.category).border} flex items-center justify-center shrink-0 mt-0.5` }, /* @__PURE__ */ React.createElement("i", { className: `${getCategoryIcon(pushToast.category).icon} text-sm` })),
+      /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: "text-[8px] uppercase tracking-wider text-slate-500 font-bold" }, NOTIF_TYPE_META.find((t) => t.key === (pushToast.category || "system"))?.label || "\u0421\u0438\u0441\u0442\u0435\u043C\u0430"), /* @__PURE__ */ React.createElement("div", { className: "text-xs font-black text-white leading-snug whitespace-normal break-words" }, pushToast.title), /* @__PURE__ */ React.createElement("div", { className: "text-slate-300 leading-snug text-xs mt-0.5 whitespace-pre-wrap break-words" }, pushToast.desc)),
       pushToast.id && /* @__PURE__ */ React.createElement("span", { className: "text-[9px] text-amber-400/80 font-bold uppercase tracking-wider shrink-0 flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", null, "\u041E\u0442\u043A\u0440\u044B\u0442\u044C"), /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-chevron-down text-[8px]" }))
     ),
     isNotificationDrawerOpen && /* @__PURE__ */ React.createElement(
@@ -19982,24 +19982,44 @@ function App() {
       "div",
       {
         onClick: () => setSelectedNotification(null),
-        className: "fixed inset-0 z-[95] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
+        className: "fixed inset-0 z-[95] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fadeIn"
       },
       /* @__PURE__ */ React.createElement(
         "div",
         {
           onClick: (e) => e.stopPropagation(),
-          className: "w-full max-w-sm bg-slate-900 border border-slate-700 rounded-3xl p-5 shadow-2xl space-y-4"
+          className: "relative w-full max-w-md overflow-hidden rounded-[28px] border border-slate-700/80 bg-slate-900 shadow-[0_30px_90px_-25px_rgba(0,0,0,0.9)] animate-in fade-in zoom-in duration-200"
         },
-        /* @__PURE__ */ React.createElement("div", { className: "flex items-start gap-3" }, /* @__PURE__ */ React.createElement("div", { className: `w-10 h-10 rounded-2xl ${getCategoryIcon(selectedNotification.category).bg} ${getCategoryIcon(selectedNotification.category).text} flex items-center justify-center text-base shrink-0` }, /* @__PURE__ */ React.createElement("i", { className: getCategoryIcon(selectedNotification.category).icon })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-black text-white leading-snug" }, selectedNotification.title), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 font-mono mt-0.5" }, selectedNotification.time))),
-        /* @__PURE__ */ React.createElement("div", { className: "bg-slate-950 border border-slate-800 rounded-2xl p-3.5 text-xs text-slate-200 leading-relaxed max-h-60 overflow-y-auto custom-scrollbar whitespace-pre-wrap" }, selectedNotification.desc),
+        /* @__PURE__ */ React.createElement("div", { className: "h-1.5 w-full bg-gradient-to-r from-amber-400 via-sky-400 to-emerald-400" }),
         /* @__PURE__ */ React.createElement(
           "button",
           {
             onClick: () => setSelectedNotification(null),
-            className: "w-full py-2.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-black rounded-xl text-xs active:scale-95 transition"
+            className: "absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition active:scale-95 z-10",
+            title: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C"
+          },
+          /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-xmark text-xs" })
+        ),
+        /* @__PURE__ */ React.createElement("div", { className: "p-5 sm:p-6 space-y-4" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-start gap-3 pr-8" }, /* @__PURE__ */ React.createElement("div", { className: `w-11 h-11 rounded-2xl ${getCategoryIcon(selectedNotification.category).bg} ${getCategoryIcon(selectedNotification.category).text} border ${getCategoryIcon(selectedNotification.category).border} flex items-center justify-center text-base shrink-0` }, /* @__PURE__ */ React.createElement("i", { className: getCategoryIcon(selectedNotification.category).icon })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: "text-[9px] uppercase tracking-[0.18em] text-slate-400 font-black" }, NOTIF_TYPE_META.find((t) => t.key === (selectedNotification.category || "system"))?.label || "\u0421\u0438\u0441\u0442\u0435\u043C\u0430", selectedNotification.day ? ` \u2022 \u0414\u0435\u043D\u044C ${selectedNotification.day}` : "", selectedNotification.important ? " \u2022 \u0432\u0430\u0436\u043D\u043E" : ""), /* @__PURE__ */ React.createElement("h3", { className: "text-base sm:text-lg font-black text-white leading-snug mt-1 break-words" }, selectedNotification.title), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-500 font-mono mt-1" }, selectedNotification.time))), /* @__PURE__ */ React.createElement("div", { className: `rounded-2xl border border-slate-800 bg-slate-950/90 border-l-2 ${getCategoryIcon(selectedNotification.category).border} p-4 text-xs sm:text-[13px] text-slate-200 leading-relaxed max-h-[55vh] overflow-y-auto custom-scrollbar whitespace-pre-wrap break-words` }, selectedNotification.desc), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2 pt-0.5" }, /* @__PURE__ */ React.createElement(
+          "button",
+          {
+            onClick: (e) => {
+              e.stopPropagation();
+              deleteNotification(selectedNotification.id, e);
+              setSelectedNotification(null);
+            },
+            className: "px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 border border-slate-700 text-[11px] font-bold transition active:scale-95"
+          },
+          /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-trash-can mr-1.5 text-[10px]" }),
+          "\u0423\u0434\u0430\u043B\u0438\u0442\u044C"
+        ), /* @__PURE__ */ React.createElement(
+          "button",
+          {
+            onClick: () => setSelectedNotification(null),
+            className: "flex-1 py-2.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-black rounded-xl text-xs shadow-lg shadow-sky-950/30 active:scale-95 transition"
           },
           "\u041F\u043E\u043D\u044F\u0442\u043D\u043E"
-        )
+        )))
       )
     ),
     player.hasCompletedIntro && tutorialStep && tutorialStep !== "COMPLETED" && /* @__PURE__ */ React.createElement(
