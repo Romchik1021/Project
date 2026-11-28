@@ -2778,10 +2778,11 @@
             const eng = this.dynamicEngine;
             setTimeout(() => {
               try {
-                if (eng.oscMain) { eng.oscMain.stop(); eng.oscMain.disconnect(); }
-                if (eng.oscSub) { eng.oscSub.stop(); eng.oscSub.disconnect(); }
-                if (eng.oscHarmonic) { eng.oscHarmonic.stop(); eng.oscHarmonic.disconnect(); }
-                if (eng.intakeNoise) { eng.intakeNoise.stop(); eng.intakeNoise.disconnect(); }
+                [eng.oscMain, eng.oscSub, eng.oscHarmonic, eng.oscTexture, eng.intakeNoise, eng.engineNoise, eng.mechNoise, eng.lfo].forEach(node => {
+                  if (!node) return;
+                  try { node.stop(); } catch (e) { }
+                  try { node.disconnect(); } catch (e) { }
+                });
               } catch (e) { }
               eng.active = false;
             }, 120);
@@ -2799,26 +2800,39 @@
           const t = this.ctx.currentTime;
           const master = this.ctx.createGain();
           master.gain.setValueAtTime(0.001, t);
-          master.gain.linearRampToValueAtTime(0.12 * this.volume, t + 0.08);
+          master.gain.linearRampToValueAtTime(0.11 * this.volume, t + 0.08);
           master.connect(this.ctx.destination);
 
-          // 1. Осцилляторы цилиндров (Основной пилообразный + суб-треугольный бас + гармоника)
+          // 1. Гармонический блок цилиндров: насыщенный основной тон + суб-бас + верхние гармоники
           const oscMain = this.ctx.createOscillator();
           const oscSub = this.ctx.createOscillator();
           const oscHarmonic = this.ctx.createOscillator();
+          const oscTexture = this.ctx.createOscillator();
 
-          oscMain.type = 'sawtooth';
+          try {
+            const real = new Float32Array(16);
+            const imag = new Float32Array(16);
+            for (let n = 1; n < imag.length; n++) {
+              imag[n] = (n % 2 === 1 ? 0.95 : 0.52) / Math.pow(n, 1.18);
+            }
+            oscMain.setPeriodicWave(this.ctx.createPeriodicWave(real, imag));
+          } catch (e) {
+            oscMain.type = 'sawtooth';
+          }
+
           oscSub.type = 'triangle';
           oscHarmonic.type = 'sawtooth';
+          oscTexture.type = 'triangle';
 
           const f0 = 28.3; // 850 RPM
           oscMain.frequency.setValueAtTime(f0, t);
           oscSub.frequency.setValueAtTime(f0 * 0.5, t);
-          oscHarmonic.frequency.setValueAtTime(f0 * 1.018, t);
+          oscHarmonic.frequency.setValueAtTime(f0 * 2.02, t);
+          oscTexture.frequency.setValueAtTime(f0 * 4.04, t);
 
           // 2. Сатурация выхлопного тракта (WaveShaper)
           const shaper = this.ctx.createWaveShaper();
-          shaper.curve = this.makeDistortionCurve(20);
+          shaper.curve = this.makeDistortionCurve(16);
           shaper.oversample = '2x';
 
           // 3. Резонансный фильтр выхлопа
@@ -2827,10 +2841,24 @@
           exhaustFilter.Q.setValueAtTime(2.8, t);
           exhaustFilter.frequency.setValueAtTime(320, t);
 
-          oscMain.connect(shaper);
-          oscHarmonic.connect(shaper);
+          const mainGain = this.ctx.createGain();
+          const subGain = this.ctx.createGain();
+          const harmonicGain = this.ctx.createGain();
+          const textureGain = this.ctx.createGain();
+          mainGain.gain.setValueAtTime(0.58, t);
+          subGain.gain.setValueAtTime(0.34, t);
+          harmonicGain.gain.setValueAtTime(0.16, t);
+          textureGain.gain.setValueAtTime(0.045, t);
+
+          oscMain.connect(mainGain);
+          oscHarmonic.connect(harmonicGain);
+          mainGain.connect(shaper);
+          harmonicGain.connect(shaper);
           shaper.connect(exhaustFilter);
-          oscSub.connect(exhaustFilter);
+          oscSub.connect(subGain);
+          subGain.connect(exhaustFilter);
+          oscTexture.connect(textureGain);
+          textureGain.connect(exhaustFilter);
           exhaustFilter.connect(master);
 
           // 4. Шум впуска воздуха (Intake Suction)
@@ -2851,12 +2879,58 @@
             intakeNoise.connect(intakeFilter);
             intakeFilter.connect(intakeGain);
             intakeGain.connect(master);
-            intakeNoise.start(t);
           }
+
+          // 5. Шум трения и механический шелест двигателя
+          const engineNoiseFilter = this.ctx.createBiquadFilter();
+          engineNoiseFilter.type = 'bandpass';
+          engineNoiseFilter.Q.setValueAtTime(1.1, t);
+          engineNoiseFilter.frequency.setValueAtTime(260, t);
+          const engineNoiseGain = this.ctx.createGain();
+          engineNoiseGain.gain.setValueAtTime(0.001, t);
+          let engineNoise = null;
+          if (noiseBuf) {
+            engineNoise = this.ctx.createBufferSource();
+            engineNoise.buffer = noiseBuf;
+            engineNoise.loop = true;
+            engineNoise.connect(engineNoiseFilter);
+            engineNoiseFilter.connect(engineNoiseGain);
+            engineNoiseGain.connect(master);
+          }
+
+          const mechNoiseFilter = this.ctx.createBiquadFilter();
+          mechNoiseFilter.type = 'highpass';
+          mechNoiseFilter.frequency.setValueAtTime(2200, t);
+          const mechNoiseGain = this.ctx.createGain();
+          mechNoiseGain.gain.setValueAtTime(0.001, t);
+          let mechNoise = null;
+          if (noiseBuf) {
+            mechNoise = this.ctx.createBufferSource();
+            mechNoise.buffer = noiseBuf;
+            mechNoise.loop = true;
+            mechNoise.connect(mechNoiseFilter);
+            mechNoiseFilter.connect(mechNoiseGain);
+            mechNoiseGain.connect(master);
+          }
+
+          // 6. Низкочастотное «дыхание» мотора и лёгкое дрожание оборотов
+          const lfo = this.ctx.createOscillator();
+          const lfoGain = this.ctx.createGain();
+          lfo.type = 'sine';
+          lfo.frequency.setValueAtTime(f0 * 0.5, t);
+          lfoGain.gain.setValueAtTime(3.5, t);
+          lfo.connect(lfoGain);
+          lfoGain.connect(oscMain.detune);
+          lfoGain.connect(oscHarmonic.detune);
 
           oscMain.start(t);
           oscSub.start(t);
           oscHarmonic.start(t);
+          oscTexture.start(t);
+          if (intakeNoise) intakeNoise.start(t);
+          if (engineNoise) engineNoise.start(t);
+          if (mechNoise) mechNoise.start(t);
+          lfo.start(t);
 
           this.dynamicEngine = {
             active: true,
@@ -2864,12 +2938,24 @@
             oscMain,
             oscSub,
             oscHarmonic,
+            oscTexture,
             intakeNoise,
             intakeFilter,
             intakeGain,
+            engineNoise,
+            engineNoiseFilter,
+            engineNoiseGain,
+            mechNoise,
+            mechNoiseGain,
+            lfo,
             exhaustFilter,
+            mainGain,
+            subGain,
+            harmonicGain,
+            textureGain,
             lastStrikeTime: 0,
             lastPopTime: 0,
+            lastThrottle: false,
             lastRpm: 850
           };
         } catch (e) {
@@ -2896,25 +2982,46 @@
           const f = Math.max(26, (rpm * 4) / 120);
           eng.oscMain.frequency.setTargetAtTime(f, t, 0.035);
           eng.oscSub.frequency.setTargetAtTime(f * 0.5, t, 0.035);
-          eng.oscHarmonic.frequency.setTargetAtTime(f * 1.018, t, 0.035);
+          eng.oscHarmonic.frequency.setTargetAtTime(f * 2.02, t, 0.035);
+          if (eng.oscTexture) eng.oscTexture.frequency.setTargetAtTime(f * 4.04, t, 0.035);
+          if (eng.lfo) eng.lfo.frequency.setTargetAtTime(Math.max(4, f * 0.5), t, 0.08);
 
           // 2. Резонанс выхлопа (раскрывается при разгоне и газе)
-          const filterFreq = 260 + (rpm / 6500) * 1650 + (throttle ? 750 : 0);
+          const filterFreq = 240 + (rpm / 6500) * 1600 + (throttle ? 620 : 0);
           eng.exhaustFilter.frequency.setTargetAtTime(filterFreq, t, 0.04);
+          eng.exhaustFilter.Q.setTargetAtTime(throttle ? 3.4 : 2.5, t, 0.08);
 
           // 3. Захлёб воздуха дросселем
           if (eng.intakeGain && eng.intakeFilter) {
-            const intakeF = 420 + (rpm / 6500) * 1200;
+            const intakeF = 380 + (rpm / 6500) * 1350 + (throttle ? 180 : 0);
             eng.intakeFilter.frequency.setTargetAtTime(intakeF, t, 0.04);
-            const inGain = (throttle ? 0.14 : 0.005) * vol;
+            const inGain = (throttle ? 0.11 : 0.004) * vol;
             eng.intakeGain.gain.setTargetAtTime(inGain, t, 0.035);
           }
 
-          // 4. Общая громкость мотора (растет от оборотов и нагрузки)
-          const baseGain = (0.10 + (rpm / 6500) * 0.16 + (throttle ? 0.09 : 0)) * vol;
+          // 4. Механический шум и трение
+          if (eng.engineNoiseGain && eng.engineNoiseFilter) {
+            eng.engineNoiseFilter.frequency.setTargetAtTime(220 + (rpm / 6500) * 260, t, 0.05);
+            eng.engineNoiseGain.gain.setTargetAtTime((0.006 + (rpm / 6500) * 0.014 + (throttle ? 0.010 : 0)) * vol, t, 0.04);
+          }
+          if (eng.mechNoiseGain) {
+            eng.mechNoiseGain.gain.setTargetAtTime((0.003 + (rpm / 6500) * 0.008 + (throttle ? 0.004 : 0)) * vol, t, 0.04);
+          }
+
+          // 5. Баланс гармоник и общая громкость мотора
+          if (eng.mainGain) eng.mainGain.gain.setTargetAtTime(0.48 + (rpm / 6500) * 0.18, t, 0.04);
+          if (eng.subGain) eng.subGain.gain.setTargetAtTime(0.28 + (rpm / 6500) * 0.12 + (throttle ? 0.05 : 0), t, 0.04);
+          if (eng.harmonicGain) eng.harmonicGain.gain.setTargetAtTime(0.12 + (rpm / 6500) * 0.10 + (throttle ? 0.07 : 0), t, 0.04);
+          if (eng.textureGain) eng.textureGain.gain.setTargetAtTime(0.03 + (rpm / 6500) * 0.04, t, 0.04);
+          const baseGain = (0.10 + (rpm / 6500) * 0.16 + (throttle ? 0.07 : 0)) * vol;
           eng.masterGain.gain.setTargetAtTime(baseGain, t, 0.035);
 
-          // 5. Выхлопные отстрелы / бульканье (Overrun Burble) при сбросе газа
+          // 6. Короткий «толчок» при резком открытии дросселя
+          if (throttle && !eng.lastThrottle) {
+            this.triggerThrottleTipIn(rpm);
+          }
+
+          // 7. Выхлопные отстрелы / бульканье (Overrun Burble) при сбросе газа
           if (!throttle && rpm > 2100 && (eng.lastRpm - rpm > 18)) {
             if (t - (eng.lastPopTime || 0) > 0.13 && Math.random() < 0.65) {
               eng.lastPopTime = t;
@@ -2922,12 +3029,50 @@
             }
           }
 
-          // 6. Реалистичные дефекты ДВС при прижатом стетоскопе
+          // 8. Реалистичные дефекты ДВС при прижатом стетоскопе
           if (isDefectSpot && fault && fault !== 'normal') {
             this.triggerDefectSound(t, rpm, throttle, fault, nodeKey);
           }
 
+          eng.lastThrottle = Boolean(throttle);
           eng.lastRpm = rpm;
+        } catch (e) { }
+      }
+
+      triggerThrottleTipIn(rpm) {
+        if (!this.ctx || !this.enabled) return;
+        try {
+          const t = this.ctx.currentTime;
+          const vol = this.volume;
+          const thump = this.ctx.createOscillator();
+          const thumpGain = this.ctx.createGain();
+          thump.type = 'sine';
+          thump.frequency.setValueAtTime(58 + Math.min(22, rpm / 300), t);
+          thump.frequency.exponentialRampToValueAtTime(26, t + 0.16);
+          thumpGain.gain.setValueAtTime(0.055 * vol, t);
+          thumpGain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+          thump.connect(thumpGain);
+          thumpGain.connect(this.ctx.destination);
+          thump.start(t);
+          thump.stop(t + 0.19);
+
+          const noiseBuf = this.getNoiseBuffer();
+          if (noiseBuf) {
+            const burst = this.ctx.createBufferSource();
+            const burstFilter = this.ctx.createBiquadFilter();
+            const burstGain = this.ctx.createGain();
+            burst.buffer = noiseBuf;
+            burstFilter.type = 'bandpass';
+            burstFilter.Q.setValueAtTime(1.4, t);
+            burstFilter.frequency.setValueAtTime(480, t);
+            burstGain.gain.setValueAtTime(0.035 * vol, t);
+            burstGain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+            burst.connect(burstFilter);
+            burstFilter.connect(burstGain);
+            burstGain.connect(this.ctx.destination);
+            burst.start(t);
+            burst.stop(t + 0.15);
+          }
         } catch (e) { }
       }
 
