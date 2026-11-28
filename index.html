@@ -15652,9 +15652,7 @@
           if (raw) {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed)) {
-              const cleaned = parsed.filter(n => isImportantNotification(n?.title, n?.desc));
-              try { localStorage.setItem('baryga_notifications_v2', JSON.stringify(cleaned)); } catch (e) { }
-              return cleaned;
+              return parsed.filter(n => n && typeof n.title === 'string').slice(0, 100);
             }
           }
         } catch (e) { }
@@ -15671,9 +15669,53 @@
         ];
       });
       const [isNotificationDrawerOpen, setIsNotificationDrawerOpen] = useState(false);
+      const [isNotifSettingsOpen, setIsNotifSettingsOpen] = useState(false);
       const [selectedNotification, setSelectedNotification] = useState(null);
-      const unreadNotificationsCount = (notifications || []).filter(n => !n.read).length;
+      const NOTIF_SETTINGS_KEY = 'baryga_notification_settings_v1';
+      const NOTIF_TYPE_META = [
+        { key: 'money', label: 'Деньги', icon: 'fa-wallet', color: 'text-emerald-400', bg: 'bg-emerald-500/15', border: 'border-emerald-500/30' },
+        { key: 'car', label: 'Авто', icon: 'fa-car', color: 'text-sky-400', bg: 'bg-sky-500/15', border: 'border-sky-500/30' },
+        { key: 'warning', label: 'Риски', icon: 'fa-triangle-exclamation', color: 'text-rose-400', bg: 'bg-rose-500/15', border: 'border-rose-500/30' },
+        { key: 'reward', label: 'Награды', icon: 'fa-crown', color: 'text-amber-400', bg: 'bg-amber-500/15', border: 'border-amber-500/30' },
+        { key: 'travel', label: 'Поездки', icon: 'fa-plane-departure', color: 'text-purple-400', bg: 'bg-purple-500/15', border: 'border-purple-500/30' },
+        { key: 'phone', label: 'Звонки', icon: 'fa-phone-slash', color: 'text-rose-400', bg: 'bg-rose-500/15', border: 'border-rose-500/30' },
+        { key: 'system', label: 'Система', icon: 'fa-bell', color: 'text-slate-300', bg: 'bg-slate-500/15', border: 'border-slate-500/30' }
+      ];
+      const DEFAULT_NOTIF_SETTINGS = {
+        enabled: true,
+        history: true,
+        compact: false,
+        duration: Number(settings?.toastDuration) || 4000,
+        limit: 50,
+        types: NOTIF_TYPE_META.reduce((acc, t) => { acc[t.key] = true; return acc; }, {})
+      };
+      const [notifSettings, setNotifSettings] = useState(() => {
+        try {
+          const raw = localStorage.getItem(NOTIF_SETTINGS_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              ...DEFAULT_NOTIF_SETTINGS,
+              ...parsed,
+              types: { ...DEFAULT_NOTIF_SETTINGS.types, ...(parsed?.types || {}) }
+            };
+          }
+        } catch (e) { }
+        return DEFAULT_NOTIF_SETTINGS;
+      });
+      const notifSettingsRef = useRef(notifSettings);
+      notifSettingsRef.current = notifSettings;
+      useEffect(() => {
+        try { localStorage.setItem(NOTIF_SETTINGS_KEY, JSON.stringify(notifSettings)); } catch (e) { }
+      }, [notifSettings]);
+      const visibleNotifications = (notifications || []).filter(n => notifSettings.types?.[n.category || 'system'] !== false);
+      const unreadNotificationsCount = visibleNotifications.filter(n => !n.read).length;
       const unreadCount = unreadNotificationsCount;
+      const updateNotifSetting = (patch) => setNotifSettings(prev => ({
+        ...prev,
+        ...patch,
+        types: { ...prev.types, ...(patch.types || {}) }
+      }));
       const [isSellerTyping, setIsSellerTyping] = useState(false);
       const [sellerPresence, setSellerPresence] = useState('в сети');
       // ✈️ Динамическая система путешествий и рейсов
@@ -16853,50 +16895,51 @@
         if (typeof desc === 'string' && desc.includes('задолженность') && desc.includes('минут')) {
           desc = desc.replace(/(\d+)\s*минут!/gi, '$1 дн.!').replace(/до\s*(\d+)\s*минут!/gi, 'за $1 дн.!');
         }
-        const filterEnabled = settings?.onlyImportantNotifications !== false;
+        const ns = notifSettingsRef.current || DEFAULT_NOTIF_SETTINGS;
+        if (!ns.enabled) return;
 
-        // Полное подавление фонового спама (замеры, минуты времени, клики фильтров и т.д.)
-        if (filterEnabled && isSuppressedToast(title, desc)) {
-          return;
-        }
+        // Фоновый технический шум (замеры, минуты, служебные клики) не превращаем в уведомления
+        if (forceImportant !== true && isSuppressedToast(title, desc)) return;
+
+        const category = getNotificationCategory(title, desc);
+        if (ns.types && ns.types[category] === false) return;
 
         const isImportant = forceImportant !== null && forceImportant !== undefined
           ? Boolean(forceImportant)
-          : (filterEnabled ? isImportantNotification(title, desc) : true);
+          : isImportantNotification(title, desc);
 
-        const category = getNotificationCategory(title, desc);
+        try {
+          if (typeof sfx?.playBuzzer === 'function' && category === 'warning') sfx.playBuzzer();
+          else if (typeof sfx?.playTap === 'function') sfx.playTap();
+        } catch (e) { }
 
-        if (isImportant) {
-          try { if (typeof sfx?.playTap === 'function') sfx.playTap(); } catch (e) { }
+        let toastId = null;
+        if (ns.history !== false) {
           const newNotif = {
             id: Date.now() + Math.random().toString(36).substr(2, 4),
             title: title || 'Уведомление',
             desc: desc || '',
             time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             timestamp: Date.now(),
+            day: player?.day || 1,
             category,
+            important: isImportant,
             read: false
           };
+          toastId = newNotif.id;
           setNotifications(prev => {
-            const next = [newNotif, ...(prev || [])].slice(0, 50);
+            const next = [newNotif, ...(prev || [])].slice(0, Math.max(10, Number(ns.limit) || 50));
             try { localStorage.setItem('baryga_notifications_v2', JSON.stringify(next)); } catch (e) { }
             return next;
           });
-          setPushToast({ title, desc, id: newNotif.id, category });
-          if (pushToastTimerRef.current) clearTimeout(pushToastTimerRef.current);
-          pushToastTimerRef.current = setTimeout(() => setPushToast(null), settings.toastDuration || 4000);
-        } else {
-          // Не важное уведомление (ошибка ввода, предупреждение кнопки):
-          // В Центр уведомлений (шторку) НЕ сохраняем!
-          // Показываем лишь кратковременный тост подсказки
-          try {
-            if (typeof sfx?.playBuzzer === 'function' && category === 'warning') sfx.playBuzzer();
-            else if (typeof sfx?.playTap === 'function') sfx.playTap();
-          } catch (e) { }
-          setPushToast({ title, desc, id: null, category });
-          if (pushToastTimerRef.current) clearTimeout(pushToastTimerRef.current);
-          pushToastTimerRef.current = setTimeout(() => setPushToast(null), 2500);
         }
+
+        setPushToast({ title, desc, id: toastId, category, important: isImportant });
+        if (pushToastTimerRef.current) clearTimeout(pushToastTimerRef.current);
+        pushToastTimerRef.current = setTimeout(
+          () => setPushToast(null),
+          Math.max(1500, Number(ns.duration) || Number(settings.toastDuration) || 4000)
+        );
       };
 
       const markNotificationRead = (id) => {
@@ -16918,6 +16961,7 @@
       // Открытие шторки гасит счётчик непрочитанных: иначе бейдж копится всю сессию
       const openNotificationDrawer = () => {
         setIsNotificationDrawerOpen(true);
+        setIsNotifSettingsOpen(false);
         markAllNotificationsRead();
       };
 
@@ -23343,15 +23387,18 @@
                 }
                 setPushToast(null);
               }}
-              className="absolute top-[76px] sm:top-24 left-4 right-4 z-40 bg-slate-900/95 border border-amber-500/50 shadow-2xl p-3 rounded-2xl flex items-center gap-3 transition-all duration-300 ease-out cursor-pointer active:scale-95 transition"
+              className={`absolute top-[76px] sm:top-24 left-4 right-4 z-40 bg-slate-900/95 border border-amber-500/50 shadow-2xl ${notifSettings.compact ? 'p-2.5' : 'p-3'} rounded-2xl flex items-center gap-3 transition-all duration-300 ease-out cursor-pointer active:scale-95 transition`}
               title={pushToast.id ? "Нажмите, чтобы открыть уведомления" : "Нажмите, чтобы закрыть"}
             >
-              <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
-                <i className="fa-solid fa-bell text-sm"></i>
+              <div className={`w-8 h-8 rounded-xl ${getCategoryIcon(pushToast.category).bg} ${getCategoryIcon(pushToast.category).text} border ${getCategoryIcon(pushToast.category).border} flex items-center justify-center shrink-0`}>
+                <i className={`${getCategoryIcon(pushToast.category).icon} text-sm`}></i>
               </div>
               <div className="min-w-0 flex-1">
+                <div className="text-[8px] uppercase tracking-wider text-slate-500 font-bold">
+                  {NOTIF_TYPE_META.find(t => t.key === (pushToast.category || 'system'))?.label || 'Система'}
+                </div>
                 <div className="text-xs font-black text-white truncate">{pushToast.title}</div>
-                <div className="text-slate-300 line-clamp-2 leading-tight text-xs">{pushToast.desc}</div>
+                <div className={`text-slate-300 leading-tight text-xs ${notifSettings.compact ? 'line-clamp-1' : 'line-clamp-2'}`}>{pushToast.desc}</div>
               </div>
               {pushToast.id && (
                 <span className="text-[9px] text-amber-400/80 font-bold uppercase tracking-wider shrink-0 flex items-center gap-1">
@@ -23398,6 +23445,13 @@
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => setIsNotifSettingsOpen(v => !v)}
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs transition shrink-0 ${isNotifSettingsOpen ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 hover:bg-slate-700 text-slate-300'}`}
+                      title="Настройки уведомлений"
+                    >
+                      <i className="fa-solid fa-sliders"></i>
+                    </button>
                     {unreadCount > 0 && (
                       <button
                         onClick={markAllNotificationsRead}
@@ -23426,8 +23480,111 @@
                 </div>
 
                 {/* Список уведомлений */}
+                {isNotifSettingsOpen ? (
+                  <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar py-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-950 border border-slate-800">
+                      <div>
+                        <div className="text-xs font-black text-white">Уведомления</div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">Показывать пуши и вести историю</div>
+                      </div>
+                      <button
+                        onClick={() => updateNotifSetting({ enabled: !notifSettings.enabled })}
+                        className={`px-3 py-1.5 rounded-xl text-[10px] font-black transition ${notifSettings.enabled ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 border border-slate-700 text-slate-400'}`}
+                      >
+                        {notifSettings.enabled ? 'ВКЛ' : 'ВЫКЛ'}
+                      </button>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+                      <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Типы событий</div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {NOTIF_TYPE_META.map(t => {
+                          const active = notifSettings.types?.[t.key] !== false;
+                          return (
+                            <button
+                              key={t.key}
+                              onClick={() => updateNotifSetting({ types: { [t.key]: !active } })}
+                              className={`px-2 py-2 rounded-xl border text-[10px] font-bold flex items-center gap-1.5 transition active:scale-95 ${active ? `${t.bg} ${t.border} ${t.color}` : 'bg-slate-900 border-slate-800 text-slate-500'}`}
+                            >
+                              <i className={`fa-solid ${t.icon} text-[10px]`}></i>
+                              <span className="truncate">{t.label}</span>
+                              <i className={`fa-solid ${active ? 'fa-check' : 'fa-minus'} ml-auto text-[8px] opacity-70`}></i>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+                      <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Время показа</div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {[2000, 4000, 6000, 8000].map(ms => (
+                          <button
+                            key={ms}
+                            onClick={() => updateNotifSetting({ duration: ms })}
+                            className={`py-1.5 rounded-lg border text-[10px] font-bold transition ${Number(notifSettings.duration) === ms ? 'bg-sky-500 text-white border-sky-400' : 'bg-slate-900 border-slate-800 text-slate-400'}`}
+                          >
+                            {ms / 1000} с
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">История</div>
+                          <div className="text-[9px] text-slate-500 mt-0.5">Хранить старые уведомления</div>
+                        </div>
+                        <button
+                          onClick={() => updateNotifSetting({ history: !notifSettings.history })}
+                          className={`px-3 py-1.5 rounded-xl text-[10px] font-black transition ${notifSettings.history ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 border border-slate-700 text-slate-400'}`}
+                        >
+                          {notifSettings.history ? 'ВКЛ' : 'ВЫКЛ'}
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {[25, 50, 100].map(n => (
+                          <button
+                            key={n}
+                            onClick={() => updateNotifSetting({ limit: n })}
+                            disabled={!notifSettings.history}
+                            className={`py-1.5 rounded-lg border text-[10px] font-bold transition disabled:opacity-40 ${Number(notifSettings.limit) === n ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 border-slate-800 text-slate-400'}`}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+                      <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Вид уведомлений</div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          onClick={() => updateNotifSetting({ compact: false })}
+                          className={`py-2 rounded-xl border text-[10px] font-bold ${!notifSettings.compact ? 'bg-sky-500 text-white border-sky-400' : 'bg-slate-900 border-slate-800 text-slate-400'}`}
+                        >
+                          Полный
+                        </button>
+                        <button
+                          onClick={() => updateNotifSetting({ compact: true })}
+                          className={`py-2 rounded-xl border text-[10px] font-bold ${notifSettings.compact ? 'bg-sky-500 text-white border-sky-400' : 'bg-slate-900 border-slate-800 text-slate-400'}`}
+                        >
+                          Кратко
+                        </button>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => setIsNotifSettingsOpen(false)}
+                      className="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-black text-xs transition"
+                    >
+                      Готово
+                    </button>
+                  </div>
+                ) : (
                 <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col">
-                  {notifications.length === 0 ? (
+                  {visibleNotifications.length === 0 ? (
                     <div className="py-12 text-center text-slate-500 space-y-2">
                       <div className="w-12 h-12 rounded-2xl bg-slate-800/60 text-slate-400 flex items-center justify-center text-xl mx-auto">
                         <i className="fa-regular fa-bell-slash"></i>
@@ -23438,8 +23595,10 @@
                       </div>
                     </div>
                   ) : (
-                    notifications.map(item => {
+                    visibleNotifications.map(item => {
                       const cat = getCategoryIcon(item.category || 'system');
+                      const meta = NOTIF_TYPE_META.find(t => t.key === (item.category || 'system')) || NOTIF_TYPE_META[NOTIF_TYPE_META.length - 1];
+                      const compactCard = Boolean(notifSettings.compact);
                       return (
                         <div
                           key={item.id}
@@ -23447,7 +23606,7 @@
                             markNotificationRead(item.id);
                             setSelectedNotification(item);
                           }}
-                          className={`notif-card p-3 rounded-2xl border transition-all cursor-pointer flex items-start gap-3 relative ${item.read
+                          className={`notif-card ${compactCard ? 'p-2.5' : 'p-3'} rounded-2xl border border-l-2 ${meta.border} transition-all cursor-pointer flex items-start gap-3 relative ${item.read
                             ? 'bg-slate-950/70 border-slate-800/80 opacity-80 hover:opacity-100 hover:bg-slate-800/40'
                             : 'notif-card-unread bg-slate-850 border-amber-500/30 shadow-md hover:border-amber-500/60'
                             }`}
@@ -23464,7 +23623,10 @@
                               </div>
                               <span className="text-[9px] text-slate-500 font-mono shrink-0">{item.time}</span>
                             </div>
-                            <div className="text-[11px] text-slate-300 leading-snug line-clamp-2 mt-0.5">
+                            <div className="text-[8px] uppercase tracking-wider text-slate-500 font-bold mt-0.5">
+                              {meta.label}{item.day ? ` • День ${item.day}` : ''}{item.important ? ' • важно' : ''}
+                            </div>
+                            <div className={`text-[11px] text-slate-300 leading-snug mt-0.5 ${compactCard ? 'line-clamp-1' : 'line-clamp-3'}`}>
                               {item.desc}
                             </div>
                           </div>
@@ -23481,6 +23643,7 @@
                     })
                   )}
                 </div>
+                )}
 
                 {/* Нижняя подсказка */}
                 <div className="pt-2 border-t border-slate-800/80 text-center text-[10px] text-slate-500 flex items-center justify-center gap-1">
@@ -31457,11 +31620,10 @@
                     <div className="flex items-center justify-between pt-2 border-t border-slate-800/60">
                       <div className="text-xs font-bold text-slate-300">Длительность уведомлений</div>
                       <select
-                        value={settings.toastDuration}
+                        value={notifSettings.duration}
                         onChange={e => {
                           const val = Number(e.target.value);
-                          setSettings(prev => ({ ...prev, toastDuration: val }));
-                          showPush('Уведомления', `Длительность: ${val / 1000} сек`);
+                          updateNotifSetting({ duration: val });
                         }}
                         className="bg-[#090d18] border border-slate-700 rounded-xl px-2.5 py-1 text-xs font-mono font-bold text-amber-400 focus:outline-none focus:border-amber-500 settings-select"
                       >
@@ -31469,6 +31631,7 @@
                         <option value="3000">3 сек</option>
                         <option value="4000">4 сек</option>
                         <option value="6000">6 сек</option>
+                        <option value="8000">8 сек</option>
                       </select>
                     </div>
                   </section>
@@ -31499,28 +31662,6 @@
                           }`}
                       >
                         {settings.confirmPurchases ? 'ВКЛ' : 'ВЫКЛ'}
-                      </button>
-                    </div>
-
-                    {/* Только важные уведомления */}
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-800/60">
-                      <div className="pr-2">
-                        <div className="text-xs font-black text-white">Только важные уведомления</div>
-                        <div className="text-[10px] text-slate-400 leading-snug">Скрывать мелкие замеры толщиномера и подсказки</div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          sfx.playTap();
-                          setSettings(prev => ({ ...prev, onlyImportantNotifications: !prev.onlyImportantNotifications }));
-                          if (settings.hapticsEnabled && navigator.vibrate) navigator.vibrate(15);
-                        }}
-                        className={`px-3 py-1 rounded-lg text-xs font-black transition-all active:scale-95 ${settings.onlyImportantNotifications
-                          ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20 settings-toggle-on'
-                          : 'bg-slate-800 border border-slate-700 text-slate-400 settings-toggle-off'
-                          }`}
-                      >
-                        {settings.onlyImportantNotifications ? 'ВКЛ' : 'ВЫКЛ'}
                       </button>
                     </div>
 

@@ -348,6 +348,9 @@ check('Светлая тема: тёмная карточка улова', () =>
 check('Гараж: цена с разделителем', () => has('inputMode="numeric"') && has("toLocaleString('ru-RU')"));
 check('Антифрод: один скролл', () => has('max-h-[92vh] overflow-y-auto custom-scrollbar bg-slate-900 border border-amber-500/50'));
 
+check('Центр уведомлений: настройки', () => has('baryga_notification_settings_v1') && has('NOTIF_TYPE_META') && has('isNotifSettingsOpen') && has('visibleNotifications'));
+check('Центр уведомлений: все события', () => lacks("parsed.filter(n => isImportantNotification") && has('setNotifications(prev => {'));
+
 // ─────────────────────────── Итог ───────────────────────────
 let failed = 0;
 for (const r of results) {
