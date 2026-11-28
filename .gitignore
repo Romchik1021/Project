@@ -1,6 +1,7 @@
 node_modules
 .tmp.driveupload/
 .tmp.*
+.tmp_*
 *.bak*
 _backups/
 .expo/
