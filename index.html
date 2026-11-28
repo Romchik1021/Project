@@ -1999,6 +1999,7 @@
       }
     }
 
+    @media (min-width: 768px) {
     /* ── Светлая тема: контраст цветных кнопок и тёмных карточек ── */
     .theme-light .overlay-solid {
       background-color: rgba(15, 23, 42, 0.62) !important;
@@ -2120,6 +2121,7 @@
 
     .theme-light .engine-svg text {
       fill: #334155 !important;
+    }
     }
   </style>
 </head>
@@ -16764,10 +16766,11 @@
       const addBankRecord = (type, title, amount, category = 'other') => {
         // Финансы обучения изолированы: в реальную историю банка они не попадают
         if (tutorialActiveRef.current) return;
+        const showSeconds = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 768px)').matches;
         const rec = {
           id: 'tx_' + Math.random().toString(36).substring(2, 9),
           day: player.day,
-          time: `${String(player.hour).padStart(2, '0')}:${String(player.minute).padStart(2, '0')}:${String((new Date().getSeconds() + bankRecordSeqRef.current++) % 60).padStart(2, '0')}`,
+          time: `${String(player.hour).padStart(2, '0')}:${String(player.minute).padStart(2, '0')}${showSeconds ? ':' + String((new Date().getSeconds() + bankRecordSeqRef.current++) % 60).padStart(2, '0') : ''}`,
           type,
           title,
           amount,
@@ -27752,7 +27755,7 @@
                               </div>
                               <div className="min-w-0 flex-1">
                                 <div className="text-xs font-black text-white flex items-start justify-between gap-1">
-                                  <span className="min-w-0 leading-tight break-words">{car.easterEgg.title}</span>
+                                  <span className="min-w-0 leading-tight truncate md:whitespace-normal md:overflow-visible md:break-words">{car.easterEgg.title}</span>
                                   <span className="text-[10px] font-mono text-amber-400 font-bold shrink-0 text-right">
                                     +{getPerkBonusValue(car, car.easterEgg).toLocaleString()} ₽ к продаже
                                   </span>
