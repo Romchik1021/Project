@@ -6,7 +6,7 @@
   <img src="assets/icon.png" width="96" alt="Иконка игры">
 </p>
 
-**Версия:** 1.0.6 (versionCode 112)  
+**Версия:** 1.0.7 (versionCode 115)  
 **Платформа:** Android (Expo + React Native WebView)
 
 ## Возможности

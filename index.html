@@ -3687,8 +3687,8 @@
       return 99999;
     }
 
-    const APP_VERSION = '1.0.6';
-    const APP_VERSION_CODE = 114;
+    const APP_VERSION = '1.0.7';
+    const APP_VERSION_CODE = 115;
 
     const BALANCE_CONFIG = {
       ENERGY: {
@@ -4529,9 +4529,17 @@
       if (s === '02' || s === 'sport' || s === 'coupe' || c === 'sport' || b.includes('купе') || b.includes('родстер')) return 'sport';
       return 'sedan';
     }
+    function isCoupeBody(car) {
+      const body = String(car?.body || car?.bodyType || '').toLowerCase();
+      if (/купе|coupe|родстер|roadster|кабриолет|convertible/.test(body)) return true;
+      if (/седан|sedan|хэтч|hatch|универсал|wagon|внедорожник|suv|пикап|фургон/.test(body)) return false;
+      const svg = String(car?.svg || '').toLowerCase();
+      return ['02', 'sport', 'coupe', '06', 'muscle', '08', 'supercar'].includes(svg);
+    }
     function getBodyZones(car) {
       const key = getCarBodyKey(car);
-      const coupe = COUPE_BODY_KEYS.includes(key);
+      // Геометрия важнее визуального svg: спорт-седан остаётся 4-дверным.
+      const coupe = isCoupeBody(car);
       const tailgate = key === 'hatch' || key === 'wagon' || key === 'suv';
       return BODY_PARTS_13
         .filter(p => !(coupe && (p.id === 'door_rl' || p.id === 'door_rr')))
@@ -25460,7 +25468,7 @@
               const selectedCar = marketCars.find(c => c.id === activeCarId) || filteredCars[0] || null;
               const isSelectedCarLocal = selectedCar ? selectedCar.city === player.currentCity : false;
               const selectedCarPrice = selectedCar ? (selectedCar.agreedPrice || selectedCar.askingPrice) : 0;
-              const selectedCarEstProfit = selectedCar ? Math.max(0, Math.round(selectedCar.govPrice * 1.08 - selectedCarPrice)) : 0;
+              const selectedCarEstProfit = selectedCar ? Math.round(selectedCar.govPrice * 1.08 - selectedCarPrice) : 0;
 
               return (
                 <div className="flex-1 flex flex-col lg:flex-row overflow-hidden fold-split-screen min-h-0 h-full">
@@ -26026,11 +26034,11 @@
                               </div>
                               <div className="bg-slate-950 p-3.5 rounded-2xl border border-emerald-500/40 shadow-inner">
                                 <div className="text-[10px] text-emerald-400 uppercase font-bold tracking-wider">Потенциал навара</div>
-                                <div className={`text-base lg:text-lg font-black font-mono mt-0.5 ${selectedCarEstProfit > 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
-                                  +{selectedCarEstProfit.toLocaleString()} ₽
+                                <div className={`text-base lg:text-lg font-black font-mono mt-0.5 ${selectedCarEstProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                  {selectedCarEstProfit >= 0 ? '+' : ''}{selectedCarEstProfit.toLocaleString()} ₽
                                 </div>
-                                <div className="text-[10px] text-emerald-500/80 mt-0.5 font-bold truncate">
-                                  +{profitMarginPct}% чистой маржи
+                                <div className={`text-[10px] mt-0.5 font-bold truncate ${profitMarginPct >= 0 ? 'text-emerald-500/80' : 'text-rose-400/80'}`}>
+                                  {profitMarginPct >= 0 ? '+' : ''}{profitMarginPct}% чистой маржи
                                 </div>
                               </div>
                             </div>
@@ -27567,7 +27575,7 @@
                   ? Number(targetCar.customSellingPrice)
                   : effectiveMarket;
                 const analysis = getMarkupAnalysis(targetCar, sellingPrice, baseCost, player.level);
-                const estProfit = Math.max(0, sellingPrice - baseCost + eggBonus);
+                const estProfit = sellingPrice - baseCost + eggBonus;
                 const profitMarginPct = baseCost > 0 ? Math.round((estProfit / baseCost) * 100) : 0;
 
                 const TIER_META = {
@@ -27873,15 +27881,41 @@
                         <div className="min-w-0 bg-slate-950 p-2 sm:p-2.5 rounded-2xl border border-emerald-500/40 shadow-inner flex flex-col justify-between">
                           <div>
                             <div className="text-[9px] sm:text-[10px] text-emerald-400 uppercase font-bold tracking-wider truncate">Ожидаемый навар</div>
-                            <div className={`text-sm sm:text-base lg:text-lg font-black font-mono mt-0.5 ${estProfit > 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
-                              +{estProfit.toLocaleString()} ₽
+                            <div className={`text-sm sm:text-base lg:text-lg font-black font-mono mt-0.5 ${estProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                              {estProfit >= 0 ? '+' : ''}{estProfit.toLocaleString()} ₽
                             </div>
                           </div>
-                          <div className="text-[9px] leading-tight text-slate-400 break-words mt-0.5 font-medium">
-                            +{profitMarginPct}% чистой маржи (ROI)
+                          <div className={`text-[9px] leading-tight break-words mt-0.5 font-medium ${profitMarginPct >= 0 ? 'text-slate-400' : 'text-rose-300'}`}>
+                            {profitMarginPct >= 0 ? '+' : ''}{profitMarginPct}% чистой маржи (ROI)
                           </div>
                         </div>
                       </div>
+
+                      {targetCar.isListed && (() => {
+                        const exposure = calculateDealExposure(
+                          targetCar,
+                          Number(sellingPrice) || effectiveMarket,
+                          baseCost,
+                          player.level
+                        );
+                        return (
+                          <div className={`rounded-2xl border px-3 py-2.5 flex items-center gap-2.5 ${exposure.isFrozen
+                            ? (settings.theme === 'light' ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-rose-950/40 border-rose-500/40 text-rose-200')
+                            : (settings.theme === 'light' ? 'bg-sky-50 border-sky-300 text-sky-900' : 'bg-sky-950/30 border-sky-500/30 text-sky-200')}`}>
+                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${exposure.isFrozen ? 'bg-rose-500/20 text-rose-500' : 'bg-sky-500/20 text-sky-500'}`}>
+                              <i className={`fa-solid ${exposure.isFrozen ? 'fa-triangle-exclamation' : 'fa-phone-volume'}`}></i>
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[11px] font-black">
+                                {exposure.isFrozen ? 'Звонка не будет: цена выше допустимой' : `Ожидаемый звонок: ~${exposure.estimatedSeconds} сек`}
+                              </div>
+                              <div className={`text-[9px] leading-tight ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>
+                                {exposure.isFrozen ? 'Снизьте цену до рыночной или ниже' : 'Можно ускорить турбо-звонком'}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       {/* Панель быстрой наценки и инпут цены */}
                       <div className="p-3.5 sm:p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-2.5">
