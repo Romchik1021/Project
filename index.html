@@ -13430,6 +13430,10 @@
         }
       };
       const handleEnergyDrinkClick = () => {
+        if ((playerRef.current?.energy || 0) >= BALANCE_CONFIG.ENERGY.BASE_MAX) {
+          showPush('Энергия полная', 'Сначала потратьте энергию — потом можно пить энергетик.');
+          return;
+        }
         if (canUseAd) {
           handleWatchAdForEnergy();
         } else {
@@ -15862,6 +15866,13 @@
           entry.reject(e);
         }
       });
+
+      const preloadRewardedAd = (placement) => {
+        if (!window.ReactNativeWebView) return;
+        try {
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'PRELOAD_REWARDED', placement }));
+        } catch (_) { }
+      };
 
       const incomingCallTimerRef = useRef(null);
       const nextCallScheduleTimerRef = useRef(null);
@@ -20866,6 +20877,7 @@
         const nextListed = !target.isListed;
 
         if (nextListed) {
+          preloadRewardedAd('turbo');
           showPush('Выставлено на продажу!', 'Скоро начнут звонить покупатели.');
           if (tutorialStep === 'STEP_5_GARAGE') {
             setTutorialStep('STEP_5_CALL');

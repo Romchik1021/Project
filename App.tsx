@@ -83,15 +83,12 @@ export default function App() {
   const [canGoBack, setCanGoBack] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Предзагрузка rewarded-рекламы, чтобы показ был мгновенным
+  // Предзагрузка только энергетика: турбо грузим по факту выставления авто.
+  // Оба блока на старте создавали лишние запросы без показа.
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (YandexAds?.loadRewarded) {
-        Promise.resolve(YandexAds.loadRewarded('energy')).catch(() => {});
-        Promise.resolve(YandexAds.loadRewarded('turbo')).catch(() => {});
-      }
-    }, 1500);
-    return () => clearTimeout(timer);
+    if (YandexAds?.loadRewarded) {
+      Promise.resolve(YandexAds.loadRewarded('energy')).catch(() => {});
+    }
   }, []);
 
   const injectToGame = (script: string) => {
@@ -160,6 +157,17 @@ export default function App() {
 
           if (data?.type === 'EXIT_APP') {
             BackHandler.exitApp();
+            return;
+          }
+
+          if (data?.type === 'PRELOAD_REWARDED' && data.placement) {
+            try {
+              if (YandexAds?.loadRewarded) {
+                await YandexAds.loadRewarded(data.placement);
+              }
+            } catch (e) {
+              // Предзагрузка не критична: показ всё равно попробует загрузить блок.
+            }
             return;
           }
 
