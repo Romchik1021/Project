@@ -15821,6 +15821,7 @@
       const adRequestSeqRef = useRef(0);
       const adLockRef = useRef(false);
       const adPausedRef = useRef(false);
+      const preloadedAdsRef = useRef({});
       const energyDrinksTodayRef = useRef(player.energyDrinksToday || 0);
 
       useEffect(() => {
@@ -15873,6 +15874,17 @@
           window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'PRELOAD_REWARDED', placement }));
         } catch (_) { }
       };
+
+      useEffect(() => {
+        if (!canUseAd) return;
+        const energy = player?.energy || 0;
+        if (energy <= 55 && !preloadedAdsRef.current.energy) {
+          preloadedAdsRef.current.energy = true;
+          preloadRewardedAd('energy');
+        } else if (energy > 55) {
+          preloadedAdsRef.current.energy = false;
+        }
+      }, [player?.energy, canUseAd]);
 
       const incomingCallTimerRef = useRef(null);
       const nextCallScheduleTimerRef = useRef(null);

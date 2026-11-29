@@ -83,14 +83,6 @@ export default function App() {
   const [canGoBack, setCanGoBack] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Предзагрузка только энергетика: турбо грузим по факту выставления авто.
-  // Оба блока на старте создавали лишние запросы без показа.
-  useEffect(() => {
-    if (YandexAds?.loadRewarded) {
-      Promise.resolve(YandexAds.loadRewarded('energy')).catch(() => {});
-    }
-  }, []);
-
   const injectToGame = (script: string) => {
     webViewRef.current?.injectJavaScript(`${script}\ntrue;`);
   };
