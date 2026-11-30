@@ -26002,7 +26002,7 @@
                                   <span>•</span>
                                   <span>Привод: <strong className="text-slate-200">{selectedCar.drive}</strong></span>
                                   <span>•</span>
-                                  <span>Макс: <strong className="text-slate-200">{selectedCar.speed} км/ч</strong></span>
+                                  <span>Макс. скорость: <strong className="text-slate-200">{selectedCar.speed} км/ч</strong></span>
                                 </div>
                               </div>
 
@@ -27750,7 +27750,7 @@
                             <span>•</span>
                             <span>Привод: <strong className="text-slate-200">{targetCar.drive}</strong></span>
                             <span>•</span>
-                            <span>Макс: <strong className="text-slate-200">{targetCar.speed} км/ч</strong></span>
+                            <span>Макс. скорость: <strong className="text-slate-200">{targetCar.speed} км/ч</strong></span>
                             <span>•</span>
                             <span>Город: <strong className="text-slate-200">{targetCar.currentCity || targetCar.city}</strong></span>
                           </div>
@@ -27947,7 +27947,7 @@
                           </div>
                           <div className="grid grid-cols-4 gap-1.5 w-full">
                             <button type="button" onClick={() => applyQuickMarkup(targetCar, 'dump')} className="min-h-[36px] py-1.5 px-1 bg-slate-800 hover:bg-slate-700 text-rose-300 rounded-lg text-[11px] font-bold transition active:scale-95 flex items-center justify-center text-center">
-                              Слив (-20%)
+                              Срочно (-20%)
                             </button>
                             <button type="button" onClick={() => applyQuickMarkup(targetCar, 'market')} className="min-h-[36px] py-1.5 px-1 bg-slate-800 hover:bg-slate-700 text-sky-300 rounded-lg text-[11px] font-bold transition active:scale-95 flex items-center justify-center text-center">
                               Рынок
@@ -30059,7 +30059,7 @@
 
                                           {/* Пресеты */}
                                           <div className="grid grid-cols-3 gap-1.5">
-                                            <button type="button" onClick={(e) => { e.stopPropagation(); applyPreset(car, 'dump'); }} className="py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-[11px] font-bold text-rose-300 active:scale-95 transition">Слив (-20%)</button>
+                                            <button type="button" onClick={(e) => { e.stopPropagation(); applyPreset(car, 'dump'); }} className="py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-[11px] font-bold text-rose-300 active:scale-95 transition">Срочно (-20%)</button>
                                             <button type="button" onClick={(e) => { e.stopPropagation(); applyPreset(car, 'market'); }} className="py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-[11px] font-bold text-sky-300 active:scale-95 transition">Рынок</button>
                                             <button type="button" onClick={(e) => { e.stopPropagation(); applyPreset(car, 'max'); }} className="py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-[11px] font-bold text-emerald-400 active:scale-95 transition">+20% (Макс.)</button>
                                           </div>
