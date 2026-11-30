@@ -1,6 +1,6 @@
 {
   "name": "baryga-autoempire",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "private": true,
   "description": "Baryga Autoempire Mobile Game",
   "main": "expo/AppEntry.js",
