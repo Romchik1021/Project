@@ -13594,7 +13594,7 @@ function App() {
     setEndoscopeInspection({ cylinder: 1, view: "wall", photos: [], brightness: 85, rotation: 0, autoRotate: false });
   }, [activeCarId]);
   useEffect(() => {
-    if (!paintGame?.running || paintGame.mode === "clicks") {
+    if (!paintGame?.running) {
       if (paintCursorAnimFrameRef.current) {
         cancelAnimationFrame(paintCursorAnimFrameRef.current);
         paintCursorAnimFrameRef.current = null;
@@ -13628,7 +13628,7 @@ function App() {
         paintCursorAnimFrameRef.current = null;
       }
     };
-  }, [paintGame?.running, paintGame?.mode, paintGame?.step]);
+  }, [paintGame?.running, paintGame?.step]);
   useEffect(() => () => {
     if (incomingCallTimerRef.current) clearTimeout(incomingCallTimerRef.current);
     if (nextCallScheduleTimerRef.current) clearTimeout(nextCallScheduleTimerRef.current);
@@ -15744,39 +15744,35 @@ function App() {
           return;
         }
         const perkEye = (player?.perks?.eye || 0) + (travelBuff?.type === "eye_boost" ? 1 : 0);
-        const eyeBonus = perkEye * 4;
-        const isDigitalGauge = (player?.equipment?.gaugeTier || 0) >= 1;
-        let clickGain = (isDigitalGauge ? 34 : 20) + eyeBonus;
-        if (travelBuff?.type === "hand_shaking") clickGain -= 6;
-        if (travelBuff?.type === "fresh_look") clickGain += 6;
-        clickGain = Math.max(12, Math.min(60, clickGain));
+        const eyeBonus = perkEye * 3;
+        const isKorshun = (player?.equipment?.gaugeTier || 0) >= 2;
+        let baseWidth = isKorshun ? 28 : 20;
+        let step = isKorshun ? 1.4 : 2;
+        if (travelBuff?.type === "hand_shaking") {
+          step = step * 1.35;
+          baseWidth = Math.max(12, Math.round(baseWidth * 0.75));
+        } else if (travelBuff?.type === "fresh_look") {
+          step = step * 0.75;
+          baseWidth = Math.min(55, Math.round(baseWidth * 1.45));
+        }
+        const zoneWidth = Math.min(60, baseWidth + eyeBonus);
+        const target = Math.floor(25 + Math.random() * 50);
         setActiveInspectingPart(zoneKey);
         paintCursorPosRef.current = 0;
         paintCursorDirRef.current = 1;
         setPaintGame({
           zoneKey,
           running: true,
-          mode: "clicks",
-          progress: 0,
-          clickGain,
-          clicksNeeded: Math.ceil(100 / clickGain)
+          cursor: 0,
+          direction: 1,
+          target,
+          zoneWidth,
+          step
         });
       });
     } catch (err) {
       console.error("\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u043C\u0435\u0440\u0430 \u0442\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440\u043E\u043C:", err);
     }
-  };
-  const handlePaintProbeClick = () => {
-    setPaintGame((prev) => {
-      if (!prev || !prev.running || prev.mode !== "clicks") return prev;
-      const nextProgress = Math.min(100, (prev.progress || 0) + (prev.clickGain || 20));
-      if (nextProgress >= 100 && (prev.progress || 0) < 100) {
-        if (typeof sfx?.playGauge === "function") sfx.playGauge(false);
-        else if (typeof sfx?.playBeep === "function") sfx.playBeep();
-        if (typeof triggerHaptic === "function") triggerHaptic(12);
-      }
-      return { ...prev, progress: nextProgress };
-    });
   };
   const finishPaintProbe = () => {
     try {
@@ -15828,11 +15824,10 @@ function App() {
         return;
       }
       if (!activeCar) return;
-      const isClickMode = paintGame.mode === "clicks";
       const { zoneKey, target, zoneWidth } = paintGame;
       const cursor = currentCursor;
       const halfZone = (zoneWidth || 20) / 2;
-      const isHit = isClickMode ? (paintGame.progress || 0) >= 100 : Math.abs((cursor || 0) - (target || 50)) <= halfZone;
+      const isHit = Math.abs((cursor || 0) - (target || 50)) <= halfZone;
       const actualVal = getPaintThickness(activeCar, zoneKey) ?? 110 + Math.floor(Math.random() * 20);
       let measuredVal = actualVal;
       if (!isHit) {
@@ -20194,13 +20189,7 @@ function App() {
         onComplete: handleCompleteRegistration
       }
     ))),
-    paintGame?.running && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[150] bg-slate-950 overlay-solid p-4 flex items-center justify-center" }, /* @__PURE__ */ React.createElement("div", { className: "w-full max-w-sm bg-slate-900 border border-sky-500/50 rounded-3xl p-5 shadow-2xl space-y-4", "data-ftue-context": "paint-probe-modal" }, /* @__PURE__ */ React.createElement("div", { className: "text-center" }, /* @__PURE__ */ React.createElement("div", { className: "w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-500/40 text-sky-300 flex items-center justify-center text-2xl mx-auto mb-2" }, /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${(player?.equipment?.gaugeTier || 0) >= 1 ? "fa-ruler-combined" : "fa-eye"}` })), /* @__PURE__ */ React.createElement("div", { className: "text-sm font-black text-white" }, (player?.equipment?.gaugeTier || 0) >= 1 ? "\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 \u0442\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440\u0430" : "\u0412\u0438\u0437\u0443\u0430\u043B\u044C\u043D\u044B\u0439 \u043E\u0441\u043C\u043E\u0442\u0440 (\u041E\u0440\u0433\u0430\u043D\u043E\u043B\u0435\u043F\u0442\u0438\u043A\u0430)"), settings.showHints && /* @__PURE__ */ React.createElement("div", { className: "text-[11px] text-slate-400 mt-1" }, paintGame.mode === "clicks" ? "\u041A\u043B\u0438\u043A\u0430\u0439\u0442\u0435 \u043F\u043E \u043A\u043D\u043E\u043F\u043A\u0435, \u0447\u0442\u043E\u0431\u044B \u043E\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C \u0434\u0435\u0442\u0430\u043B\u044C. \u041D\u0430\u0432\u044B\u043A \xAB\u0413\u043B\u0430\u0437-\u0430\u043B\u043C\u0430\u0437\xBB \u0443\u0441\u043A\u043E\u0440\u044F\u0435\u0442 \u043E\u0441\u043C\u043E\u0442\u0440." : (player?.equipment?.gaugeTier || 0) >= 1 ? "\u041E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u0435 \u0431\u0435\u0433\u0443\u043D\u043E\u043A \u0432 \u0437\u0435\u043B\u0451\u043D\u043E\u0439 \u0437\u043E\u043D\u0435 \u0434\u043B\u044F \u0442\u043E\u0447\u043D\u043E\u0433\u043E \u0437\u0430\u043C\u0435\u0440\u0430 (\u{1F3AF} \u041F\u0440\u0443\u0444 100%)" : "\u0421\u0444\u043E\u043A\u0443\u0441\u0438\u0440\u0443\u0439\u0442\u0435 \u0432\u0437\u0433\u043B\u044F\u0434 \u043D\u0430 \u0434\u0435\u0442\u0430\u043B\u0438 \u0432 \u0437\u0435\u043B\u0451\u043D\u043E\u0439 \u0437\u043E\u043D\u0435 \u0434\u043B\u044F \u0442\u043E\u0447\u043D\u043E\u0439 \u043E\u0446\u0435\u043D\u043A\u0438 \u041B\u041A\u041F \u043D\u0430 \u0433\u043B\u0430\u0437")), travelBuff && /* @__PURE__ */ React.createElement("div", { className: `p-2.5 rounded-xl text-[11px] flex items-center gap-2.5 font-medium ${travelBuff.type === "fresh_look" ? "bg-emerald-950/80 border border-emerald-500/50 text-emerald-300" : travelBuff.type === "hand_shaking" ? "bg-rose-950/80 border border-rose-500/50 text-rose-300" : "bg-amber-950/80 border border-amber-500/50 text-amber-300"}` }, /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${travelBuff.type === "fresh_look" ? "fa-wand-magic-sparkles text-emerald-400 text-lg" : travelBuff.type === "hand_shaking" ? "fa-hand-dots text-rose-400 text-lg" : "fa-bolt text-amber-400 text-lg"}` }), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 text-left" }, /* @__PURE__ */ React.createElement("div", { className: "font-bold truncate" }, travelBuff.label), /* @__PURE__ */ React.createElement("div", { className: "text-[9px] opacity-80" }, travelBuff.desc || (travelBuff.type === "fresh_look" ? "\u0417\u043E\u043D\u0430 \u0440\u0430\u0441\u0448\u0438\u0440\u0435\u043D\u0430 +45%, \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u044C \u0437\u0430\u043D\u0438\u0436\u0435\u043D\u0430" : "\u0414\u0440\u043E\u0436\u044C \u0432 \u0440\u0443\u043A\u0430\u0445: \u0437\u043E\u043D\u0430 \u0441\u0443\u0436\u0435\u043D\u0430 -25%, \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u044C +35%")))), /* @__PURE__ */ React.createElement("div", { className: "space-y-2" }, paintGame.mode === "clicks" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "relative h-10 border border-sky-500/40 rounded-xl overflow-hidden bg-slate-950" }, /* @__PURE__ */ React.createElement(
-      "div",
-      {
-        className: "absolute inset-y-0 left-0 bg-gradient-to-r from-sky-500 to-emerald-400 transition-[width] duration-150",
-        style: { width: `${Math.min(100, paintGame.progress || 0)}%` }
-      }
-    ), /* @__PURE__ */ React.createElement("div", { className: "absolute inset-0 flex items-center justify-center text-[11px] font-black text-white drop-shadow" }, Math.round(paintGame.progress || 0), "% \u2022 \u043E\u0441\u0442\u0430\u043B\u043E\u0441\u044C ", Math.max(0, Math.ceil((100 - (paintGame.progress || 0)) / (paintGame.clickGain || 20))), " \u043A\u043B\u0438\u043A(\u0430)")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-[9px] text-slate-500" }, /* @__PURE__ */ React.createElement("span", null, "\u043E\u0440\u0433\u0430\u043D\u043E\u043B\u0435\u043F\u0442\u0438\u043A\u0430"), /* @__PURE__ */ React.createElement("span", { className: "text-sky-300 font-bold" }, "+", paintGame.clickGain, "% \u0437\u0430 \u043A\u043B\u0438\u043A"), /* @__PURE__ */ React.createElement("span", null, "\u043D\u0430\u0432\u044B\u043A \xAB\u0413\u043B\u0430\u0437-\u0430\u043B\u043C\u0430\u0437\xBB \u0443\u0441\u043A\u043E\u0440\u044F\u0435\u0442"))) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "paint-gauge-track relative h-10 border rounded-xl overflow-hidden" }, /* @__PURE__ */ React.createElement(
+    paintGame?.running && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[150] bg-slate-950 overlay-solid p-4 flex items-center justify-center" }, /* @__PURE__ */ React.createElement("div", { className: "w-full max-w-sm bg-slate-900 border border-sky-500/50 rounded-3xl p-5 shadow-2xl space-y-4", "data-ftue-context": "paint-probe-modal" }, /* @__PURE__ */ React.createElement("div", { className: "text-center" }, /* @__PURE__ */ React.createElement("div", { className: "w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-500/40 text-sky-300 flex items-center justify-center text-2xl mx-auto mb-2" }, /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${(player?.equipment?.gaugeTier || 0) >= 1 ? "fa-ruler-combined" : "fa-eye"}` })), /* @__PURE__ */ React.createElement("div", { className: "text-sm font-black text-white" }, (player?.equipment?.gaugeTier || 0) >= 1 ? "\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 \u0442\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440\u0430" : "\u0412\u0438\u0437\u0443\u0430\u043B\u044C\u043D\u044B\u0439 \u043E\u0441\u043C\u043E\u0442\u0440 (\u041E\u0440\u0433\u0430\u043D\u043E\u043B\u0435\u043F\u0442\u0438\u043A\u0430)"), settings.showHints && /* @__PURE__ */ React.createElement("div", { className: "text-[11px] text-slate-400 mt-1" }, (player?.equipment?.gaugeTier || 0) >= 1 ? "\u041E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u0435 \u0431\u0435\u0433\u0443\u043D\u043E\u043A \u0432 \u0437\u0435\u043B\u0451\u043D\u043E\u0439 \u0437\u043E\u043D\u0435 \u0434\u043B\u044F \u0442\u043E\u0447\u043D\u043E\u0433\u043E \u0437\u0430\u043C\u0435\u0440\u0430 (\u{1F3AF} \u041F\u0440\u0443\u0444 100%)" : "\u0421\u0444\u043E\u043A\u0443\u0441\u0438\u0440\u0443\u0439\u0442\u0435 \u0432\u0437\u0433\u043B\u044F\u0434 \u043D\u0430 \u0434\u0435\u0442\u0430\u043B\u0438 \u0432 \u0437\u0435\u043B\u0451\u043D\u043E\u0439 \u0437\u043E\u043D\u0435 \u0434\u043B\u044F \u0442\u043E\u0447\u043D\u043E\u0439 \u043E\u0446\u0435\u043D\u043A\u0438 \u041B\u041A\u041F \u043D\u0430 \u0433\u043B\u0430\u0437")), travelBuff && /* @__PURE__ */ React.createElement("div", { className: `p-2.5 rounded-xl text-[11px] flex items-center gap-2.5 font-medium ${travelBuff.type === "fresh_look" ? "bg-emerald-950/80 border border-emerald-500/50 text-emerald-300" : travelBuff.type === "hand_shaking" ? "bg-rose-950/80 border border-rose-500/50 text-rose-300" : "bg-amber-950/80 border border-amber-500/50 text-amber-300"}` }, /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${travelBuff.type === "fresh_look" ? "fa-wand-magic-sparkles text-emerald-400 text-lg" : travelBuff.type === "hand_shaking" ? "fa-hand-dots text-rose-400 text-lg" : "fa-bolt text-amber-400 text-lg"}` }), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 text-left" }, /* @__PURE__ */ React.createElement("div", { className: "font-bold truncate" }, travelBuff.label), /* @__PURE__ */ React.createElement("div", { className: "text-[9px] opacity-80" }, travelBuff.desc || (travelBuff.type === "fresh_look" ? "\u0417\u043E\u043D\u0430 \u0440\u0430\u0441\u0448\u0438\u0440\u0435\u043D\u0430 +45%, \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u044C \u0437\u0430\u043D\u0438\u0436\u0435\u043D\u0430" : "\u0414\u0440\u043E\u0436\u044C \u0432 \u0440\u0443\u043A\u0430\u0445: \u0437\u043E\u043D\u0430 \u0441\u0443\u0436\u0435\u043D\u0430 -25%, \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u044C +35%")))), /* @__PURE__ */ React.createElement("div", { className: "space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "paint-gauge-track relative h-10 border rounded-xl overflow-hidden" }, /* @__PURE__ */ React.createElement(
       "div",
       {
         className: "paint-gauge-target absolute top-0 bottom-0",
@@ -20221,16 +20210,16 @@ function App() {
         }
       },
       /* @__PURE__ */ React.createElement("div", { className: "paint-gauge-cursor-pip w-0.5 h-3.5 rounded-full" })
-    )), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-[9px] text-slate-500" }, /* @__PURE__ */ React.createElement("span", null, "\u043D\u0438\u0437\u043A\u0430\u044F \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C"), /* @__PURE__ */ React.createElement("span", { className: "text-emerald-400 font-bold" }, "\u0422\u041E\u0427\u041D\u0410\u042F \u0417\u041E\u041D\u0410 \u2022 ", Math.round(paintGame.zoneWidth), "%"), /* @__PURE__ */ React.createElement("span", null, "\u043D\u0438\u0437\u043A\u0430\u044F \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C")))), settings.showHints && /* @__PURE__ */ React.createElement("div", { className: "flex items-start gap-2 p-2.5 my-2 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-cyan-200 text-xs shadow-sm select-none animate-fadeIn" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-circle-question text-cyan-400 mt-0.5 shrink-0 text-sm" }), /* @__PURE__ */ React.createElement("span", { className: "leading-snug" }, "\u041D\u043E\u0440\u043C\u0430 \u041B\u041A\u041F: \u0434\u043E 150 \u043C\u043A\u043C \u2014 \u0440\u043E\u0434\u043D\u043E\u0439 \u043E\u043A\u0440\u0430\u0441; 160\u2013250 \u043C\u043A\u043C \u2014 \u0432\u0442\u043E\u0440\u0438\u0447\u043D\u044B\u0439 \u043E\u043A\u0440\u0430\u0441; \u043E\u0442 300 \u043C\u043A\u043C \u2014 \u0448\u043F\u0430\u043A\u043B\u0451\u0432\u043A\u0430. \u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043D\u0443\u044E \u0448\u043F\u0430\u043A\u043B\u0451\u0432\u043A\u0443 \u043A\u0430\u043A \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442 \u0432 \u0442\u043E\u0440\u0433\u0435!")), paintGame.mode === "clicks" && (paintGame.progress || 0) >= 100 && /* @__PURE__ */ React.createElement("div", { className: "text-center text-[11px] font-bold text-emerald-300" }, "\u041E\u0441\u043C\u043E\u0442\u0440 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443, \u0447\u0442\u043E\u0431\u044B \u0437\u0430\u0444\u0438\u043A\u0441\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442."), /* @__PURE__ */ React.createElement(
+    )), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-[9px] text-slate-500" }, /* @__PURE__ */ React.createElement("span", null, "\u043D\u0438\u0437\u043A\u0430\u044F \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C"), /* @__PURE__ */ React.createElement("span", { className: "text-emerald-400 font-bold" }, "\u0422\u041E\u0427\u041D\u0410\u042F \u0417\u041E\u041D\u0410 \u2022 ", Math.round(paintGame.zoneWidth), "%"), /* @__PURE__ */ React.createElement("span", null, "\u043D\u0438\u0437\u043A\u0430\u044F \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C"))), settings.showHints && /* @__PURE__ */ React.createElement("div", { className: "flex items-start gap-2 p-2.5 my-2 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-cyan-200 text-xs shadow-sm select-none animate-fadeIn" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-circle-question text-cyan-400 mt-0.5 shrink-0 text-sm" }), /* @__PURE__ */ React.createElement("span", { className: "leading-snug" }, "\u041D\u043E\u0440\u043C\u0430 \u041B\u041A\u041F: \u0434\u043E 150 \u043C\u043A\u043C \u2014 \u0440\u043E\u0434\u043D\u043E\u0439 \u043E\u043A\u0440\u0430\u0441; 160\u2013250 \u043C\u043A\u043C \u2014 \u0432\u0442\u043E\u0440\u0438\u0447\u043D\u044B\u0439 \u043E\u043A\u0440\u0430\u0441; \u043E\u0442 300 \u043C\u043A\u043C \u2014 \u0448\u043F\u0430\u043A\u043B\u0451\u0432\u043A\u0430. \u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043D\u0443\u044E \u0448\u043F\u0430\u043A\u043B\u0451\u0432\u043A\u0443 \u043A\u0430\u043A \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442 \u0432 \u0442\u043E\u0440\u0433\u0435!")), /* @__PURE__ */ React.createElement(
       "button",
       {
-        onClick: paintGame.mode === "clicks" && (paintGame.progress || 0) < 100 ? handlePaintProbeClick : finishPaintProbe,
+        onClick: finishPaintProbe,
         className: "w-full py-3 bg-sky-500 hover:bg-sky-400 text-slate-950 font-black rounded-2xl text-sm active:scale-95 transition",
         "data-ftue-target": "paint-probe-btn",
         "data-tutorial-target": "probe-zone"
       },
-      /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${paintGame.mode === "clicks" ? "fa-hand-pointer" : (player?.equipment?.gaugeTier || 0) >= 1 ? "fa-hand-pointer" : "fa-eye"} mr-2` }),
-      paintGame.mode === "clicks" ? (paintGame.progress || 0) >= 100 ? "\u0417\u0430\u0444\u0438\u043A\u0441\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442" : (player?.equipment?.gaugeTier || 0) >= 1 ? "\u0421\u043D\u044F\u0442\u044C \u043F\u043E\u043A\u0430\u0437\u0430\u043D\u0438\u0435 \u0434\u0430\u0442\u0447\u0438\u043A\u043E\u043C" : "\u041E\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C \u0434\u0435\u0442\u0430\u043B\u044C" : (player?.equipment?.gaugeTier || 0) >= 1 ? "\u0421\u043D\u044F\u0442\u044C \u043F\u043E\u043A\u0430\u0437\u0430\u043D\u0438\u0435 \u0434\u0430\u0442\u0447\u0438\u043A\u043E\u043C" : "\u041E\u0446\u0435\u043D\u0438\u0442\u044C \u0434\u0435\u0442\u0430\u043B\u044C \u0432\u0437\u0433\u043B\u044F\u0434\u043E\u043C"
+      /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${(player?.equipment?.gaugeTier || 0) >= 1 ? "fa-hand-pointer" : "fa-eye"} mr-2` }),
+      (player?.equipment?.gaugeTier || 0) >= 1 ? "\u0421\u043D\u044F\u0442\u044C \u043F\u043E\u043A\u0430\u0437\u0430\u043D\u0438\u0435 \u0434\u0430\u0442\u0447\u0438\u043A\u043E\u043C" : "\u041E\u0446\u0435\u043D\u0438\u0442\u044C \u0434\u0435\u0442\u0430\u043B\u044C \u0432\u0437\u0433\u043B\u044F\u0434\u043E\u043C"
     ), /* @__PURE__ */ React.createElement(
       "button",
       {
