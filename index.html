@@ -6596,6 +6596,16 @@
       };
     }
 
+    function parseMarketBreakdownLine(line) {
+      const text = String(line || '');
+      const full = text.match(/^(.*?)\s+([−+-]?\d+(?:[.,]\d+)?%)\s*\((.*?)\)\s*$/);
+      if (full) return { label: full[1].trim(), pct: full[2], amount: full[3].trim() };
+      const pct = text.match(/([−+-]?\d+(?:[.,]\d+)?%)/);
+      if (pct) return { label: text.replace(pct[0], '').replace(/\s+/g, ' ').trim(), pct: pct[1], amount: '' };
+      return { label: text, pct: '', amount: '' };
+    }
+
+
     function calcBodyRepairCost(partsToFix, playerObj, isBulk = true) {
       if (!partsToFix || partsToFix.length === 0) return 0;
       const discount = 1 - ((playerObj?.perks?.mechanic || 0) * 0.05);
@@ -27553,6 +27563,7 @@
               const renderGarageWorkstation = (targetCar, isModal = false, onClose = null) => {
                 if (!targetCar) return null;
                 const car = targetCar;
+                const reportDialogId = `price-report-${targetCar.id}-${isModal ? 'modal' : 'main'}`;
 
                 const handleOpenHoodInspection = (c) => {
                   sfx?.playTap?.();
@@ -27894,21 +27905,94 @@
                           <span>Рынок: <b className="text-amber-400">{effectiveMarket.toLocaleString()} ₽</b></span>
                         </div>
 
-                        {marketInfo.breakdown && marketInfo.breakdown.length > 0 && (
-                          <details className={`text-[10px] sm:text-[11px] group ${settings.theme === 'light' ? 'text-slate-600' : 'text-slate-300'}`}>
-                            <summary className="cursor-pointer text-amber-400/90 hover:text-amber-300 font-bold select-none list-none flex items-center gap-1">
-                              <span>Расчёт ({marketInfo.breakdown.length})</span>
-                              <i className="fa-solid fa-chevron-down text-[8px] transition-transform group-open:rotate-180"></i>
-                            </summary>
-                            <div className="mt-2 space-y-1 font-mono leading-relaxed">
-                              <div className={settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}>Паспорт: {marketInfo.baseMarket.toLocaleString()} ₽ · состояние {marketInfo.conditionFactor < 0.999 ? `−${Math.round((1 - marketInfo.conditionFactor) * 100)}%` : 'идеал'} · итог {effectiveMarket.toLocaleString()} ₽</div>
-                              {marketInfo.breakdown.map((item, idx) => (
-                                <div key={idx}>• {item}</div>
-                              ))}
-                            </div>
-                          </details>
-                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); document.getElementById(reportDialogId)?.showModal(); }}
+                          className={`inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-amber-400/90 hover:text-amber-300 transition ${settings.theme === 'light' ? '' : ''}`}
+                        >
+                          <span>Отчёт о стоимости</span>
+                          <i className="fa-solid fa-chevron-right text-[8px]"></i>
+                        </button>
                       </div>
+
+                      <dialog
+                        id={reportDialogId}
+                        className={`m-auto w-[min(92vw,560px)] max-h-[86vh] overflow-y-auto rounded-2xl border p-0 shadow-2xl backdrop:bg-black/75 ${settings.theme === 'light' ? 'bg-white text-slate-900 border-slate-200' : 'bg-slate-950 text-slate-100 border-slate-700'}`}
+                        onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}
+                      >
+                        <div className={`sticky top-0 z-10 flex items-start justify-between gap-3 border-b px-4 py-3 backdrop-blur ${settings.theme === 'light' ? 'bg-white/95 border-slate-200' : 'bg-slate-950/95 border-slate-800'}`}>
+                          <div className="min-w-0">
+                            <div className="text-[9px] uppercase font-black tracking-[0.16em] text-amber-400">Отчёт о стоимости</div>
+                            <div className={`text-[13px] font-bold truncate mt-0.5 ${settings.theme === 'light' ? 'text-slate-900' : 'text-slate-100'}`}>{targetCar.fullName}</div>
+                            <div className={`text-[10px] font-mono mt-0.5 ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>{getCarPlateNumber(targetCar)}</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => { const d = e.currentTarget.closest('dialog'); if (d) d.close(); }}
+                            className={`w-7 h-7 shrink-0 grid place-items-center rounded-lg border transition ${settings.theme === 'light' ? 'border-slate-200 text-slate-500 hover:text-slate-900' : 'border-slate-700 text-slate-400 hover:text-white'}`}
+                            aria-label="Закрыть"
+                          >✕</button>
+                        </div>
+
+                        <div className="p-4 space-y-3">
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className={`rounded-xl border p-2.5 ${settings.theme === 'light' ? 'border-slate-200 bg-slate-50' : 'border-slate-800 bg-slate-900'}`}>
+                              <div className={`text-[9px] uppercase font-bold tracking-wider ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>Паспорт</div>
+                              <div className="text-sm font-black font-mono mt-0.5">{baseMarket.toLocaleString()} ₽</div>
+                            </div>
+                            <div className={`rounded-xl border p-2.5 ${settings.theme === 'light' ? 'border-slate-200 bg-slate-50' : 'border-slate-800 bg-slate-900'}`}>
+                              <div className={`text-[9px] uppercase font-bold tracking-wider ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>Состояние</div>
+                              <div className={`text-sm font-black font-mono mt-0.5 ${marketInfo.conditionFactor < 0.999 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                                {marketInfo.conditionFactor < 0.999 ? `−${Math.round((1 - marketInfo.conditionFactor) * 100)}%` : 'идеал'}
+                              </div>
+                            </div>
+                            <div className={`rounded-xl border p-2.5 ${settings.theme === 'light' ? 'border-emerald-200 bg-emerald-50' : 'border-emerald-500/30 bg-emerald-950/30'}`}>
+                              <div className={`text-[9px] uppercase font-bold tracking-wider ${settings.theme === 'light' ? 'text-emerald-700' : 'text-emerald-400'}`}>Итоговая оценка</div>
+                              <div className={`text-sm font-black font-mono mt-0.5 ${settings.theme === 'light' ? 'text-emerald-700' : 'text-emerald-300'}`}>{effectiveMarket.toLocaleString()} ₽</div>
+                            </div>
+                            <div className={`rounded-xl border p-2.5 ${settings.theme === 'light' ? 'border-slate-200 bg-slate-50' : 'border-slate-800 bg-slate-900'}`}>
+                              <div className={`text-[9px] uppercase font-bold tracking-wider ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>Вложено</div>
+                              <div className="text-sm font-black font-mono mt-0.5">{baseCost.toLocaleString()} ₽</div>
+                            </div>
+                          </div>
+
+                          <div className={`overflow-hidden rounded-xl border ${settings.theme === 'light' ? 'border-slate-200' : 'border-slate-800'}`}>
+                            <div className={`px-3 py-2 text-[9px] uppercase font-black tracking-[0.14em] ${settings.theme === 'light' ? 'bg-slate-100 text-slate-500' : 'bg-slate-900 text-slate-400'}`}>Корректировки</div>
+                            <table className="w-full text-[11px]">
+                              <thead>
+                                <tr className={settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}>
+                                  <th className="text-left font-semibold px-3 py-1.5">Параметр</th>
+                                  <th className="text-right font-semibold px-3 py-1.5">Влияние</th>
+                                </tr>
+                              </thead>
+                              <tbody className={`divide-y ${settings.theme === 'light' ? 'divide-slate-200' : 'divide-slate-800'}`}>
+                                {marketInfo.breakdown.map((item, idx) => {
+                                  const parsed = parseMarketBreakdownLine(item);
+                                  return (
+                                    <tr key={idx}>
+                                      <td className="px-3 py-2 align-top leading-snug">{parsed.label}</td>
+                                      <td className="px-3 py-2 align-top text-right font-mono whitespace-nowrap">
+                                        {parsed.pct && <div className={parsed.pct.startsWith('−') || parsed.pct.startsWith('-') ? 'text-rose-400' : 'text-emerald-400'}>{parsed.pct}</div>}
+                                        {parsed.amount && <div className={settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}>{parsed.amount}</div>}
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+
+                          <div className={`rounded-xl border p-3 ${settings.theme === 'light' ? 'border-slate-200 bg-slate-50' : 'border-slate-800 bg-slate-900'}`}>
+                            <div className="flex justify-between text-[11px]"><span className={settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}>Паспортная цена</span><span className="font-mono">{baseMarket.toLocaleString()} ₽</span></div>
+                            <div className="flex justify-between text-[11px] mt-1"><span className={settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}>Корректировки</span><span className={`font-mono ${baseMarket - effectiveMarket >= 0 ? 'text-rose-400' : 'text-emerald-400'}`}>{baseMarket - effectiveMarket >= 0 ? '−' : '+'}{Math.abs(baseMarket - effectiveMarket).toLocaleString()} ₽</span></div>
+                            <div className={`flex justify-between text-[13px] font-black mt-2 pt-2 border-t ${settings.theme === 'light' ? 'border-slate-200' : 'border-slate-800'}`}><span>Итоговая оценка</span><span className="font-mono text-amber-400">{effectiveMarket.toLocaleString()} ₽</span></div>
+                          </div>
+
+                          <div className={`text-[10px] leading-relaxed ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-500'}`}>
+                            Оценка учитывает только известные дефекты. Непроверенные узлы могут изменить итог.
+                          </div>
+                        </div>
+                      </dialog>
 
 {targetCar.isListed && (() => {
                         const exposure = calculateDealExposure(
