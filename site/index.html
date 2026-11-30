@@ -110,6 +110,8 @@
     .footer strong { color: var(--text); }
     .footer a { color: #cbd5e1; text-decoration: none; }
     .footer a:hover { color: var(--amber); }
+    .settings-link { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 13px; }
+    .settings-link:hover { color: var(--amber); border-color: rgba(255,194,71,.4); }
     .fine { max-width: 560px; color: #5e6878; font-size: 10px; line-height: 1.6; }
     @media (max-width: 980px) {
       .hero { grid-template-columns: 1fr; padding-top: 38px; }
@@ -283,7 +285,8 @@
         <a href="privacy.html">Политика конфиденциальности</a> · <a href="app-ads.txt">app-ads.txt</a>
       </div>
       <div style="text-align:right">
-        <a href="https://www.rustore.ru/catalog/app/com.baryga.game">RuStore</a> · <a href="https://t.me/baryga_game">Telegram</a><br>
+        <a href="https://www.rustore.ru/catalog/app/com.baryga.game">RuStore</a> · <a href="https://t.me/baryga_game">Telegram</a>
+        <a class="settings-link" href="admin.html" title="Настройки сайта" aria-label="Настройки сайта">⚙</a><br>
         <span style="color:#5e6878">© 2026</span>
       </div>
       <div class="fine">Названия автомобилей, компаний и номера вымышлены. Игра не является официальным продуктом автопроизводителей.</div>
