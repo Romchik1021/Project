@@ -2,6 +2,10 @@
 
 Актуально на 30.11.2026. Публичная страница: https://www.rustore.ru/catalog/app/com.baryga.game
 
+Сайт разработчика: https://romchik1021.github.io/  
+Политика конфиденциальности: https://romchik1021.github.io/privacy.html  
+app-ads.txt: https://romchik1021.github.io/app-ads.txt
+
 ## Что сейчас не так
 
 - **Описание — одна стена текста.** В консоли, судя по всему, вставлена одна строка без переносов; на странице абзацы не читаются.
