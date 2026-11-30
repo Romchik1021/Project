@@ -27884,7 +27884,7 @@
                             </div>
                           </div>
                           <div className="text-right shrink-0">
-                            <div className={`text-[9px] uppercase font-black tracking-[0.12em] ${estProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>Навар при {(Number(sellingPrice) || effectiveMarket).toLocaleString()} ₽</div>
+                            <div className={`text-[9px] uppercase font-black tracking-[0.12em] ${estProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{estProfit >= 0 ? 'Навар' : 'Убыток'} при {(Number(sellingPrice) || effectiveMarket).toLocaleString()} ₽</div>
                             <div className={`text-xl sm:text-2xl font-black font-mono leading-none mt-1 ${estProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                               {estProfit >= 0 ? '+' : ''}{estProfit.toLocaleString()} ₽
                             </div>
