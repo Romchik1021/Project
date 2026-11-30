@@ -27855,67 +27855,62 @@
                         </div>
                       )}
 
-                      {/* [БЛОК Б — Финансовый аудит и ценообразование продажи (3 плашки в ряд)] */}
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <div className="min-w-0 bg-slate-950 p-2 sm:p-2.5 rounded-2xl border border-slate-800 shadow-inner flex flex-col justify-between">
-                          <div>
-                            <div className="text-[9px] sm:text-[10px] text-slate-400 uppercase font-bold tracking-wider truncate">Полная себестоимость</div>
-                            <div className="text-sm sm:text-base lg:text-lg font-black text-slate-200 font-mono mt-0.5">{baseCost.toLocaleString()} ₽</div>
-                          </div>
-                          <div className="text-[9px] leading-tight text-slate-400 break-words mt-0.5 font-medium">
-                            Покупка: {(targetCar.buyPrice ?? targetCar.currentValue ?? targetCar.marketValue ?? 0).toLocaleString()} ₽ • Ремонт: {(targetCar.repairSpent || 0).toLocaleString()} ₽
-                          </div>
-                        </div>
-                        <div className="min-w-0 bg-slate-950 p-2 sm:p-2.5 rounded-2xl border border-slate-800 shadow-inner flex flex-col justify-between">
-                          <div>
-                            <div className="text-[9px] sm:text-[10px] text-slate-400 uppercase font-bold tracking-wider truncate">Рыночная оценка</div>
-                            <div className="text-sm sm:text-base lg:text-lg font-black text-amber-400 font-mono mt-0.5">{effectiveMarket.toLocaleString()} ₽</div>
-                          </div>
-                          <div className="text-[9px] leading-tight text-slate-400 break-words mt-0.5 font-medium">
-                            Паспорт {marketInfo.baseMarket.toLocaleString()} ₽ • {marketInfo.conditionFactor < 0.999 ? `состояние -${Math.round((1 - marketInfo.conditionFactor) * 100)}%` : (targetCar.isDetailed ? 'детейлинг +6%' : 'идеал')}
-                          </div>
-                          {marketInfo.breakdown && marketInfo.breakdown.length > 0 && (
-                            <details className="mt-1 text-[9px] text-slate-400 group">
-                              <summary className="cursor-pointer text-amber-400/90 hover:text-amber-300 font-semibold select-none list-none flex items-center gap-1">
-                                <span>Расчёт ({marketInfo.breakdown.length})</span>
-                                <i className="fa-solid fa-chevron-down text-[7px] transition-transform group-open:rotate-180"></i>
-                              </summary>
-                              <div className="mt-1 space-y-0.5 text-[8.5px] max-h-24 overflow-y-auto pr-0.5 font-mono text-slate-300">
-                                {marketInfo.breakdown.map((item, idx) => (
-                                  <div key={idx} className="leading-tight">• {item}</div>
-                                ))}
-                              </div>
-                            </details>
-                          )}
-                          {(() => {
-                            const bParts = Object.values(targetCar.bodyParts || getCarBodyParts(targetCar));
-                            const all13Factory = bParts.length >= getBodyZones(targetCar).length && bParts.every(p => p.status === 'factory' || (!p.status && (targetCar.paint?.[p.id] || 110) <= 160));
-                            const isEngineClean = !targetCar.hasRodKnock && !targetCar.hasValveDefect && !targetCar.hasEmulsion && !targetCar.hasCylinderScuffs && (!targetCar.obdErrors || targetCar.obdErrors.length === 0);
-                            const probedCount = Object.keys(targetCar.probedParts || {}).length;
-                            const bodyChecked = probedCount >= getBodyZones(targetCar).length;
-                            if (all13Factory && isEngineClean && isDiagnosed && bodyChecked) {
-                              return <div className="mt-1 text-[9px] text-emerald-400 font-bold">• Кузов и агрегаты полностью обслужены ✓</div>;
-                            }
-                            if (!isDiagnosed || !bodyChecked) {
-                              return <div className="mt-1 text-[9px] text-slate-500">• Скрытые дефекты: не исследованы (нужна диагностика)</div>;
-                            }
-                            return null;
-                          })()}
-                        </div>
-                        <div className="min-w-0 bg-slate-950 p-2 sm:p-2.5 rounded-2xl border border-emerald-500/40 shadow-inner flex flex-col justify-between">
-                          <div>
-                            <div className="text-[9px] sm:text-[10px] text-emerald-400 uppercase font-bold tracking-wider truncate">Ожидаемый навар</div>
-                            <div className={`text-sm sm:text-base lg:text-lg font-black font-mono mt-0.5 ${estProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                              {estProfit >= 0 ? '+' : ''}{estProfit.toLocaleString()} ₽
+                                            {/* [БЛОК Б — одна карточка сделки вместо трёх столбцов] */}
+                      <div className={`rounded-2xl border p-3 sm:p-4 space-y-2.5 ${settings.theme === 'light' ? 'bg-white border-slate-200 text-slate-900' : 'bg-slate-950 border-slate-800 text-slate-100'}`}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className={`text-[9px] uppercase font-black tracking-[0.16em] ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-500'}`}>Сделка</div>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[11px]">
+                              <span className={settings.theme === 'light' ? 'text-slate-600' : 'text-slate-400'}>
+                                Купил <b className={settings.theme === 'light' ? 'text-slate-900' : 'text-slate-200'}>{(targetCar.buyPrice ?? targetCar.currentValue ?? targetCar.marketValue ?? 0).toLocaleString()} ₽</b>
+                              </span>
+                              <span className={settings.theme === 'light' ? 'text-slate-600' : 'text-slate-400'}>
+                                Ремонт <b className={settings.theme === 'light' ? 'text-slate-900' : 'text-slate-200'}>{(targetCar.repairSpent || 0).toLocaleString()} ₽</b>
+                              </span>
+                              <span className={settings.theme === 'light' ? 'text-slate-600' : 'text-slate-400'}>
+                                Рынок <b className="text-amber-400">{effectiveMarket.toLocaleString()} ₽</b>
+                              </span>
                             </div>
                           </div>
-                          <div className={`text-[9px] leading-tight break-words mt-0.5 font-medium ${profitMarginPct >= 0 ? 'text-slate-400' : 'text-rose-300'}`}>
-                            {profitMarginPct >= 0 ? '+' : ''}{profitMarginPct}% чистой маржи (ROI)
+                          <div className="text-right shrink-0">
+                            <div className={`text-[9px] uppercase font-black tracking-[0.12em] ${estProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>Навар</div>
+                            <div className={`text-xl sm:text-2xl font-black font-mono leading-none mt-1 ${estProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                              {estProfit >= 0 ? '+' : ''}{estProfit.toLocaleString()} ₽
+                            </div>
+                            <div className={`text-[10px] font-bold mt-1 ${estProfit >= 0 ? (settings.theme === 'light' ? 'text-emerald-700' : 'text-emerald-300/80') : 'text-rose-400'}`}>
+                              {profitMarginPct >= 0 ? '+' : ''}{profitMarginPct}% ROI
+                            </div>
                           </div>
                         </div>
+
+                        <div className="h-1.5 rounded-full overflow-hidden bg-slate-800/80">
+                          <div
+                            className={`h-full rounded-full transition-all ${estProfit >= 0 ? 'bg-gradient-to-r from-sky-400 to-emerald-400' : 'bg-gradient-to-r from-amber-400 to-rose-500'}`}
+                            style={{ width: `${Math.max(4, Math.min(100, Math.round((baseCost / Math.max(1, effectiveMarket)) * 100)))}%` }}
+                          ></div>
+                        </div>
+                        <div className={`flex justify-between text-[9px] font-medium ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-500'}`}>
+                          <span>Вложено: <b className={settings.theme === 'light' ? 'text-slate-700' : 'text-slate-300'}>{baseCost.toLocaleString()} ₽</b></span>
+                          <span>Рынок: <b className="text-amber-400">{effectiveMarket.toLocaleString()} ₽</b></span>
+                        </div>
+
+                        {marketInfo.breakdown && marketInfo.breakdown.length > 0 && (
+                          <details className={`text-[9px] group ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>
+                            <summary className="cursor-pointer text-amber-400/90 hover:text-amber-300 font-bold select-none list-none flex items-center gap-1">
+                              <span>Расчёт ({marketInfo.breakdown.length})</span>
+                              <i className="fa-solid fa-chevron-down text-[7px] transition-transform group-open:rotate-180"></i>
+                            </summary>
+                            <div className="mt-1.5 space-y-0.5 font-mono leading-snug">
+                              <div>Паспорт: {marketInfo.baseMarket.toLocaleString()} ₽ · состояние {marketInfo.conditionFactor < 0.999 ? `−${Math.round((1 - marketInfo.conditionFactor) * 100)}%` : 'идеал'}</div>
+                              {marketInfo.breakdown.map((item, idx) => (
+                                <div key={idx}>• {item}</div>
+                              ))}
+                            </div>
+                          </details>
+                        )}
                       </div>
 
-                      {targetCar.isListed && (() => {
+{targetCar.isListed && (() => {
                         const exposure = calculateDealExposure(
                           targetCar,
                           Number(sellingPrice) || effectiveMarket,
