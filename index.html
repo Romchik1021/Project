@@ -27873,7 +27873,7 @@
                             </div>
                           </div>
                           <div className="text-right shrink-0">
-                            <div className={`text-[9px] uppercase font-black tracking-[0.12em] ${estProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>Навар</div>
+                            <div className={`text-[9px] uppercase font-black tracking-[0.12em] ${estProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>Навар при {(Number(sellingPrice) || effectiveMarket).toLocaleString()} ₽</div>
                             <div className={`text-xl sm:text-2xl font-black font-mono leading-none mt-1 ${estProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                               {estProfit >= 0 ? '+' : ''}{estProfit.toLocaleString()} ₽
                             </div>
@@ -27901,7 +27901,7 @@
                               <i className="fa-solid fa-chevron-down text-[8px] transition-transform group-open:rotate-180"></i>
                             </summary>
                             <div className="mt-2 space-y-1 font-mono leading-relaxed">
-                              <div className={settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}>Паспорт: {marketInfo.baseMarket.toLocaleString()} ₽ · состояние {marketInfo.conditionFactor < 0.999 ? `−${Math.round((1 - marketInfo.conditionFactor) * 100)}%` : 'идеал'}</div>
+                              <div className={settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}>Паспорт: {marketInfo.baseMarket.toLocaleString()} ₽ · состояние {marketInfo.conditionFactor < 0.999 ? `−${Math.round((1 - marketInfo.conditionFactor) * 100)}%` : 'идеал'} · итог {effectiveMarket.toLocaleString()} ₽</div>
                               {marketInfo.breakdown.map((item, idx) => (
                                 <div key={idx}>• {item}</div>
                               ))}
