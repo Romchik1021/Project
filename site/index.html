@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Барыга: Автоимперия — симулятор перекупа</title>
+  <meta name="description" content="Офлайн-симулятор перекупа: осмотр, торг, ремонт, аукционы и МРЭО. Без доната и золотых машин.">
+  <link rel="icon" href="icon.png">
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      color: #f8fafc; background: radial-gradient(circle at 20% 0%, #172554 0, #020617 48%, #020617 100%);
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 36px 20px 64px; }
+    .hero { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; }
+    .icon { width: 132px; height: 132px; border-radius: 28px; box-shadow: 0 18px 50px #0008; }
+    h1 { margin: 0 0 8px; font-size: clamp(30px, 5vw, 52px); line-height: 1.02; }
+    .tag { margin: 0; color: #cbd5e1; font-size: 18px; line-height: 1.5; max-width: 620px; }
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 20px; border-radius: 14px; font-weight: 800; text-decoration: none; }
+    .primary { color: #0f172a; background: #facc15; }
+    .secondary { color: #e2e8f0; background: #1e293b; border: 1px solid #334155; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 42px; }
+    .card { padding: 18px; border: 1px solid #1e293b; border-radius: 18px; background: #0f172acc; }
+    .card h2 { margin: 0 0 8px; font-size: 16px; color: #facc15; }
+    .card p { margin: 0; color: #cbd5e1; line-height: 1.5; font-size: 14px; }
+    footer { margin-top: 48px; padding-top: 22px; border-top: 1px solid #1e293b; color: #94a3b8; font-size: 13px; line-height: 1.7; }
+    a { color: #7dd3fc; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <img class="icon" src="icon.png" alt="Иконка «Барыга: Автоимперия»">
+      <div>
+        <h1>Барыга:<br>Автоимперия</h1>
+        <p class="tag">Офлайн-симулятор перекупа. Осмотр, торг, ремонт, аукционы и МРЭО — без доната и золотых машин.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://www.rustore.ru/catalog/app/com.baryga.game">Скачать в RuStore</a>
+          <a class="btn secondary" href="https://t.me/baryga_game">Telegram</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <article class="card">
+        <h2>Честная диагностика</h2>
+        <p>Толщиномер, стетоскоп, эндоскоп и OBD-II. Ищите шпаклёвку, задиры и скрученный пробег до покупки.</p>
+      </article>
+      <article class="card">
+        <h2>Живой торг</h2>
+        <p>У продавца есть характер и терпение. Давите фактами — или отправляйтесь в чёрный список.</p>
+      </article>
+      <article class="card">
+        <h2>Гараж и МРЭО</h2>
+        <p>Ремонт, разбор, автовозы, филиалы, редкие номера и сейф ГРЗ.</p>
+      </article>
+      <article class="card">
+        <h2>Без pay-to-win</h2>
+        <p>Никаких золотых машин и продажи валюты. Только диагностика, торг и ваш опыт.</p>
+      </article>
+    </section>
+
+    <footer>
+      <div>Разработчик: Сурков Роман</div>
+      <div>Поддержка: <a href="mailto:romant021@yandex.ru">romant021@yandex.ru</a></div>
+      <div><a href="privacy.html">Политика конфиденциальности</a></div>
+    </footer>
+  </main>
+</body>
+</html>
