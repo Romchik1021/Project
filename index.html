@@ -16004,7 +16004,7 @@
 
       // Высокопроизводительная плавная анимация бегунка толщиномера (60–120+ FPS без лагов React)
       useEffect(() => {
-        if (!paintGame?.running) {
+        if (!paintGame?.running || paintGame.mode === 'clicks') {
           if (paintCursorAnimFrameRef.current) {
             cancelAnimationFrame(paintCursorAnimFrameRef.current);
             paintCursorAnimFrameRef.current = null;
@@ -16046,7 +16046,7 @@
             paintCursorAnimFrameRef.current = null;
           }
         };
-      }, [paintGame?.running, paintGame?.step]);
+      }, [paintGame?.running, paintGame?.mode, paintGame?.step]);
 
       useEffect(() => () => {
         if (incomingCallTimerRef.current) clearTimeout(incomingCallTimerRef.current);
@@ -18426,25 +18426,15 @@
               return;
             }
 
-            // Бонус к ширине зеленой зоны от навыка «Глаз-алмаз» (+3% за каждый уровень)
+            // Органолептика и цифровой толщиномер: осмотр серией кликов.
+            // «Коршун» выше уже отработал мгновенно.
             const perkEye = (player?.perks?.eye || 0) + (travelBuff?.type === 'eye_boost' ? 1 : 0);
-            const eyeBonus = perkEye * 3;
-            const isKorshun = (player?.equipment?.gaugeTier || 0) >= 2;
-            let baseWidth = isKorshun ? 28 : 20;
-            let step = isKorshun ? 1.4 : 2.0;
-
-            // Дорожная усталость (попутка) или свежая голова (самолёт)
-            if (travelBuff?.type === 'hand_shaking') {
-              step = step * 1.35; // Дрожь в руках: бегунок на 35% быстрее
-              baseWidth = Math.max(12, Math.round(baseWidth * 0.75)); // Зеленая зона на 25% уже
-            } else if (travelBuff?.type === 'fresh_look') {
-              step = step * 0.75; // Свежая голова: бегунок плавный
-              baseWidth = Math.min(55, Math.round(baseWidth * 1.45)); // Зеленая зона на 45% шире
-            }
-            const zoneWidth = Math.min(60, baseWidth + eyeBonus);
-
-            // Случайная позиция центра целевой зоны (от 25% до 75%)
-            const target = Math.floor(25 + Math.random() * 50);
+            const eyeBonus = perkEye * 4;
+            const isDigitalGauge = (player?.equipment?.gaugeTier || 0) >= 1;
+            let clickGain = (isDigitalGauge ? 34 : 20) + eyeBonus;
+            if (travelBuff?.type === 'hand_shaking') clickGain -= 6;
+            if (travelBuff?.type === 'fresh_look') clickGain += 6;
+            clickGain = Math.max(12, Math.min(60, clickGain));
 
             setActiveInspectingPart(zoneKey);
             paintCursorPosRef.current = 0;
@@ -18452,16 +18442,28 @@
             setPaintGame({
               zoneKey,
               running: true,
-              cursor: 0,
-              direction: 1,
-              target,
-              zoneWidth,
-              step
+              mode: 'clicks',
+              progress: 0,
+              clickGain,
+              clicksNeeded: Math.ceil(100 / clickGain)
             });
           });
         } catch (err) {
           console.error('Ошибка замера толщиномером:', err);
         }
+      };
+
+      const handlePaintProbeClick = () => {
+        setPaintGame(prev => {
+          if (!prev || !prev.running || prev.mode !== 'clicks') return prev;
+          const nextProgress = Math.min(100, (prev.progress || 0) + (prev.clickGain || 20));
+          if (nextProgress >= 100 && (prev.progress || 0) < 100) {
+            if (typeof sfx?.playGauge === 'function') sfx.playGauge(false);
+            else if (typeof sfx?.playBeep === 'function') sfx.playBeep();
+            if (typeof triggerHaptic === 'function') triggerHaptic(12);
+          }
+          return { ...prev, progress: nextProgress };
+        });
       };
 
       const finishPaintProbe = () => {
@@ -18529,10 +18531,13 @@
 
           if (!activeCar) return;
 
+          const isClickMode = paintGame.mode === 'clicks';
           const { zoneKey, target, zoneWidth } = paintGame;
           const cursor = currentCursor;
           const halfZone = (zoneWidth || 20) / 2;
-          const isHit = Math.abs((cursor || 0) - (target || 50)) <= halfZone;
+          const isHit = isClickMode
+            ? (paintGame.progress || 0) >= 100
+            : Math.abs((cursor || 0) - (target || 50)) <= halfZone;
 
           // 1. Безопасность данных: fallback к заводским 110-130 мкм
           const actualVal = getPaintThickness(activeCar, zoneKey) ?? (110 + Math.floor(Math.random() * 20));
@@ -23880,9 +23885,11 @@
                   </div>
                   {settings.showHints && (
                     <div className="text-[11px] text-slate-400 mt-1">
-                      {(player?.equipment?.gaugeTier || 0) >= 1
-                        ? 'Остановите бегунок в зелёной зоне для точного замера (🎯 Пруф 100%)'
-                        : 'Сфокусируйте взгляд на детали в зелёной зоне для точной оценки ЛКП на глаз'}
+                      {paintGame.mode === 'clicks'
+                        ? 'Кликайте по кнопке, чтобы осмотреть деталь. Навык «Глаз-алмаз» ускоряет осмотр.'
+                        : ((player?.equipment?.gaugeTier || 0) >= 1
+                          ? 'Остановите бегунок в зелёной зоне для точного замера (🎯 Пруф 100%)'
+                          : 'Сфокусируйте взгляд на детали в зелёной зоне для точной оценки ЛКП на глаз')}
                     </div>
                   )}
                 </div>
@@ -23898,31 +23905,52 @@
                 )}
 
                 <div className="space-y-2">
-                  <div className="paint-gauge-track relative h-10 border rounded-xl overflow-hidden">
-                    <div
-                      className="paint-gauge-target absolute top-0 bottom-0"
-                      style={{
-                        width: `${paintGame.zoneWidth}%`,
-                        left: `${paintGame.target - paintGame.zoneWidth / 2}%`
-                      }}
-                    ></div>
-                    <div
-                      ref={paintCursorElRef}
-                      className="paint-gauge-cursor absolute top-1 bottom-1 w-2.5 rounded-full transition-none flex items-center justify-center pointer-events-none"
-                      style={{
-                        left: `calc(4px + ${paintCursorPosRef.current || 0} * (100% - 18px) / 100)`,
-                        willChange: 'left',
-                        transform: 'translateZ(0)'
-                      }}
-                    >
-                      <div className="paint-gauge-cursor-pip w-0.5 h-3.5 rounded-full"></div>
-                    </div>
-                  </div>
-                  <div className="flex justify-between text-[9px] text-slate-500">
-                    <span>низкая точность</span>
-                    <span className="text-emerald-400 font-bold">ТОЧНАЯ ЗОНА • {Math.round(paintGame.zoneWidth)}%</span>
-                    <span>низкая точность</span>
-                  </div>
+                  {paintGame.mode === 'clicks' ? (
+                    <>
+                      <div className="relative h-10 border border-sky-500/40 rounded-xl overflow-hidden bg-slate-950">
+                        <div
+                          className="absolute inset-y-0 left-0 bg-gradient-to-r from-sky-500 to-emerald-400 transition-[width] duration-150"
+                          style={{ width: `${Math.min(100, paintGame.progress || 0)}%` }}
+                        ></div>
+                        <div className="absolute inset-0 flex items-center justify-center text-[11px] font-black text-white drop-shadow">
+                          {Math.round(paintGame.progress || 0)}% • осталось {Math.max(0, Math.ceil((100 - (paintGame.progress || 0)) / (paintGame.clickGain || 20)))} клик(а)
+                        </div>
+                      </div>
+                      <div className="flex justify-between text-[9px] text-slate-500">
+                        <span>органолептика</span>
+                        <span className="text-sky-300 font-bold">+{paintGame.clickGain}% за клик</span>
+                        <span>навык «Глаз-алмаз» ускоряет</span>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="paint-gauge-track relative h-10 border rounded-xl overflow-hidden">
+                        <div
+                          className="paint-gauge-target absolute top-0 bottom-0"
+                          style={{
+                            width: `${paintGame.zoneWidth}%`,
+                            left: `${paintGame.target - paintGame.zoneWidth / 2}%`
+                          }}
+                        ></div>
+                        <div
+                          ref={paintCursorElRef}
+                          className="paint-gauge-cursor absolute top-1 bottom-1 w-2.5 rounded-full transition-none flex items-center justify-center pointer-events-none"
+                          style={{
+                            left: `calc(4px + ${paintCursorPosRef.current || 0} * (100% - 18px) / 100)`,
+                            willChange: 'left',
+                            transform: 'translateZ(0)'
+                          }}
+                        >
+                          <div className="paint-gauge-cursor-pip w-0.5 h-3.5 rounded-full"></div>
+                        </div>
+                      </div>
+                      <div className="flex justify-between text-[9px] text-slate-500">
+                        <span>низкая точность</span>
+                        <span className="text-emerald-400 font-bold">ТОЧНАЯ ЗОНА • {Math.round(paintGame.zoneWidth)}%</span>
+                        <span>низкая точность</span>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {settings.showHints && (
@@ -23932,12 +23960,22 @@
                   </div>
                 )}
 
+                {paintGame.mode === 'clicks' && (paintGame.progress || 0) >= 100 && (
+                  <div className="text-center text-[11px] font-bold text-emerald-300">
+                    Осмотр завершён. Нажмите кнопку, чтобы зафиксировать результат.
+                  </div>
+                )}
+
                 <button
-                  onClick={finishPaintProbe}
+                  onClick={paintGame.mode === 'clicks' && (paintGame.progress || 0) < 100 ? handlePaintProbeClick : finishPaintProbe}
                   className="w-full py-3 bg-sky-500 hover:bg-sky-400 text-slate-950 font-black rounded-2xl text-sm active:scale-95 transition" data-ftue-target="paint-probe-btn" data-tutorial-target="probe-zone"
                 >
-                  <i className={`fa-solid ${(player?.equipment?.gaugeTier || 0) >= 1 ? 'fa-hand-pointer' : 'fa-eye'} mr-2`}></i>
-                  {(player?.equipment?.gaugeTier || 0) >= 1 ? 'Снять показание датчиком' : 'Оценить деталь взглядом'}
+                  <i className={`fa-solid ${paintGame.mode === 'clicks' ? 'fa-hand-pointer' : ((player?.equipment?.gaugeTier || 0) >= 1 ? 'fa-hand-pointer' : 'fa-eye')} mr-2`}></i>
+                  {paintGame.mode === 'clicks'
+                    ? ((paintGame.progress || 0) >= 100
+                      ? 'Зафиксировать результат'
+                      : ((player?.equipment?.gaugeTier || 0) >= 1 ? 'Снять показание датчиком' : 'Осмотреть деталь'))
+                    : ((player?.equipment?.gaugeTier || 0) >= 1 ? 'Снять показание датчиком' : 'Оценить деталь взглядом')}
                 </button>
                 <button
                   onClick={() => setPaintGame(null)}
