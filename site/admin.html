@@ -12,40 +12,40 @@
     button, input { font:inherit; }
     #preview { position:fixed; inset:0; width:100%; height:100%; border:0; background:#fff; z-index:0; }
     #adminModal {
-      position:fixed; top:16px; right:16px; width:360px; height:min(560px, calc(100vh - 32px));
-      min-width:310px; min-height:300px; max-width:calc(100vw - 20px); max-height:calc(100vh - 20px);
+      position:fixed; top:16px; right:16px; width:430px; height:min(700px, calc(100vh - 32px));
+      min-width:340px; min-height:320px; max-width:calc(100vw - 20px); max-height:calc(100vh - 20px);
       resize:both; overflow:hidden; z-index:50;
       background:rgba(10,13,19,.97); border:1px solid rgba(255,194,71,.28); border-radius:17px;
       box-shadow:0 24px 60px #000d; display:flex; flex-direction:column;
       backdrop-filter:blur(14px);
     }
-    .admin-head { display:flex; align-items:center; gap:8px; padding:10px 11px; border-bottom:1px solid var(--line); cursor:move; touch-action:none; user-select:none; background:#0b0e15; }
-    .admin-head b { display:block; font-size:12px; letter-spacing:-.01em; }
-    .admin-head small { display:block; color:var(--muted); font-size:9px; margin-top:1px; }
-    .drag-dots { width:16px; color:var(--muted); letter-spacing:1px; font-size:12px; }
-    .head-actions { margin-left:auto; display:flex; gap:5px; }
-    .icon-btn { width:28px; height:28px; display:grid; place-items:center; border:1px solid var(--line); border-radius:8px; background:#151a24; color:var(--text); cursor:pointer; font-size:12px; }
+    .admin-head { display:flex; align-items:center; gap:9px; padding:13px 14px; border-bottom:1px solid var(--line); cursor:move; touch-action:none; user-select:none; background:#0b0e15; }
+    .admin-head b { display:block; font-size:14px; letter-spacing:-.01em; }
+    .admin-head small { display:block; color:var(--muted); font-size:10px; margin-top:2px; }
+    .drag-dots { width:18px; color:var(--muted); letter-spacing:1px; font-size:14px; }
+    .head-actions { margin-left:auto; display:flex; gap:6px; }
+    .icon-btn { width:30px; height:30px; display:grid; place-items:center; border:1px solid var(--line); border-radius:8px; background:#151a24; color:var(--text); cursor:pointer; font-size:13px; }
     .icon-btn:hover { border-color:rgba(255,194,71,.4); color:var(--amber); }
-    .admin-body { padding:11px; overflow:auto; min-height:0; }
-    .status { color:var(--muted); font-size:10px; line-height:1.4; }
+    .admin-body { padding:14px; overflow:auto; min-height:0; }
+    .status { color:var(--muted); font-size:11px; line-height:1.5; }
     .status.ok { color:var(--green); }
     .status.err { color:#fda4af; }
-    .field { width:100%; padding:8px 9px; border:1px solid var(--line); border-radius:9px; color:var(--text); background:#11151f; font-size:11px; }
-    .row { display:flex; gap:6px; flex-wrap:wrap; margin-top:7px; }
-    .btn { padding:8px 10px; border:1px solid var(--line); border-radius:9px; color:var(--text); background:#171c27; cursor:pointer; font-weight:800; font-size:10px; }
+    .field { width:100%; padding:10px 11px; border:1px solid var(--line); border-radius:9px; color:var(--text); background:#11151f; font-size:12px; }
+    .row { display:flex; gap:7px; flex-wrap:wrap; margin-top:8px; }
+    .btn { padding:9px 12px; border:1px solid var(--line); border-radius:9px; color:var(--text); background:#171c27; cursor:pointer; font-weight:800; font-size:11px; }
     .btn:hover { border-color:rgba(255,194,71,.45); }
     .btn.primary { color:#171006; background:var(--amber); border-color:transparent; }
     .btn.danger { color:#fecdd3; border-color:rgba(244,63,94,.35); background:rgba(127,29,29,.25); }
     .btn:disabled { opacity:.45; cursor:not-allowed; }
-    .group { border-top:1px solid var(--line); margin-top:10px; padding-top:9px; }
+    .group { border-top:1px solid var(--line); margin-top:12px; padding-top:11px; }
     .group:first-child { border-top:0; margin-top:0; padding-top:0; }
-    .group-title { color:var(--amber); font-size:8px; font-weight:900; letter-spacing:.16em; text-transform:uppercase; margin-bottom:5px; }
-    .hint { color:#667085; font-size:9px; line-height:1.5; margin:5px 0; }
+    .group-title { color:var(--amber); font-size:9px; font-weight:900; letter-spacing:.16em; text-transform:uppercase; margin-bottom:6px; }
+    .hint { color:#667085; font-size:10px; line-height:1.5; margin:6px 0; }
     .file { display:none; }
-    .links { max-height:130px; overflow:auto; padding-right:3px; }
-    .link-row { margin-bottom:6px; }
-    .link-row label { display:block; color:var(--muted); font-size:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:2px; }
-    .link-row input { width:100%; padding:6px 7px; border:1px solid var(--line); border-radius:7px; background:#11151f; color:var(--text); font-size:9px; }
+    .links { max-height:160px; overflow:auto; padding-right:4px; }
+    .link-row { margin-bottom:8px; }
+    .link-row label { display:block; color:var(--muted); font-size:9px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:3px; }
+    .link-row input { width:100%; padding:8px; border:1px solid var(--line); border-radius:7px; background:#11151f; color:var(--text); font-size:10px; }
     .toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); max-width:440px; padding:10px 13px; border:1px solid var(--line); border-radius:11px; background:#11151f; color:var(--text); font-size:11px; box-shadow:0 14px 35px #000a; display:none; z-index:80; }
     .resize-note { position:absolute; right:4px; bottom:3px; color:#596273; font-size:8px; pointer-events:none; }
     @media (max-width:720px) {
@@ -390,7 +390,7 @@
       const body = $('adminBody');
       const collapsed = body.style.display === 'none';
       body.style.display = collapsed ? 'block' : 'none';
-      modal.style.height = collapsed ? 'min(560px, calc(100vh - 32px))' : '48px';
+      modal.style.height = collapsed ? 'min(700px, calc(100vh - 32px))' : '48px';
       $('minimize').textContent = collapsed ? '—' : '+';
     });
     $('login').addEventListener('click', login);
