@@ -183,7 +183,8 @@ dependencies {
 
     // Yandex Mobile Ads SDK
     implementation("com.yandex.android:mobileads:8.7.0")
-    implementation("com.yandex.ads.mediation:mobileads-mytarget:5.51.2.3")
+    // VK-медиация временно отключена: работаем только с прямой рекламой Яндекса.
+    // implementation("com.yandex.ads.mediation:mobileads-mytarget:5.51.2.3")
 
     def isGifEnabled = (findProperty('expo.gif.enabled') ?: "") == "true";
     def isWebpEnabled = (findProperty('expo.webp.enabled') ?: "") == "true";
