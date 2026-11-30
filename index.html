@@ -27895,13 +27895,13 @@
                         </div>
 
                         {marketInfo.breakdown && marketInfo.breakdown.length > 0 && (
-                          <details className={`text-[9px] group ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>
+                          <details className={`text-[10px] sm:text-[11px] group ${settings.theme === 'light' ? 'text-slate-600' : 'text-slate-300'}`}>
                             <summary className="cursor-pointer text-amber-400/90 hover:text-amber-300 font-bold select-none list-none flex items-center gap-1">
                               <span>Расчёт ({marketInfo.breakdown.length})</span>
-                              <i className="fa-solid fa-chevron-down text-[7px] transition-transform group-open:rotate-180"></i>
+                              <i className="fa-solid fa-chevron-down text-[8px] transition-transform group-open:rotate-180"></i>
                             </summary>
-                            <div className="mt-1.5 space-y-0.5 font-mono leading-snug">
-                              <div>Паспорт: {marketInfo.baseMarket.toLocaleString()} ₽ · состояние {marketInfo.conditionFactor < 0.999 ? `−${Math.round((1 - marketInfo.conditionFactor) * 100)}%` : 'идеал'}</div>
+                            <div className="mt-2 space-y-1 font-mono leading-relaxed">
+                              <div className={settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}>Паспорт: {marketInfo.baseMarket.toLocaleString()} ₽ · состояние {marketInfo.conditionFactor < 0.999 ? `−${Math.round((1 - marketInfo.conditionFactor) * 100)}%` : 'идеал'}</div>
                               {marketInfo.breakdown.map((item, idx) => (
                                 <div key={idx}>• {item}</div>
                               ))}
