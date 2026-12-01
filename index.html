@@ -20079,6 +20079,66 @@
         });
       };
 
+      const makePlateSafeEntry = (text, title) => {
+        const raw = String(text || '').trim();
+        const compact = raw.replace(/\s+/g, '');
+        const match = compact.match(/^([А-ЯЁA-Z])(\d{3})([А-ЯЁA-Z])([А-ЯЁA-Z])(\d{2,3})$/);
+        const entry = {
+          id: 'plate_ret_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          fullText: raw,
+          title: title || 'Снятый знак',
+          tier: 'cool',
+          markup: 15000,
+          pctBonus: 0.05,
+          sellPrice: 11000
+        };
+        if (match) {
+          const ev = evaluateGostPlate(match[1], match[2], match[3], match[4], match[5]);
+          Object.assign(entry, {
+            l1: match[1], digits: match[2], l2: match[3], l3: match[4], region: match[5],
+            badge: ev.badge, tier: ev.tier, markup: ev.markup, pctBonus: ev.pctBonus,
+            sellPrice: ev.safeSellPrice, title: title || ev.title
+          });
+        }
+        return entry;
+      };
+
+      const partOutPlateToSafe = (carId) => {
+        if (!tryAcquireActionLock(350)) return;
+        const car = (garageRef.current || garage).find(c => c.id === carId);
+        if (!car) return;
+        const actionCheck = canPerformCarAction(car, playerRef.current || player, 'part_out', travelStateRef.current || travelState);
+        if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
+        const hasPlate = Boolean(car.mods?.hasCoolPlate || car.mods?.coolPlateObj || car.customPlate);
+        if (!hasPlate) return;
+        const currentSafe = playerRef.current?.plateSafe || player?.plateSafe || [];
+        if (currentSafe.length >= 6) {
+          showPush('Сейф ГРЗ заполнен', 'В хранилище нет свободной ячейки. Освободите место или продайте номер.');
+          return;
+        }
+        const plateText = car.customPlate || car.mods?.coolPlateObj?.plate || getCarPlateNumber(car);
+        const plateTitle = car.plateTitle || car.mods?.coolPlateObj?.title || 'Снятый знак';
+        const safeEntry = makePlateSafeEntry(plateText, plateTitle);
+        sfx.playTap();
+        setPlayer(p => ({ ...p, plateSafe: [...(p.plateSafe || []), safeEntry] }));
+        setGarage(prev => prev.map(c => {
+          if (c.id !== carId) return c;
+          const stdPlate = generateRandomPlateNumber(c.city || 'Москва');
+          const newMods = { ...(c.mods || {}), hasCoolPlate: false, coolPlateObj: null, plateNumber: stdPlate };
+          const updated = {
+            ...c,
+            plateNumber: stdPlate,
+            plate: stdPlate,
+            customPlate: null,
+            plateTitle: null,
+            plateBonus: 0,
+            mods: newMods
+          };
+          return syncCarPriceAfterRepair(updated, player.level);
+        }));
+        showPush('📥 Номер в сейфе', `Знак ${safeEntry.fullText} снят с авто и возвращён в сейф ГРЗ.`);
+      };
+
       const partOutItem = (carId, itemKey, income) => {
         if (!tryAcquireActionLock(350)) return;
         const car = garageRef.current.find(c => c.id === carId);
@@ -28256,12 +28316,23 @@
                               <div className={`font-bold font-mono truncate ${targetCar.mods?.hasCoolPlate ? 'text-amber-400' : 'text-slate-300'}`}>{plateName}</div>
                             </div>
                             {targetCar.mods?.hasCoolPlate ? (
-                              <button
-                                onClick={() => partOutItem(targetCar.id, 'plate', plateVal)}
-                                className="min-h-[36px] py-2 px-3 text-xs font-bold rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5 bg-amber-500/20 hover:bg-amber-500 border border-amber-500/40 hover:border-amber-400 text-amber-300 hover:text-slate-950 shrink-0"
-                              >
-                                Продать (+{plateVal.toLocaleString()} ₽)
-                              </button>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  onClick={() => partOutPlateToSafe(targetCar.id)}
+                                  disabled={(player.plateSafe || []).length >= 6}
+                                  title={(player.plateSafe || []).length >= 6 ? 'Сейф ГРЗ заполнен (6/6)' : 'Снять номер и вернуть в сейф ГРЗ'}
+                                  className="min-h-[36px] py-2 px-2.5 text-[10px] font-bold rounded-xl active:scale-95 transition flex items-center justify-center gap-1 bg-sky-500/20 hover:bg-sky-500 border border-sky-500/40 hover:border-sky-400 text-sky-300 hover:text-slate-950 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                                >
+                                  <i className="fa-solid fa-inbox text-[9px]"></i>
+                                  В сейф
+                                </button>
+                                <button
+                                  onClick={() => partOutItem(targetCar.id, 'plate', plateVal)}
+                                  className="min-h-[36px] py-2 px-2.5 text-[10px] font-bold rounded-xl active:scale-95 transition flex items-center justify-center gap-1 bg-amber-500/20 hover:bg-amber-500 border border-amber-500/40 hover:border-amber-400 text-amber-300 hover:text-slate-950 shrink-0"
+                                >
+                                  Продать (+{plateVal.toLocaleString()} ₽)
+                                </button>
+                              </div>
                             ) : (
                               <span className="text-[10px] text-slate-500">Обычный номер</span>
                             )}
