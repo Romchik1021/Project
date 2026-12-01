@@ -2186,7 +2186,7 @@
       <div class="text-4xl text-amber-400"><i class="fa-solid fa-car-rear"></i></div>
       <div>
         <div class="heading-font text-xl tracking-widest text-slate-200">АВТОИМПЕРИЯ • ULTIMATE</div>
-        <div class="text-[11px] mono text-amber-400 font-bold">105 АВТОМОБИЛЕЙ • 11 ГОРОДОВ • СТО И ДИАГНОСТИКА</div>
+        <div class="text-[11px] mono text-amber-400 font-bold">105 АВТОМОБИЛЕЙ • 16 ГОРОДОВ • СТО И ДИАГНОСТИКА</div>
       </div>
     </div>
   </div>
@@ -3690,6 +3690,12 @@
     const APP_VERSION = '1.0.7';
     const APP_VERSION_CODE = 115;
 
+    function getAdEnergyReward(usedToday = 0) {
+      const rewards = BALANCE_CONFIG.ENERGY.AD_ENERGY_REWARDS || [];
+      const index = Math.max(0, Math.min(rewards.length - 1, Math.floor(Number(usedToday) || 0)));
+      return Math.round(Number(rewards[index]) || BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE || 50);
+    }
+
     const BALANCE_CONFIG = {
       ENERGY: {
         BASE_MAX: 100,
@@ -3698,8 +3704,9 @@
         COFFEE_DAILY_LIMIT: 1,
 
         ADS_ENABLED: true,        // Кнопка видна всегда; без нативного моста покажет ошибку
-        AD_ENERGY_RESTORE: 50,    // Было 35. Ровно 50% шкалы дня за просмотр ролика!
-        AD_ENERGY_DAILY_LIMIT: 1,
+        AD_ENERGY_RESTORE: 50,    // Первый просмотр дня
+        AD_ENERGY_REWARDS: [50, 35, 25],
+        AD_ENERGY_DAILY_LIMIT: 3,
         AD_ENERGY_FALLBACK_PRICE: 5000, // Офлайн/нет фила: энергетик можно купить за рубли
         TURBO_FALLBACK_PRICE: 5000      // Офлайн/нет фила: турбо-звонок за рубли
       },
@@ -5136,7 +5143,16 @@
         const s = String(rawSvg || '').toLowerCase();
         const b = String(bodyName || '').toLowerCase();
         const c = String(category || '').toLowerCase();
+        const tierKey = String(item.tier || '').toLowerCase();
+        const isSuvBody = s === '07' || s === 'suv' || b.includes('внедорожник') || b.includes('пикап') || b.includes('фургон');
+        const luxuryCoupe = !isSuvBody && (c === 'luxury' || tierKey === 'luxury') && (
+          s === 'sport' || s === 'coupe' || s === '08' || s === 'supercar' || s === 'hypercar' ||
+          b.includes('купе') || b.includes('coupe') || b.includes('родстер') || b.includes('гиперкар') || b.includes('суперкар')
+        );
 
+        if (luxuryCoupe) {
+          return { key: 'supercar', label: 'Гиперкар', modelNum: '08' };
+        }
         if (s === '07' || s === 'suv' || b.includes('внедорожник') || b.includes('пикап') || b.includes('фургон')) {
           return { key: 'suv', label: 'Внедорожник 4x4', modelNum: '07' };
         }
@@ -5159,7 +5175,7 @@
           return { key: 'sport', label: 'Спорткупе', modelNum: '02' };
         }
         return { key: 'sedan', label: 'Седан', modelNum: '01' };
-      }, [rawSvg, bodyName, category]);
+      }, [rawSvg, bodyName, category, item.tier]);
 
       const modelKey = modelInfo.key;
 
@@ -11501,7 +11517,7 @@
           >
             <div className="flex items-center gap-1 text-[11px] leading-tight font-black font-mono shrink-0 whitespace-nowrap min-w-max">
               <i className={`fa-solid fa-bolt text-[10px] ${isLow ? 'text-rose-500 animate-pulse' : 'text-amber-400'}`}></i>
-              <span className={isLow ? 'text-rose-400 font-black animate-pulse' : 'text-white font-black'}>{energy}</span>
+              <span className={isLow ? 'text-rose-400 font-black animate-pulse' : 'text-white font-black'}>{Math.round(energy)}</span>
               <span className="text-slate-500 font-normal text-[9px]">/</span>
               <span className="text-slate-400 font-normal text-[10px]">100</span>
               <i className="fa-solid fa-bolt text-[9px] text-amber-500/80"></i>
@@ -13151,7 +13167,7 @@
                 museumCars: Array.isArray(p.museumCars) ? p.museumCars : [],
                 govCars: Array.isArray(p.govCars) ? p.govCars : [],
                 endgameGoal: p.endgameGoal || 'monopoly',
-                energy: p.energy !== undefined ? Math.max(0, Math.min(BALANCE_CONFIG.ENERGY.BASE_MAX, Number(p.energy))) : 100,
+                energy: p.energy !== undefined ? Math.max(0, Math.min(BALANCE_CONFIG.ENERGY.BASE_MAX, Math.round(Number(p.energy) || 0))) : 100,
                 coffeeCountToday: Number(p.coffeeCountToday) || 0,
                 energyDrinksToday: Number(p.energyDrinksToday) || 0,
                 energyHistory: Array.isArray(p.energyHistory) ? p.energyHistory : [],
@@ -13167,6 +13183,16 @@
         return defaultPlayer;
       });
       const [marketTipIdx, setMarketTipIdx] = useState(0);
+
+      // Энергия всегда целая: убираем дробные значения после баффов/расчётов.
+      useEffect(() => {
+        const raw = Number(player?.energy);
+        if (!Number.isFinite(raw)) return;
+        const rounded = Math.max(0, Math.min(BALANCE_CONFIG.ENERGY.BASE_MAX, Math.round(raw)));
+        if (rounded !== raw) {
+          setPlayer(prev => ({ ...prev, energy: rounded }));
+        }
+      }, [player?.energy]);
 
       // Суточный ритм: статистика текущих суток (сбрасывается каждое утро)
       const initialDailyStats = {
@@ -13331,7 +13357,7 @@
       // Энергетик без рекламы: офлайн или реклама не загрузилась
       const handleBuyEnergyDrinkFallback = () => {
         const cfg = BALANCE_CONFIG.ENERGY;
-        const limit = cfg.AD_ENERGY_DAILY_LIMIT || 1;
+        const limit = cfg.AD_ENERGY_DAILY_LIMIT || 3;
         if (energyDrinksTodayRef.current >= limit) {
           showPush('Лимит', 'Энергетик уже получен сегодня.');
           return;
@@ -13345,11 +13371,12 @@
           return;
         }
         if (!tryAcquireActionLock(600)) return;
+        const reward = getAdEnergyReward(energyDrinksTodayRef.current);
 
         setPlayer(prev => ({
           ...prev,
           cash: prev.cash - cfg.AD_ENERGY_FALLBACK_PRICE,
-          energy: Math.min(cfg.BASE_MAX, (prev.energy || 0) + cfg.AD_ENERGY_RESTORE),
+          energy: Math.min(cfg.BASE_MAX, (prev.energy || 0) + reward),
           energyDrinksToday: (prev.energyDrinksToday || 0) + 1
         }));
         energyDrinksTodayRef.current += 1;
@@ -13357,11 +13384,11 @@
           type: 'restore',
           category: 'coffee',
           actionName: 'Энергетик без рекламы',
-          target: `+${cfg.AD_ENERGY_RESTORE}⚡ бодрости за ${cfg.AD_ENERGY_FALLBACK_PRICE} ₽`,
-          amount: cfg.AD_ENERGY_RESTORE
+          target: `+${reward}⚡ бодрости за ${cfg.AD_ENERGY_FALLBACK_PRICE} ₽`,
+          amount: reward
         });
         setExhaustionModal(prev => ({ ...prev, isOpen: false }));
-        showPush('Энергетик куплен', `−${cfg.AD_ENERGY_FALLBACK_PRICE} ₽, +${cfg.AD_ENERGY_RESTORE}⚡`);
+        showPush('Энергетик куплен', `−${cfg.AD_ENERGY_FALLBACK_PRICE} ₽, +${reward}⚡`);
         if (sfx?.playCash) sfx.playCash();
       };
 
@@ -13392,7 +13419,7 @@
       // Просмотр ролика (энергетик)
       const handleWatchAdForEnergy = async () => {
         if (!BALANCE_CONFIG.ENERGY.ADS_ENABLED) return;
-        const limit = BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT || 1;
+        const limit = BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT || 3;
         if (energyDrinksTodayRef.current >= limit) {
           showPush('Лимит видео', 'Энергетик за рекламу уже получен сегодня.');
           return;
@@ -13409,21 +13436,22 @@
         setAdLoading('energy');
         try {
           await requestRewardedAd('energy');
+          const reward = getAdEnergyReward(energyDrinksTodayRef.current);
           energyDrinksTodayRef.current += 1;
           setPlayer(prev => ({
             ...prev,
-            energy: Math.min(BALANCE_CONFIG.ENERGY.BASE_MAX, (prev.energy || 0) + BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE),
+            energy: Math.min(BALANCE_CONFIG.ENERGY.BASE_MAX, (prev.energy || 0) + reward),
             energyDrinksToday: (prev.energyDrinksToday || 0) + 1
           }));
           logEnergyTransaction({
             type: 'restore',
             category: 'coffee',
             actionName: 'Банка энергетика (Видеоролик)',
-            target: `+${BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡ бодрости`,
-            amount: BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE
+            target: `+${reward}⚡ бодрости`,
+            amount: reward
           });
           setExhaustionModal(prev => ({ ...prev, isOpen: false }));
-          showPush('Энергетик!', `Бодрость восстановлена (+${BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡)!`);
+          showPush('Энергетик!', `Бодрость восстановлена (+${reward}⚡)!`);
           if (sfx?.playSuccess) sfx.playSuccess();
         } catch (e) {
           setAdsUnavailable(true);
@@ -15450,7 +15478,7 @@
                   <div className="bg-slate-950/60 p-2.5 rounded-2xl border border-slate-800/80 space-y-1.5">
                     <div className="flex justify-between text-[11px] font-bold">
                       <span className="text-slate-400 text-[10px] uppercase">Энергия</span>
-                      <span className="text-amber-400 font-mono">{player?.energy || 100}/100</span>
+                      <span className="text-amber-400 font-mono">{Math.round(player?.energy ?? 100)}/100</span>
                     </div>
                     <div className="flex gap-1.5">
                       <input
@@ -15812,6 +15840,7 @@
       const [adsUnavailable, setAdsUnavailable] = useState(false);
 
       const canUseAd = BALANCE_CONFIG.ENERGY.ADS_ENABLED && isOnline && !adsUnavailable;
+      const nextAdEnergyReward = getAdEnergyReward(player?.energyDrinksToday || 0);
 
       useEffect(() => {
         const handleOnline = () => {
@@ -15895,6 +15924,18 @@
           preloadedAdsRef.current.energy = false;
         }
       }, [player?.energy, canUseAd]);
+
+      // Турбо-блок нужен только когда есть хотя бы одно авто в продаже.
+      useEffect(() => {
+        if (!canUseAd) return;
+        const hasListedCar = (garage || []).some(c => c && c.isListed && !c.isSold);
+        if (hasListedCar && !preloadedAdsRef.current.turbo) {
+          preloadedAdsRef.current.turbo = true;
+          preloadRewardedAd('turbo');
+        } else if (!hasListedCar) {
+          preloadedAdsRef.current.turbo = false;
+        }
+      }, [garage, canUseAd]);
 
       const incomingCallTimerRef = useRef(null);
       const nextCallScheduleTimerRef = useRef(null);
@@ -17115,7 +17156,7 @@
           if (ach.id === 'clean_rep' && (player.rep >= 5.0 && (player.soldCount || 0) >= 2)) unlocked = true;
           if (ach.id === 'detective' && (type === 'detective' || type === 'defects') && (val >= 2 || (val === 0 && type === 'detective'))) unlocked = true;
           if (ach.id === 'shark_bargain' && (type === 'shark_bargain' || type === 'bargain') && (val >= 15 || (val === 0 && type === 'shark_bargain'))) unlocked = true;
-          if (ach.id === 'garage_king' && (type === 'garage_king' || player.garageCapacity >= 4)) unlocked = true;
+          if (ach.id === 'garage_king' && player.garageCapacity >= 4) unlocked = true;
           if (ach.id === 'repair_master' && (type === 'repair' || type === 'repair_master')) unlocked = true;
           if (ach.id === 'media_star' && player.subscribers >= 1000) unlocked = true;
           if (ach.id === 'profit_max' && (type === 'profit_max' || type === 'profit_margin') && (val >= 25 || (val === 0 && type === 'profit_max'))) unlocked = true;
@@ -19524,7 +19565,9 @@
                 engineSmoke: false
               }
             };
-            return syncCarPriceAfterRepair(updated, player.level);
+            const diagnosed = syncCarDiagnostics(updated);
+            diagnosed.knownDefects = (diagnosed.knownDefects || []).filter(d => d !== 'smoke' && d !== 'emulsion');
+            return syncCarPriceAfterRepair(diagnosed, player.level);
           }));
           showPush('ГБЦ восстановлена!', 'Прокладка ГБЦ заменена, плоскость отшлифована, масло и антифриз свежие!');
         });
@@ -19594,7 +19637,9 @@
                 engineFault: (c.hidden?.engineFault === 'lifters') ? 'normal' : c.hidden?.engineFault
               }
             };
-            return syncCarPriceAfterRepair(updated, player.level);
+            const diagnosed = syncCarDiagnostics(updated);
+            diagnosed.knownDefects = (diagnosed.knownDefects || []).filter(d => d !== 'burnt_valve' && d !== 'carbon_deposit' && d !== 'valves_slack' && d !== 'lifters');
+            return syncCarPriceAfterRepair(diagnosed, player.level);
           }));
           showPush('ГБЦ обслужена!', 'Клапаны отрегулированы и притёрты, нагар удалён, цокот устранён!');
         });
@@ -19658,7 +19703,9 @@
                 engineSmoke: false
               }
             };
-            return syncCarPriceAfterRepair(updated, player.level);
+            const diagnosed = syncCarDiagnostics(updated);
+            diagnosed.knownDefects = (diagnosed.knownDefects || []).filter(d => d !== 'rod_knock' && d !== 'engine_audio');
+            return syncCarPriceAfterRepair(diagnosed, player.level);
           }));
           showPush('КШМ восстановлен!', 'Шатунные вкладыши заменены, шейки КВ отполированы, стук полностью устранён!');
         });
@@ -20703,7 +20750,7 @@
                         </span>
                         <span>•</span>
                         <span className={(player.energy || 0) >= energyCost ? 'text-yellow-400' : 'text-rose-400 font-bold'}>
-                          {player.energy || 0}⚡
+                          {Math.round(player.energy || 0)}⚡
                         </span>
                       </div>
                     </div>
@@ -23522,7 +23569,7 @@
                 }
                 setPushToast(null);
               }}
-              className="absolute top-[76px] sm:top-24 left-4 right-4 z-40 bg-slate-900/95 border border-amber-500/50 shadow-2xl p-3 rounded-2xl flex items-start gap-3 transition-all duration-300 ease-out cursor-pointer active:scale-95 max-h-[70vh] overflow-y-auto custom-scrollbar"
+              className="absolute top-[76px] mt-1.5 sm:top-24 sm:mt-0 left-4 right-4 z-30 bg-slate-900/95 border border-amber-500/50 shadow-2xl p-3 rounded-2xl flex items-start gap-3 transition-all duration-300 ease-out cursor-pointer active:scale-95 max-h-[70vh] overflow-y-auto custom-scrollbar"
               title={pushToast.id ? "Нажмите, чтобы открыть уведомления" : "Нажмите, чтобы закрыть"}
             >
               <div className={`w-8 h-8 rounded-xl ${getCategoryIcon(pushToast.category).bg} ${getCategoryIcon(pushToast.category).text} border ${getCategoryIcon(pushToast.category).border} flex items-center justify-center shrink-0 mt-0.5`}>
@@ -24985,7 +25032,7 @@
                                 title="Текущее местоположение"
                               >
                                 <i className="fa-solid fa-location-dot text-sky-400 text-[9px]"></i>
-                                <span>{player.currentCity || 'Москва'}</span>
+                                <span className="whitespace-nowrap">{player.currentCity || 'Москва'}</span>
                               </div>
                             </div>
                           </div>
@@ -25015,7 +25062,7 @@
                               <i className="fa-solid fa-wallet text-emerald-400/80 text-[10px]"></i>
                             </div>
                             <div className="text-sm sm:text-base font-black font-mono text-emerald-400 truncate">
-                              {(player.cash || 0).toLocaleString()} <span className="font-sans font-normal ml-0.5">₽</span>
+                              {(player.cash || 0) >= 1000000000 ? formatCompactNumber(player.cash || 0) : (player.cash || 0).toLocaleString()} <span className="font-sans font-normal ml-0.5">₽</span>
                             </div>
                             <div className="text-[9px] text-slate-500 truncate">На руках</div>
                           </div>
@@ -25043,7 +25090,7 @@
                           >
                             <div className="flex items-center gap-1.5 font-mono font-black text-white pl-0.5">
                               <i className={`fa-solid fa-bolt text-xs ${(player.energy || 0) <= 20 ? 'text-rose-400 animate-pulse' : 'text-amber-400'}`}></i>
-                              <span className="text-sm">{player.energy || 0}</span>
+                              <span className="text-sm">{Math.round(player.energy || 0)}</span>
                               <span className="text-[10px] text-slate-500 font-normal">/ 100</span>
                             </div>
                             <span className="text-[9px] text-slate-500 uppercase tracking-wider">Энергия</span>
@@ -25100,20 +25147,20 @@
                                 title={(player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT
                                   ? 'Лимит на сегодня'
                                   : canUseAd
-                                    ? 'Выпить энергетик: +50 энергии за просмотр рекламы'
+                                    ? `Восполнить энергию: +${nextAdEnergyReward}⚡ за просмотр рекламы`
                                     : `Реклама недоступна. Выпить энергетик за ${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽`}
                               >
-                                <span className="text-[12px] font-black leading-tight">Выпить энергетик</span>
+                                <span className="text-[12px] font-black leading-tight">Восполнить энергию</span>
                                 <span className="text-[11px] font-mono leading-tight">
                                   {adLoading === 'energy'
                                     ? 'Загрузка…'
                                     : (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT
                                       ? 'Лимит на сегодня'
                                       : canUseAd
-                                        ? '+50⚡ за рекламу'
+                                        ? `+${nextAdEnergyReward}⚡ за рекламу`
                                         : (player.cash || 0) < BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE
                                           ? 'Недостаточно денег'
-                                          : `${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽ • +${BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡`}
+                                          : `${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽ • +${nextAdEnergyReward}⚡`}
                                 </span>
                               </button>
                             )}
@@ -25530,7 +25577,7 @@
                           className="flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-900/95 border border-amber-500/30 text-amber-400 font-bold text-[11px] sm:text-xs cursor-pointer active:scale-95 transition shrink-0 whitespace-nowrap"
                         >
                           <span>⚡</span>
-                          <span>{player.energy || 0}</span>
+                          <span>{Math.round(player.energy || 0)}</span>
                           <span className="text-[10px] text-slate-400 font-normal">/{player.maxEnergy || 100}</span>
                         </div>
                       </div>
@@ -27669,29 +27716,29 @@
                   <div className={`space-y-4 w-full ${isModal ? 'max-w-none pb-10 pt-1' : 'max-w-4xl mx-auto pb-8'}`}>
                     {/* Если в режиме модального окна — плашка закрытия */}
                     {isModal && (
-                      <div className="sticky top-0 z-30 bg-slate-950/95 backdrop-blur border-b border-slate-800 py-2.5 px-3 -mt-1 mb-3 flex justify-between items-center gap-2">
+                      <div className={`sticky top-0 z-50 border-b py-2.5 px-3 -mt-1 mb-3 flex justify-between items-center gap-2 ${settings.theme === 'light' ? 'bg-white border-slate-200' : 'bg-slate-950 border-slate-800'}`}>
                         <button
                           onClick={onClose}
-                          className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 active:scale-95 transition shrink-0"
+                          className={`px-3 py-1.5 font-bold text-xs rounded-xl flex items-center gap-1.5 active:scale-95 transition shrink-0 ${settings.theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-900' : 'bg-slate-800 hover:bg-slate-700 text-white'}`}
                         >
                           <i className="fa-solid fa-arrow-left"></i> <span className="hidden sm:inline">В гараж</span>
                         </button>
                         <div className="text-center truncate px-2 hidden sm:block">
-                          <div className="text-xs font-black text-white truncate">{targetCar.fullName}</div>
+                          <div className={`text-xs font-black truncate ${settings.theme === 'light' ? 'text-slate-900' : 'text-white'}`}>{targetCar.fullName}</div>
                           <div className="text-[10px] text-amber-400 font-mono">Досье об авто • Верстак СТО</div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           {/* Блок ресурсов в шапке экрана (Деньги + Энергия) */}
                           <div className="flex items-center gap-1.5 shrink-0 select-none">
                             <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-900/95 border border-emerald-500/30 text-emerald-400 font-extrabold text-[11px] sm:text-xs shadow-sm shrink-0 whitespace-nowrap">
-                              <span>{((player.cash ?? player.balance) || 0).toLocaleString('ru-RU')} ₽</span>
+                              <span>{((player.cash ?? player.balance) || 0) >= 1000000000 ? formatCompactNumber((player.cash ?? player.balance) || 0) : ((player.cash ?? player.balance) || 0).toLocaleString('ru-RU')} ₽</span>
                             </div>
                             <div
                               onClick={() => setShowEnergyModal && setShowEnergyModal(true)}
                               className="flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-900/95 border border-amber-500/30 text-amber-400 font-bold text-[11px] sm:text-xs cursor-pointer active:scale-95 transition shrink-0 whitespace-nowrap"
                             >
                               <span>⚡</span>
-                              <span>{player.energy || 0}</span>
+                              <span>{Math.round(player.energy || 0)}</span>
                               <span className="text-[10px] text-slate-400 font-normal">/{player.maxEnergy || 100}</span>
                             </div>
                           </div>
@@ -27786,7 +27833,7 @@
                               onClick={() => setTurboModalCar(targetCar)}
                               className="px-3 py-1.5 bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 border border-amber-500/50 text-amber-300 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shadow-sm"
                             >
-                              <span>⚡</span><span>{canUseAd ? 'Турбо-звонок (Ad)' : `Турбо-звонок (${BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE.toLocaleString()} ₽)`}</span>
+                              <span>⚡</span><span>{canUseAd ? 'Турбо-звонок (Реклама)' : `Турбо-звонок (${BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE.toLocaleString()} ₽)`}</span>
                             </button>
                           )}
                           <button
@@ -27816,45 +27863,44 @@
                         </div>
                       </div>
 
-                      {/* Большой векторный рендер автомобиля с бейджами */}
-                      <div className="h-44 sm:h-48 w-full car-card-preview-stage rounded-2xl flex items-center justify-center p-2 relative overflow-hidden shadow-lg border">
-                        <CarVector car={targetCar} svg={targetCar.svg} color={targetCar.color} className="w-full h-full drop-shadow-xl" />
-
-                        <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
+                      {(targetCar.isListed || targetCar.isPromoted || targetCar.isOriginalServiced || targetCar.isCodedExtra || targetCar.reservedDeposit || targetCar.mods?.hasWheels || targetCar.mods?.hasSub || targetCar.mods?.hasCoolPlate) && (
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {targetCar.isListed && (
-                            <div className="bg-emerald-500 text-slate-950 text-[10px] font-black uppercase px-2.5 py-1 rounded-full shadow-md flex items-center gap-1">
+                            <div className="bg-emerald-500 text-slate-950 text-[9px] font-black uppercase px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
                               <i className="fa-solid fa-tag"></i> В продаже
                             </div>
                           )}
                           {targetCar.isPromoted && (
-                            <div className="bg-purple-600 text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-full shadow-md flex items-center gap-1">
+                            <div className="bg-purple-600 text-white text-[9px] font-black uppercase px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
                               <i className="fa-solid fa-bullhorn"></i> Продвижение 2.2x
                             </div>
                           )}
                           {targetCar.isOriginalServiced && (
-                            <div className="bg-amber-400 text-slate-950 text-[10px] font-black uppercase px-2.5 py-1 rounded-full shadow-md flex items-center gap-1">
+                            <div className="bg-amber-400 text-slate-950 text-[9px] font-black uppercase px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
                               <i className="fa-solid fa-star"></i> Обслужен оригиналом
                             </div>
                           )}
                           {targetCar.isCodedExtra && (
-                            <div className="bg-indigo-600 text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-full shadow-md flex items-center gap-1">
+                            <div className="bg-indigo-600 text-white text-[9px] font-black uppercase px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
                               <i className="fa-solid fa-microchip"></i> Launch PROS
                             </div>
                           )}
-                        </div>
-
-                        <div className="absolute top-3 right-3 flex flex-col gap-1.5 items-end z-10">
                           {targetCar.reservedDeposit && (
-                            <div className="bg-sky-500 text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-full shadow-md flex items-center gap-1">
+                            <div className="bg-sky-500 text-white text-[9px] font-black uppercase px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
                               <i className="fa-solid fa-lock"></i> Бронь: {targetCar.reservedBuyer} ({targetCar.reservedDeposit.toLocaleString()} ₽)
                             </div>
                           )}
                           {(targetCar.mods?.hasWheels || targetCar.mods?.hasSub || targetCar.mods?.hasCoolPlate) && (
-                            <div className="bg-amber-500 text-slate-950 text-[10px] font-black uppercase px-2.5 py-1 rounded-full shadow-md flex items-center gap-1">
+                            <div className="bg-amber-500 text-slate-950 text-[9px] font-black uppercase px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
                               <i className="fa-solid fa-gem"></i> Дорогие ништяки
                             </div>
                           )}
                         </div>
+                      )}
+
+                      {/* Большой векторный рендер автомобиля без наложенных бейджей */}
+                      <div className="h-44 sm:h-48 w-full car-card-preview-stage rounded-2xl flex items-center justify-center p-2 relative overflow-hidden shadow-lg border">
+                        <CarVector car={targetCar} svg={targetCar.svg} color={targetCar.color} className="w-full h-full drop-shadow-xl" />
                       </div>
 
                       {targetCar.easterEgg && (
@@ -28037,7 +28083,7 @@
                               Рынок
                             </button>
                             <button type="button" onClick={() => applyQuickMarkup(targetCar, 'max')} className="min-h-[36px] py-1.5 px-1 bg-slate-800 hover:bg-slate-700 text-emerald-400 rounded-lg text-[11px] font-bold transition active:scale-95 flex items-center justify-center text-center">
-                              +20% (Макс.)
+                              +{analysis.maxAllowed}% (Макс.)
                             </button>
                           </div>
                         </div>
@@ -28073,7 +28119,7 @@
                             className="shrink-0 whitespace-nowrap px-4 py-2 h-10 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition shadow-lg"
                           >
                             <i className="fa-solid fa-check"></i>
-                            <span>✓ Сохранить</span>
+                            <span>Сохранить</span>
                           </button>
                         </div>
                       </div>
@@ -28206,7 +28252,15 @@
                             <div className="p-2 rounded-xl bg-slate-950 border border-slate-800/80">
                               <div className="text-[9px] text-slate-500 uppercase font-bold">Статус стоянки</div>
                               <div className="font-semibold text-slate-300 mt-0.5 text-[10px]">
-                                {car.branchId ? 'В боксе филиала' : (car.logisticsStatus === 'at_seller_lot' && !car.isAuctionCar && !car.fromAuction ? 'Стоянка продавца' : 'Личный гараж')}
+                                {car.logisticsStatus === 'in_carrier_delivery'
+                                  ? 'В пути на автовозе'
+                                  : car.branchId
+                                    ? (car.branchId === getHomeBranchInfo(player).homeBranchId
+                                      ? 'В домашнем гараже'
+                                      : `В филиале (${branches?.[car.branchId]?.cityName || car.currentCity || car.city || 'город'})`)
+                                    : (car.logisticsStatus === 'at_seller_lot' && !car.isAuctionCar && !car.fromAuction
+                                      ? 'Стоянка продавца'
+                                      : 'В домашнем гараже')}
                               </div>
                             </div>
 
@@ -30145,7 +30199,7 @@
                                           <div className="grid grid-cols-3 gap-1.5">
                                             <button type="button" onClick={(e) => { e.stopPropagation(); applyPreset(car, 'dump'); }} className="py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-[11px] font-bold text-rose-300 active:scale-95 transition">Срочно (-20%)</button>
                                             <button type="button" onClick={(e) => { e.stopPropagation(); applyPreset(car, 'market'); }} className="py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-[11px] font-bold text-sky-300 active:scale-95 transition">Рынок</button>
-                                            <button type="button" onClick={(e) => { e.stopPropagation(); applyPreset(car, 'max'); }} className="py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-[11px] font-bold text-emerald-400 active:scale-95 transition">+20% (Макс.)</button>
+                                            <button type="button" onClick={(e) => { e.stopPropagation(); applyPreset(car, 'max'); }} className="py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-[11px] font-bold text-emerald-400 active:scale-95 transition">+{analysis.maxAllowed}% (Макс.)</button>
                                           </div>
 
                                           {/* Инпут + Сохранить (ровно 2 элемента, никогда не вылезают за границы) */}
@@ -33375,12 +33429,12 @@
                           <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
                             ТАМОЖЕННЫЙ ТЕРМИНАЛ
                           </span>
-                          <span className="text-[10px] font-mono text-slate-400 truncate">
+                          <span className="text-[10px] font-mono text-slate-400 truncate min-w-0">
                             {containerAuction.portTitle} • г. {containerAuction.portCity}
                           </span>
                         </div>
-                        <h2 className="text-base sm:text-lg font-black text-white tracking-tight flex items-center gap-1.5 truncate">
-                          БИТВА ЗА КОНТЕЙНЕРЫ <span className="text-amber-400">({(containerAuction.totalPoolTarget || 8000000).toLocaleString()} ₽)</span>
+                        <h2 className="text-base sm:text-xl font-black text-white tracking-tight leading-tight flex flex-wrap items-center gap-1.5">
+                          БИТВА ЗА КОНТЕЙНЕР <span className="text-amber-400">({(containerAuction.totalPoolTarget || 8000000).toLocaleString()} ₽)</span>
                         </h2>
                       </div>
                     </div>
@@ -33749,7 +33803,7 @@
                                     className="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black shadow transition active:scale-95 flex items-center gap-1.5"
                                   >
                                     <i className="fa-solid fa-play text-[10px]"></i>
-                                    <span>Следующий ход</span>
+                                    <span className="whitespace-nowrap">След. ход</span>
                                   </button>
                                   <button
                                     type="button"
@@ -33769,7 +33823,7 @@
                                     className="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black shadow transition active:scale-95 flex items-center gap-1.5"
                                   >
                                     <i className="fa-solid fa-play text-[10px]"></i>
-                                    <span>Следующий ход</span>
+                                    <span className="whitespace-nowrap">След. ход</span>
                                   </button>
                                   <button
                                     type="button"
@@ -33834,7 +33888,18 @@
               const status = profit > 500000 ? 'jackpot' : profit >= 0 ? 'profit' : 'loss';
               const sellPrice = Math.round(carPrice * 0.8);
               const garageCapacity = player.garageSlots || player.garageCapacity || 2;
-              const isGarageFull = !hasFreeGarageSlotForPurchase(player, garage, branches, player?.currentCity || player?.homeCity || player?.city, deliveries);
+              const homeInfo = getHomeBranchInfo(player);
+              const homeBranchId = homeInfo.homeBranchId;
+              const wonCarCity = wonCar.currentCity || wonCar.city || homeInfo.homeCityName;
+              const claimBranchId = getBranchIdForCity(branches, wonCarCity) || homeBranchId;
+              const claimBranch = branches?.[claimBranchId];
+              const claimBranchCapacity = Number(claimBranch?.capacity) || garageCapacity;
+              const claimBranchOccupancy = getBranchOccupancy(garage, claimBranchId, branches);
+              const claimBranchFree = claimBranchId
+                ? getBranchFreeSlotsWithIncoming(branches, garage, deliveries, claimBranchId)
+                : (garage.length < garageCapacity ? 1 : 0);
+              const isBranchClaim = Boolean(claimBranchId && claimBranchId !== homeBranchId);
+              const isGarageFull = claimBranchFree <= 0;
               const isAlreadyInGarage = garage.some(c => c.id === wonCar.id);
               const isSold = Boolean(wonCar.isSoldToPortDealers || containerReward.claimed);
               const carTitle = wonCar.fullName?.includes('[Контейнерный конфискат]')
@@ -33937,8 +34002,7 @@
                             return;
                           }
                           setIsActionLocked(true);
-                          const { homeBranchId } = getHomeBranchInfo(player);
-                          const carWithLogistics = withLogisticsDefaults(wonCar, player, homeBranchId);
+                          const carWithLogistics = withLogisticsDefaults(wonCar, player, claimBranchId);
                           setGarage(g => {
                             if (g.some(c => c.id === wonCar.id)) return g;
                             return [...g, carWithLogistics];
@@ -33959,7 +34023,9 @@
                         <span>
                           {isAlreadyInGarage
                             ? '✓ Автомобиль уже в вашем гараже'
-                            : `Забрать в гараж (${garage.length}/${garageCapacity})`}
+                            : isBranchClaim
+                              ? `Забрать в филиал (${claimBranchOccupancy}/${claimBranchCapacity})`
+                              : `Забрать в гараж (${garage.length}/${garageCapacity})`}
                         </span>
                       </button>
 
@@ -34003,8 +34069,7 @@
                         type="button"
                         onClick={() => {
                           if (!isSold && !isAlreadyInGarage && !isGarageFull) {
-                            const { homeBranchId } = getHomeBranchInfo(player);
-                            const carWithLogistics = withLogisticsDefaults(wonCar, player, homeBranchId);
+                            const carWithLogistics = withLogisticsDefaults(wonCar, player, claimBranchId);
                             setGarage(g => {
                               if (g.some(c => c.id === wonCar.id)) return g;
                               return [...g, carWithLogistics];
@@ -34794,7 +34859,7 @@
                           <span className="text-xl">🥤</span>
                           <div>
                             <div className="text-xs font-black text-white">
-                              {canUseAd ? 'Энергетик за рекламу' : 'Энергетик без рекламы'} (+{BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE}⚡)
+                              {canUseAd ? 'Восполнить энергию за рекламу' : 'Энергетик без рекламы'} (+{nextAdEnergyReward}⚡)
                             </div>
                             <div className="text-[10px] text-slate-400">
                               {adLoading === 'energy'
