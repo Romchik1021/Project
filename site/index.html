@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#07080c">
   <title>Барыга: Автоимперия — симулятор перекупа</title>
-  <meta name="description" content="Офлайн-симулятор перекупа: осмотр, торг, ремонт, аукционы, МРЭО и своя автоимперия. Без доната и золотых машин.">
+  <meta name="description" content="Офлайн-симулятор перекупа: осмотр, торг, ремонт, аукционы, МРЭО и своя автоимперия. Без Pay-to-Win и покупки валюты.">
   <link rel="icon" href="icon.png">
   <style>
     :root {
@@ -30,6 +30,7 @@
         var(--bg);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
       line-height: 1.55;
+      overflow-x: hidden;
     }
     body::before {
       content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .35;
@@ -47,6 +48,8 @@
     .nav-links a { color: #cbd5e1; text-decoration: none; font-size: 12px; font-weight: 700; }
     .nav-links a:hover { color: var(--amber); }
     .nav-right { display: flex; align-items: center; gap: 10px; }
+    .guide-nav { color: var(--amber); border-color: rgba(255,194,71,.35); background: rgba(255,194,71,.08); }
+    .guide-nav:hover { border-color: var(--amber); background: rgba(255,194,71,.15); }
     .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 13px; padding: 13px 19px; font-weight: 900; text-decoration: none; border: 1px solid transparent; transition: .18s ease; white-space: nowrap; }
     .btn:hover { transform: translateY(-2px); filter: brightness(1.06); }
     .btn-primary { color: #171006; background: linear-gradient(135deg, #ffd36b, var(--amber) 48%, var(--orange)); box-shadow: 0 14px 34px rgba(255,122,26,.16); }
@@ -85,6 +88,8 @@
     .step h3 { margin: 0 0 7px; font-size: 17px; }
     .step p { margin: 0; color: var(--muted); font-size: 12px; }
     .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .guide-cta { display: flex; justify-content: center; margin-top: 18px; }
+    .guide-cta .btn { padding: 13px 18px; font-size: 12px; }
     .feature { padding: 21px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); }
     .feature .ico { width: 37px; height: 37px; display: grid; place-items: center; border-radius: 11px; color: var(--amber); background: rgba(255,194,71,.08); border: 1px solid rgba(255,194,71,.18); margin-bottom: 13px; font-size: 15px; }
     .feature h3 { margin: 0 0 5px; font-size: 15px; }
@@ -118,14 +123,19 @@
       .hero { grid-template-columns: 1fr; padding-top: 38px; }
       .phone-wrap { min-height: 520px; }
       .nav-links { display: none; }
-      .features, .steps, .updates { grid-template-columns: repeat(2, 1fr); }
+      .features, .steps { grid-template-columns: repeat(2, 1fr); }
       .section-grid, .shots { grid-template-columns: repeat(2, 1fr); }
     }
     @media (max-width: 620px) {
       .wrap { width: calc(100% - 28px); }
-      .nav { padding: 16px 0; }
+      .nav { padding: 14px 0; gap: 8px; }
+      .brand { gap: 0; }
+      .brand span { display: none; }
+      .brand img { width: 36px; height: 36px; border-radius: 10px; }
       .brand small { display: none; }
-      .nav-right .btn { display: none; }
+      .nav-right { gap: 6px; }
+      .nav-right .btn { display: inline-flex; padding: 8px 9px; font-size: 10px; border-radius: 10px; }
+      .nav-right .btn-primary { padding: 8px 10px; }
       h1 { font-size: clamp(45px, 14vw, 72px); }
       .hero { padding: 34px 0 40px; gap: 8px; }
       .stats { grid-template-columns: repeat(2, 1fr); }
@@ -155,11 +165,10 @@
       <div class="nav-links">
         <a href="#how">Как играть</a>
         <a href="#features">Возможности</a>
-        <a href="#sections">Разделы</a>
-        <a href="#updates">Обновления</a>
         <a href="#screens">Экраны</a>
       </div>
       <div class="nav-right">
+        <a class="btn btn-ghost btn-sm guide-nav" href="guide.html">📖 База знаний</a>
         <a class="btn btn-primary btn-sm" href="https://www.rustore.ru/catalog/app/com.baryga.game">Скачать</a>
       </div>
     </nav>
@@ -169,7 +178,7 @@
         <div>
           <div class="eyebrow">Автобизнес без цензуры</div>
           <h1>Покупай дешевле.<br><span>Продавай дороже.</span></h1>
-          <p class="lead">Офлайн-симулятор перекупа: осмотр, торг, ремонт, аукционы и МРЭО. Без доната и золотых машин — только диагностика и ваши решения.</p>
+          <p class="lead">Офлайн-симулятор перекупа: осмотр, торг, ремонт, аукционы и МРЭО. Без Pay-to-Win и покупки валюты — только диагностика и ваши решения.</p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="https://www.rustore.ru/catalog/app/com.baryga.game">Скачать в RuStore</a>
             <a class="btn btn-ghost" href="https://t.me/baryga_game">Telegram</a>
@@ -201,49 +210,25 @@
           <article class="step"><h3>Проверь и торгуйся</h3><p>Осмотри кузов, послушай двигатель, проверь документы. Найди дефект — получи скидку.</p></article>
           <article class="step"><h3>Восстанови и продай</h3><p>Ремонт, детейлинг, номера, автовоз. Считай прибыль и расти до автоимперии.</p></article>
         </div>
+        <div class="guide-cta">
+          <a class="btn btn-gold" href="guide.html">Открыть подробную энциклопедию и обучение →</a>
+        </div>
       </section>
 
       <section class="section" id="features">
         <div class="section-head">
-          <div><div class="kicker">Механики</div><h2>Что внутри</h2></div>
-          <div class="section-note">Глубина важнее количества кнопок.</div>
+          <div><div class="kicker">Механики и разделы</div><h2>Что внутри</h2></div>
+          <div class="section-note">Восемь опор игры — без повторов и лишних экранов.</div>
         </div>
         <div class="features">
           <article class="feature"><div class="ico">◉</div><h3>Честная диагностика</h3><p>Кузов, двигатель, документы. Ищите то, что продавец предпочёл бы скрыть.</p></article>
           <article class="feature"><div class="ico">↯</div><h3>Живой торг</h3><p>Характер, терпение и аргументы. Можно сбить цену, а можно уйти в чёрный список.</p></article>
           <article class="feature"><div class="ico">⌂</div><h3>Гараж и СТО</h3><p>Ремонт, разбор, покраска и детейлинг. Считайте вложения, а не просто жмите «починить».</p></article>
           <article class="feature"><div class="ico">₽</div><h3>Аукционы и контейнеры</h3><p>Лоты с характером: от брошенных гаражей до портовых контейнеров.</p></article>
-          <article class="feature"><div class="ico">◎</div><h3>МРЭО и номера</h3><p>Постановка на учёт, перевес знаков и коллекционные номера.</p></article>
-          <article class="feature"><div class="ico">∞</div><h3>Офлайн и без доната</h3><p>53 МБ, игра без постоянного интернета. Никаких золотых машин и продажи валюты.</p></article>
-        </div>
-      </section>
-
-      <section class="section" id="sections">
-        <div class="section-head">
-          <div><div class="kicker">Разделы</div><h2>Больше, чем авторынок</h2></div>
-          <div class="section-note">Каждый раздел — отдельная часть пути перекупа.</div>
-        </div>
-        <div class="section-grid">
-          <article class="section-card"><div class="tag">Порт</div><h3>Контейнеры</h3><p>Лоты из порта с неожиданным содержимым.</p></article>
-          <article class="section-card"><div class="tag">Азарт</div><h3>Гаражные аукционы</h3><p>Торги за брошенные гаражи и интересные лоты.</p></article>
-          <article class="section-card"><div class="tag">Документы</div><h3>МРЭО</h3><p>Учёт, номера и юридические проверки.</p></article>
-          <article class="section-card"><div class="tag">Контент</div><h3>Автоблог</h3><p>Своя аудитория, публикации и репутация.</p></article>
-          <article class="section-card"><div class="tag">Профиль</div><h3>Личный кабинет</h3><p>Достижения, коллекция и прогресс.</p></article>
-          <article class="section-card"><div class="tag">Логистика</div><h3>Билеты и перегоны</h3><p>Поездки между городами и автовозы.</p></article>
-          <article class="section-card"><div class="tag">Работа</div><h3>Заявки</h3><p>Клиенты, подборы и заказы на осмотр.</p></article>
-          <article class="section-card"><div class="tag">Экономика</div><h3>Гараж и банк</h3><p>Ремонт, филиалы, кредиты и расходы.</p></article>
-        </div>
-      </section>
-
-      <section class="section" id="updates">
-        <div class="section-head">
-          <div><div class="kicker">Развитие</div><h2>Игра обновляется</h2></div>
-          <div class="section-note">Без громких обещаний. Просто делаем игру лучше.</div>
-        </div>
-        <div class="updates">
-          <article class="update"><div class="line"></div><h3>Стабильность</h3><p>Убираем сбои, чиним сохранения и делаем сессии ровнее.</p></article>
-          <article class="update"><div class="line"></div><h3>Удобство</h3><p>Улучшаем интерфейс, читаемость и управление на телефоне и планшете.</p></article>
-          <article class="update"><div class="line"></div><h3>Контент</h3><p>Постепенно расширяем игру новыми возможностями. Подробности — в RuStore.</p></article>
+          <article class="feature"><div class="ico">◎</div><h3>МРЭО и номера</h3><p>Учёт, перевес знаков и коллекционные номера.</p></article>
+          <article class="feature"><div class="ico">✎</div><h3>Автоблог и репутация</h3><p>Посты о находках и разоблачениях растят подписчиков и скорость звонков.</p></article>
+          <article class="feature"><div class="ico">⌕</div><h3>Заявки и подбор</h3><p>Клиенты, выездные осмотры и заказы на подбор под ключ.</p></article>
+          <article class="feature"><div class="ico">∞</div><h3>Офлайн и без Pay-to-Win</h3><p>53 МБ, игра без постоянного интернета. Никаких золотых машин и покупки валюты.</p></article>
         </div>
       </section>
 
@@ -295,11 +280,10 @@
       <div>
         <strong>Барыга: Автоимперия</strong><br>
         Разработчик: Сурков Роман<br>
-        <a href="privacy.html">Политика конфиденциальности</a> · <a href="app-ads.txt">app-ads.txt</a>
+        <a href="privacy.html">Политика конфиденциальности</a>
       </div>
       <div style="text-align:right">
-        <a href="https://www.rustore.ru/catalog/app/com.baryga.game">RuStore</a> · <a href="https://t.me/baryga_game">Telegram</a>
-        <a class="settings-link" href="admin.html?v=2" title="Настройки сайта" aria-label="Настройки сайта">⚙</a><br>
+        <a href="https://www.rustore.ru/catalog/app/com.baryga.game">RuStore</a> · <a href="https://t.me/baryga_game">Telegram</a><br>
         <span style="color:#5e6878">© 2026</span>
       </div>
       <div class="fine">Названия автомобилей, компаний и номера вымышлены. Игра не является официальным продуктом автопроизводителей.</div>

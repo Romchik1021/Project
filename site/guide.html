@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0f19">
+  <title>База знаний и Справочник перекупа — Барыга: Автоимперия</title>
+  <meta name="description" content="Подробное обучение по «Барыга: Автоимперия»: диагностика, торг, верстак, МРЭО, контейнеры, классы авто и ответы на вопросы.">
+  <link rel="icon" href="icon.png">
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel: #111827;
+      --panel-2: #0d1421;
+      --line: rgba(148, 163, 184, .16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --amber: #ffc247;
+      --orange: #ff7a1a;
+      --green: #34d399;
+      --blue: #7dd3fc;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; color: var(--text); background:
+        radial-gradient(900px 500px at 12% -8%, rgba(245, 158, 11, .11), transparent 65%),
+        radial-gradient(800px 500px at 95% 5%, rgba(59, 130, 246, .08), transparent 60%),
+        var(--bg);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      line-height: 1.65;
+      overflow-x: hidden;
+    }
+    a { color: var(--blue); }
+    .top {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+      padding: 18px 22px; border-bottom: 1px solid var(--line); background: rgba(11, 15, 25, .96);
+      position: sticky; top: 0; z-index: 20; backdrop-filter: blur(12px);
+    }
+    .top-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 auto; }
+    .back { color: #cbd5e1; text-decoration: none; font-size: 12px; font-weight: 800; white-space: nowrap; }
+    .back:hover { color: var(--amber); }
+    .top-title { margin: 0; font-size: clamp(15px, 2.4vw, 21px); letter-spacing: -.03em; line-height: 1.15; min-width: 0; overflow-wrap: anywhere; }
+    .top-title span { color: var(--amber); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 10px 14px; border-radius: 11px; text-decoration: none; font-size: 11px; font-weight: 900;
+      white-space: nowrap; border: 1px solid var(--line); color: var(--text); background: #151d2c;
+    }
+    .btn:hover { border-color: rgba(255,194,71,.5); }
+    .btn-gold { color: #171006; background: linear-gradient(135deg, #ffd36b, var(--amber) 55%, var(--orange)); border-color: transparent; }
+    .shell { width: min(1180px, calc(100% - 32px)); margin: 0 auto; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; padding: 28px 0 60px; min-width: 0; }
+    .side { position: sticky; top: 92px; align-self: start; min-width: 0; }
+    .side-title { color: var(--muted); font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: .16em; margin: 0 0 9px 4px; }
+    .side nav { display: grid; gap: 4px; }
+    .side a { display: block; padding: 8px 10px; border-radius: 9px; color: #cbd5e1; text-decoration: none; font-size: 11px; font-weight: 700; border: 1px solid transparent; }
+    .side a:hover { color: var(--amber); background: rgba(255,194,71,.06); border-color: rgba(255,194,71,.16); }
+    .content { min-width: 0; overflow-x: hidden; }
+    .intro { margin: 0 0 18px; color: #cbd5e1; font-size: 14px; max-width: 760px; }
+    .search-wrap { position: relative; margin: 0 0 12px; }
+    .search {
+      width: 100%; padding: 14px 44px 14px 16px; border: 1px solid var(--line); border-radius: 14px;
+      background: var(--panel); color: var(--text); font: inherit; font-size: 14px; outline: none;
+    }
+    .search:focus { border-color: var(--amber); box-shadow: 0 0 0 3px rgba(255,194,71,.1); }
+    .search-icon { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+    .search-meta { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 10px; margin: 0 2px 14px; }
+    .chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: thin; }
+    .chip { flex: 0 0 auto; border: 1px solid var(--line); background: var(--panel); color: #cbd5e1; border-radius: 999px; padding: 7px 11px; font: inherit; font-size: 10px; font-weight: 800; cursor: pointer; }
+    .chip.active { color: #171006; background: var(--amber); border-color: transparent; }
+    .wiki-section { scroll-margin-top: 96px; margin: 0 0 30px; }
+    .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin: 0 0 11px; }
+    .section-heading h2 { margin: 0; font-size: clamp(20px, 2.8vw, 28px); line-height: 1.15; letter-spacing: -.04em; }
+    .section-heading .num { color: var(--amber); font-size: 10px; font-weight: 900; letter-spacing: .12em; white-space: nowrap; }
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; }
+    .card { padding: 16px; border: 1px solid var(--line); border-radius: 15px; background: linear-gradient(150deg, rgba(17,24,39,.95), rgba(9,13,22,.94)); min-width: 0; }
+    .card h3 { margin: 0 0 6px; font-size: 14px; line-height: 1.25; }
+    .card p { margin: 0 0 8px; color: #cbd5e1; font-size: 12px; overflow-wrap: anywhere; }
+    .card p:last-child { margin-bottom: 0; }
+    .card ul { margin: 7px 0 0; padding-left: 17px; color: #cbd5e1; font-size: 11.5px; }
+    .card li { margin: 4px 0; }
+    .formula { display: block; margin: 9px 0; padding: 9px 10px; border: 1px solid rgba(255,194,71,.25); border-radius: 9px; color: var(--amber); background: rgba(255,194,71,.06); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; white-space: normal; overflow-wrap: anywhere; }
+    .tag { display: inline-block; color: var(--green); font-size: 8px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 7px; }
+    table { width: 100%; border-collapse: collapse; margin: 9px 0 3px; font-size: 11px; table-layout: fixed; }
+    th, td { text-align: left; vertical-align: top; padding: 7px 7px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+    th { color: var(--amber); font-size: 9px; text-transform: uppercase; letter-spacing: .06em; font-weight: 900; }
+    td { color: #dbe4f0; }
+    tr:last-child td { border-bottom: 0; }
+    .good { color: var(--green); font-weight: 800; }
+    .warn { color: #fbbf24; font-weight: 800; }
+    .bad { color: #fb7185; font-weight: 800; }
+    .faq-card { grid-column: 1 / -1; }
+    details { border-top: 1px solid var(--line); padding: 10px 0 2px; }
+    details:first-of-type { border-top: 0; }
+    summary { cursor: pointer; color: #e2e8f0; font-size: 12px; font-weight: 800; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
+    summary::after { content: "+"; color: var(--amber); font-size: 15px; line-height: 1; }
+    details[open] summary::after { content: "−"; }
+    details p { margin: 7px 0 0; color: #cbd5e1; font-size: 11.5px; }
+    .empty { display: none; padding: 22px; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); font-size: 12px; text-align: center; }
+    .footer { border-top: 1px solid var(--line); padding: 20px 0 34px; color: var(--muted); font-size: 11px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .footer a { color: #cbd5e1; text-decoration: none; }
+    .footer a:hover { color: var(--amber); }
+    @media (max-width: 860px) {
+      .shell { grid-template-columns: 1fr; padding-top: 18px; }
+      .side { position: static; }
+      .side nav { display: flex; overflow-x: auto; gap: 5px; padding-bottom: 4px; }
+      .side a { flex: 0 0 auto; white-space: nowrap; }
+      .side-title { display: none; }
+    }
+    @media (max-width: 640px) {
+      .top { padding: 12px 14px; gap: 9px; }
+      .top-left { flex: 1 1 100%; }
+      .top .btn { padding: 8px 10px; font-size: 10px; }
+      .shell { width: calc(100% - 24px); }
+      .cards { grid-template-columns: 1fr; }
+      .card { padding: 14px; }
+      .section-heading { align-items: start; flex-direction: column; gap: 4px; }
+      .intro { font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="top-left">
+      <a class="back" href="index.html">← На главную</a>
+      <h1 class="top-title">База знаний и <span>Справочник перекупа</span></h1>
+    </div>
+    <a class="btn btn-gold" href="https://www.rustore.ru/catalog/app/com.baryga.game">Скачать в RuStore</a>
+  </header>
+
+  <main class="shell">
+    <aside class="side">
+      <div class="side-title">Разделы</div>
+      <nav id="sideNav"></nav>
+    </aside>
+
+    <div class="content">
+      <p class="intro">Всё, что нужно знать перед первой сделкой: приборы, окна игры, ремонт, МРЭО, контейнеры, классы авто и ответы на частые вопросы. Ищите по словам — например, «шпатлёвка», «VIN», «задаток», «автовоз» или «наценка».</p>
+
+      <div class="search-wrap">
+        <input id="search" class="search" type="search" placeholder="Поиск по базе: шпатлёвка, VIN, K-Line, контейнер…" autocomplete="off" aria-label="Поиск по базе знаний">
+        <span class="search-icon">⌕</span>
+      </div>
+      <div class="search-meta"><span id="resultCount">Все разделы</span><span>Данные обновлены под 1.0.7</span></div>
+
+      <div class="chips" id="tabs" role="tablist" aria-label="Фильтры разделов">
+        <button class="chip active" data-cat="all" type="button">Все разделы</button>
+        <button class="chip" data-cat="beginner" type="button">Новичкам</button>
+        <button class="chip" data-cat="windows" type="button">Окна и функции</button>
+        <button class="chip" data-cat="diagnostics" type="button">Приборы и диагностика</button>
+        <button class="chip" data-cat="economy" type="button">Экономика и классы</button>
+        <button class="chip" data-cat="faq" type="button">FAQ</button>
+      </div>
+
+      <div id="wikiRoot"></div>
+      <div id="empty" class="empty">Ничего не найдено. Попробуйте «шпатлёвка», «VIN», «задаток» или «автовоз».</div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>Барыга: Автоимперия · справочник игрока</span>
+    <span><a href="index.html">На главную</a> · <a href="privacy.html">Политика конфиденциальности</a> · <a href="https://t.me/baryga_game">Telegram</a></span>
+  </footer>
+
+  <script>
+    const WIKI_DATA = [
+      {
+        id: 'start', num: '01', category: 'beginner',
+        title: 'Быстрый старт и экономика сделки',
+        subtitle: 'Анти-слив для новичка',
+        cards: [
+          {
+            title: 'Формула чистого навара',
+            tag: 'Главное',
+            html: '<span class="formula">Цена продажи − (Покупка + Ремонт + Доставка + Пошлины)</span><p>Покупка «по низу рынка» с убитым двигателем почти всегда уводит в минус: дешёвый вход не спасает, если ремонт и логистика съедают маржу.</p><p>Сначала считайте полную себестоимость, затем смотрите на рынок и только потом жмите «Купить».</p>'
+          },
+          {
+            title: 'Энергия ⚡ и время суток',
+            tag: 'Ресурс',
+            html: '<p>Энергия тратится на осмотры, торг, ремонт, детейлинг, выезды и вскрытие боксов. Не проверяйте весь рынок подряд: сначала цена, история и явные дефекты.</p><ul><li>Смена дня восстанавливает шкалу.</li><li>Кофе даёт небольшой запас за игровые рубли.</li><li>В текущей версии — один рекламный ролик в день за +50 ⚡. В тестовой ветке возможны 50/35/25 за три просмотра.</li></ul>'
+          },
+          {
+            title: 'Задаток и бронь лота',
+            tag: 'Риск',
+            html: '<p>Задаток спасает редкую машину, когда вы уже летите в другой город и не хотите, чтобы её забрали. Но если передумали — деньги обычно не возвращаются.</p><p>Ставьте бронь только на лот, который уже проверили по фото, истории и цене. На «кота в мешке» задаток — лотерея.</p>'
+          },
+          {
+            title: 'Срочный выкуп и потолок рынка',
+            tag: 'Торг',
+            html: '<p><b class="bad">−20%</b> — быстрый сброс: звонки идут чаще, но маржа меньше. <b class="warn">Рынок</b> — нейтральная точка. <b class="good">Максимум</b> — верхняя граница класса; выше неё спрос падает или блокируется.</p><p>Ползунок цены влияет на таймер звонков: чем ближе к потолку, тем дольше ждать покупателя.</p>'
+          }
+        ]
+      },
+      {
+        id: 'screens', num: '02', category: 'windows',
+        title: 'Окна игры и кнопки',
+        subtitle: 'Что нажимать и в каком порядке',
+        cards: [
+          {
+            title: 'Главный экран и шапка',
+            tag: 'Интерфейс',
+            html: '<p>В шапке — баланс, уровень, энергия, текущий город и кнопка смены дня. Колокольчик открывает центр уведомлений: там история событий, настройки и важные сообщения.</p><p>Следите за энергией до поездки: дешёвый билет не поможет, если на осмотр уже не хватает ⚡.</p>'
+          },
+          {
+            title: 'Авторынок',
+            tag: 'Покупка',
+            html: '<p>Фильтры по городу и бюджету, карточки с ценой продавца и госоценкой. «Осмотр» открывает диагностику, «Торг» — диалог с продавцом.</p><p>Перед покупкой выберите место доставки: домашний гараж или региональный филиал, если дома нет мест.</p>'
+          },
+          {
+            title: 'Окно торга',
+            tag: 'Диалог',
+            html: '<p>У продавца есть характер и терпение: дедушка, перекуп, мажор, салон. Предъявляйте найденные дефекты по одному — самый весомый аргумент оставьте на конец.</p><p>Слишком сильное давление может отправить вас в чёрный список. Иногда лучше уйти и найти другой лот.</p>'
+          },
+          {
+            title: 'Гараж, филиалы и автовозы',
+            tag: 'Логистика',
+            html: '<p>Домашний гараж — база. Филиалы в 16 городах дают региональные цены и места для хранения. Перегон своим ходом дешевле, но есть риск поломки; автовоз безопаснее и дороже.</p>'
+          },
+          {
+            title: 'Обыск салона и багажника',
+            tag: 'Лут',
+            html: '<p>После покупки обыщите салон, бардачок и багажник. Там бывают забытые деньги, документы, редкие детали и бонусные находки. Это чистый плюс к сделке, который не виден на фото.</p>'
+          },
+          {
+            title: 'Автоблог, заявки и утилизация',
+            tag: 'Репутация',
+            html: '<p>Посты о разоблачении «тотала» и удачных перепродажах растят подписчиков и скорость звонков. Заявки на автоподбор дают отдельный доход. Совсем убитую машину можно сдать в утиль или на запчасти.</p>'
+          }
+        ]
+      },
+      {
+        id: 'workbench', num: '03', category: 'windows',
+        title: 'Верстак и СТО',
+        subtitle: 'Ништяки, ремонт, детейлинг',
+        cards: [
+          {
+            title: 'Снятие ништяков: дилемма перекупа',
+            tag: 'Важно',
+            html: '<p><b class="good">Плюс:</b> кованые диски (например, R18 Vossen), сабвуфер с усилителем и красивый номер можно снять и продать отдельно — это быстрая дополнительная выручка.</p><p><b class="bad">Минус:</b> «раздетая» машина теряет вид и статус укомплектованного лота. Покупатели сильнее сбивают цену и могут вообще уйти со сделки, если просить как за полный комплект.</p><p><b class="warn">Совет:</b> на массовых авто снимайте ништяки ради оборота; на редких спорткарах и люксе чаще выгоднее оставить тюнинг ради высокой оценки и лояльности клиента.</p>'
+          },
+          {
+            title: 'Оборудование цеха',
+            tag: 'Инвестиции',
+            html: '<p>Подъёмник, покрасочная камера и стенды покупаются один раз и навсегда убирают наценку стороннего СТО. Чем выше тир цеха, тем дешевле ремонт и больше доступных работ.</p>'
+          },
+          {
+            title: 'Детейлинг против покраски',
+            tag: 'Кузов',
+            html: '<p>Детейлинг и полировка дают чистый бонус <b class="good">+6%</b> к оценке и не переводят машину в «вторичный окрас». Перекрас фиксируется как вторичный окрас и может снизить доверие покупателя.</p><p>Полируйте оригинальный кузов, но не пытайтесь замаскировать шпатлёвку — толщиномер всё покажет.</p>'
+          },
+          {
+            title: 'Номер в сейф или на продажу',
+            tag: 'МРЭО',
+            html: '<p>В верстаке блатной номер можно снять и продать сразу или вернуть в сейф ГРЗ. В сейфе номер ждёт перевеса на другую машину; продажа из сейфа идёт с дисконтом биржи.</p>'
+          }
+        ]
+      },
+      {
+        id: 'diagnostics', num: '04', category: 'diagnostics',
+        title: 'Приборы и скрытые неисправности',
+        subtitle: 'Толщиномер, стетоскоп, эндоскоп, сканеры',
+        cards: [
+          {
+            title: 'Толщиномер ЛКП',
+            tag: 'Кузов',
+            html: '<table><thead><tr><th>Показание</th><th>Что это значит</th></tr></thead><tbody><tr><td>85–145 мкм</td><td class="good">Заводской слой краски</td></tr><tr><td>180–320 мкм</td><td class="warn">Косметический вторичный окрас</td></tr><tr><td>450–1500+ мкм</td><td class="bad">Шпатлёвка после ДТП</td></tr><tr><td>&lt;70 мкм</td><td class="bad">Дешёвый неоригинал без грунта</td></tr></tbody></table><p>Купе — <b>11 зон</b>, седаны и кроссоверы — <b>13 зон</b>. Смотрите не на одну цифру, а на перепад между соседними деталями.</p>'
+          },
+          {
+            title: 'Стетоскоп и педаль газа',
+            tag: 'ДВС',
+            html: '<p>Слушайте узел на холостых, затем зажмите педаль газа и раскрутите мотор. На оборотах проявляются стук вкладышей, цепь ГРМ и гидрокомпенсаторы, которые почти не слышны на холостых.</p><p>Педаль не тратит энергию и не сбрасывает выбранный узел — можно спокойно перегазовывать.</p>'
+          },
+          {
+            title: 'Видеоэндоскоп цилиндров',
+            tag: 'ЦПГ',
+            html: '<p>Хон — норма. Вертикальные задиры на стенках цилиндра — дорогой капремонт с расточкой и гильзовкой. Масляный нагар и эмульсия — повод торговаться или уходить.</p>'
+          },
+          {
+            title: 'Сканеры K-Line, OBD-II и Launch PROS',
+            tag: 'ЭБУ',
+            html: '<p>Старые авто до ~2000 года читаются по <b>K-Line</b>; современные — по <b>OBD-II</b>. Свежестёртые ошибки можно не увидеть, поэтому смотрите пробег по блокам и косвенные признаки.</p><p><b>Launch PROS</b> открывает адаптацию ЭБУ и даёт <b class="good">+8%</b> к рыночной оценке.</p>'
+          }
+        ]
+      },
+      {
+        id: 'mreo', num: '05', category: 'windows',
+        title: 'МРЭО, номера и криминалистика',
+        subtitle: 'Документы, запреты, перевес',
+        cards: [
+          {
+            title: 'Проверка перед сделкой',
+            tag: 'Безопасность',
+            html: '<p>Проверяйте запреты, залоги, распилы и перебитые VIN. Криминальную машину нельзя легально поставить на учёт — останется только разбор с дисконтом.</p><p>Дешёвая цена и «оригинал ПТС» не отменяют проверку баз.</p>'
+          },
+          {
+            title: 'Редкость номеров',
+            tag: 'ГРЗ',
+            html: '<table><thead><tr><th>Комбинация</th><th>Ценность</th></tr></thead><tbody><tr><td>Зеркалки и повторяющиеся цифры</td><td class="good">Высокая</td></tr><tr><td>777, 001, 100</td><td class="good">Коллекционная</td></tr><tr><td>Спецсерии ЕКХ, АМР, ВОР</td><td class="bad">Очень редкая</td></tr><tr><td>Обычный номер</td><td>Базовая</td></tr></tbody></table><p>Номер можно перевесить на другую свою машину или хранить в сейфе ГРЗ.</p>'
+          },
+          {
+            title: 'Постановка на учёт',
+            tag: 'МРЭО',
+            html: '<p>Терминал открывается с 7-го уровня. Получите номер, проверьте ограничения и только потом выставляйте авто на рынок. Красивый знак повышает оценку, но не заменяет чистую историю.</p>'
+          },
+          {
+            title: 'Что делать с криминалом',
+            tag: 'Риск',
+            html: '<p>Перебитый VIN, залог или запрет ФССП — не повод героически «пробивать» документы. Сдайте машину на разбор и зафиксируйте убыток, чтобы не потерять больше.</p>'
+          }
+        ]
+      },
+      {
+        id: 'port', num: '06', category: 'windows',
+        title: 'Порт и контейнеры',
+        subtitle: 'Аукционы, жеребьёвка, лоты',
+        cards: [
+          {
+            title: 'Битва за контейнер',
+            tag: 'Азарт',
+            html: '<p>Внесите взнос, пройдите жеребьёвку и выбирайте боксы по очереди. Внутри — машины из Европы, Японии, США и Азии, иногда с бонусным лутом в багажнике.</p><p>Не ставьте все деньги на один бокс: 10 контейнеров — это лотерея с разными рисками.</p>'
+          },
+          {
+            title: 'Гаражные аукционы',
+            tag: 'Лоты',
+            html: '<p>«Кот в мешке» и брошенные гаражи: цена входа ниже, но состояние неизвестно. Навык «Аукционист» снижает победную ставку и повышает шанс редкого лота.</p>'
+          },
+          {
+            title: 'Логистика из порта',
+            tag: 'Доставка',
+            html: '<p>После вскрытия машину можно забрать в домашний гараж, отправить в региональный филиал или сдать перекупам в порту. Считайте доставку и пошлины до того, как радоваться находке.</p>'
+          }
+        ]
+      },
+      {
+        id: 'classes', num: '07', category: 'economy',
+        title: 'Классы авто и экономика',
+        subtitle: 'Наценка, ликвидность, запчасти',
+        cards: [
+          {
+            title: 'Матрица классов',
+            tag: 'Наценка',
+            html: '<table><thead><tr><th>Класс</th><th>Потолок</th><th>Особенности</th></tr></thead><tbody><tr><td>Эконом / классика</td><td class="good">до +20%</td><td>Быстрый оборот, дешёвые запчасти</td></tr><tr><td>Бизнес</td><td>до +12%</td><td>Баланс спроса и стоимости ремонта</td></tr><tr><td>Внедорожники</td><td>до +12%</td><td>Ликвидны в регионах, дороже обслуживание</td></tr><tr><td>Спорт / JDM</td><td>до +10%</td><td>Узкий покупатель, важен оригинал</td></tr><tr><td>Люкс / гиперкары</td><td class="warn">до +10%</td><td>Долгий поиск клиента, дорогие детали</td></tr></tbody></table><p>Потолок зависит от класса, уровня и навыков. Выше лимита спрос падает.</p>'
+          },
+          {
+            title: 'Бонусы к оценке',
+            tag: 'Отчёт',
+            html: '<ul><li>Детейлинг и полировка: <b class="good">+6%</b></li><li>PROS адаптация ЭБУ: <b class="good">+8%</b></li><li>Белая история / оригинальные запчасти: <b class="good">+4%</b></li><li>Коллекционный номер: фиксированная надбавка</li></ul><p>Эти бонусы видны в «Отчёте о стоимости» и помогают объяснить цену покупателю.</p>'
+          },
+          {
+            title: 'Ликвидность и ремонт',
+            tag: 'Стратегия',
+            html: '<p>Масс-маркет продаётся быстрее, но маржа ниже. Люкс и спорт дают большой чек, но требуют времени, оригинальных деталей и терпеливого клиента.</p>'
+          }
+        ]
+      },
+      {
+        id: 'faq', num: '08', category: 'faq',
+        title: 'FAQ',
+        subtitle: 'Частые вопросы новичков',
+        cards: [
+          {
+            title: 'Вопросы и ответы',
+            tag: 'FAQ',
+            full: true,
+            faq: [
+              ['Почему у люкса максимальная наценка всего +10%?', 'Дорогие машины покупают реже, а ошибка в цене стоит слишком дорого. Потолок защищает рынок от нереалистичных цен.'],
+              ['Куда попала купленная машина, если домашний гараж полон?', 'В региональный филиал, если там есть свободное место. Проверьте раздел «Гараж» → филиалы и статус стоянки.'],
+              ['Почему покупатели уходят после снятия дисков и музыки?', 'Машина теряет вид и комплектацию. Покупатель сравнивает её с полным лотом и сбивает цену — или уходит.'],
+              ['Зачем качать Автоблог?', 'Посты растят подписчиков и репутацию, а репутация ускоряет звонки покупателей и улучшает условия сделок.'],
+              ['Что делать, если толщиномер показывает 900 мкм?', 'Это шпатлёвка после ремонта. Используйте как аргумент в торге или закладывайте стоимость кузовного ремонта в себестоимость.'],
+              ['Почему K-Line не видит ошибки?', 'Старые авто читаются по K-Line, но стёртые ошибки могут не отображаться. Смотрите пробег по блокам и косвенные признаки.'],
+              ['Можно ли продать машину с криминальным VIN?', 'Легально поставить на учёт нельзя. Только разбор или сдача с дисконтом — не пытайтесь обмануть МРЭО.'],
+              ['Как не слить энергию на осмотрах?', 'Сначала фильтруйте рынок по цене и истории, осматривайте 2–3 лучших лота, а не весь список.'],
+              ['Что выгоднее: автовоз или своим ходом?', 'Своим ходом дешевле, но есть риск поломки. Автовоз дороже и безопаснее для дорогих машин.'],
+              ['Почему «Макс» иногда меняет цену?', 'Кнопка ставит точный потолок класса, а ползунок — округлённое значение. После обновления они совпадают.']
+            ]
+          }
+        ]
+      }
+    ];
+
+    const root = document.getElementById('wikiRoot');
+    const sideNav = document.getElementById('sideNav');
+    const tabs = document.getElementById('tabs');
+    const search = document.getElementById('search');
+    const empty = document.getElementById('empty');
+    const resultCount = document.getElementById('resultCount');
+    let activeCat = 'all';
+
+    function cardHtml(card) {
+      if (card.faq) {
+        return `<div class="card faq-card" data-card><span class="tag">${card.tag}</span><h3>${card.title}</h3>${card.faq.map(([q,a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>`;
+      }
+      return `<article class="card" data-card><span class="tag">${card.tag}</span><h3>${card.title}</h3>${card.html || ''}</article>`;
+    }
+
+    function render() {
+      root.innerHTML = WIKI_DATA.map(sec => `
+        <section class="wiki-section" id="${sec.id}" data-section data-cat="${sec.category}">
+          <div class="section-heading"><h2>${sec.title}</h2><span class="num">${sec.num} · ${sec.subtitle}</span></div>
+          <div class="cards">${sec.cards.map(cardHtml).join('')}</div>
+        </section>`).join('');
+      sideNav.innerHTML = WIKI_DATA.map(sec => `<a href="#${sec.id}">${sec.num} · ${sec.title}</a>`).join('');
+    }
+
+    function applyFilter() {
+      const q = (search.value || '').trim().toLowerCase();
+      let visibleCards = 0;
+      document.querySelectorAll('[data-section]').forEach(section => {
+        const sectionCat = section.dataset.cat;
+        let sectionVisible = 0;
+        section.querySelectorAll('[data-card]').forEach(card => {
+          const text = (card.innerText || '').toLowerCase();
+          const catOk = activeCat === 'all' || sectionCat === activeCat;
+          const queryOk = !q || text.includes(q);
+          const show = catOk && queryOk;
+          card.style.display = show ? '' : 'none';
+          if (show) { sectionVisible++; visibleCards++; }
+        });
+        section.style.display = sectionVisible ? '' : 'none';
+      });
+      empty.style.display = visibleCards ? 'none' : 'block';
+      resultCount.textContent = `${visibleCards} карточек`;
+    }
+
+    tabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-cat]');
+      if (!btn) return;
+      activeCat = btn.dataset.cat;
+      tabs.querySelectorAll('.chip').forEach(b => b.classList.toggle('active', b === btn));
+      applyFilter();
+    });
+    search.addEventListener('input', applyFilter);
+
+    render();
+    applyFilter();
+  </script>
+</body>
+</html>
