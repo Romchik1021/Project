@@ -6,6 +6,24 @@
   <meta name="theme-color" content="#0b0f19">
   <title>База знаний и Справочник перекупа — Барыга: Автоимперия</title>
   <meta name="description" content="Подробное обучение по «Барыга: Автоимперия»: диагностика, торг, верстак, МРЭО, контейнеры, классы авто и ответы на вопросы.">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {"@type":"Question","name":"Почему у люкса максимальная наценка всего +10%?","acceptedAnswer":{"@type":"Answer","text":"Дорогие машины покупают реже, а ошибка в цене стоит слишком дорого. Потолок защищает рынок от нереалистичных цен."}},
+      {"@type":"Question","name":"Куда попала купленная машина, если домашний гараж полон?","acceptedAnswer":{"@type":"Answer","text":"В региональный филиал, если там есть свободное место. Проверьте раздел «Гараж» и статус стоянки."}},
+      {"@type":"Question","name":"Почему покупатели уходят после снятия дисков и музыки?","acceptedAnswer":{"@type":"Answer","text":"Машина теряет вид и комплектацию. Покупатель сравнивает её с полным лотом и сбивает цену — или уходит."}},
+      {"@type":"Question","name":"Зачем качать Автоблог?","acceptedAnswer":{"@type":"Answer","text":"Посты растят подписчиков и репутацию, а репутация ускоряет звонки покупателей и улучшает условия сделок."}},
+      {"@type":"Question","name":"Что делать, если толщиномер показывает 900 мкм?","acceptedAnswer":{"@type":"Answer","text":"Это шпатлёвка после ремонта. Используйте как аргумент в торге или закладывайте стоимость кузовного ремонта в себестоимость."}},
+      {"@type":"Question","name":"Почему K-Line не видит ошибки?","acceptedAnswer":{"@type":"Answer","text":"Старые авто читаются по K-Line, но стёртые ошибки могут не отображаться. Смотрите пробег по блокам и косвенные признаки."}},
+      {"@type":"Question","name":"Можно ли продать машину с криминальным VIN?","acceptedAnswer":{"@type":"Answer","text":"Легально поставить на учёт нельзя. Только разбор или сдача с дисконтом."}},
+      {"@type":"Question","name":"Как не слить энергию на осмотрах?","acceptedAnswer":{"@type":"Answer","text":"Сначала фильтруйте рынок по цене и истории, осматривайте 2–3 лучших лота, а не весь список."}},
+      {"@type":"Question","name":"Что выгоднее: автовоз или своим ходом?","acceptedAnswer":{"@type":"Answer","text":"Своим ходом дешевле, но есть риск поломки. Автовоз дороже и безопаснее для дорогих машин."}},
+      {"@type":"Question","name":"Почему «Макс» иногда меняет цену?","acceptedAnswer":{"@type":"Answer","text":"Кнопка ставит точный потолок класса, а ползунок — округлённое значение. После обновления они совпадают."}}
+    ]
+  }
+  </script>
   <link rel="icon" href="icon.png">
   <style>
     :root {
@@ -66,6 +84,9 @@
     .search-icon { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); color: var(--muted); }
     .search-meta { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 10px; margin: 0 2px 14px; }
     .chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: thin; }
+    .mini-guides { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 14px; }
+    .mini-guides a { color: #cbd5e1; text-decoration: none; border: 1px solid var(--line); background: var(--panel); border-radius: 9px; padding: 7px 10px; font-size: 10px; font-weight: 800; }
+    .mini-guides a:hover { color: var(--amber); border-color: rgba(255,194,71,.35); }
     .chip { flex: 0 0 auto; border: 1px solid var(--line); background: var(--panel); color: #cbd5e1; border-radius: 999px; padding: 7px 11px; font: inherit; font-size: 10px; font-weight: 800; cursor: pointer; }
     .chip.active { color: #171006; background: var(--amber); border-color: transparent; }
     .wiki-section { scroll-margin-top: 96px; margin: 0 0 30px; }
@@ -142,6 +163,13 @@
         <span class="search-icon">⌕</span>
       </div>
       <div class="search-meta"><span id="resultCount">Все разделы</span><span>Данные обновлены под 1.0.7</span></div>
+
+      <div class="mini-guides">
+        <a href="guides/start.html">Старт и навар</a>
+        <a href="guides/diagnostics.html">Приборы</a>
+        <a href="guides/workbench.html">Верстак</a>
+        <a href="guides/mreo.html">МРЭО и порт</a>
+      </div>
 
       <div class="chips" id="tabs" role="tablist" aria-label="Фильтры разделов">
         <button class="chip active" data-cat="all" type="button">Все разделы</button>

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /admin.html?v=2
+
+Sitemap: https://romchik1021.github.io/sitemap.xml
