@@ -3546,7 +3546,7 @@ function getMaxTravelDistByLevel(lvl) {
   return 99999;
 }
 const APP_VERSION = "1.0.7";
-const APP_VERSION_CODE = 115;
+const APP_VERSION_CODE = 116;
 function getAdEnergyReward(usedToday = 0) {
   const rewards = BALANCE_CONFIG.ENERGY.AD_ENERGY_REWARDS || [];
   const index = Math.max(0, Math.min(rewards.length - 1, Math.floor(Number(usedToday) || 0)));
