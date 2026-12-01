@@ -27157,21 +27157,7 @@
 
                         {/* 3. Статистика, прогресс и информационные карточки */}
                         {(() => {
-                          const zonesList = [
-                            { key: 'hood', name: 'Капот' },
-                            { key: 'roof', name: 'Крыша' },
-                            { key: 'trunk', name: 'Багажник' },
-                            { key: 'fender_fl', name: BODY_ZONE_LABELS.fender_fl },
-                            { key: 'fender_fr', name: BODY_ZONE_LABELS.fender_fr },
-                            { key: 'fender_rl', name: BODY_ZONE_LABELS.fender_rl },
-                            { key: 'fender_rr', name: BODY_ZONE_LABELS.fender_rr },
-                            { key: 'door_fl', name: BODY_ZONE_LABELS.door_fl },
-                            { key: 'door_fr', name: BODY_ZONE_LABELS.door_fr },
-                            { key: 'door_rl', name: BODY_ZONE_LABELS.door_rl },
-                            { key: 'door_rr', name: BODY_ZONE_LABELS.door_rr },
-                            { key: 'pillar_l', name: BODY_ZONE_LABELS.pillar_l },
-                            { key: 'pillar_r', name: BODY_ZONE_LABELS.pillar_r }
-                          ];
+                          const zonesList = getBodyZones(activeCar).map(z => ({ key: z.id, name: z.name }));
                           const probedKeys = Object.keys(activeCar.probedParts || {});
                           const probedCount = probedKeys.length;
                           const totalZones = zonesList.length;
