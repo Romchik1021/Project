@@ -23134,7 +23134,40 @@
         showPush('Режим разработчика', 'Доступ разрешён');
       };
 
-      const handleExportSave = () => {
+      const SAVE_CODE_GZIP_PREFIX = 'BARYGA-GZIP-1:';
+      const bytesToBase64 = (bytes) => {
+        let binString = '';
+        for (let i = 0; i < bytes.length; i++) binString += String.fromCharCode(bytes[i]);
+        return btoa(binString);
+      };
+      const base64ToBytes = (text) => {
+        const binString = atob(text);
+        const bytes = new Uint8Array(binString.length);
+        for (let i = 0; i < binString.length; i++) bytes[i] = binString.charCodeAt(i);
+        return bytes;
+      };
+      const gzipToBase64 = async (text) => {
+        if (typeof CompressionStream !== 'function') return null;
+        const stream = new CompressionStream('gzip');
+        const readPromise = new Response(stream.readable).arrayBuffer();
+        const writer = stream.writable.getWriter();
+        await writer.write(new TextEncoder().encode(text));
+        await writer.close();
+        const buffer = await readPromise;
+        return bytesToBase64(new Uint8Array(buffer));
+      };
+      const gunzipFromBase64 = async (payload) => {
+        if (typeof DecompressionStream !== 'function') throw new Error('Decompression unavailable');
+        const stream = new DecompressionStream('gzip');
+        const readPromise = new Response(stream.readable).arrayBuffer();
+        const writer = stream.writable.getWriter();
+        await writer.write(base64ToBytes(payload));
+        await writer.close();
+        const buffer = await readPromise;
+        return new TextDecoder().decode(buffer);
+      };
+
+      const handleExportSave = async () => {
         try {
           // Гарантируем актуальные данные логистики в сохранении перед экспортом
           try {
@@ -23162,12 +23195,14 @@
             }
           }
           const jsonStr = JSON.stringify(backup);
-          let binString = "";
-          const bytes = new TextEncoder().encode(jsonStr);
-          for (let i = 0; i < bytes.length; i++) {
-            binString += String.fromCharCode(bytes[i]);
+          let encoded = '';
+          try {
+            const gz = await gzipToBase64(jsonStr);
+            if (gz) encoded = SAVE_CODE_GZIP_PREFIX + gz;
+          } catch (_) { }
+          if (!encoded) {
+            encoded = bytesToBase64(new TextEncoder().encode(jsonStr));
           }
-          const encoded = btoa(binString);
           setExportSaveCode(encoded);
           setExportSaveModalOpen(true);
         } catch (e) {
@@ -23232,27 +23267,29 @@
         showPush('Вставка', 'Удерживайте поле пальцем и выберите «Вставить»');
       };
 
-      const handleApplyImportCode = () => {
+      const handleApplyImportCode = async () => {
         let code = (importSaveCode || '').trim();
         if (!code) {
           showPush('Внимание', 'Вставьте код сохранения перед восстановлением!');
           return;
         }
 
-        // Очищаем код от любых пробелов, переносов строк и кавычек
-        code = code.replace(/[^A-Za-z0-9+/=_-]/g, '');
-        code = code.replace(/-/g, '+').replace(/_/g, '/');
-        while (code.length % 4 !== 0) {
-          code += '=';
+        const isCompressed = code.startsWith(SAVE_CODE_GZIP_PREFIX);
+        if (isCompressed) {
+          code = code.slice(SAVE_CODE_GZIP_PREFIX.length).replace(/\s+/g, '');
+        } else {
+          // Очищаем старый код от любых пробелов, переносов строк и кавычек
+          code = code.replace(/[^A-Za-z0-9+/=_-]/g, '');
+          code = code.replace(/-/g, '+').replace(/_/g, '/');
+          while (code.length % 4 !== 0) {
+            code += '=';
+          }
         }
 
         try {
-          const binString = atob(code);
-          const bytes = new Uint8Array(binString.length);
-          for (let i = 0; i < binString.length; i++) {
-            bytes[i] = binString.charCodeAt(i);
-          }
-          const jsonStr = new TextDecoder().decode(bytes);
+          const jsonStr = isCompressed
+            ? await gunzipFromBase64(code)
+            : new TextDecoder().decode(base64ToBytes(code));
           const data = JSON.parse(jsonStr);
           if (!data || typeof data !== 'object') throw new Error('Invalid structure');
 
