@@ -20187,6 +20187,7 @@
             const updated = {
               ...c,
               plateNumber: newMods.plateNumber || c.plateNumber,
+              ...(itemKey === 'plate' ? { plate: newMods.plateNumber || c.plate, customPlate: null, plateTitle: null, plateBonus: 0 } : {}),
               mods: newMods,
               strippedMods: strippedList
             };
