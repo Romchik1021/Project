@@ -3704,9 +3704,9 @@
         COFFEE_DAILY_LIMIT: 1,
 
         ADS_ENABLED: true,        // Кнопка видна всегда; без нативного моста покажет ошибку
-        AD_ENERGY_RESTORE: 50,    // Первый просмотр дня
-        AD_ENERGY_REWARDS: [50, 35, 25],
-        AD_ENERGY_DAILY_LIMIT: 3,
+        AD_ENERGY_RESTORE: 50,    // Один просмотр в день
+        AD_ENERGY_REWARDS: [50],
+        AD_ENERGY_DAILY_LIMIT: 1,
         AD_ENERGY_FALLBACK_PRICE: 5000, // Офлайн/нет фила: энергетик можно купить за рубли
         TURBO_FALLBACK_PRICE: 5000      // Офлайн/нет фила: турбо-звонок за рубли
       },
@@ -13357,7 +13357,7 @@
       // Энергетик без рекламы: офлайн или реклама не загрузилась
       const handleBuyEnergyDrinkFallback = () => {
         const cfg = BALANCE_CONFIG.ENERGY;
-        const limit = cfg.AD_ENERGY_DAILY_LIMIT || 3;
+        const limit = cfg.AD_ENERGY_DAILY_LIMIT || 1;
         if (energyDrinksTodayRef.current >= limit) {
           showPush('Лимит', 'Энергетик уже получен сегодня.');
           return;
@@ -13419,7 +13419,7 @@
       // Просмотр ролика (энергетик)
       const handleWatchAdForEnergy = async () => {
         if (!BALANCE_CONFIG.ENERGY.ADS_ENABLED) return;
-        const limit = BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT || 3;
+        const limit = BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT || 1;
         if (energyDrinksTodayRef.current >= limit) {
           showPush('Лимит видео', 'Энергетик за рекламу уже получен сегодня.');
           return;

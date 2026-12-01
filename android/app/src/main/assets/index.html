@@ -3540,9 +3540,9 @@ const BALANCE_CONFIG = {
     ADS_ENABLED: true,
     // Кнопка видна всегда; без нативного моста покажет ошибку
     AD_ENERGY_RESTORE: 50,
-    // Первый просмотр дня
-    AD_ENERGY_REWARDS: [50, 35, 25],
-    AD_ENERGY_DAILY_LIMIT: 3,
+    // Один просмотр в день
+    AD_ENERGY_REWARDS: [50],
+    AD_ENERGY_DAILY_LIMIT: 1,
     AD_ENERGY_FALLBACK_PRICE: 5e3,
     // Офлайн/нет фила: энергетик можно купить за рубли
     TURBO_FALLBACK_PRICE: 5e3
@@ -11293,7 +11293,7 @@ function App() {
   };
   const handleBuyEnergyDrinkFallback = () => {
     const cfg = BALANCE_CONFIG.ENERGY;
-    const limit = cfg.AD_ENERGY_DAILY_LIMIT || 3;
+    const limit = cfg.AD_ENERGY_DAILY_LIMIT || 1;
     if (energyDrinksTodayRef.current >= limit) {
       showPush("\u041B\u0438\u043C\u0438\u0442", "\u042D\u043D\u0435\u0440\u0433\u0435\u0442\u0438\u043A \u0443\u0436\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D \u0441\u0435\u0433\u043E\u0434\u043D\u044F.");
       return;
@@ -11349,7 +11349,7 @@ function App() {
   };
   const handleWatchAdForEnergy = async () => {
     if (!BALANCE_CONFIG.ENERGY.ADS_ENABLED) return;
-    const limit = BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT || 3;
+    const limit = BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT || 1;
     if (energyDrinksTodayRef.current >= limit) {
       showPush("\u041B\u0438\u043C\u0438\u0442 \u0432\u0438\u0434\u0435\u043E", "\u042D\u043D\u0435\u0440\u0433\u0435\u0442\u0438\u043A \u0437\u0430 \u0440\u0435\u043A\u043B\u0430\u043C\u0443 \u0443\u0436\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D \u0441\u0435\u0433\u043E\u0434\u043D\u044F.");
       return;
