@@ -21009,7 +21009,7 @@
         } else if (markupType === 'market') {
           targetPrice = Math.round(effectiveMarket / 500) * 500;
         } else if (markupType === 'plus20' || markupType === 'max') {
-          targetPrice = Math.min(maxRub, Math.round((effectiveMarket * 1.15) / 500) * 500);
+          targetPrice = maxRub;
         }
 
         setGarage(prev => prev.map(c => c.id === car.id ? { ...c, customSellingPrice: targetPrice } : c));
@@ -28093,7 +28093,7 @@
                             type="range"
                             min={analysis.minSellFloor}
                             max={analysis.maxAllowedRub}
-                            step={analysis.maxAllowedRub > 20000000 ? 500000 : (analysis.maxAllowedRub > 2000000 ? 50000 : 5000)}
+                            step={500}
                             value={Math.min(analysis.maxAllowedRub, Math.max(analysis.minSellFloor, Number(sellingPrice) || analysis.minSellFloor))}
                             onChange={(e) => updateGarageCustomPrice(targetCar.id, Number(e.target.value))}
                             className="w-full accent-amber-400 h-2 bg-slate-900 rounded-lg appearance-none cursor-pointer"
