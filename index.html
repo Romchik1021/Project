@@ -3696,6 +3696,12 @@
       return Math.round(Number(rewards[index]) || BALANCE_CONFIG.ENERGY.AD_ENERGY_RESTORE || 50);
     }
 
+    function getTurboFallbackPrice(car) {
+      const value = Number(car?.currentValue || car?.marketValue || car?.price || 0);
+      const scaled = Math.round((value * 0.005) / 500) * 500;
+      return Math.max(2000, Math.min(300000, scaled || BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE || 5000));
+    }
+
     const BALANCE_CONFIG = {
       ENERGY: {
         BASE_MAX: 100,
@@ -13388,6 +13394,8 @@
           amount: reward
         });
         setExhaustionModal(prev => ({ ...prev, isOpen: false }));
+        setEnergyAdModalOpen(false);
+        setEnergyAdFailed(false);
         showPush('Энергетик куплен', `−${cfg.AD_ENERGY_FALLBACK_PRICE} ₽, +${reward}⚡`);
         if (sfx?.playCash) sfx.playCash();
       };
@@ -13395,7 +13403,7 @@
       // Турбо-звонок без рекламы: офлайн или реклама не загрузилась
       const handleTurboFallback = () => {
         if (!turboModalCar) return;
-        const price = BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE;
+        const price = getTurboFallbackPrice(turboModalCar);
         const actionCheck = canPerformCarAction(turboModalCar, playerRef.current || player, 'buyer_call');
         if (!actionCheck.allowed) {
           showPush('Недоступно', actionCheck.reason || 'Машина сейчас недоступна для звонка');
@@ -13411,6 +13419,7 @@
         setPlayer(prev => ({ ...prev, cash: prev.cash - price }));
         adPausedRef.current = false;
         setTurboModalCar(null);
+        setTurboAdFailed(false);
         sfx?.playPhoneRing?.();
         triggerBuyerCallForCar(target);
         showPush('🔥 Турбо-звонок', `−${price.toLocaleString()} ₽. Покупатель на линии!`);
@@ -13451,10 +13460,13 @@
             amount: reward
           });
           setExhaustionModal(prev => ({ ...prev, isOpen: false }));
+          setEnergyAdModalOpen(false);
+          setEnergyAdFailed(false);
           showPush('Энергетик!', `Бодрость восстановлена (+${reward}⚡)!`);
           if (sfx?.playSuccess) sfx.playSuccess();
         } catch (e) {
           setAdsUnavailable(true);
+          setEnergyAdFailed(true);
           showPush(
             'Реклама недоступна',
             isOnline
@@ -13472,11 +13484,12 @@
           showPush('Энергия полная', 'Сначала потратьте энергию — потом можно пить энергетик.');
           return;
         }
-        if (canUseAd) {
-          handleWatchAdForEnergy();
-        } else {
-          handleBuyEnergyDrinkFallback();
+        if ((playerRef.current?.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT) {
+          showPush('Лимит видео', 'Энергетик за рекламу уже получен сегодня.');
+          return;
         }
+        setEnergyAdFailed(!canUseAd);
+        setEnergyAdModalOpen(true);
       };
       const handleEnergyDrinkAd = handleEnergyDrinkClick;
 
@@ -15835,12 +15848,16 @@
 
       const [incomingCall, setIncomingCall] = useState(null);
       const [turboModalCar, setTurboModalCar] = useState(null);
+      const [turboAdFailed, setTurboAdFailed] = useState(false);
+      const [energyAdModalOpen, setEnergyAdModalOpen] = useState(false);
+      const [energyAdFailed, setEnergyAdFailed] = useState(false);
       const [adLoading, setAdLoading] = useState(null);
       const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false);
       const [adsUnavailable, setAdsUnavailable] = useState(false);
 
       const canUseAd = BALANCE_CONFIG.ENERGY.ADS_ENABLED && isOnline && !adsUnavailable;
       const nextAdEnergyReward = getAdEnergyReward(player?.energyDrinksToday || 0);
+      const turboFallbackPrice = turboModalCar ? getTurboFallbackPrice(turboModalCar) : BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE;
 
       useEffect(() => {
         const handleOnline = () => {
@@ -24576,6 +24593,55 @@
             </div>
           )}
 
+          {/* МОДАЛЬНОЕ ОКНО ЭНЕРГЕТИКА (РЕКЛАМА / РЕЗЕРВНЫЙ ВАРИАНТ) */}
+          {energyAdModalOpen && (
+            <div className="fixed inset-0 z-[160] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 select-none">
+              <div className="w-full max-w-sm bg-slate-900 border border-indigo-500/50 rounded-3xl p-5 shadow-2xl space-y-4 text-center">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-cyan-500/20 border border-indigo-500/50 flex items-center justify-center text-2xl text-indigo-300 mx-auto shadow-lg">
+                  <i className="fa-solid fa-bolt"></i>
+                </div>
+                <div className="space-y-2">
+                  <div className="text-xs text-indigo-300 font-black uppercase tracking-wider">ЭНЕРГЕТИК</div>
+                  <div className="text-sm font-bold text-white">+{nextAdEnergyReward} ⚡ к шкале энергии</div>
+                  <p className="text-xs text-slate-300 text-left leading-relaxed">
+                    {canUseAd && !energyAdFailed
+                      ? 'Посмотрите короткий рекламный ролик и сразу восполните энергию. Это бесплатно.'
+                      : `Реклама не загрузилась. Можно купить энергетик за ${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE.toLocaleString()} ₽.`}
+                  </p>
+                </div>
+                <div className="space-y-2 pt-1">
+                  {canUseAd && !energyAdFailed ? (
+                    <button
+                      type="button"
+                      onClick={handleWatchAdForEnergy}
+                      disabled={adLoading === 'energy'}
+                      className="w-full py-3 px-4 font-black text-xs rounded-2xl active:scale-95 transition shadow-lg flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-slate-950 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <i className="fa-solid fa-play"></i>
+                      <span>{adLoading === 'energy' ? 'Загружаем рекламу…' : `Смотреть рекламу (+${nextAdEnergyReward} ⚡)`}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleBuyEnergyDrinkFallback}
+                      disabled={(player.cash || 0) < BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT}
+                      className="w-full py-3 px-4 font-black text-xs rounded-2xl active:scale-95 transition shadow-lg flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <span>Купить за {BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE.toLocaleString()} ₽ (+{nextAdEnergyReward} ⚡)</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => { setEnergyAdModalOpen(false); setEnergyAdFailed(false); }}
+                    className="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 font-bold text-xs rounded-2xl active:scale-95 transition"
+                  >
+                    Назад
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* МОДАЛЬНОЕ ОКНО ТУРБО-ЗВОНКА (AD) */}
           {turboModalCar && (
             <div className="fixed inset-0 z-[160] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 select-none">
@@ -24593,19 +24659,19 @@
                   <p className="text-xs text-slate-300 text-left leading-relaxed">
                     В обычном режиме покупатели звонят не сразу: отклик с авторынка занимает от нескольких десятков секунд до 1–2 игровых дней.
                     <br /><br />
-                    {canUseAd
+                    {canUseAd && !turboAdFailed
                       ? 'Вы можете поднять объявление в ТОП прямо сейчас за просмотр короткого спонсорского ролика — звонок платежеспособного клиента придёт сразу после просмотра.'
-                      : `Реклама недоступна. Можно сразу вызвать покупателя за ${BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE.toLocaleString()} ₽.`}
+                      : `Реклама не загрузилась. Можно сразу вызвать покупателя за ${turboFallbackPrice.toLocaleString()} ₽.`}
                   </p>
                 </div>
 
                 <div className="space-y-2 pt-1">
                   <button
                     type="button"
-                    disabled={adLoading === 'turbo' || (!canUseAd && (player.cash || 0) < BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE)}
+                    disabled={adLoading === 'turbo' || ((!canUseAd || turboAdFailed) && (player.cash || 0) < turboFallbackPrice)}
                     onClick={async () => {
                       if (adLoading || adLockRef.current) return;
-                      if (!canUseAd) {
+                      if (!canUseAd || turboAdFailed) {
                         handleTurboFallback();
                         return;
                       }
@@ -24621,14 +24687,16 @@
                         await requestRewardedAd('turbo');
                         adPausedRef.current = false;
                         setTurboModalCar(null);
+                        setTurboAdFailed(false);
                         sfx?.playPhoneRing?.();
                         triggerBuyerCallForCar(target);
                         showPush('🔥 Покупатель на линии!', 'Ответьте на входящий звонок');
                       } catch (e) {
                         setAdsUnavailable(true);
+                        setTurboAdFailed(true);
                         showPush(
-                          'Реклама недоступна',
-                          `Не удалось показать ролик. Турбо-звонок можно купить за ${BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE.toLocaleString()} ₽.`
+                          'Реклама не загрузилась',
+                          `Можно вызвать покупателя за ${turboFallbackPrice.toLocaleString()} ₽.`
                         );
                       } finally {
                         adLockRef.current = false;
@@ -24636,9 +24704,9 @@
                         setAdLoading(null);
                       }
                     }}
-                    className={`w-full py-3 px-4 font-black text-xs rounded-2xl active:scale-95 transition shadow-lg flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed ${adLoading === 'turbo' || (!canUseAd && (player.cash || 0) < BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE)
+                    className={`w-full py-3 px-4 font-black text-xs rounded-2xl active:scale-95 transition shadow-lg flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed ${adLoading === 'turbo' || ((!canUseAd || turboAdFailed) && (player.cash || 0) < turboFallbackPrice)
                       ? 'bg-slate-700 text-slate-400 cursor-not-allowed shadow-none'
-                      : canUseAd
+                      : canUseAd && !turboAdFailed
                         ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 shadow-amber-950/50'
                         : 'bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 shadow-emerald-950/50'
                       }`}
@@ -24647,17 +24715,17 @@
                     <span>
                       {adLoading === 'turbo'
                         ? 'Загружаем рекламу…'
-                        : canUseAd
+                        : canUseAd && !turboAdFailed
                           ? 'Смотреть рекламу (Звонок сейчас)'
-                          : `Вызвать покупателя — ${BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE.toLocaleString()} ₽`}
+                          : `Вызвать покупателя — ${turboFallbackPrice.toLocaleString()} ₽`}
                     </span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTurboModalCar(null)}
+                    onClick={() => { setTurboModalCar(null); setTurboAdFailed(false); }}
                     className="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 font-bold text-xs rounded-2xl active:scale-95 transition"
                   >
-                    Подождать так (до 1-2 дней)
+                    Назад
                   </button>
                 </div>
               </div>
@@ -25148,7 +25216,7 @@
                                   ? 'Лимит на сегодня'
                                   : canUseAd
                                     ? `Восполнить энергию: +${nextAdEnergyReward}⚡ за просмотр рекламы`
-                                    : `Реклама недоступна. Выпить энергетик за ${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽`}
+                                    : 'Восполнить энергию'}
                               >
                                 <span className="text-[12px] font-black leading-tight">Восполнить энергию</span>
                                 <span className="text-[11px] font-mono leading-tight">
@@ -25158,9 +25226,7 @@
                                       ? 'Лимит на сегодня'
                                       : canUseAd
                                         ? `+${nextAdEnergyReward}⚡ за рекламу`
-                                        : (player.cash || 0) < BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE
-                                          ? 'Недостаточно денег'
-                                          : `${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽ • +${nextAdEnergyReward}⚡`}
+                                        : 'Открыть варианты'}
                                 </span>
                               </button>
                             )}
@@ -27830,10 +27896,10 @@
                           {targetCar.isListed && (
                             <button
                               type="button"
-                              onClick={() => setTurboModalCar(targetCar)}
+                              onClick={() => { setTurboAdFailed(!canUseAd); setTurboModalCar(targetCar); }}
                               className="px-3 py-1.5 bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 border border-amber-500/50 text-amber-300 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shadow-sm"
                             >
-                              <span>⚡</span><span>{canUseAd ? 'Турбо-звонок (Реклама)' : `Турбо-звонок (${BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE.toLocaleString()} ₽)`}</span>
+                              <span>⚡</span><span>{canUseAd ? 'Турбо-звонок (Реклама)' : 'Турбо-звонок'}</span>
                             </button>
                           )}
                           <button
