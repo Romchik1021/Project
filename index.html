@@ -3570,6 +3570,28 @@
       return (Number(value) || 0).toLocaleString('ru-RU');
     }
 
+    function openKnowledgeBase(anchor = '') {
+      const url = 'https://romchik1021.github.io/guide.html' + (anchor ? '#' + anchor : '');
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (typeof window.__gameToast === 'function') {
+          window.__gameToast('Для открытия онлайн-справочника нужен интернет', 'warning');
+        }
+        return;
+      }
+      const browser = window.Capacitor?.Plugins?.Browser;
+      if (browser?.open) {
+        try {
+          const result = browser.open({ url });
+          if (result && typeof result.catch === 'function') {
+            result.catch(() => window.open(url, '_blank', 'noopener,noreferrer'));
+          }
+          return;
+        } catch (_) { }
+      }
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+    window.openKnowledgeBase = openKnowledgeBase;
+
     function formatMoney(value) {
       return `${formatNumber(value)} ₽`;
     }
@@ -9893,7 +9915,7 @@
       if (tutorialStep === 'STEP_6_FINALE') {
         return (
           <div className="fixed inset-0 z-[980] flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-4 animate-fadeIn" data-ftue-allow="true">
-            <div className="w-full max-w-sm bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 border border-amber-500/50 rounded-3xl p-6 shadow-2xl space-y-4 text-center relative overflow-hidden">
+            <div className="w-full max-w-sm max-h-[90vh] overflow-y-auto custom-scrollbar bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 border border-amber-500/50 rounded-3xl p-6 shadow-2xl space-y-4 text-center relative overflow-hidden">
               <div className="absolute -top-12 -left-12 w-32 h-32 bg-amber-500/10 rounded-full blur-2xl pointer-events-none"></div>
               <div className="absolute -bottom-12 -right-12 w-32 h-32 bg-amber-500/10 rounded-full blur-2xl pointer-events-none"></div>
 
@@ -9909,6 +9931,18 @@
                 <p className="text-xs text-slate-300 mt-2 leading-relaxed">
                   «Красава! Ты освоил полный боевой цикл перекупа: нашёл вариант на рынке, проверил кузов толщиномером, сбил цену у капота и оформил сделку с первым клиентом!»
                 </p>
+                <p className="text-xs text-slate-300 mt-2 leading-relaxed">
+                  «Всю науку за один раз не запомнишь. Я собрал для тебя подробную памятку по всем приборам, торгам, верстаку и МРЭО — держи под рукой».
+                </p>
+                <button
+                  type="button"
+                  data-ftue-allow="true"
+                  onClick={() => openKnowledgeBase()}
+                  className="w-full mt-2 py-2.5 px-3 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/50 text-amber-200 font-black text-[11px] transition active:scale-95 flex items-center justify-center gap-2"
+                >
+                  <span>📖 Справочник перекупа (База знаний)</span>
+                  <span className="text-amber-400">↗</span>
+                </button>
                 <p className="text-[10px] text-emerald-400/90">
                   Деньги и опыт обучения не переносятся в игру — на старте у вас ваш собственный капитал.
                 </p>
@@ -17835,6 +17869,7 @@
         window.navigateBack = navigateBack;
         window.activeApp = activeApp;
         window.navHistory = navHistory;
+        window.__gameToast = (message, type) => showPush(type === 'warning' ? 'Нужен интернет' : 'Справочник', message);
         // Аппаратная кнопка «Назад» на главном экране открывает штатный диалог выхода
         window.__openExitModal = () => setIsExitGameModalOpen(true);
       }, [activeApp, navHistory]);
@@ -32298,6 +32333,26 @@
                     <p className="text-[10px] text-slate-300 leading-snug">
                       Официальная группа: следите за обновлениями, актуальной информацией об игре и получайте оперативную поддержку.
                     </p>
+                  </section>
+
+                  {/* 6.1 БАЗА ЗНАНИЙ */}
+                  <section className="pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => { if (sfx?.playTap) sfx.playTap(); openKnowledgeBase(); }}
+                      className="w-full p-3.5 bg-gradient-to-r from-amber-950/40 via-slate-900 to-slate-900 hover:from-amber-900/50 border border-amber-500/35 hover:border-amber-400/60 rounded-2xl text-left transition active:scale-95 shadow-xl flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center text-lg shrink-0 shadow-inner">
+                          <i className="fa-solid fa-book-open"></i>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-black uppercase tracking-wider text-amber-200">📖 База знаний / Обучение <span className="text-amber-400">↗</span></div>
+                          <div className="text-[10px] text-slate-400 mt-0.5 leading-snug">Подробный гайд по приборам, экранам и механике сделок</div>
+                        </div>
+                      </div>
+                      <i className="fa-solid fa-arrow-up-right-from-square text-[10px] text-amber-400 shrink-0"></i>
+                    </button>
                   </section>
 
                   {/* 7. ПРАВОВАЯ ИНФОРМАЦИЯ */}
