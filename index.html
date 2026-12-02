@@ -3710,7 +3710,7 @@
     }
 
     const APP_VERSION = '1.0.7';
-    const APP_VERSION_CODE = 116;
+    const APP_VERSION_CODE = 117;
 
     function getAdEnergyReward(usedToday = 0) {
       const rewards = BALANCE_CONFIG.ENERGY.AD_ENERGY_REWARDS || [];
@@ -9292,10 +9292,14 @@
       );
     }
 
-    const ChatInputBar = React.memo(function ChatInputBar({ car, isBlocked, onSendMessage, onBuyCar, currentPrice }) {
+    const ChatInputBar = React.memo(function ChatInputBar({ car, isBlocked, onSendMessage, onBuyCar, currentPrice, tutorialStep }) {
       const [text, setText] = useState('');
       const [argsOpen, setArgsOpen] = useState(false);
       const discountPlaceholder = currentPrice ? Math.floor(currentPrice * 0.9) : 55000;
+
+      useEffect(() => {
+        if (tutorialStep === 'STEP_4_ARGUMENT') setArgsOpen(true);
+      }, [tutorialStep]);
 
       const handleSend = () => {
         const trimmed = text.trim();
@@ -9347,6 +9351,7 @@
             <div className="relative">
               <button
                 type="button"
+                data-ftue-target="chat-args-toggle"
                 onClick={() => setArgsOpen(open => !open)}
                 className="w-full py-1.5 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 border border-amber-600/50 text-amber-300 text-[10px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition"
               >
@@ -9674,7 +9679,25 @@
       const [showSkipConfirm, setShowSkipConfirm] = useState(false);
       const [targetRect, setTargetRect] = useState(null);
       const [contextRect, setContextRect] = useState(null);
+      const [cardHeight, setCardHeight] = useState(0);
+      const cardRef = useRef(null);
       const conf = TUTORIAL_STEPS[tutorialStep] || null;
+
+      useEffect(() => {
+        const el = cardRef.current;
+        if (!el) return;
+        const measure = () => {
+          const h = el.getBoundingClientRect().height;
+          if (h > 0) setCardHeight(Math.round(h));
+        };
+        measure();
+        let observer = null;
+        if (typeof ResizeObserver !== 'undefined') {
+          observer = new ResizeObserver(measure);
+          observer.observe(el);
+        }
+        return () => { if (observer) observer.disconnect(); };
+      }, [tutorialStep, conf]);
 
       // 1. ДИНАМИЧЕСКИЙ ПЕРЕСЧЁТ КООРДИНАТ ДЛЯ SVG-МАСКИ И АВТОСКРОЛЛ
       useEffect(() => {
@@ -9739,8 +9762,8 @@
           } catch (_) { }
         }
 
-        // Автоскролл к целевому элементу
-        const scrollTimer = setTimeout(() => {
+        // Автоскролл к целевому элементу (с повторами: цель может появиться после открытия списка аргументов)
+        const scrollToTarget = () => {
           if (disposed) return;
           try {
             if (conf.targetSelector) {
@@ -9756,12 +9779,17 @@
               }
             }
           } catch (_) { }
-        }, 120);
+        };
+        const scrollTimer = setTimeout(scrollToTarget, 120);
+        const scrollTimer2 = setTimeout(scrollToTarget, 420);
+        const scrollTimer3 = setTimeout(scrollToTarget, 850);
 
         return () => {
           disposed = true;
           timers.forEach(clearTimeout);
           clearTimeout(scrollTimer);
+          clearTimeout(scrollTimer2);
+          clearTimeout(scrollTimer3);
           window.removeEventListener('scroll', updateRects, true);
           window.removeEventListener('resize', updateRects);
           mutationObserver.disconnect();
@@ -9824,6 +9852,10 @@
         document.documentElement.style.overflow = 'hidden';
 
         const preventScroll = (e) => {
+          // Даём прокручивать чат и саму карточку обучения, иначе цель может остаться под ней.
+          if (e.target && e.target.closest && e.target.closest('[data-ftue-context="chat-container"], [data-ftue-allow="true"], [data-ftue-target]')) {
+            return;
+          }
           e.preventDefault();
           e.stopPropagation();
           if (e.stopImmediatePropagation) e.stopImmediatePropagation();
@@ -9990,25 +10022,42 @@
 
       const getDialogStyle = () => {
         const winH = window.innerHeight || 800;
-        const cardH = 175;
+        const measured = cardHeight > 0 ? cardHeight : 220;
+        const cardH = Math.min(Math.max(measured, 160), Math.round(winH * 0.52));
+        const safeBottom = 12;
+        const minTop = 64;
 
         if (tutorialStep === 'STEP_6_FINALE' || conf?.dialogPos === 'center') {
-          return { position: 'fixed', left: 12, right: 12, top: Math.max(80, Math.round((winH - cardH) / 2)), zIndex: 970 };
+          return { position: 'fixed', left: 12, right: 12, top: Math.max(80, Math.round((winH - cardH) / 2)), bottom: 'auto', zIndex: 970, maxHeight: 'calc(100dvh - 96px)', overflowY: 'auto' };
         }
 
-        const isTargetInBottomHalf = targetRect ? (targetRect.top + targetRect.height / 2 > winH * 0.45) : false;
+        if (targetRect) {
+          const targetCenter = targetRect.top + targetRect.height / 2;
+          const isTargetBottom = targetCenter > winH * 0.55;
+          const spaceBelow = winH - targetRect.bottom - 24;
+          const spaceAbove = targetRect.top - 24;
 
-        if (isTargetInBottomHalf) {
-          // Если цель в нижней половине экрана: позиционировать плашку Михалыча вверху (отступ от цели >= 16px)
-          const maxAllowedTop = targetRect ? Math.max(16, targetRect.top - cardH - 16) : 72;
-          const topPos = Math.min(72, maxAllowedTop);
-          return { position: 'fixed', left: 12, right: 12, top: topPos, bottom: 'auto', zIndex: 970 };
-        } else if (targetRect) {
-          // Если цель в верхней половине экрана: позиционировать плашку Михалыча внизу
-          return { position: 'fixed', left: 12, right: 12, bottom: 24, top: 'auto', zIndex: 970 };
+          // Для нижних кнопок карточку всегда уводим наверх, чтобы не перекрыть панель торга.
+          if (isTargetBottom) {
+            return { position: 'fixed', left: 12, right: 12, top: minTop, bottom: 'auto', zIndex: 970, maxHeight: 'calc(100dvh - 96px)', overflowY: 'auto' };
+          }
+
+          // Variant C: ставим карточку с той стороны цели, где реально хватает места.
+          if (spaceBelow >= cardH) {
+            return { position: 'fixed', left: 12, right: 12, top: Math.round(targetRect.bottom + 12), bottom: 'auto', zIndex: 970, maxHeight: 'calc(100dvh - 96px)', overflowY: 'auto' };
+          }
+          if (spaceAbove >= cardH) {
+            return { position: 'fixed', left: 12, right: 12, top: Math.max(minTop, Math.round(targetRect.top - cardH - 12)), bottom: 'auto', zIndex: 970, maxHeight: 'calc(100dvh - 96px)', overflowY: 'auto' };
+          }
+          // Если места нет ни сверху, ни снизу — прижимаем к верху и даём карточке прокрутку.
+          return { position: 'fixed', left: 12, right: 12, top: minTop, bottom: 'auto', zIndex: 970, maxHeight: 'calc(100dvh - 96px)', overflowY: 'auto' };
         }
 
-        return { position: 'fixed', left: 12, right: 12, bottom: 24, zIndex: 970 };
+        if (conf?.dialogPos === 'top') {
+          return { position: 'fixed', left: 12, right: 12, top: minTop, bottom: 'auto', zIndex: 970, maxHeight: 'calc(100dvh - 96px)', overflowY: 'auto' };
+        }
+
+        return { position: 'fixed', left: 12, right: 12, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${safeBottom}px)`, top: 'auto', zIndex: 970, maxHeight: 'calc(100dvh - 96px)', overflowY: 'auto' };
       };
 
       return (
@@ -10116,7 +10165,7 @@
             data-ftue-allow="true"
             className="pointer-events-auto max-w-md mx-auto animate-slideUp"
           >
-            <div className="bg-slate-900/95 border-2 border-amber-500/60 rounded-3xl p-4 shadow-2xl backdrop-blur-md flex flex-col gap-3 relative">
+            <div ref={cardRef} className="bg-slate-900/95 border-2 border-amber-500/60 rounded-3xl p-4 shadow-2xl backdrop-blur-md flex flex-col gap-3 relative">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-xl shrink-0 shadow-inner">
@@ -17870,6 +17919,18 @@
         window.activeApp = activeApp;
         window.navHistory = navHistory;
         window.__gameToast = (message, type) => showPush(type === 'warning' ? 'Нужен интернет' : 'Справочник', message);
+        window.__onSaveFileExported = (ok, message) => {
+          if (ok) showPush('Файл сохранения', message || 'Файл сохранения создан.');
+          else showPush('Ошибка файла', message || 'Не удалось сохранить файл.');
+        };
+        window.__onSaveFileImported = (contentBase64, filename) => {
+          try {
+            const text = new TextDecoder().decode(base64ToBytes(String(contentBase64 || '')));
+            applyImportedSaveText(text, 'file');
+          } catch (_) {
+            showPush('Ошибка импорта', 'Не удалось прочитать выбранный файл.');
+          }
+        };
         // Аппаратная кнопка «Назад» на главном экране открывает штатный диалог выхода
         window.__openExitModal = () => setIsExitGameModalOpen(true);
       }, [activeApp, navHistory]);
@@ -23167,42 +23228,45 @@
         return new TextDecoder().decode(buffer);
       };
 
+      const collectSaveBackup = () => {
+        try {
+          const rawSave = localStorage.getItem(SAVE_KEY);
+          if (rawSave) {
+            const parsed = JSON.parse(rawSave);
+            parsed.branches = branchesRef.current || {};
+            parsed.deliveries = deliveriesRef.current || [];
+            localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+          }
+        } catch (err) {
+          console.error('[SaveEngine] Критическая ошибка чтения файла сохранения:', err);
+          if (typeof window.showGameNotification === 'function') {
+            window.showGameNotification('⚠️ Ошибка загрузки данных сохранения. Проверьте целостность файла.', 'error');
+          } else if (typeof showPush === 'function') {
+            showPush('Ошибка сохранения', '⚠️ Ошибка загрузки данных сохранения. Проверьте целостность файла.');
+          }
+        }
+        const backup = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (key && (key.startsWith('baryga_') || key.startsWith('reseller_') || key === 'player')) {
+            backup[key] = localStorage.getItem(key);
+          }
+        }
+        return JSON.stringify(backup);
+      };
+
+      const buildSaveCode = async () => {
+        const jsonStr = collectSaveBackup();
+        try {
+          const gz = await gzipToBase64(jsonStr);
+          if (gz) return SAVE_CODE_GZIP_PREFIX + gz;
+        } catch (_) { }
+        return bytesToBase64(new TextEncoder().encode(jsonStr));
+      };
+
       const handleExportSave = async () => {
         try {
-          // Гарантируем актуальные данные логистики в сохранении перед экспортом
-          try {
-            const rawSave = localStorage.getItem(SAVE_KEY);
-            if (rawSave) {
-              const parsed = JSON.parse(rawSave);
-              parsed.branches = branchesRef.current || {};
-              parsed.deliveries = deliveriesRef.current || [];
-              localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
-            }
-          } catch (err) {
-            console.error('[SaveEngine] Критическая ошибка чтения файла сохранения:', err);
-            if (typeof window.showGameNotification === 'function') {
-              window.showGameNotification('⚠️ Ошибка загрузки данных сохранения. Проверьте целостность файла.', 'error');
-            } else if (typeof showPush === 'function') {
-              showPush('Ошибка сохранения', '⚠️ Ошибка загрузки данных сохранения. Проверьте целостность файла.');
-            }
-          }
-
-          const backup = {};
-          for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            if (key && (key.startsWith('baryga_') || key.startsWith('reseller_') || key === 'player')) {
-              backup[key] = localStorage.getItem(key);
-            }
-          }
-          const jsonStr = JSON.stringify(backup);
-          let encoded = '';
-          try {
-            const gz = await gzipToBase64(jsonStr);
-            if (gz) encoded = SAVE_CODE_GZIP_PREFIX + gz;
-          } catch (_) { }
-          if (!encoded) {
-            encoded = bytesToBase64(new TextEncoder().encode(jsonStr));
-          }
+          const encoded = await buildSaveCode();
           setExportSaveCode(encoded);
           setExportSaveModalOpen(true);
         } catch (e) {
@@ -23267,8 +23331,8 @@
         showPush('Вставка', 'Удерживайте поле пальцем и выберите «Вставить»');
       };
 
-      const handleApplyImportCode = async () => {
-        let code = (importSaveCode || '').trim();
+      const applyImportedSaveText = async (inputCode, sourceLabel = 'code') => {
+        let code = (inputCode || '').trim();
         if (!code) {
           showPush('Внимание', 'Вставьте код сохранения перед восстановлением!');
           return;
@@ -23335,8 +23399,41 @@
             }
           }, 400);
         } catch (err) {
-          showPush('Ошибка импорта', 'Некорректный код сохранения! Проверьте точность.');
+          showPush('Ошибка импорта', sourceLabel === 'file' ? 'Не удалось прочитать файл сохранения. Проверьте, что это файл Барыги.' : 'Некорректный код сохранения! Проверьте точность.');
         }
+      };
+
+      const handleApplyImportCode = async () => applyImportedSaveText(importSaveCode, 'code');
+
+      const nativeSaveBridgeAvailable = () => Boolean(window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function');
+
+      const handleExportSaveFile = async () => {
+        if (!nativeSaveBridgeAvailable()) {
+          showPush('Файл недоступен', 'Сохранение в файл работает в приложении на Android.');
+          return;
+        }
+        try {
+          const code = await buildSaveCode();
+          const d = new Date();
+          const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          window.ReactNativeWebView.postMessage(JSON.stringify({
+            type: 'SAVE_FILE_EXPORT',
+            text: code,
+            filename: `baryga-save-${date}.baryga`
+          }));
+          showPush('Сохранение файла', 'Выберите папку или приложение, куда сохранить файл.');
+        } catch (_) {
+          showPush('Ошибка экспорта', 'Не удалось сформировать файл сохранения.');
+        }
+      };
+
+      const handleImportSaveFile = () => {
+        if (!nativeSaveBridgeAvailable()) {
+          showPush('Файл недоступен', 'Импорт из файла работает в приложении на Android.');
+          return;
+        }
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SAVE_FILE_IMPORT' }));
+        showPush('Импорт из файла', 'Выберите файл сохранения Барыги.');
       };
 
       // Погашение кредита инвестора: закрывает тело долга, проценты перестают начисляться
@@ -27745,6 +27842,7 @@
                     onSendMessage={sendChatMessage}
                     onBuyCar={buyCarFinal}
                     currentPrice={activeCar.agreedPrice || activeCar.askingPrice}
+                    tutorialStep={tutorialStep}
                   />
                 </div>
               )
@@ -32343,6 +32441,27 @@
                         <span>Импорт сейва</span>
                       </button>
                     </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={handleExportSaveFile}
+                        className="py-2.5 px-3 bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-500/50 text-emerald-300 rounded-xl text-xs font-black transition active:scale-95 flex items-center justify-center gap-1.5 shadow-sm"
+                      >
+                        <i className="fa-solid fa-download"></i>
+                        <span>Экспорт в файл</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleImportSaveFile}
+                        className="py-2.5 px-3 bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-500/50 text-emerald-300 rounded-xl text-xs font-black transition active:scale-95 flex items-center justify-center gap-1.5 shadow-sm"
+                      >
+                        <i className="fa-solid fa-upload"></i>
+                        <span>Импорт из файла</span>
+                      </button>
+                    </div>
+                    <p className="text-[9px] text-emerald-500/80 leading-snug">
+                      Файл удобнее для переноса: его можно отправить в Telegram как документ и открыть на другом телефоне.
+                    </p>
                   </section>
 
                   {/* 6. СООБЩЕСТВО И ОБНОВЛЕНИЯ */}

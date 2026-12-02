@@ -22,6 +22,7 @@ import Svg, { Circle, Line, G } from 'react-native-svg';
 import { htmlContent } from './src/assets/htmlContent';
 
 const YandexAds = NativeModules.YandexAds;
+const SaveTransfer = NativeModules.SaveTransfer;
 
 // Компонент нативного автомобильного колеса-лоадера (60 FPS на GPU)
 function NativeWheelLoader() {
@@ -147,6 +148,53 @@ export default function App() {
 
           if (data?.type === 'EXIT_APP') {
             BackHandler.exitApp();
+            return;
+          }
+
+          if (data?.type === 'SAVE_FILE_EXPORT' && data.text) {
+            try {
+              if (!SaveTransfer?.exportText) {
+                throw new Error('save_transfer_unavailable');
+              }
+              await SaveTransfer.exportText(
+                String(data.text),
+                String(data.filename || 'baryga-save.baryga')
+              );
+              injectToGame(
+                `window.__onSaveFileExported && window.__onSaveFileExported(true, "Файл сохранения создан.");`
+              );
+            } catch (e: any) {
+              if (String(e?.code || '') !== 'cancelled') {
+                injectToGame(
+                  `window.__onSaveFileExported && window.__onSaveFileExported(false, ${JSON.stringify(
+                    String(e?.message || 'Не удалось сохранить файл.')
+                  )});`
+                );
+              }
+            }
+            return;
+          }
+
+          if (data?.type === 'SAVE_FILE_IMPORT') {
+            try {
+              if (!SaveTransfer?.importText) {
+                throw new Error('save_transfer_unavailable');
+              }
+              const result = await SaveTransfer.importText();
+              injectToGame(
+                `window.__onSaveFileImported && window.__onSaveFileImported(${JSON.stringify(
+                  String(result?.base64 || '')
+                )}, ${JSON.stringify(String(result?.filename || 'baryga-save.baryga'))});`
+              );
+            } catch (e: any) {
+              if (String(e?.code || '') !== 'cancelled') {
+                injectToGame(
+                  `window.__onSaveFileExported && window.__onSaveFileExported(false, ${JSON.stringify(
+                    String(e?.message || 'Не удалось прочитать файл.')
+                  )});`
+                );
+              }
+            }
             return;
           }
 

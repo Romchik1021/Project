@@ -3546,7 +3546,7 @@ function getMaxTravelDistByLevel(lvl) {
   return 99999;
 }
 const APP_VERSION = "1.0.7";
-const APP_VERSION_CODE = 116;
+const APP_VERSION_CODE = 117;
 function getAdEnergyReward(usedToday = 0) {
   const rewards = BALANCE_CONFIG.ENERGY.AD_ENERGY_REWARDS || [];
   const index = Math.max(0, Math.min(rewards.length - 1, Math.floor(Number(usedToday) || 0)));
@@ -8273,10 +8273,13 @@ function EquipBuyButton({ player, minLvl, price, colorClass, label, onClick }) {
     locked ? `\u0423\u0440. ${minLvl}` : `${Number(price).toLocaleString()} \u20BD`
   );
 }
-const ChatInputBar = React.memo(function ChatInputBar2({ car, isBlocked, onSendMessage, onBuyCar, currentPrice }) {
+const ChatInputBar = React.memo(function ChatInputBar2({ car, isBlocked, onSendMessage, onBuyCar, currentPrice, tutorialStep }) {
   const [text, setText] = useState("");
   const [argsOpen, setArgsOpen] = useState(false);
   const discountPlaceholder = currentPrice ? Math.floor(currentPrice * 0.9) : 55e3;
+  useEffect(() => {
+    if (tutorialStep === "STEP_4_ARGUMENT") setArgsOpen(true);
+  }, [tutorialStep]);
   const handleSend = () => {
     const trimmed = text.trim();
     if (!trimmed || isBlocked) return;
@@ -8319,6 +8322,7 @@ const ChatInputBar = React.memo(function ChatInputBar2({ car, isBlocked, onSendM
     "button",
     {
       type: "button",
+      "data-ftue-target": "chat-args-toggle",
       onClick: () => setArgsOpen((open) => !open),
       className: "w-full py-1.5 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 border border-amber-600/50 text-amber-300 text-[10px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition"
     },
@@ -8649,7 +8653,26 @@ function LiveTutorialOverlay({ tutorialStep, setTutorialStep, onSkip, onComplete
   const [showSkipConfirm, setShowSkipConfirm] = useState(false);
   const [targetRect, setTargetRect] = useState(null);
   const [contextRect, setContextRect] = useState(null);
+  const [cardHeight, setCardHeight] = useState(0);
+  const cardRef = useRef(null);
   const conf = TUTORIAL_STEPS[tutorialStep] || null;
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    const measure = () => {
+      const h = el.getBoundingClientRect().height;
+      if (h > 0) setCardHeight(Math.round(h));
+    };
+    measure();
+    let observer = null;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(measure);
+      observer.observe(el);
+    }
+    return () => {
+      if (observer) observer.disconnect();
+    };
+  }, [tutorialStep, conf]);
   useEffect(() => {
     if (!conf) return;
     let disposed = false;
@@ -8709,7 +8732,7 @@ function LiveTutorialOverlay({ tutorialStep, setTutorialStep, onSkip, onComplete
       } catch (_) {
       }
     }
-    const scrollTimer = setTimeout(() => {
+    const scrollToTarget = () => {
       if (disposed) return;
       try {
         if (conf.targetSelector) {
@@ -8729,11 +8752,16 @@ function LiveTutorialOverlay({ tutorialStep, setTutorialStep, onSkip, onComplete
         }
       } catch (_) {
       }
-    }, 120);
+    };
+    const scrollTimer = setTimeout(scrollToTarget, 120);
+    const scrollTimer2 = setTimeout(scrollToTarget, 420);
+    const scrollTimer3 = setTimeout(scrollToTarget, 850);
     return () => {
       disposed = true;
       timers.forEach(clearTimeout);
       clearTimeout(scrollTimer);
+      clearTimeout(scrollTimer2);
+      clearTimeout(scrollTimer3);
       window.removeEventListener("scroll", updateRects, true);
       window.removeEventListener("resize", updateRects);
       mutationObserver.disconnect();
@@ -8783,6 +8811,9 @@ function LiveTutorialOverlay({ tutorialStep, setTutorialStep, onSkip, onComplete
     document.body.style.overflow = "hidden";
     document.documentElement.style.overflow = "hidden";
     const preventScroll = (e) => {
+      if (e.target && e.target.closest && e.target.closest('[data-ftue-context="chat-container"], [data-ftue-allow="true"], [data-ftue-target]')) {
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
@@ -8846,19 +8877,33 @@ function LiveTutorialOverlay({ tutorialStep, setTutorialStep, onSkip, onComplete
   }
   const getDialogStyle = () => {
     const winH = window.innerHeight || 800;
-    const cardH = 175;
+    const measured = cardHeight > 0 ? cardHeight : 220;
+    const cardH = Math.min(Math.max(measured, 160), Math.round(winH * 0.52));
+    const safeBottom = 12;
+    const minTop = 64;
     if (tutorialStep === "STEP_6_FINALE" || conf?.dialogPos === "center") {
-      return { position: "fixed", left: 12, right: 12, top: Math.max(80, Math.round((winH - cardH) / 2)), zIndex: 970 };
+      return { position: "fixed", left: 12, right: 12, top: Math.max(80, Math.round((winH - cardH) / 2)), bottom: "auto", zIndex: 970, maxHeight: "calc(100dvh - 96px)", overflowY: "auto" };
     }
-    const isTargetInBottomHalf = targetRect ? targetRect.top + targetRect.height / 2 > winH * 0.45 : false;
-    if (isTargetInBottomHalf) {
-      const maxAllowedTop = targetRect ? Math.max(16, targetRect.top - cardH - 16) : 72;
-      const topPos = Math.min(72, maxAllowedTop);
-      return { position: "fixed", left: 12, right: 12, top: topPos, bottom: "auto", zIndex: 970 };
-    } else if (targetRect) {
-      return { position: "fixed", left: 12, right: 12, bottom: 24, top: "auto", zIndex: 970 };
+    if (targetRect) {
+      const targetCenter = targetRect.top + targetRect.height / 2;
+      const isTargetBottom = targetCenter > winH * 0.55;
+      const spaceBelow = winH - targetRect.bottom - 24;
+      const spaceAbove = targetRect.top - 24;
+      if (isTargetBottom) {
+        return { position: "fixed", left: 12, right: 12, top: minTop, bottom: "auto", zIndex: 970, maxHeight: "calc(100dvh - 96px)", overflowY: "auto" };
+      }
+      if (spaceBelow >= cardH) {
+        return { position: "fixed", left: 12, right: 12, top: Math.round(targetRect.bottom + 12), bottom: "auto", zIndex: 970, maxHeight: "calc(100dvh - 96px)", overflowY: "auto" };
+      }
+      if (spaceAbove >= cardH) {
+        return { position: "fixed", left: 12, right: 12, top: Math.max(minTop, Math.round(targetRect.top - cardH - 12)), bottom: "auto", zIndex: 970, maxHeight: "calc(100dvh - 96px)", overflowY: "auto" };
+      }
+      return { position: "fixed", left: 12, right: 12, top: minTop, bottom: "auto", zIndex: 970, maxHeight: "calc(100dvh - 96px)", overflowY: "auto" };
     }
-    return { position: "fixed", left: 12, right: 12, bottom: 24, zIndex: 970 };
+    if (conf?.dialogPos === "top") {
+      return { position: "fixed", left: 12, right: 12, top: minTop, bottom: "auto", zIndex: 970, maxHeight: "calc(100dvh - 96px)", overflowY: "auto" };
+    }
+    return { position: "fixed", left: 12, right: 12, bottom: `calc(env(safe-area-inset-bottom, 0px) + ${safeBottom}px)`, top: "auto", zIndex: 970, maxHeight: "calc(100dvh - 96px)", overflowY: "auto" };
   };
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("svg", { className: "fixed inset-0 w-full h-full pointer-events-none z-[950]" }, /* @__PURE__ */ React.createElement("defs", null, /* @__PURE__ */ React.createElement("mask", { id: "tutorial-spotlight-mask" }, /* @__PURE__ */ React.createElement("rect", { x: "0", y: "0", width: "100%", height: "100%", fill: "white" }), contextRect && /* @__PURE__ */ React.createElement(
     "rect",
@@ -8944,7 +8989,7 @@ function LiveTutorialOverlay({ tutorialStep, setTutorialStep, onSkip, onComplete
       "data-ftue-allow": "true",
       className: "pointer-events-auto max-w-md mx-auto animate-slideUp"
     },
-    /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900/95 border-2 border-amber-500/60 rounded-3xl p-4 shadow-2xl backdrop-blur-md flex flex-col gap-3 relative" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-xl shrink-0 shadow-inner" }, "\u{1F468}\u200D\u{1F527}"), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-black text-amber-400 uppercase tracking-wider" }, conf.title), /* @__PURE__ */ React.createElement("span", { className: "text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded font-mono font-bold" }, tutorialStep === "STEP_1_START" ? "1/5" : tutorialStep === "STEP_2_MARKET" ? "2/5" : tutorialStep === "STEP_3_INSPECT" || tutorialStep === "STEP_3_PROBE" || tutorialStep === "STEP_3_GOTO_CHAT" ? "3/5" : tutorialStep === "STEP_4_ARGUMENT" || tutorialStep === "STEP_4_BARGAIN" || tutorialStep === "STEP_4_BUY" ? "4/5" : "5/5")), /* @__PURE__ */ React.createElement("div", { className: "text-[11px] text-slate-400 font-semibold" }, "\u041D\u0430\u0441\u0442\u0430\u0432\u043D\u0438\u043A \u041C\u0438\u0445\u0430\u043B\u044B\u0447"))), /* @__PURE__ */ React.createElement(
+    /* @__PURE__ */ React.createElement("div", { ref: cardRef, className: "bg-slate-900/95 border-2 border-amber-500/60 rounded-3xl p-4 shadow-2xl backdrop-blur-md flex flex-col gap-3 relative" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-xl shrink-0 shadow-inner" }, "\u{1F468}\u200D\u{1F527}"), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-black text-amber-400 uppercase tracking-wider" }, conf.title), /* @__PURE__ */ React.createElement("span", { className: "text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded font-mono font-bold" }, tutorialStep === "STEP_1_START" ? "1/5" : tutorialStep === "STEP_2_MARKET" ? "2/5" : tutorialStep === "STEP_3_INSPECT" || tutorialStep === "STEP_3_PROBE" || tutorialStep === "STEP_3_GOTO_CHAT" ? "3/5" : tutorialStep === "STEP_4_ARGUMENT" || tutorialStep === "STEP_4_BARGAIN" || tutorialStep === "STEP_4_BUY" ? "4/5" : "5/5")), /* @__PURE__ */ React.createElement("div", { className: "text-[11px] text-slate-400 font-semibold" }, "\u041D\u0430\u0441\u0442\u0430\u0432\u043D\u0438\u043A \u041C\u0438\u0445\u0430\u043B\u044B\u0447"))), /* @__PURE__ */ React.createElement(
       "button",
       {
         type: "button",
@@ -15242,6 +15287,18 @@ function App() {
     window.activeApp = activeApp;
     window.navHistory = navHistory;
     window.__gameToast = (message, type) => showPush(type === "warning" ? "\u041D\u0443\u0436\u0435\u043D \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442" : "\u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A", message);
+    window.__onSaveFileExported = (ok, message) => {
+      if (ok) showPush("\u0424\u0430\u0439\u043B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F", message || "\u0424\u0430\u0439\u043B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u0441\u043E\u0437\u0434\u0430\u043D.");
+      else showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0444\u0430\u0439\u043B\u0430", message || "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0444\u0430\u0439\u043B.");
+    };
+    window.__onSaveFileImported = (contentBase64, filename) => {
+      try {
+        const text = new TextDecoder().decode(base64ToBytes(String(contentBase64 || "")));
+        applyImportedSaveText(text, "file");
+      } catch (_) {
+        showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0438\u043C\u043F\u043E\u0440\u0442\u0430", "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u044B\u0439 \u0444\u0430\u0439\u043B.");
+      }
+    };
     window.__openExitModal = () => setIsExitGameModalOpen(true);
   }, [activeApp, navHistory]);
   const travelToActiveCar = () => {
@@ -19750,41 +19807,44 @@ function App() {
     const buffer = await readPromise;
     return new TextDecoder().decode(buffer);
   };
+  const collectSaveBackup = () => {
+    try {
+      const rawSave = localStorage.getItem(SAVE_KEY);
+      if (rawSave) {
+        const parsed = JSON.parse(rawSave);
+        parsed.branches = branchesRef.current || {};
+        parsed.deliveries = deliveriesRef.current || [];
+        localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+      }
+    } catch (err) {
+      console.error("[SaveEngine] \u041A\u0440\u0438\u0442\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u043E\u0448\u0438\u0431\u043A\u0430 \u0447\u0442\u0435\u043D\u0438\u044F \u0444\u0430\u0439\u043B\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F:", err);
+      if (typeof window.showGameNotification === "function") {
+        window.showGameNotification("\u26A0\uFE0F \u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0434\u0430\u043D\u043D\u044B\u0445 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0446\u0435\u043B\u043E\u0441\u0442\u043D\u043E\u0441\u0442\u044C \u0444\u0430\u0439\u043B\u0430.", "error");
+      } else if (typeof showPush === "function") {
+        showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F", "\u26A0\uFE0F \u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0434\u0430\u043D\u043D\u044B\u0445 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0446\u0435\u043B\u043E\u0441\u0442\u043D\u043E\u0441\u0442\u044C \u0444\u0430\u0439\u043B\u0430.");
+      }
+    }
+    const backup = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && (key.startsWith("baryga_") || key.startsWith("reseller_") || key === "player")) {
+        backup[key] = localStorage.getItem(key);
+      }
+    }
+    return JSON.stringify(backup);
+  };
+  const buildSaveCode = async () => {
+    const jsonStr = collectSaveBackup();
+    try {
+      const gz = await gzipToBase64(jsonStr);
+      if (gz) return SAVE_CODE_GZIP_PREFIX + gz;
+    } catch (_) {
+    }
+    return bytesToBase64(new TextEncoder().encode(jsonStr));
+  };
   const handleExportSave = async () => {
     try {
-      try {
-        const rawSave = localStorage.getItem(SAVE_KEY);
-        if (rawSave) {
-          const parsed = JSON.parse(rawSave);
-          parsed.branches = branchesRef.current || {};
-          parsed.deliveries = deliveriesRef.current || [];
-          localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
-        }
-      } catch (err) {
-        console.error("[SaveEngine] \u041A\u0440\u0438\u0442\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u043E\u0448\u0438\u0431\u043A\u0430 \u0447\u0442\u0435\u043D\u0438\u044F \u0444\u0430\u0439\u043B\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F:", err);
-        if (typeof window.showGameNotification === "function") {
-          window.showGameNotification("\u26A0\uFE0F \u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0434\u0430\u043D\u043D\u044B\u0445 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0446\u0435\u043B\u043E\u0441\u0442\u043D\u043E\u0441\u0442\u044C \u0444\u0430\u0439\u043B\u0430.", "error");
-        } else if (typeof showPush === "function") {
-          showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F", "\u26A0\uFE0F \u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0434\u0430\u043D\u043D\u044B\u0445 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0446\u0435\u043B\u043E\u0441\u0442\u043D\u043E\u0441\u0442\u044C \u0444\u0430\u0439\u043B\u0430.");
-        }
-      }
-      const backup = {};
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && (key.startsWith("baryga_") || key.startsWith("reseller_") || key === "player")) {
-          backup[key] = localStorage.getItem(key);
-        }
-      }
-      const jsonStr = JSON.stringify(backup);
-      let encoded = "";
-      try {
-        const gz = await gzipToBase64(jsonStr);
-        if (gz) encoded = SAVE_CODE_GZIP_PREFIX + gz;
-      } catch (_) {
-      }
-      if (!encoded) {
-        encoded = bytesToBase64(new TextEncoder().encode(jsonStr));
-      }
+      const encoded = await buildSaveCode();
       setExportSaveCode(encoded);
       setExportSaveModalOpen(true);
     } catch (e) {
@@ -19843,8 +19903,8 @@ function App() {
     setImportSaveCode("");
     showPush("\u0412\u0441\u0442\u0430\u0432\u043A\u0430", "\u0423\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0439\u0442\u0435 \u043F\u043E\u043B\u0435 \u043F\u0430\u043B\u044C\u0446\u0435\u043C \u0438 \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \xAB\u0412\u0441\u0442\u0430\u0432\u0438\u0442\u044C\xBB");
   };
-  const handleApplyImportCode = async () => {
-    let code = (importSaveCode || "").trim();
+  const applyImportedSaveText = async (inputCode, sourceLabel = "code") => {
+    let code = (inputCode || "").trim();
     if (!code) {
       showPush("\u0412\u043D\u0438\u043C\u0430\u043D\u0438\u0435", "\u0412\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u043A\u043E\u0434 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u043F\u0435\u0440\u0435\u0434 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435\u043C!");
       return;
@@ -19903,8 +19963,37 @@ function App() {
         }
       }, 400);
     } catch (err) {
-      showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0438\u043C\u043F\u043E\u0440\u0442\u0430", "\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0439 \u043A\u043E\u0434 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F! \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C.");
+      showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0438\u043C\u043F\u043E\u0440\u0442\u0430", sourceLabel === "file" ? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0444\u0430\u0439\u043B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u0447\u0442\u043E \u044D\u0442\u043E \u0444\u0430\u0439\u043B \u0411\u0430\u0440\u044B\u0433\u0438." : "\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0439 \u043A\u043E\u0434 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F! \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C.");
     }
+  };
+  const handleApplyImportCode = async () => applyImportedSaveText(importSaveCode, "code");
+  const nativeSaveBridgeAvailable = () => Boolean(window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === "function");
+  const handleExportSaveFile = async () => {
+    if (!nativeSaveBridgeAvailable()) {
+      showPush("\u0424\u0430\u0439\u043B \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D", "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u0432 \u0444\u0430\u0439\u043B \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 Android.");
+      return;
+    }
+    try {
+      const code = await buildSaveCode();
+      const d = /* @__PURE__ */ new Date();
+      const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      window.ReactNativeWebView.postMessage(JSON.stringify({
+        type: "SAVE_FILE_EXPORT",
+        text: code,
+        filename: `baryga-save-${date}.baryga`
+      }));
+      showPush("\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u0444\u0430\u0439\u043B\u0430", "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043F\u0430\u043F\u043A\u0443 \u0438\u043B\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435, \u043A\u0443\u0434\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0444\u0430\u0439\u043B.");
+    } catch (_) {
+      showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u044D\u043A\u0441\u043F\u043E\u0440\u0442\u0430", "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u0444\u043E\u0440\u043C\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0444\u0430\u0439\u043B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F.");
+    }
+  };
+  const handleImportSaveFile = () => {
+    if (!nativeSaveBridgeAvailable()) {
+      showPush("\u0424\u0430\u0439\u043B \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D", "\u0418\u043C\u043F\u043E\u0440\u0442 \u0438\u0437 \u0444\u0430\u0439\u043B\u0430 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 Android.");
+      return;
+    }
+    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "SAVE_FILE_IMPORT" }));
+    showPush("\u0418\u043C\u043F\u043E\u0440\u0442 \u0438\u0437 \u0444\u0430\u0439\u043B\u0430", "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0444\u0430\u0439\u043B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u0411\u0430\u0440\u044B\u0433\u0438.");
   };
   const handleRepayLoan = () => {
     const current = playerRef.current || player;
@@ -21724,7 +21813,8 @@ function App() {
         isBlocked: activeCar.isBlocked,
         onSendMessage: sendChatMessage,
         onBuyCar: buyCarFinal,
-        currentPrice: activeCar.agreedPrice || activeCar.askingPrice
+        currentPrice: activeCar.agreedPrice || activeCar.askingPrice,
+        tutorialStep
       }
     ))), activeApp === "garage" && (() => {
       let filtered = garage;
@@ -23558,7 +23648,25 @@ function App() {
       },
       /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-file-import" }),
       /* @__PURE__ */ React.createElement("span", null, "\u0418\u043C\u043F\u043E\u0440\u0442 \u0441\u0435\u0439\u0432\u0430")
-    ))), /* @__PURE__ */ React.createElement("section", { className: "bg-gradient-to-br from-[#0d1627] to-[#09101d] border border-sky-500/40 rounded-2xl p-3.5 shadow-xl space-y-2.5 settings-community-card" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "w-9 h-9 rounded-xl bg-sky-500/20 text-sky-400 border border-sky-400/40 flex items-center justify-center text-lg shadow-inner" }, /* @__PURE__ */ React.createElement("i", { className: "fa-brands fa-telegram" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-black text-white" }, "\u041A\u043B\u0443\u0431 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u043E\u0432 \u0432 Telegram"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-sky-400 font-mono" }, "@baryga_game"))), /* @__PURE__ */ React.createElement(
+    )), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2" }, /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        onClick: handleExportSaveFile,
+        className: "py-2.5 px-3 bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-500/50 text-emerald-300 rounded-xl text-xs font-black transition active:scale-95 flex items-center justify-center gap-1.5 shadow-sm"
+      },
+      /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-download" }),
+      /* @__PURE__ */ React.createElement("span", null, "\u042D\u043A\u0441\u043F\u043E\u0440\u0442 \u0432 \u0444\u0430\u0439\u043B")
+    ), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        onClick: handleImportSaveFile,
+        className: "py-2.5 px-3 bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-500/50 text-emerald-300 rounded-xl text-xs font-black transition active:scale-95 flex items-center justify-center gap-1.5 shadow-sm"
+      },
+      /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-upload" }),
+      /* @__PURE__ */ React.createElement("span", null, "\u0418\u043C\u043F\u043E\u0440\u0442 \u0438\u0437 \u0444\u0430\u0439\u043B\u0430")
+    )), /* @__PURE__ */ React.createElement("p", { className: "text-[9px] text-emerald-500/80 leading-snug" }, "\u0424\u0430\u0439\u043B \u0443\u0434\u043E\u0431\u043D\u0435\u0435 \u0434\u043B\u044F \u043F\u0435\u0440\u0435\u043D\u043E\u0441\u0430: \u0435\u0433\u043E \u043C\u043E\u0436\u043D\u043E \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0432 Telegram \u043A\u0430\u043A \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442 \u0438 \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u043D\u0430 \u0434\u0440\u0443\u0433\u043E\u043C \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0435.")), /* @__PURE__ */ React.createElement("section", { className: "bg-gradient-to-br from-[#0d1627] to-[#09101d] border border-sky-500/40 rounded-2xl p-3.5 shadow-xl space-y-2.5 settings-community-card" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "w-9 h-9 rounded-xl bg-sky-500/20 text-sky-400 border border-sky-400/40 flex items-center justify-center text-lg shadow-inner" }, /* @__PURE__ */ React.createElement("i", { className: "fa-brands fa-telegram" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-black text-white" }, "\u041A\u043B\u0443\u0431 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u043E\u0432 \u0432 Telegram"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-sky-400 font-mono" }, "@baryga_game"))), /* @__PURE__ */ React.createElement(
       "a",
       {
         href: "https://t.me/baryga_game",
