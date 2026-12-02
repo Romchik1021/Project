@@ -69,10 +69,11 @@
     h1 span { color: transparent; background: linear-gradient(100deg, #f8fafc 6%, #fde68a 44%, var(--amber)); -webkit-background-clip: text; background-clip: text; }
     .lead { max-width: 650px; color: #c1c8d4; font-size: clamp(16px, 1.8vw, 20px); line-height: 1.65; }
     .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 27px; }
-    .stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; margin-top: 32px; max-width: 620px; }
-    .stat { padding: 11px 13px; border: 1px solid var(--line); border-radius: 14px; background: rgba(13,16,24,.65); }
-    .stat b { display: block; font-family: 'JetBrains Mono', monospace; font-size: 19px; letter-spacing: -.04em; }
-    .stat span { display: block; color: var(--muted); font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .09em; margin-top: 2px; }
+    .usp-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 32px; max-width: 700px; }
+    .usp { display: flex; align-items: center; gap: 9px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 13px; background: rgba(15,23,42,.78); }
+    .usp-ico { width: 26px; height: 26px; flex: 0 0 26px; display: grid; place-items: center; border-radius: 8px; color: var(--green); background: rgba(52,211,153,.1); border: 1px solid rgba(52,211,153,.25); font-size: 12px; font-weight: 900; }
+    .usp b { display: block; font-size: 11px; line-height: 1.2; }
+    .usp span:not(.usp-ico) { display: block; color: var(--muted); font-size: 9px; line-height: 1.25; margin-top: 2px; }
     .phone-wrap { position: relative; display: flex; justify-content: center; align-items: center; min-height: 560px; }
     .phone-wrap::before { content: ""; position: absolute; width: 370px; height: 370px; border-radius: 50%; background: radial-gradient(circle, rgba(255,122,26,.19), transparent 67%); filter: blur(18px); }
     .phone { position: relative; width: min(295px, 80vw); padding: 9px; border-radius: 42px; background: linear-gradient(145deg, #3a3d47, #0b0d13 40%, #2b2d34); box-shadow: 0 40px 90px #000c, 0 0 0 1px rgba(255,255,255,.1); transform: rotate(2deg); }
@@ -147,6 +148,7 @@
       h1 { font-size: clamp(45px, 14vw, 72px); }
       .hero { padding: 34px 0 40px; gap: 8px; }
       .stats { grid-template-columns: repeat(2, 1fr); }
+      .usp-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .phone-wrap { min-height: 470px; }
       .float-a { left: 0; top: 6%; }
       .float-b { right: 0; bottom: 5%; }
@@ -163,6 +165,9 @@
       .float-card { display: none; }
       .phone-wrap { min-height: 430px; overflow: hidden; }
       .phone-wrap::before { width: 260px; height: 260px; }
+    }
+    @media (max-width: 360px) {
+      .usp-row { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -194,11 +199,11 @@
             <a class="btn btn-primary" href="https://www.rustore.ru/catalog/app/com.baryga.game">Скачать в RuStore</a>
             <a class="btn btn-ghost" href="https://t.me/baryga_game">Telegram</a>
           </div>
-          <div class="stats">
-            <div class="stat"><b>105</b><span>автомобилей</span></div>
-            <div class="stat"><b>16</b><span>городов</span></div>
-            <div class="stat"><b>50</b><span>уровней</span></div>
-            <div class="stat"><b>53 МБ</b><span>офлайн</span></div>
+          <div class="usp-row" aria-label="Ключевые особенности игры">
+            <div class="usp"><span class="usp-ico">✓</span><div><b>Без Pay-to-Win</b><span>никакой покупки валюты</span></div></div>
+            <div class="usp"><span class="usp-ico">✓</span><div><b>Работает офлайн</b><span>прогресс всегда с тобой</span></div></div>
+            <div class="usp"><span class="usp-ico">✓</span><div><b>Живой торг</b><span>характер и аргументы</span></div></div>
+            <div class="usp"><span class="usp-ico">✓</span><div><b>Своя империя</b><span>от одной машины до сети</span></div></div>
           </div>
         </div>
         <div class="phone-wrap">
@@ -239,7 +244,7 @@
           <article class="feature"><div class="ico">◎</div><h3>МРЭО и номера</h3><p>Учёт, перевес знаков и коллекционные номера.</p></article>
           <article class="feature"><div class="ico">✎</div><h3>Автоблог и репутация</h3><p>Посты о находках и разоблачениях растят подписчиков и скорость звонков.</p></article>
           <article class="feature"><div class="ico">⌕</div><h3>Заявки и подбор</h3><p>Клиенты, выездные осмотры и заказы на подбор под ключ.</p></article>
-          <article class="feature"><div class="ico">∞</div><h3>Офлайн и без Pay-to-Win</h3><p>53 МБ, игра без постоянного интернета. Никаких золотых машин и покупки валюты.</p></article>
+          <article class="feature"><div class="ico">∞</div><h3>Офлайн и без Pay-to-Win</h3><p>Игра без постоянного интернета. Никаких золотых машин и покупки валюты.</p></article>
         </div>
       </section>
 
