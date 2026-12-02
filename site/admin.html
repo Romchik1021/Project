@@ -149,6 +149,16 @@
       clearTimeout(toast._t);
       toast._t = setTimeout(() => { el.style.display = 'none'; }, timeout);
     }
+    function githubErrorText(error) {
+      const message = String((error && error.message) || error || '');
+      if (/Resource not accessible by personal access token/i.test(message)) {
+        return 'Токену не хватает прав на запись. Нужен fine-grained token с Contents: Read and write для Romchik1021/Romchik1021.github.io. Старый токен отзови.';
+      }
+      if (/Bad credentials/i.test(message)) {
+        return 'GitHub отклонил токен. Проверь, что он не истёк и скопирован полностью.';
+      }
+      return message;
+    }
     function setStatus(text, cls = '') {
       statusEl.textContent = text;
       statusEl.className = 'status ' + cls;
@@ -211,8 +221,8 @@
         toast('Доступ разрешён. Включи редактирование.');
       } catch (e) {
         token = ''; sessionStorage.removeItem('baryga_gh_token');
-        setStatus('Ошибка: ' + e.message, 'err');
-        toast(e.message, 6000);
+        setStatus('Ошибка: ' + githubErrorText(e), 'err');
+        toast(githubErrorText(e), 7000);
       }
     }
 
@@ -453,8 +463,8 @@
         editMode = false;
         $('editToggle').textContent = 'Редактировать';
       } catch (e) {
-        setEditorStatus('Ошибка: ' + e.message);
-        toast('Не сохранилось: ' + e.message, 7000);
+        setEditorStatus('Ошибка: ' + githubErrorText(e));
+        toast('Не сохранилось: ' + githubErrorText(e), 8000);
       }
     }
 
