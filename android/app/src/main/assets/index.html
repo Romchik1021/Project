@@ -3546,7 +3546,7 @@ function getMaxTravelDistByLevel(lvl) {
   return 99999;
 }
 const APP_VERSION = "1.0.7";
-const APP_VERSION_CODE = 117;
+const APP_VERSION_CODE = 118;
 function getAdEnergyReward(usedToday = 0) {
   const rewards = BALANCE_CONFIG.ENERGY.AD_ENERGY_REWARDS || [];
   const index = Math.max(0, Math.min(rewards.length - 1, Math.floor(Number(usedToday) || 0)));
@@ -6143,6 +6143,31 @@ function calculateDealExposure(car, sellingPrice, baseCost, playerLevel = 1) {
     callChancePerTick,
     isFrozen: effectiveMarkup > maxMarkupPct
   };
+}
+function getListingLeadDays(car, playerLevel = 1, homeCluster = "") {
+  const tier = car?.tier || car?.category || "budget";
+  const baseDays = {
+    budget: 1,
+    comfort: 2,
+    business: 3,
+    premium: 3,
+    sport: 4,
+    luxury: 5
+  }[tier] || 2;
+  const marketInfo = getCarMarketEstimate(car);
+  const asking = car?.customSellingPrice !== void 0 && car?.customSellingPrice !== "" ? Number(car.customSellingPrice) : marketInfo.estimate;
+  const baseCost = (car?.buyPrice || Math.round(marketInfo.estimate * 0.85)) + (car?.repairSpent || 0);
+  const exposure = calculateDealExposure(car, asking, baseCost, playerLevel);
+  if (exposure.isFrozen) return 999;
+  const markupPct = (asking - marketInfo.estimate) / Math.max(1, marketInfo.estimate) * 100;
+  let days = baseDays;
+  if (markupPct > 15) days += 2;
+  else if (markupPct > 0) days += 1;
+  else if (markupPct < -10) days = Math.max(1, days - 1);
+  if (car?.mods?.audioStripped || car?.mods?.wheelsStripped || car?.strippedMods?.includes("sub") || car?.strippedMods?.includes("wheels")) days += 1;
+  if (car?.isPromoted) days = Math.max(1, days - 1);
+  if (homeCluster === "central") days = Math.max(1, days - 1);
+  return Math.max(1, days + Math.floor(Math.random() * 2));
 }
 function getSearchKeyword(make, model) {
   const cleanModel = (model || "").replace(/«.*?»/g, "").trim();
@@ -14266,21 +14291,8 @@ function App() {
     const rawListed = specificCar ? [specificCar] : currentGarage.filter((c) => c.isListed);
     const listed = rawListed.filter((c) => c && canPerformCarAction(c, currentPlayer, "buyer_call").allowed);
     if (!listed || listed.length === 0) return;
-    const now = Date.now();
-    const eligible = listed.filter((c) => c.listedAt && now - c.listedAt >= 15e3);
-    const targetList = eligible.length > 0 ? eligible : listed;
-    if (!targetList || targetList.length === 0) {
-      if (nextCallScheduleTimerRef.current) clearTimeout(nextCallScheduleTimerRef.current);
-      nextCallScheduleTimerRef.current = setTimeout(() => {
-        const freshGarage = garageRef.current || [];
-        const freshPlayer = playerRef.current || player;
-        const hasListed = freshGarage.some((c) => c && c.isListed && canPerformCarAction(c, freshPlayer, "buyer_call").allowed);
-        if (hasListed) {
-          triggerBuyerCallForCar();
-        }
-      }, 15e3);
-      return;
-    }
+    const targetList = listed;
+    if (!targetList || targetList.length === 0) return;
     const car = targetList[Math.floor(Math.random() * targetList.length)];
     const marketInfo = getCarMarketEstimate(car);
     const asking = car.customSellingPrice !== void 0 && car.customSellingPrice !== "" ? Number(car.customSellingPrice) : marketInfo.estimate;
@@ -14506,56 +14518,6 @@ function App() {
       });
     }, 28e3);
   };
-  const listedCarsKey = useMemo(() => {
-    return garage.map((c) => `${c.id}_${c.isListed ? 1 : 0}_${c.listedAt || 0}`).join("|");
-  }, [garage]);
-  useEffect(() => {
-    const listedCars = garage.filter((c) => c.isListed);
-    if (nextCallScheduleTimerRef.current) {
-      clearTimeout(nextCallScheduleTimerRef.current);
-      nextCallScheduleTimerRef.current = null;
-    }
-    if (listedCars.length === 0 || incomingCall) return;
-    const isBusyScreen = activeApp === "settings" || activeApp === "inspect" || Boolean(activeInspectingPart || paintGame || diagnosticGame) || Boolean(tutorialActive) || adPausedRef.current || !playerRef.current?.hasCompletedIntro;
-    if (isBusyScreen) return;
-    const now = Date.now();
-    let minWaitMs = 1e4;
-    listedCars.forEach((c) => {
-      const elapsed = now - (c.listedAt || now);
-      if (elapsed < 1e4) {
-        minWaitMs = Math.max(minWaitMs, 1e4 - elapsed);
-      }
-    });
-    const exposures = listedCars.map((c) => {
-      const asking = c.customSellingPrice || c.currentValue;
-      const cost = (c.buyPrice || Math.round(c.currentValue * 0.85)) + (c.repairSpent || 0);
-      return {
-        car: c,
-        exposure: calculateDealExposure(c, asking, cost, player.level)
-      };
-    });
-    const activeExposures = exposures.filter((e) => !e.exposure.isFrozen);
-    if (activeExposures.length === 0) {
-      return;
-    }
-    const minSec = Math.min(...activeExposures.map((e) => e.exposure.estimatedSeconds));
-    const randomizedSec = Math.max(10, Math.round(minSec * (0.85 + Math.random() * 0.3)));
-    const finalDelayMs = Math.max(minWaitMs, randomizedSec * 1e3);
-    nextCallScheduleTimerRef.current = setTimeout(() => {
-      const freshGarage = garageRef.current || [];
-      const freshPlayer = playerRef.current || player;
-      const currentListed = freshGarage.filter((c) => c && c.isListed && canPerformCarAction(c, freshPlayer, "buyer_call").allowed);
-      const isCurrentlyBusy = activeApp === "settings" || activeApp === "inspect" || Boolean(activeInspectingPart || paintGame || diagnosticGame) || Boolean(tutorialActive) || adPausedRef.current || !playerRef.current?.hasCompletedIntro;
-      if (currentListed.length > 0 && !incomingCall && !isCurrentlyBusy) {
-        triggerBuyerCallForCar();
-      }
-    }, finalDelayMs);
-    return () => {
-      if (nextCallScheduleTimerRef.current) {
-        clearTimeout(nextCallScheduleTimerRef.current);
-      }
-    };
-  }, [listedCarsKey, incomingCall, activeApp, activeInspectingPart, Boolean(paintGame), Boolean(diagnosticGame), tutorialActive, Boolean(adLoading), player?.hasCompletedIntro]);
   const addBankRecord = (type, title, amount, category = "other") => {
     if (tutorialActiveRef.current) return;
     const showSeconds = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px)").matches;
@@ -14960,6 +14922,23 @@ function App() {
         emergencyGrantsUsed: (Number(p.emergencyGrantsUsed) || 0) + (emergencyGrant > 0 ? 1 : 0)
       };
     });
+    const listedForCall = (garageRef.current || garage || []).filter((car) => car && car.isListed && !car.isSold && !car.reservedDeposit);
+    const callCandidates = listedForCall.filter((car) => {
+      const listedDay = Number(car.listingDay);
+      const daysListed = Number.isFinite(listedDay) ? Math.max(0, nextD - listedDay) : 2;
+      const leadDays = Math.max(1, Number(car.listingLeadDays) || 2);
+      return daysListed >= leadDays;
+    });
+    if (callCandidates.length > 0) {
+      const candidate = callCandidates[Math.floor(Math.random() * callCandidates.length)];
+      const listedDay = Number(candidate.listingDay);
+      const daysListed = Number.isFinite(listedDay) ? Math.max(0, nextD - listedDay) : 2;
+      const leadDays = Math.max(1, Number(candidate.listingLeadDays) || 2);
+      const callChance = Math.min(0.85, 0.35 + Math.max(0, daysListed - leadDays) * 0.15);
+      if (Math.random() < callChance) {
+        setTimeout(() => triggerBuyerCallForCar(candidate), 1200);
+      }
+    }
     const nextDayNum = nextD;
     const reservedToSell = (garageRef.current || garage || []).filter((car) => car.reservedDeposit && car.reservedDay && car.reservedDay < nextDayNum);
     if (reservedToSell.length > 0) {
@@ -17932,7 +17911,7 @@ function App() {
     const nextListed = !target.isListed;
     if (nextListed) {
       preloadRewardedAd("turbo");
-      showPush("\u0412\u044B\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E \u043D\u0430 \u043F\u0440\u043E\u0434\u0430\u0436\u0443!", "\u0421\u043A\u043E\u0440\u043E \u043D\u0430\u0447\u043D\u0443\u0442 \u0437\u0432\u043E\u043D\u0438\u0442\u044C \u043F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u0438.");
+      showPush("\u0412\u044B\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E \u043D\u0430 \u043F\u0440\u043E\u0434\u0430\u0436\u0443!", "\u041E\u0431\u044A\u044F\u0432\u043B\u0435\u043D\u0438\u0435 \u043D\u0430 \u0440\u044B\u043D\u043A\u0435. \u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044C \u043C\u043E\u0436\u0435\u0442 \u043F\u043E\u0437\u0432\u043E\u043D\u0438\u0442\u044C \u0432 \u043E\u0434\u0438\u043D \u0438\u0437 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0445 \u0434\u043D\u0435\u0439.");
       if (tutorialStep === "STEP_5_GARAGE") {
         setTutorialStep("STEP_5_CALL");
       }
@@ -17945,7 +17924,9 @@ function App() {
           ...c,
           isListed: nextListed,
           hasBeenListedOnce: true,
-          listedAt: nextListed ? Date.now() : null
+          listedAt: nextListed ? Date.now() : null,
+          listingDay: nextListed ? playerRef.current?.day ?? player.day : null,
+          listingLeadDays: nextListed ? getListingLeadDays(target, player.level, player.homeCluster) : null
         };
       }
       return c;
@@ -22054,7 +22035,7 @@ function App() {
             baseCost,
             player.level
           );
-          return /* @__PURE__ */ React.createElement("div", { className: `rounded-2xl border px-3 py-2.5 flex items-center gap-2.5 ${exposure.isFrozen ? settings.theme === "light" ? "bg-rose-50 border-rose-300 text-rose-900" : "bg-rose-950/40 border-rose-500/40 text-rose-200" : settings.theme === "light" ? "bg-sky-50 border-sky-300 text-sky-900" : "bg-sky-950/30 border-sky-500/30 text-sky-200"}` }, /* @__PURE__ */ React.createElement("div", { className: `w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${exposure.isFrozen ? "bg-rose-500/20 text-rose-500" : "bg-sky-500/20 text-sky-500"}` }, /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${exposure.isFrozen ? "fa-triangle-exclamation" : "fa-phone-volume"}` })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: "text-[11px] font-black" }, exposure.isFrozen ? "\u0417\u0432\u043E\u043D\u043A\u0430 \u043D\u0435 \u0431\u0443\u0434\u0435\u0442: \u0446\u0435\u043D\u0430 \u0432\u044B\u0448\u0435 \u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u043E\u0439" : `\u041E\u0436\u0438\u0434\u0430\u0435\u043C\u044B\u0439 \u0437\u0432\u043E\u043D\u043E\u043A: ~${exposure.estimatedSeconds} \u0441\u0435\u043A`), /* @__PURE__ */ React.createElement("div", { className: `text-[9px] leading-tight ${settings.theme === "light" ? "text-slate-500" : "text-slate-400"}` }, exposure.isFrozen ? "\u0421\u043D\u0438\u0437\u044C\u0442\u0435 \u0446\u0435\u043D\u0443 \u0434\u043E \u0440\u044B\u043D\u043E\u0447\u043D\u043E\u0439 \u0438\u043B\u0438 \u043D\u0438\u0436\u0435" : "\u041C\u043E\u0436\u043D\u043E \u0443\u0441\u043A\u043E\u0440\u0438\u0442\u044C \u0442\u0443\u0440\u0431\u043E-\u0437\u0432\u043E\u043D\u043A\u043E\u043C")));
+          return /* @__PURE__ */ React.createElement("div", { className: `rounded-2xl border px-3 py-2.5 flex items-center gap-2.5 ${exposure.isFrozen ? settings.theme === "light" ? "bg-rose-50 border-rose-300 text-rose-900" : "bg-rose-950/40 border-rose-500/40 text-rose-200" : settings.theme === "light" ? "bg-sky-50 border-sky-300 text-sky-900" : "bg-sky-950/30 border-sky-500/30 text-sky-200"}` }, /* @__PURE__ */ React.createElement("div", { className: `w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${exposure.isFrozen ? "bg-rose-500/20 text-rose-500" : "bg-sky-500/20 text-sky-500"}` }, /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${exposure.isFrozen ? "fa-triangle-exclamation" : "fa-phone-volume"}` })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: "text-[11px] font-black" }, exposure.isFrozen ? "\u0417\u0432\u043E\u043D\u043A\u0430 \u043D\u0435 \u0431\u0443\u0434\u0435\u0442: \u0446\u0435\u043D\u0430 \u0432\u044B\u0448\u0435 \u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u043E\u0439" : "\u041E\u0431\u044A\u044F\u0432\u043B\u0435\u043D\u0438\u0435 \u0430\u043A\u0442\u0438\u0432\u043D\u043E. \u0416\u0434\u0438 \u0437\u0432\u043E\u043D\u043A\u0430."), /* @__PURE__ */ React.createElement("div", { className: `text-[9px] leading-tight ${settings.theme === "light" ? "text-slate-500" : "text-slate-400"}` }, exposure.isFrozen ? "\u0421\u043D\u0438\u0437\u044C\u0442\u0435 \u0446\u0435\u043D\u0443 \u0434\u043E \u0440\u044B\u043D\u043E\u0447\u043D\u043E\u0439 \u0438\u043B\u0438 \u043D\u0438\u0436\u0435" : "\u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044C \u043C\u043E\u0436\u0435\u0442 \u043F\u043E\u0437\u0432\u043E\u043D\u0438\u0442\u044C \u0432 \u043E\u0434\u0438\u043D \u0438\u0437 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0445 \u0434\u043D\u0435\u0439. \u0425\u043E\u0447\u0435\u0448\u044C \u0431\u044B\u0441\u0442\u0440\u0435\u0435 \u2014 \u0442\u0443\u0440\u0431\u043E-\u0437\u0432\u043E\u043D\u043E\u043A.")));
         })(), /* @__PURE__ */ React.createElement("div", { className: "p-3.5 sm:p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-col gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-1.5" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-white" }, "\u0426\u0435\u043D\u0430 \u043F\u0440\u043E\u0434\u0430\u0436\u0438:"), /* @__PURE__ */ React.createElement("span", { className: `text-[10px] font-bold px-2 py-0.5 rounded-md ${analysis.status === "great" ? "bg-emerald-950/80 text-emerald-300 border border-emerald-500/50" : analysis.status === "overpriced" ? "bg-rose-950/80 text-rose-300 border border-rose-500/50" : "bg-amber-950/80 text-amber-300 border border-amber-500/50"}` }, analysis.label)), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-4 gap-1.5 w-full" }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => applyQuickMarkup(targetCar, "dump"), className: "min-h-[36px] py-1.5 px-1 bg-slate-800 hover:bg-slate-700 text-rose-300 rounded-lg text-[11px] font-bold transition active:scale-95 flex items-center justify-center text-center" }, "\u0421\u0440\u043E\u0447\u043D\u043E (-20%)"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => applyQuickMarkup(targetCar, "market"), className: "min-h-[36px] py-1.5 px-1 bg-slate-800 hover:bg-slate-700 text-sky-300 rounded-lg text-[11px] font-bold transition active:scale-95 flex items-center justify-center text-center" }, "\u0420\u044B\u043D\u043E\u043A"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => applyQuickMarkup(targetCar, "max"), className: "min-h-[36px] py-1.5 px-1 bg-slate-800 hover:bg-slate-700 text-emerald-400 rounded-lg text-[11px] font-bold transition active:scale-95 flex items-center justify-center text-center" }, "+", analysis.maxAllowed, "% (\u041C\u0430\u043A\u0441.)"))), /* @__PURE__ */ React.createElement("div", { className: "space-y-1 py-1" }, /* @__PURE__ */ React.createElement(
           "input",
           {
