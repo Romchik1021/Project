@@ -115,9 +115,32 @@
     .update h3 { margin: 0 0 6px; font-size: 16px; }
     .update p { margin: 0; color: var(--muted); font-size: 12px; }
     .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-    .shot { margin: 0; padding: 7px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+    .shot { margin: 0; padding: 7px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); position: relative; cursor: zoom-in; }
     .shot img { display: block; width: 100%; height: auto; border-radius: 12px; }
     .shot figcaption { padding: 8px 3px 2px; color: var(--muted); font-size: 10px; font-weight: 700; }
+    .shot::after { content: "⤢"; position: absolute; top: 13px; right: 13px; width: 25px; height: 25px; display: grid; place-items: center; border-radius: 8px; color: #f8fafc; background: rgba(2,6,23,.78); border: 1px solid rgba(255,255,255,.2); font-size: 13px; opacity: .85; pointer-events: none; }
+    .shot:hover::after { color: #171006; background: var(--amber); border-color: var(--amber); }
+    .shot:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+    .lightbox[hidden] { display: none; }
+    .lightbox { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(2,6,23,.96); backdrop-filter: blur(12px); }
+    .lightbox-figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: min(94vw, 620px); max-height: 94vh; }
+    .lightbox img { display: block; width: auto; max-width: 100%; max-height: calc(94vh - 70px); border-radius: 18px; border: 1px solid #334155; box-shadow: 0 30px 90px #000c; background: #020617; }
+    .lightbox figcaption { color: #cbd5e1; font-size: 12px; font-weight: 700; text-align: center; }
+    .lightbox-close, .lightbox-prev, .lightbox-next { position: fixed; z-index: 2; width: 42px; height: 42px; border-radius: 12px; border: 1px solid #334155; background: rgba(15,23,42,.95); color: #f8fafc; font-size: 22px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+    .lightbox-close { top: max(14px, env(safe-area-inset-top)); right: 14px; }
+    .lightbox-prev { left: 14px; top: 50%; transform: translateY(-50%); }
+    .lightbox-next { right: 14px; top: 50%; transform: translateY(-50%); }
+    .lightbox-close:hover, .lightbox-prev:hover, .lightbox-next:hover { color: #171006; background: var(--amber); border-color: var(--amber); }
+    body.lightbox-open { overflow: hidden; }
+    @media (max-width: 640px) {
+      .lightbox { padding: 12px; }
+      .lightbox-figure { padding-bottom: 58px; }
+      .lightbox img { max-height: calc(100dvh - 170px); border-radius: 14px; }
+      .lightbox-prev, .lightbox-next { width: 38px; height: 38px; top: auto; bottom: max(14px, env(safe-area-inset-bottom)); transform: none; }
+      .lightbox-prev { left: calc(50% - 48px); }
+      .lightbox-next { right: calc(50% - 48px); }
+      .lightbox figcaption { max-width: 78vw; font-size: 11px; }
+    }
     .teaser { display: block; width: min(100%, 420px); margin: 0 auto; border-radius: 24px; border: 1px solid var(--line); background: #000; box-shadow: 0 24px 60px #0008; }
     .cta { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 32px; border: 1px solid rgba(245,158,11,.3); border-radius: 22px; background: radial-gradient(700px 260px at 90% 0%, rgba(245,158,11,.14), transparent 65%), rgba(15,23,42,.94); }
     .cta h2 { font-size: clamp(25px, 3.4vw, 36px); }
@@ -253,15 +276,15 @@
           <div class="section-note">Реальные экраны из игры.</div>
         </div>
         <div class="shots">
-          <figure class="shot"><img src="market.png" alt="Авторынок" loading="lazy"><figcaption>Авторынок</figcaption></figure>
-          <figure class="shot"><img src="thickness.png" alt="Замер толщиномером" loading="lazy"><figcaption>980 мкм на крыле</figcaption></figure>
-          <figure class="shot"><img src="stethoscope.png" alt="Стетоскоп двигателя" loading="lazy"><figcaption>Стук КШМ</figcaption></figure>
-          <figure class="shot"><img src="endoscope.png" alt="Эндоскопия цилиндров" loading="lazy"><figcaption>Эндоскопия ЦПГ</figcaption></figure>
-          <figure class="shot"><img src="report.png" alt="Отчёт о стоимости" loading="lazy"><figcaption>Отчёт о стоимости</figcaption></figure>
-          <figure class="shot"><img src="workbench.png" alt="Верстак и снятие ништяков" loading="lazy"><figcaption>Снятие ништяков</figcaption></figure>
-          <figure class="shot"><img src="containers.png" alt="Таможенный терминал" loading="lazy"><figcaption>Контейнеры</figcaption></figure>
-          <figure class="shot"><img src="mreo.png" alt="МРЭО и номера" loading="lazy"><figcaption>МРЭО и номера</figcaption></figure>
-          <figure class="shot"><img src="blog-game.png" alt="Автоблог" loading="lazy"><figcaption>Автоблог</figcaption></figure>
+          <figure class="shot"><img src="market.png" alt="Авторынок" loading="lazy"><figcaption>01 · Авторынок</figcaption></figure>
+          <figure class="shot"><img src="thickness.png" alt="Замер толщиномером" loading="lazy"><figcaption>02 · Замер ЛКП</figcaption></figure>
+          <figure class="shot"><img src="stethoscope.png" alt="Стетоскоп двигателя" loading="lazy"><figcaption>03 · Стетоскоп</figcaption></figure>
+          <figure class="shot"><img src="endoscope.png" alt="Эндоскопия цилиндров" loading="lazy"><figcaption>04 · Эндоскоп</figcaption></figure>
+          <figure class="shot"><img src="workbench.png" alt="Верстак и снятие ништяков" loading="lazy"><figcaption>05 · Верстак</figcaption></figure>
+          <figure class="shot"><img src="report.png" alt="Отчёт о стоимости" loading="lazy"><figcaption>06 · Отчёт о стоимости</figcaption></figure>
+          <figure class="shot"><img src="mreo.png" alt="МРЭО и номера" loading="lazy"><figcaption>07 · МРЭО и номера</figcaption></figure>
+          <figure class="shot"><img src="containers.png" alt="Таможенный терминал" loading="lazy"><figcaption>08 · Контейнеры</figcaption></figure>
+          <figure class="shot"><img src="blog-game.png" alt="Автоблог" loading="lazy"><figcaption>09 · Автоблог</figcaption></figure>
         </div>
       </section>
 
@@ -291,6 +314,16 @@
       </section>
     </main>
 
+    <div id="shotLightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Просмотр скриншота">
+      <button class="lightbox-close" type="button" aria-label="Закрыть">×</button>
+      <button class="lightbox-prev" type="button" aria-label="Предыдущий скриншот">‹</button>
+      <button class="lightbox-next" type="button" aria-label="Следующий скриншот">›</button>
+      <figure class="lightbox-figure">
+        <img id="lightboxImage" src="" alt="">
+        <figcaption id="lightboxCaption"></figcaption>
+      </figure>
+    </div>
+
     <footer class="footer">
       <div>
         <strong>Барыга: Автоимперия</strong><br>
@@ -304,5 +337,70 @@
       <div class="fine">Названия автомобилей, компаний и номера вымышлены. Игра не является официальным продуктом автопроизводителей.</div>
     </footer>
   </div>
+  <script>
+    (function () {
+      const shots = Array.from(document.querySelectorAll('.shot'));
+      const lightbox = document.getElementById('shotLightbox');
+      const image = document.getElementById('lightboxImage');
+      const caption = document.getElementById('lightboxCaption');
+      const closeBtn = lightbox ? lightbox.querySelector('.lightbox-close') : null;
+      const prevBtn = lightbox ? lightbox.querySelector('.lightbox-prev') : null;
+      const nextBtn = lightbox ? lightbox.querySelector('.lightbox-next') : null;
+      let current = 0;
+      let lastFocused = null;
+
+      if (!shots.length || !lightbox || !image || !caption) return;
+
+      const render = (index) => {
+        current = (index + shots.length) % shots.length;
+        const fig = shots[current];
+        const img = fig.querySelector('img');
+        const cap = fig.querySelector('figcaption');
+        image.src = img ? (img.currentSrc || img.src) : '';
+        image.alt = img ? img.alt : '';
+        caption.textContent = cap ? cap.textContent : '';
+      };
+
+      const close = () => {
+        lightbox.hidden = true;
+        document.body.classList.remove('lightbox-open');
+        if (lastFocused && lastFocused.focus) lastFocused.focus();
+      };
+
+      const open = (index, trigger) => {
+        lastFocused = trigger || shots[index];
+        render(index);
+        lightbox.hidden = false;
+        document.body.classList.add('lightbox-open');
+        if (closeBtn) closeBtn.focus();
+      };
+
+      shots.forEach((fig, index) => {
+        fig.tabIndex = 0;
+        fig.setAttribute('role', 'button');
+        fig.setAttribute('aria-label', 'Открыть скриншот: ' + (fig.querySelector('figcaption')?.textContent || ''));
+        fig.addEventListener('click', () => open(index, fig));
+        fig.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            open(index, fig);
+          }
+        });
+      });
+
+      closeBtn?.addEventListener('click', close);
+      prevBtn?.addEventListener('click', () => render(current - 1));
+      nextBtn?.addEventListener('click', () => render(current + 1));
+      lightbox.addEventListener('click', (e) => {
+        if (e.target === lightbox) close();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (lightbox.hidden) return;
+        if (e.key === 'Escape') close();
+        if (e.key === 'ArrowLeft') render(current - 1);
+        if (e.key === 'ArrowRight') render(current + 1);
+      });
+    })();
+  </script>
 </body>
 </html>
