@@ -379,8 +379,12 @@
         fig.tabIndex = 0;
         fig.setAttribute('role', 'button');
         fig.setAttribute('aria-label', 'Открыть скриншот: ' + (fig.querySelector('figcaption')?.textContent || ''));
-        fig.addEventListener('click', () => open(index, fig));
+        fig.addEventListener('click', () => {
+          if (document.body.dataset.adminEdit === 'true') return;
+          open(index, fig);
+        });
         fig.addEventListener('keydown', (e) => {
+          if (document.body.dataset.adminEdit === 'true') return;
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             open(index, fig);

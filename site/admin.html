@@ -92,6 +92,11 @@
         </div>
 
         <div class="group">
+          <div class="group-title">Порядок блоков</div>
+          <p class="hint">Включи «Редактировать» и перетаскивай кнопки, карточки и скриншоты прямо на странице. Когда расставишь — нажми «Сохранить».</p>
+        </div>
+
+        <div class="group">
           <div class="group-title">Фото и скрины</div>
           <div class="row" style="margin-top:0">
             <label class="btn" for="addFile">Добавить</label>
@@ -221,13 +226,96 @@
       frame.src = 'index.html';
     }
 
+    const SORTABLE_SELECTORS = ['.nav-right', '.hero-actions', '.usp-row', '.steps', '.features', '.shots'];
+
+    function markSortables(doc) {
+      SORTABLE_SELECTORS.forEach((selector) => {
+        doc.querySelectorAll(selector).forEach((box) => {
+          const children = Array.from(box.children).filter((el) => el.nodeType === 1);
+          if (children.length < 2) return;
+          box.setAttribute('data-admin-sortable', 'true');
+          children.forEach((item) => {
+            item.setAttribute('data-admin-sortable-item', 'true');
+            item.style.touchAction = editMode ? 'none' : '';
+          });
+        });
+      });
+    }
+
+    function clearSortables(doc) {
+      doc.querySelectorAll('[data-admin-sortable]').forEach((el) => el.removeAttribute('data-admin-sortable'));
+      doc.querySelectorAll('[data-admin-sortable-item]').forEach((el) => {
+        el.removeAttribute('data-admin-sortable-item');
+        el.style.touchAction = '';
+        el.classList.remove('admin-dragging');
+      });
+    }
+
+    function ensureSortHandlers(doc) {
+      if (doc.__adminSortBound) return;
+      doc.__adminSortBound = true;
+      let drag = null;
+
+      const onDown = (e) => {
+        if (!editMode || (e.button !== undefined && e.button !== 0)) return;
+        if (e.target.closest && e.target.closest('[contenteditable="true"], input, textarea, select')) return;
+        const item = e.target.closest && e.target.closest('[data-admin-sortable-item]');
+        if (!item) return;
+        const parent = item.parentElement;
+        if (!parent || !parent.hasAttribute('data-admin-sortable')) return;
+        e.preventDefault();
+        drag = { item, parent, startX: e.clientX, startY: e.clientY, active: false };
+        item.classList.add('admin-dragging');
+      };
+
+      const onMove = (e) => {
+        if (!drag) return;
+        if (!drag.active) {
+          if (Math.abs(e.clientX - drag.startX) < 5 && Math.abs(e.clientY - drag.startY) < 5) return;
+          drag.active = true;
+        }
+        e.preventDefault();
+        const pointed = doc.elementFromPoint(e.clientX, e.clientY);
+        const target = pointed && pointed.closest ? pointed.closest('[data-admin-sortable-item]') : null;
+        if (!target || target === drag.item || target.parentElement !== drag.parent) return;
+        const r = target.getBoundingClientRect();
+        const horizontal = drag.parent.matches('.nav-right, .hero-actions, .usp-row');
+        const before = horizontal
+          ? e.clientX < r.left + r.width / 2
+          : e.clientY < r.top + r.height / 2;
+        drag.parent.insertBefore(drag.item, before ? target : target.nextSibling);
+      };
+
+      const endDrag = () => {
+        if (!drag) return;
+        drag.item.classList.remove('admin-dragging');
+        drag = null;
+        buildLinks();
+      };
+
+      doc.addEventListener('pointerdown', onDown, true);
+      doc.addEventListener('pointermove', onMove, true);
+      doc.addEventListener('pointerup', endDrag, true);
+      doc.addEventListener('pointercancel', endDrag, true);
+    }
+
     function applyEditMode() {
       const doc = frame.contentDocument;
       if (!doc || !doc.body) return;
+      if (editMode) markSortables(doc);
+      doc.body.dataset.adminEdit = editMode ? 'true' : '';
       const editable = doc.querySelectorAll('h1,h2,h3,p,figcaption,.lead,.btn');
       editable.forEach(el => {
-        if (editMode) el.setAttribute('contenteditable', 'true');
-        else el.removeAttribute('contenteditable');
+        if (!editMode) {
+          el.removeAttribute('contenteditable');
+          return;
+        }
+        // Кнопки внутри сортируемых блоков перетаскиваем, а не редактируем как текст.
+        if (el.matches('.btn') && el.closest('[data-admin-sortable]')) {
+          el.removeAttribute('contenteditable');
+          return;
+        }
+        el.setAttribute('contenteditable', 'true');
       });
       let style = doc.getElementById('baryga-editor-style');
       if (!style) {
@@ -236,10 +324,15 @@
         doc.head.appendChild(style);
       }
       style.textContent = editMode
-        ? '[contenteditable="true"]{outline:1px dashed rgba(255,122,26,.7);outline-offset:2px;cursor:text}.baryga-selected{outline:3px solid #ffc247 !important;outline-offset:3px}'
+        ? '[contenteditable="true"]{outline:1px dashed rgba(255,122,26,.7);outline-offset:2px;cursor:text}.baryga-selected{outline:3px solid #ffc247 !important;outline-offset:3px}[data-admin-sortable="true"]{outline:1px dashed rgba(245,158,11,.35);outline-offset:4px}[data-admin-sortable-item]{cursor:grab;touch-action:none}[data-admin-sortable-item]:active{cursor:grabbing}.admin-dragging{opacity:.32;outline:2px dashed #f59e0b !important;outline-offset:3px}'
         : '';
-      if (editMode) doc.addEventListener('click', onPreviewClick, true);
-      else doc.removeEventListener('click', onPreviewClick, true);
+      if (editMode) {
+        ensureSortHandlers(doc);
+        doc.addEventListener('click', onPreviewClick, true);
+      } else {
+        clearSortables(doc);
+        doc.removeEventListener('click', onPreviewClick, true);
+      }
       buildLinks();
     }
 
@@ -343,6 +436,8 @@
       if (!doc) return;
       doc.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
       doc.querySelectorAll('.baryga-selected').forEach(el => el.classList.remove('baryga-selected'));
+      doc.body.dataset.adminEdit = '';
+      clearSortables(doc);
       const style = doc.getElementById('baryga-editor-style');
       if (style) style.remove();
       const html = '<!doctype html>\n' + doc.documentElement.outerHTML;
