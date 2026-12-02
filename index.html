@@ -13586,8 +13586,8 @@
           showPush(
             'Реклама недоступна',
             isOnline
-              ? `Не удалось загрузить ролик. Энергетик можно купить за ${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽.`
-              : `Нет подключения к интернету. Энергетик можно купить за ${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽.`
+              ? 'Не удалось загрузить ролик. Можно купить энергетик.'
+              : 'Нет подключения к интернету. Можно купить энергетик.'
           );
         } finally {
           adLockRef.current = false;
@@ -15967,6 +15967,7 @@
       const [turboAdFailed, setTurboAdFailed] = useState(false);
       const [energyAdModalOpen, setEnergyAdModalOpen] = useState(false);
       const [energyAdFailed, setEnergyAdFailed] = useState(false);
+      const [energyFallbackConfirmOpen, setEnergyFallbackConfirmOpen] = useState(false);
       const [adLoading, setAdLoading] = useState(null);
       const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false);
       const [adsUnavailable, setAdsUnavailable] = useState(false);
@@ -24801,7 +24802,7 @@
                   <p className="text-xs text-slate-300 text-left leading-relaxed">
                     {canUseAd && !energyAdFailed
                       ? 'Посмотрите короткий рекламный ролик и сразу восполните энергию. Это бесплатно.'
-                      : `Реклама не загрузилась. Можно купить энергетик за ${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE.toLocaleString()} ₽.`}
+                      : 'Реклама не загрузилась. Можно купить энергетик.'}
                   </p>
                 </div>
                 <div className="space-y-2 pt-1">
@@ -24818,19 +24819,57 @@
                   ) : (
                     <button
                       type="button"
-                      onClick={handleBuyEnergyDrinkFallback}
+                      onClick={() => setEnergyFallbackConfirmOpen(true)}
                       disabled={(player.cash || 0) < BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE || (player.energyDrinksToday || 0) >= BALANCE_CONFIG.ENERGY.AD_ENERGY_DAILY_LIMIT}
                       className="w-full py-3 px-4 font-black text-xs rounded-2xl active:scale-95 transition shadow-lg flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      <span>Купить за {BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE.toLocaleString()} ₽ (+{nextAdEnergyReward} ⚡)</span>
+                      <span>Купить энергетик (+{nextAdEnergyReward} ⚡)</span>
                     </button>
                   )}
                   <button
                     type="button"
-                    onClick={() => { setEnergyAdModalOpen(false); setEnergyAdFailed(false); }}
+                    onClick={() => { setEnergyAdModalOpen(false); setEnergyAdFailed(false); setEnergyFallbackConfirmOpen(false); }}
                     className="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 font-bold text-xs rounded-2xl active:scale-95 transition"
                   >
                     Назад
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ПОДТВЕРЖДЕНИЕ ПОКУПКИ ЭНЕРГЕТИКА ЗА РУБЛИ */}
+          {energyFallbackConfirmOpen && (
+            <div className="fixed inset-0 z-[170] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 select-none">
+              <div className="w-full max-w-sm bg-slate-900 border border-emerald-500/50 rounded-3xl p-5 shadow-2xl space-y-4 text-center">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-xl text-emerald-300 mx-auto">
+                  <i className="fa-solid fa-bolt"></i>
+                </div>
+                <div>
+                  <div className="text-sm font-black text-white">Купить энергетик?</div>
+                  <div className="text-xs text-slate-400 mt-1">+{nextAdEnergyReward} ⚡ к шкале энергии</div>
+                </div>
+                <div className="rounded-2xl border border-slate-700 bg-slate-950/70 p-3">
+                  <div className="text-[10px] uppercase font-black tracking-wider text-slate-500">Стоимость</div>
+                  <div className="text-lg font-black text-amber-300 mt-1">{BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE.toLocaleString()} ₽</div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEnergyFallbackConfirmOpen(false)}
+                    className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition active:scale-95"
+                  >
+                    Отмена
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEnergyFallbackConfirmOpen(false);
+                      handleBuyEnergyDrinkFallback();
+                    }}
+                    className="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs transition active:scale-95"
+                  >
+                    Купить
                   </button>
                 </div>
               </div>
@@ -35159,7 +35198,7 @@
                           <span className="text-xl">🥤</span>
                           <div>
                             <div className="text-xs font-black text-white">
-                              {canUseAd ? 'Восполнить энергию за рекламу' : 'Энергетик без рекламы'} (+{nextAdEnergyReward}⚡)
+                              {canUseAd ? 'Энергетик за рекламу' : 'Энергетик'} (+{nextAdEnergyReward}⚡)
                             </div>
                             <div className="text-[10px] text-slate-400">
                               {adLoading === 'energy'
@@ -35170,12 +35209,12 @@
                                     ? 'Бесплатно за просмотр ролика'
                                     : (player.cash || 0) < BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE
                                       ? 'Недостаточно денег'
-                                      : `Реклама недоступна — ${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽`}
+                                      : 'Реклама недоступна'}
                             </div>
                           </div>
                         </div>
                         <span className={`font-mono font-bold text-xs ${canUseAd ? 'text-indigo-400' : 'text-emerald-400'}`}>
-                          {adLoading === 'energy' ? '…' : canUseAd ? 'Бесплатно' : `${BALANCE_CONFIG.ENERGY.AD_ENERGY_FALLBACK_PRICE} ₽`}
+                          {adLoading === 'energy' ? '…' : canUseAd ? 'Бесплатно' : 'Купить'}
                         </span>
                       </button>
                     )}
