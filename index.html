@@ -6462,6 +6462,16 @@
       return base + levelBonus;
     }
 
+    function getCarBaseMarketValue(car) {
+      return Math.max(1000,
+        Number(car?.baseMarketValue) ||
+        Number(car?.govPrice) ||
+        Number(car?.marketValue) ||
+        Number(car?.currentValue) ||
+        100000
+      );
+    }
+
     function getCarMarketEstimate(car, options = {}) {
       const { onlyKnownDefects = false } = (options || {});
       if (!car) {
@@ -6497,7 +6507,7 @@
           ORIGINAL_HISTORY_BONUS: 0.04
         };
 
-      const baseMarket = Number(car.marketValue || car.govPrice || car.currentValue) || 100000;
+      const baseMarket = getCarBaseMarketValue(car);
       const breakdown = [];
       let totalPenalty = 0;
       const penaltyMult = cfg.DEFECT_PENALTY_MULT || 1.6;
@@ -6600,6 +6610,10 @@
       if (car.isCodedExtra) {
         bonusMultiplier += (cfg.PRO_CODING_BONUS || 0.08);
         breakdown.push(`PROS адаптация ЭБУ +${((cfg.PRO_CODING_BONUS || 0.08) * 100).toFixed(1).replace('.0', '')}%`);
+      }
+      if (Number(car.prosItBoost) > 1) {
+        bonusMultiplier *= Number(car.prosItBoost);
+        breakdown.push(`IT-Диагност +${Math.round((Number(car.prosItBoost) - 1) * 100)}%`);
       }
       if (car.isOriginalServiced) {
         bonusMultiplier += (cfg.ORIGINAL_HISTORY_BONUS || 0.04);
@@ -6768,6 +6782,9 @@
 
     function syncCarPriceAfterRepair(car, playerLevel = 1) {
       if (!car) return car;
+      if (!Number(car.baseMarketValue)) {
+        car.baseMarketValue = getCarBaseMarketValue(car);
+      }
       const estInfo = getCarMarketEstimate(car);
       car.currentValue = estInfo.estimate;
       const baseCost = (car.buyPrice || Math.round(estInfo.estimate * 0.85)) + (car.repairSpent || 0);
@@ -9421,7 +9438,7 @@
             <input
               type="text"
               disabled={isBlocked}
-              placeholder={isBlocked ? 'Продавец в ЧС' : `Предложите сумму (напр. ${discountPlaceholder.toLocaleString()})...`}
+              placeholder={isBlocked ? 'Продавец в чёрном списке' : `Предложите сумму (напр. ${discountPlaceholder.toLocaleString()})...`}
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
@@ -9656,7 +9673,7 @@
         id: 'STEP_4_ARGUMENT',
         title: 'Шаг 4: Аргумент по кузову',
         text: '«Предъяви деду найденную шпатлёвку! Жми красный аргумент «Заднее правое крыло» — пусть видит, что перед ним профи!»',
-        hint: 'Нажмите аргумент «Заднее правое крыло: Шпакля (580 мкм)»',
+        hint: 'Нажмите аргумент «Заднее правое крыло: Слой шпатлёвки (580 мкм)»',
         targetSelector: '[data-ftue-target="chat-arg-defect"]',
         contextSelector: '[data-ftue-context="chat-container"]',
         dialogPos: 'top'
@@ -10491,7 +10508,7 @@
         { make: 'Land Titan', model: '200 V8', year: 2016, tier: 'premium', shape: 'suv', mult: 3.40, desc: 'Дизельный твин-турбо 1VD-FTV 4.5L V8, черный цвет, броня дорог.', quote: 'Главный авторитет на трассе и в городе.', color: '#000000' },
         { key: 'titan_300', make: 'Land Titan', model: '300 GR', year: 2022, tier: 'premium', shape: 'suv', basePrice: 13500000, minPrice: 12000000, maxPrice: 16000000, mult: 4.50, desc: 'V6 Twin-Turbo 415 л.с., новая платформа GA-F, спортивный пакет GR.', quote: 'Топ-внедорожник нового поколения!', color: '#ffffff' },
         { make: 'Cube', model: 'G500 V8', year: 2015, tier: 'premium', shape: 'suv', mult: 3.80, desc: 'Атмосферный V8 5.5L, три жесткие блокировки, выхлоп под пороги.', quote: 'Черный куб со свирепым басом.', color: '#090d16' },
-        { make: 'Cube', model: 'G63 Biturbo', year: 2021, tier: 'premium', shape: 'suv', mult: 5.20, desc: '585 л.с., кованые диски R22, салон Exclusive Designo.', quote: 'ОКУП X3! Гелик на максималках сорвал банк!', color: '#000000' },
+        { make: 'Cube', model: 'G63 Biturbo', year: 2021, tier: 'premium', shape: 'suv', mult: 5.20, desc: '585 л.с., кованые диски R22, салон Exclusive Designo.', quote: 'G63 Biturbo, R22 и салон Designo. Один владелец.', color: '#000000' },
         { make: 'Patrol', model: 'Desert V8', year: 2017, tier: 'premium', shape: 'suv', mult: 2.70, desc: 'V8 5.6L 405 л.с., гидравлическая система подавления кренов HBMC.', quote: 'Песчаный монстр для скоростных трасс.', color: '#e2e8f0' },
         { make: 'Cyber Truck', model: 'Offroad', year: 2024, tier: 'premium', shape: 'suv', mult: 4.80, desc: 'Нержавеющая сталь, трехмоторный электропривод, бронестекла.', quote: 'Экзотика из будущего на таможне!', color: '#94a3b8' }
       ],
@@ -10504,7 +10521,7 @@
         { make: 'Skyline', model: 'R32 GTR', year: 1993, tier: 'sport', shape: 'coupe', mult: 3.50, desc: 'RB26DETT Twin-Turbo, полный привод ATTESA E-TS, прозвище Годзилла.', quote: 'ГОДЗИЛЛА R32! Исторический раритет JDM!', color: '#475569' },
         { make: 'Skyline', model: 'R34 GT-T', year: 2000, tier: 'sport', shape: 'coupe', mult: 2.90, desc: 'RB25DET NEO, механика, культовые круглые стоп-сигналы.', quote: 'Культовый скайлайн, мечта поколений.', color: '#1e40af' },
         { make: 'Silvia', model: 'S15 Spec-R', year: 2001, tier: 'sport', shape: 'coupe', mult: 2.60, desc: 'SR20DET, 6-ступенчатая механика, идеальная развесовка для дрифта.', quote: 'Слива S15 — королева бокового заноса!', color: '#3b82f6' },
-        { make: 'Supra', model: 'A80 TwinTurbo', year: 1997, tier: 'sport', shape: 'coupe', mult: 4.20, desc: 'Легендарный 2JZ-GTE, тарга со съемной крышей, гигантское антикрыло.', quote: 'КУЛЬТОВАЯ СУПРА НА 2JZ! Золотой билет аукциона!', color: '#dc2626' },
+        { make: 'Supra', model: 'A80 TwinTurbo', year: 1997, tier: 'sport', shape: 'coupe', mult: 4.20, desc: 'Легендарный 2JZ-GTE, тарга со съемной крышей, гигантское антикрыло.', quote: 'A80 на 2JZ. Тарга, родная геометрия, живой кузов.', color: '#dc2626' },
         { make: 'RX-7', model: 'Rotary Spirit', year: 2001, tier: 'sport', shape: 'coupe', mult: 3.10, desc: 'Твин-турбо роторный двигатель 13B-REW, идеальная развесовка 50:50.', quote: 'Роторный дух и неповторимый звук!', color: '#eab308' },
         { make: 'WRX', model: 'Rally STI', year: 2007, tier: 'sport', shape: 'sports_sedan', mult: 1.95, desc: 'Оппозитный турбомотор EJ257, золотые диски BBS, синий цвет World Rally.', quote: 'Раллийный снаряд с сумасшедшим зацепом.', color: '#1d4ed8' },
         { make: 'Evolution', model: 'IX MR', year: 2006, tier: 'sport', shape: 'sports_sedan', mult: 2.80, desc: '4G63T MIVEC, алюминиевая крыша, стойки Bilstein, тормоза Brembo.', quote: 'Эво 9 — эталон кольцевой точности.', color: '#991b1b' },
@@ -10514,14 +10531,14 @@
 
       // КЛАСС 6: ЛЮКС И ГИПЕРКАРЫ (СУПЕР-ДЖЕКПОТЫ, 2016–2024)
       luxury: [
-        { key: 'shiron', make: 'Shiron', model: 'W16 Grand', year: 2021, tier: 'luxury', shape: 'coupe', basePrice: 65000000, minPrice: 55000000, maxPrice: 75000000, mult: 6.50, desc: '8.0L W16 Quad-Turbo 1500 л.с., титановый выхлоп, скорость 420 км/ч.', quote: 'МЕГА-ДЖЕКПОТ! 1500 ЛОШАДЕЙ! ВЕСЬ ПОРТ В ШОКЕ!', color: '#1e3a8a' },
-        { key: 'cullinan', make: 'Cullinan', model: 'Diamond V12', year: 2022, tier: 'luxury', shape: 'suv', basePrice: 48000000, minPrice: 42000000, maxPrice: 60000000, mult: 5.80, desc: 'V12 6.75L Twin-Turbo, потолок «Звездное небо», распашные двери.', quote: 'ТЯЖЕЛЫЙ ЛЮКС! Абсолютная роскошь с молотка!', color: '#090d16' },
+        { key: 'shiron', make: 'Shiron', model: 'W16 Grand', year: 2021, tier: 'luxury', shape: 'coupe', basePrice: 65000000, minPrice: 55000000, maxPrice: 75000000, mult: 6.50, desc: '8.0L W16 Quad-Turbo 1500 л.с., титановый выхлоп, скорость 420 км/ч.', quote: 'W16, 1500 л.с. и титановый выхлоп. Редкий лот.', color: '#1e3a8a' },
+        { key: 'cullinan', make: 'Cullinan', model: 'Diamond V12', year: 2022, tier: 'luxury', shape: 'suv', basePrice: 48000000, minPrice: 42000000, maxPrice: 60000000, mult: 5.80, desc: 'V12 6.75L Twin-Turbo, потолок «Звездное небо», распашные двери.', quote: 'Cullinan V12: звёздный потолок и распашные двери.', color: '#090d16' },
         { key: 'phantom', make: 'Phantom', model: 'Sovereign', year: 2020, tier: 'luxury', shape: 'sedan', basePrice: 45000000, minPrice: 38000000, maxPrice: 52000000, mult: 5.40, desc: 'Флагман мирового автопрома, пневмоподвеска Magic Carpet Ride.', quote: 'Императорский комфорт высшей пробы.', color: '#1e293b' },
         { key: 'aventador', make: 'Bull', model: 'Aventador V12', year: 2018, tier: 'luxury', shape: 'coupe', basePrice: 35000000, minPrice: 30000000, maxPrice: 42000000, mult: 4.90, desc: 'Атмосферный V12 700 л.с., карбоновый монокок, ламбо-двери гильотины.', quote: 'ИТАЛЬЯНСКИЙ СУПЕРКАР! Рев мотора слышен за версту!', color: '#eab308' },
         { key: 'revuelto', make: 'Bull', model: 'Revuelto Hybrid', year: 2024, tier: 'luxury', shape: 'coupe', basePrice: 50000000, minPrice: 45000000, maxPrice: 60000000, mult: 6.20, desc: 'V12 + 3 электромотора = 1015 л.с., полный привод, карбоновый кузов.', quote: 'ГИБРИДНЫЙ ГИПЕРКАР НА 1000 СИЛ! СОРВАН СУПЕРКУШ!', color: '#ea580c' },
-        { key: 'urus', make: 'Bull', model: 'Urus Performante', year: 2023, tier: 'luxury', shape: 'suv', basePrice: 32000000, minPrice: 28000000, maxPrice: 38000000, mult: 4.60, desc: 'V8 Twin-Turbo 666 л.с., облегченный капот из карбона, титан Akrapovic.', quote: 'СУПЕР-КРОССОВЕР! Ликвиднейший гипер-лот!', color: '#16a34a' },
+        { key: 'urus', make: 'Bull', model: 'Urus Performante', year: 2023, tier: 'luxury', shape: 'suv', basePrice: 32000000, minPrice: 28000000, maxPrice: 38000000, mult: 4.60, desc: 'V8 Twin-Turbo 666 л.с., облегченный капот из карбона, титан Akrapovic.', quote: 'Urus Performante: карбон и титан. Быстрый лот.', color: '#16a34a' },
         { key: 'sf90', make: 'Stallion', model: 'SF90 Stradale', year: 2023, tier: 'luxury', shape: 'coupe', basePrice: 45000000, minPrice: 40000000, maxPrice: 55000000, mult: 5.90, desc: '1000 сил, разгон до сотни за 2.5 секунды, трековый пакет Assetto Fiorano.', quote: 'ФОРМУЛЬНЫЕ ТЕХНОЛОГИИ! Окуп в шесть раз!', color: '#dc2626' },
-        { key: 'f8', make: 'Stallion', model: 'F8 Tributo', year: 2021, tier: 'luxury', shape: 'coupe', basePrice: 32000000, minPrice: 28000000, maxPrice: 38000000, mult: 4.80, desc: 'V8 3.9L Twin-Turbo 720 л.с., культовый цвет Rosso Corsa.', quote: 'Красный жеребец из Маранелло сорвал банк!', color: '#b91c1c' },
+        { key: 'f8', make: 'Stallion', model: 'F8 Tributo', year: 2021, tier: 'luxury', shape: 'coupe', basePrice: 32000000, minPrice: 28000000, maxPrice: 38000000, mult: 4.80, desc: 'V8 3.9L Twin-Turbo 720 л.с., культовый цвет Rosso Corsa.', quote: 'F8 Tributo в Rosso Corsa. Керамика, один владелец.', color: '#b91c1c' },
         { key: 'speedster_911', make: 'Speedster', model: '911 Turbo S', year: 2023, tier: 'luxury', shape: 'coupe', basePrice: 28000000, minPrice: 24000000, maxPrice: 34000000, mult: 4.50, desc: '3.8L Twin-Turbo 650 л.с., Launch Control, идеальный зацеп.', quote: 'Оружие победы в любых драг-гонках!', color: '#cbd5e1' },
         { key: 'taycan', make: 'Taycan', model: 'Lightning EV', year: 2022, tier: 'luxury', shape: 'sports_sedan', basePrice: 21000000, minPrice: 18000000, maxPrice: 25000000, mult: 3.80, desc: 'Электрический спорт-седан 761 л.с., двухступенчатый редуктор, 800V.', quote: 'Молниеносный электрический разгон!', color: '#06b6d4' }
       ]
@@ -12502,7 +12519,8 @@
             };
             // Оценка пересчитывается из модов, чтобы бонус за номер считался ровно один раз
             const freshEstimate = getCarMarketEstimate(patched).estimate;
-            return { ...patched, marketValue: freshEstimate, currentValue: freshEstimate };
+            const baseMarketValue = getCarBaseMarketValue(patched);
+            return { ...patched, baseMarketValue, currentValue: freshEstimate };
           }));
         }
         if (typeof setPlayer === 'function') {
@@ -12605,8 +12623,8 @@
           setGarage(prev => (prev || []).map(c => {
             if (c.id !== car.id) return c;
             const cleanHidden = { ...(c.hidden || {}), hasLegalBan: false, hasPledge: false, isDuplicateTitle: false };
-            const boostedVal = Math.round((c.marketValue || c.currentValue || 200000) * 1.35);
-            return { ...c, hidden: cleanHidden, isLegalBanned: false, marketValue: boostedVal, currentValue: boostedVal };
+            const boostedVal = Math.round(getCarBaseMarketValue(c) * 1.35);
+            return { ...c, hidden: cleanHidden, isLegalBanned: false, baseMarketValue: boostedVal, marketValue: boostedVal, currentValue: boostedVal };
           }));
         }
         if (typeof addBankRecord === 'function') {
@@ -20287,16 +20305,10 @@
             const updated = {
               ...c,
               isCodedExtra: true,
-              hasProCertificate: true
+              hasProCertificate: true,
+              prosItBoost: 1 + itLevel * 0.15
             };
-            const coded = syncCarPriceAfterRepair(updated, player.level);
-            // «IT-Диагност»: +15% за ранг к навару от кодирования PROS
-            if (itLevel > 0) {
-              const boost = 1 + itLevel * 0.15;
-              const boostedValue = Math.round((coded.marketValue || coded.currentValue || 0) * boost);
-              return { ...coded, marketValue: boostedValue, currentValue: boostedValue };
-            }
-            return coded;
+            return syncCarPriceAfterRepair(updated, player.level);
           }
           return c;
         }));
@@ -23984,7 +23996,7 @@
                       <div className="w-12 h-12 rounded-2xl bg-slate-800/60 text-slate-400 flex items-center justify-center text-xl mx-auto">
                         <i className="fa-regular fa-bell-slash"></i>
                       </div>
-                      <div className="font-bold text-xs text-slate-400">Уведомлений пока нет</div>
+                      <div className="font-bold text-xs text-slate-400">Тишина. Пока никто не звонит.</div>
                       <div className="text-[10px] max-w-xs mx-auto leading-relaxed">
                         Здесь будут сохраняться все игровые отчеты, предложения покупателей, результаты осмотра и заработки.
                       </div>
@@ -26220,7 +26232,7 @@
                               <div className="flex justify-between items-center pt-2 border-t border-slate-800/80">
                                 <div className="min-w-0">
                                   <div className="text-base font-black text-amber-400 font-mono">{askingPrice.toLocaleString()} ₽</div>
-                                  <div className="text-[9px] text-slate-500">Гос. оценка: {car.govPrice.toLocaleString()} ₽</div>
+                                  <div className="text-[9px] text-slate-500">Госоценка: {car.govPrice.toLocaleString()} ₽</div>
                                 </div>
 
                                 <div className="flex gap-2 shrink-0">
@@ -26409,7 +26421,7 @@
                                 </div>
                               </div>
                               <div className="bg-slate-950 p-3.5 rounded-2xl border border-slate-800 shadow-inner">
-                                <div className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Гос. оценка / Рынок</div>
+                                <div className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Госоценка / Рынок</div>
                                 <div className="text-base lg:text-lg font-black text-slate-200 font-mono mt-0.5">{selectedCar.govPrice.toLocaleString()} ₽</div>
                                 <div className="text-[10px] text-slate-500 mt-0.5 font-medium truncate">Рыночный ориентир</div>
                               </div>
@@ -28120,7 +28132,7 @@
                               onClick={() => { setTurboAdFailed(!canUseAd); setTurboModalCar(targetCar); }}
                               className="px-3 py-1.5 bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 border border-amber-500/50 text-amber-300 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shadow-sm"
                             >
-                              <span>⚡</span><span>{canUseAd ? 'Турбо-звонок (Реклама)' : 'Турбо-звонок'}</span>
+                              <span>⚡</span><span>{canUseAd ? 'Турбо-звонок · реклама' : 'Турбо-звонок'}</span>
                             </button>
                           )}
                           <button
@@ -28222,7 +28234,7 @@
                               {estProfit >= 0 ? '+' : ''}{estProfit.toLocaleString()} ₽
                             </div>
                             <div className={`text-[10px] font-bold mt-1 ${estProfit >= 0 ? (settings.theme === 'light' ? 'text-emerald-700' : 'text-emerald-300/80') : 'text-rose-400'}`}>
-                              {profitMarginPct >= 0 ? '+' : ''}{profitMarginPct}% ROI
+                              {profitMarginPct >= 0 ? '+' : ''}{profitMarginPct}% к вложениям
                             </div>
                           </div>
                         </div>
@@ -28270,7 +28282,7 @@
                         <div className="p-4 space-y-3">
                           <div className="grid grid-cols-2 gap-2">
                             <div className={`rounded-xl border p-2.5 ${settings.theme === 'light' ? 'border-slate-200 bg-slate-50' : 'border-slate-800 bg-slate-900'}`}>
-                              <div className={`text-[9px] uppercase font-bold tracking-wider ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>Паспорт</div>
+                              <div className={`text-[9px] uppercase font-bold tracking-wider ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>Паспортная цена</div>
                               <div className="text-sm font-black font-mono mt-0.5">{baseMarket.toLocaleString()} ₽</div>
                             </div>
                             <div className={`rounded-xl border p-2.5 ${settings.theme === 'light' ? 'border-slate-200 bg-slate-50' : 'border-slate-800 bg-slate-900'}`}>
@@ -28315,12 +28327,6 @@
                             </table>
                           </div>
 
-                          <div className={`rounded-xl border p-3 ${settings.theme === 'light' ? 'border-slate-200 bg-slate-50' : 'border-slate-800 bg-slate-900'}`}>
-                            <div className="flex justify-between text-[11px]"><span className={settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}>Паспортная цена</span><span className="font-mono">{baseMarket.toLocaleString()} ₽</span></div>
-                            <div className="flex justify-between text-[11px] mt-1"><span className={settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}>Корректировки</span><span className={`font-mono ${baseMarket - effectiveMarket >= 0 ? 'text-rose-400' : 'text-emerald-400'}`}>{baseMarket - effectiveMarket >= 0 ? '−' : '+'}{Math.abs(baseMarket - effectiveMarket).toLocaleString()} ₽</span></div>
-                            <div className={`flex justify-between text-[13px] font-black mt-2 pt-2 border-t ${settings.theme === 'light' ? 'border-slate-200' : 'border-slate-800'}`}><span>Итоговая оценка</span><span className="font-mono text-amber-400">{effectiveMarket.toLocaleString()} ₽</span></div>
-                          </div>
-
                           <div className={`text-[10px] leading-relaxed ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-500'}`}>
                             Оценка учитывает только известные дефекты. Непроверенные узлы могут изменить итог.
                           </div>
@@ -28343,10 +28349,10 @@
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="text-[11px] font-black">
-                                {exposure.isFrozen ? 'Звонка не будет: цена выше допустимой' : 'Объявление активно. Жди звонка.'}
+                                {exposure.isFrozen ? 'Звонка не будет: цена выше допустимой' : 'Объявление крутится на рынке. Пока тихо.'}
                               </div>
                               <div className={`text-[9px] leading-tight ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>
-                                {exposure.isFrozen ? 'Снизьте цену до рыночной или ниже' : 'Покупатель может позвонить в один из следующих дней. Хочешь быстрее — турбо-звонок.'}
+                                {exposure.isFrozen ? 'Снизьте цену до рыночной или ниже' : 'Покупатель может позвонить в один из следующих дней. Хочешь быстрее — турбо-звонок за рекламу.'}
                               </div>
                             </div>
                           </div>
@@ -30632,7 +30638,7 @@
                             </div>
                             <div className="max-h-24 overflow-y-auto custom-scrollbar space-y-1 pr-0.5">
                               {records.length === 0 ? (
-                                <div className="text-[10px] text-slate-500 py-1">Покупка и ремонты появятся здесь.</div>
+                                <div className="text-[10px] text-slate-500 py-1">Купишь первую машину, и здесь начнётся история расходов.</div>
                               ) : records.map(r => {
                                 const icon = r.category === 'repair' ? 'fa-wrench' : r.category === 'car_buy' ? 'fa-key' : r.category === 'inspection' ? 'fa-magnifying-glass' : 'fa-receipt';
                                 const label = String(r.title).replace(carName, '').replace(/^[\s:—-]+/, '').trim() || 'Событие';
@@ -31157,7 +31163,7 @@
                     {/* Список операций */}
                     <div className="space-y-2 flex-1">
                       {filteredBankHistory.length === 0 ? (
-                        <div className="text-center py-12 text-slate-500 text-xs">Операций пока нет</div>
+                        <div className="text-center py-12 text-slate-500 text-xs">Пока пусто. Первая сделка всё изменит.</div>
                       ) : (
                         filteredBankHistory.map(tx => (
                           <div key={tx.id} className="bg-slate-900 border border-slate-800/90 p-3 rounded-2xl flex justify-between items-start gap-2 text-xs">
@@ -33773,7 +33779,7 @@
                           </span>
                         </div>
                         <h2 className="text-base sm:text-xl font-black text-white tracking-tight leading-tight flex flex-wrap items-center gap-1.5">
-                          БИТВА ЗА КОНТЕЙНЕР <span className="text-amber-400">({(containerAuction.totalPoolTarget || 8000000).toLocaleString()} ₽)</span>
+                          БИТВА ЗА КОНТЕЙНЕРЫ <span className="text-amber-400">({(containerAuction.totalPoolTarget || 8000000).toLocaleString()} ₽)</span>
                         </h2>
                       </div>
                     </div>
@@ -34142,7 +34148,7 @@
                                     className="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black shadow transition active:scale-95 flex items-center gap-1.5"
                                   >
                                     <i className="fa-solid fa-play text-[10px]"></i>
-                                    <span className="whitespace-nowrap">След. ход</span>
+                                    <span className="whitespace-nowrap">Следующий ход</span>
                                   </button>
                                   <button
                                     type="button"
@@ -34162,7 +34168,7 @@
                                     className="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black shadow transition active:scale-95 flex items-center gap-1.5"
                                   >
                                     <i className="fa-solid fa-play text-[10px]"></i>
-                                    <span className="whitespace-nowrap">След. ход</span>
+                                    <span className="whitespace-nowrap">Следующий ход</span>
                                   </button>
                                   <button
                                     type="button"
