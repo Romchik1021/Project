@@ -11151,7 +11151,7 @@
               <div className="space-y-1">
                 <div className="flex justify-between items-center text-[9px] text-slate-400">
                   <span>Имя (обращение)</span>
-                  <span>{firstName.length}/14</span>
+                  <span title={`Введено ${firstName.length} из 14 символов`}>{firstName.length}/14 симв.</span>
                 </div>
                 <div className="flex gap-1.5">
                   <div className="relative flex-1">
@@ -11180,7 +11180,7 @@
               <div className="space-y-1">
                 <div className="flex justify-between items-center text-[9px] text-slate-400">
                   <span>Кличка (необязательно)</span>
-                  <span>{nickname.length}/16</span>
+                  <span title={`Введено ${nickname.length} из 16 символов`}>{nickname.length}/16 симв.</span>
                 </div>
                 <div className="flex gap-1.5">
                   <div className="relative flex-1">
@@ -32076,7 +32076,7 @@
                             <span>Позывной игрока</span>
                           </span>
                           <span className="text-[9px] text-slate-400 font-mono font-bold">
-                            {(playerNicknameInput || '').length}/18
+                            {(playerNicknameInput || '').length}/18 симв.
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
