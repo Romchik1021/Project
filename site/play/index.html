@@ -7794,6 +7794,7 @@ const PWA_NO_ADS = true;
               (car.logisticsStatus === 'at_seller_lot' || car.logisticsStatus === 'legacy_remote')) {
             car.logisticsStatus = 'at_branch';
             car.branchId = car.branchId || homeBranchId;
+            car.legacyAmnestyEligible = false;
             changed = true;
           }
         });
@@ -8773,9 +8774,11 @@ const PWA_NO_ADS = true;
         lockedReason: typeof car.lockedReason === 'string' ? car.lockedReason : null,
         logisticsStatus: effectiveStatus,
         isPromoted: Boolean(car.isPromoted),
-        legacyAmnestyEligible: car.legacyAmnestyEligible !== undefined
-          ? car.legacyAmnestyEligible
-          : (existingStatus === 'legacy_remote' ? true : defaultAmnesty)
+        legacyAmnestyEligible: effectiveStatus === 'at_branch'
+          ? false
+          : (car.legacyAmnestyEligible !== undefined
+            ? car.legacyAmnestyEligible
+            : (existingStatus === 'legacy_remote' ? true : defaultAmnesty))
       };
     }
 
@@ -21160,10 +21163,10 @@ const PWA_NO_ADS = true;
         }
         const val = parseInt(newPrice, 10);
         const parsed = isNaN(val) ? 0 : Math.max(0, val);
-        const marketInfo = getCarMarketEstimate(car);
+        const marketInfo = getCarMarketEstimate(car, { onlyKnownDefects: true });
         const effectiveMarket = marketInfo.estimate;
         const baseCost = (car.buyPrice || Math.round(effectiveMarket * 0.85)) + (car.repairSpent || 0);
-        const analysis = getMarkupAnalysis(car, parsed, baseCost, player.level);
+        const analysis = getMarkupAnalysis(car, parsed, baseCost, player.level, { onlyKnownDefects: true });
         const clamped = roundPrice(Math.min(Math.max(parsed, analysis.minSellFloor), analysis.maxAllowedRub));
         if (clamped !== parsed) {
           showPush('Цена скорректирована', parsed > analysis.maxAllowedRub
@@ -21178,10 +21181,10 @@ const PWA_NO_ADS = true;
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'change_price', travelStateRef.current || travelState);
         if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
         sfx.playTap();
-        const marketInfo = getCarMarketEstimate(car);
+        const marketInfo = getCarMarketEstimate(car, { onlyKnownDefects: true });
         const effectiveMarket = marketInfo.estimate || car.currentValue || car.marketValue || 100000;
         const base = (car.buyPrice || Math.round(effectiveMarket * 0.85)) + (car.repairSpent || 0);
-        const analysis = getMarkupAnalysis(car, effectiveMarket, base, player.level);
+        const analysis = getMarkupAnalysis(car, effectiveMarket, base, player.level, { onlyKnownDefects: true });
         const maxRub = analysis.maxAllowedRub;
 
         let targetPrice = effectiveMarket;
@@ -27973,7 +27976,7 @@ const PWA_NO_ADS = true;
                 const isCarLooted = Boolean(car.isLooted || car.interiorSearched || car.trunkInspected);
 
                 const isDiagnosed = Boolean(targetCar.obdChecked && (targetCar.engineChecked || targetCar.endoscopeChecked));
-                const marketInfo = getCarMarketEstimate(targetCar, { onlyKnownDefects: !isDiagnosed });
+                const marketInfo = getCarMarketEstimate(targetCar, { onlyKnownDefects: true });
                 const baseMarket = marketInfo.baseMarket;
                 const effectiveMarket = marketInfo.estimate;
                 const carBuyPrice = (targetCar.buyPrice !== undefined && targetCar.buyPrice !== null)
@@ -27984,7 +27987,7 @@ const PWA_NO_ADS = true;
                 const sellingPrice = targetCar.customSellingPrice !== undefined && targetCar.customSellingPrice !== ''
                   ? Number(targetCar.customSellingPrice)
                   : effectiveMarket;
-                const analysis = getMarkupAnalysis(targetCar, sellingPrice, baseCost, player.level, { onlyKnownDefects: !isDiagnosed });
+                const analysis = getMarkupAnalysis(targetCar, sellingPrice, baseCost, player.level, { onlyKnownDefects: true });
                 const estProfit = sellingPrice - baseCost + eggBonus;
                 const profitMarginPct = baseCost > 0 ? Math.round((estProfit / baseCost) * 100) : 0;
 
@@ -30376,7 +30379,7 @@ const PWA_NO_ADS = true;
                               const baseCost = (carBuy || 0) + (car.repairSpent || 0);
                               const carCurrentVal = car.currentValue || car.marketValue || car.govPrice || baseCost || 50000;
                               const asking = car.customSellingPrice !== undefined && car.customSellingPrice !== '' ? car.customSellingPrice : carCurrentVal;
-                              const analysis = getMarkupAnalysis(car, asking, baseCost, player.level);
+                              const analysis = getMarkupAnalysis(car, asking, baseCost, player.level, { onlyKnownDefects: true });
                               const isSelected = selectedCar && selectedCar.id === car.id;
                               const canDoLocalWork = isCarInCity(car, player.currentCity)
                                 || (car.logisticsStatus === 'legacy_remote' && car.legacyAmnestyEligible);

@@ -6987,6 +6987,7 @@ function ensureLogisticsSchema(inputSave) {
       if ((car.isOwned || car.buyPrice !== void 0 || car.boughtDay) && resolveCityIdentity(car.currentCity || car.city).id === homeCityId && (car.logisticsStatus === "at_seller_lot" || car.logisticsStatus === "legacy_remote")) {
         car.logisticsStatus = "at_branch";
         car.branchId = car.branchId || homeBranchId;
+        car.legacyAmnestyEligible = false;
         changed = true;
       }
     });
@@ -7813,7 +7814,7 @@ function withLogisticsDefaults(car, playerLike, customHomeBranchId, branchesLike
     lockedReason: typeof car.lockedReason === "string" ? car.lockedReason : null,
     logisticsStatus: effectiveStatus,
     isPromoted: Boolean(car.isPromoted),
-    legacyAmnestyEligible: car.legacyAmnestyEligible !== void 0 ? car.legacyAmnestyEligible : existingStatus === "legacy_remote" ? true : defaultAmnesty
+    legacyAmnestyEligible: effectiveStatus === "at_branch" ? false : car.legacyAmnestyEligible !== void 0 ? car.legacyAmnestyEligible : existingStatus === "legacy_remote" ? true : defaultAmnesty
   };
 }
 try {
@@ -17955,10 +17956,10 @@ function App() {
     }
     const val = parseInt(newPrice, 10);
     const parsed = isNaN(val) ? 0 : Math.max(0, val);
-    const marketInfo = getCarMarketEstimate(car);
+    const marketInfo = getCarMarketEstimate(car, { onlyKnownDefects: true });
     const effectiveMarket = marketInfo.estimate;
     const baseCost = (car.buyPrice || Math.round(effectiveMarket * 0.85)) + (car.repairSpent || 0);
-    const analysis = getMarkupAnalysis(car, parsed, baseCost, player.level);
+    const analysis = getMarkupAnalysis(car, parsed, baseCost, player.level, { onlyKnownDefects: true });
     const clamped = roundPrice(Math.min(Math.max(parsed, analysis.minSellFloor), analysis.maxAllowedRub));
     if (clamped !== parsed) {
       showPush("\u0426\u0435\u043D\u0430 \u0441\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u0430", parsed > analysis.maxAllowedRub ? `\u0412\u044B\u0448\u0435 \u0440\u044B\u043D\u043E\u0447\u043D\u043E\u0433\u043E \u043F\u043E\u0442\u043E\u043B\u043A\u0430 \u043D\u0435 \u0432\u044B\u0441\u0442\u0430\u0432\u0438\u0442\u044C: \u0446\u0435\u043D\u0430 \u0441\u043D\u0438\u0436\u0435\u043D\u0430 \u0434\u043E ${clamped.toLocaleString()} \u20BD.` : `\u041D\u0438\u0436\u0435 \u043C\u0438\u043D\u0438\u043C\u0430\u043B\u044C\u043D\u043E\u0433\u043E \u043F\u043E\u0440\u043E\u0433\u0430 \u043D\u0435 \u0432\u044B\u0441\u0442\u0430\u0432\u0438\u0442\u044C: \u0446\u0435\u043D\u0430 \u043F\u043E\u0434\u043D\u044F\u0442\u0430 \u0434\u043E ${clamped.toLocaleString()} \u20BD.`);
@@ -17973,10 +17974,10 @@ function App() {
       return;
     }
     sfx.playTap();
-    const marketInfo = getCarMarketEstimate(car);
+    const marketInfo = getCarMarketEstimate(car, { onlyKnownDefects: true });
     const effectiveMarket = marketInfo.estimate || car.currentValue || car.marketValue || 1e5;
     const base = (car.buyPrice || Math.round(effectiveMarket * 0.85)) + (car.repairSpent || 0);
-    const analysis = getMarkupAnalysis(car, effectiveMarket, base, player.level);
+    const analysis = getMarkupAnalysis(car, effectiveMarket, base, player.level, { onlyKnownDefects: true });
     const maxRub = analysis.maxAllowedRub;
     let targetPrice = effectiveMarket;
     if (markupType === "cost" || markupType === "dump" || markupType === "minus20") {
@@ -21902,14 +21903,14 @@ function App() {
         };
         const isCarLooted = Boolean(car.isLooted || car.interiorSearched || car.trunkInspected);
         const isDiagnosed = Boolean(targetCar.obdChecked && (targetCar.engineChecked || targetCar.endoscopeChecked));
-        const marketInfo = getCarMarketEstimate(targetCar, { onlyKnownDefects: !isDiagnosed });
+        const marketInfo = getCarMarketEstimate(targetCar, { onlyKnownDefects: true });
         const baseMarket = marketInfo.baseMarket;
         const effectiveMarket = marketInfo.estimate;
         const carBuyPrice = targetCar.buyPrice !== void 0 && targetCar.buyPrice !== null ? targetCar.buyPrice : Math.round(effectiveMarket * 0.85);
         const baseCost = (carBuyPrice || 0) + (targetCar.repairSpent || 0);
         const eggBonus = targetCar.easterEgg ? getPerkBonusValue(targetCar, targetCar.easterEgg) : 0;
         const sellingPrice = targetCar.customSellingPrice !== void 0 && targetCar.customSellingPrice !== "" ? Number(targetCar.customSellingPrice) : effectiveMarket;
-        const analysis = getMarkupAnalysis(targetCar, sellingPrice, baseCost, player.level, { onlyKnownDefects: !isDiagnosed });
+        const analysis = getMarkupAnalysis(targetCar, sellingPrice, baseCost, player.level, { onlyKnownDefects: true });
         const estProfit = sellingPrice - baseCost + eggBonus;
         const profitMarginPct = baseCost > 0 ? Math.round(estProfit / baseCost * 100) : 0;
         const TIER_META = {
@@ -22845,7 +22846,7 @@ function App() {
         const baseCost = (carBuy || 0) + (car.repairSpent || 0);
         const carCurrentVal = car.currentValue || car.marketValue || car.govPrice || baseCost || 5e4;
         const asking = car.customSellingPrice !== void 0 && car.customSellingPrice !== "" ? car.customSellingPrice : carCurrentVal;
-        const analysis = getMarkupAnalysis(car, asking, baseCost, player.level);
+        const analysis = getMarkupAnalysis(car, asking, baseCost, player.level, { onlyKnownDefects: true });
         const isSelected = selectedCar2 && selectedCar2.id === car.id;
         const canDoLocalWork = isCarInCity(car, player.currentCity) || car.logisticsStatus === "legacy_remote" && car.legacyAmnestyEligible;
         const hasErrors = car.obdErrors && car.obdErrors.length > 0;
