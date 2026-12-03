@@ -279,6 +279,13 @@
         padding-bottom: 12px;
       }
     }
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+    button:disabled:active {
+      transform: none;
+    }
   </style>
   <style>
     :root {
@@ -3513,6 +3520,7 @@
         } catch (e) { }
       }
     }
+    const PUBLIC_GAME_URL = 'https://romchik1021.github.io/play/';
     const sfx = new SoundEngine();
     if (typeof window !== 'undefined') {
       const unlockAudio = () => {
@@ -4542,13 +4550,20 @@ const PWA_NO_ADS = true;
       const s = String(item.svg || item.bodySvg || 'sedan').toLowerCase();
       const b = String(item.body || item.bodyType || '').toLowerCase();
       const c = String(item.category || item.tier || 'budget').toLowerCase();
-      if (s === '07' || s === 'suv' || b.includes('внедорожник') || b.includes('пикап') || b.includes('фургон')) return 'suv';
-      if (s === '08' || s === 'supercar' || s === 'hypercar' || c === 'luxury' || b.includes('гиперкар') || b.includes('суперкар')) return 'supercar';
-      if (s === '06' || s === 'muscle' || b.includes('маслкар') || b.includes('v8')) return 'muscle';
-      if (s === '04' || s === 'wagon' || b.includes('универсал')) return 'wagon';
-      if (s === '05' || s === 'classic' || c === 'classic' || b.includes('ретро') || b.includes('классик') || b.includes('2101') || b.includes('2107')) return 'classic';
-      if (s === '03' || s === 'hatch' || s === 'hatchback' || b.includes('хэтч') || b.includes('минивэн')) return 'hatch';
-      if (s === '02' || s === 'sport' || s === 'coupe' || c === 'sport' || b.includes('купе') || b.includes('родстер')) return 'sport';
+      // Для схемы Автотеки сначала верим паспортному типу кузова, а не картинке.
+      if (b.includes('седан') || b.includes('sedan')) return 'sedan';
+      if (b.includes('купе') || b.includes('coupe') || b.includes('родстер') || b.includes('roadster')) return 'sport';
+      if (b.includes('хэтч') || b.includes('hatch') || b.includes('минивэн')) return 'hatch';
+      if (b.includes('универсал') || b.includes('wagon')) return 'wagon';
+      if (b.includes('внедорож') || b.includes('пикап') || b.includes('фургон') || b.includes('suv')) return 'suv';
+      if (b.includes('классик') || b.includes('ретро') || b.includes('2101') || b.includes('2107')) return 'classic';
+      if (s === '07' || s === 'suv' || c === 'suv') return 'suv';
+      if (s === '08' || s === 'supercar' || s === 'hypercar' || c === 'luxury') return 'supercar';
+      if (s === '06' || s === 'muscle') return 'muscle';
+      if (s === '04' || s === 'wagon') return 'wagon';
+      if (s === '05' || s === 'classic' || c === 'classic') return 'classic';
+      if (s === '03' || s === 'hatch' || s === 'hatchback') return 'hatch';
+      if (s === '02' || s === 'sport' || s === 'coupe' || c === 'sport') return 'sport';
       return 'sedan';
     }
     function isCoupeBody(car) {
@@ -4573,6 +4588,10 @@ const PWA_NO_ADS = true;
           if (coupe && p.id === 'door_fr') name = 'Правая дверь';
           return { id: p.id, name };
         });
+    }
+    function getMeasuredBodyZones(car) {
+      const valid = new Set(getBodyZones(car).map(z => z.id));
+      return Object.keys(car?.probedParts || {}).filter(id => valid.has(id));
     }
     function getBodyZoneLabel(car, id) {
       if (!id) return '';
@@ -6002,7 +6021,7 @@ const PWA_NO_ADS = true;
     function getBodyProfile(car) {
       const type = ((car && (car.bodyType || car.body || car.shape || car.class || car.category || car.model)) || '').toLowerCase();
       if (type.includes('купе') || type.includes('coupe') || type.includes('спорт')) return 'coupe';
-      if (type.includes('джип') || type.includes('suv') || type.includes('внедорож') || type.includes('кросс')) return 'suv';
+      if (type.includes('джип') || type.includes('suv') || type.includes('внедорож') || type.includes('кросс') || type.includes('пикап') || type.includes('фургон')) return 'suv';
       if (type.includes('хэтч') || type.includes('hatch') || type.includes('универсал')) return 'hatch';
       return 'sedan';
     }
@@ -6697,8 +6716,8 @@ const PWA_NO_ADS = true;
       return Math.round(base * (1 + rank * 0.15));
     }
 
-    function getMarkupAnalysis(car, sellingPrice, baseCost, playerLevel = 1) {
-      const marketEstimate = getCarMarketEstimate(car);
+    function getMarkupAnalysis(car, sellingPrice, baseCost, playerLevel = 1, options = {}) {
+      const marketEstimate = getCarMarketEstimate(car, options);
       const effectiveMarket = marketEstimate.estimate;
       const effectiveCost = Math.max(1000, Number(baseCost) || Number(car?.buyPrice) || Number(car?.agreedPrice) || Number(car?.askingPrice) || 50000);
       const maxMarkupPct = getMaxMarkupForTier(car?.tier || car?.category || 'budget', playerLevel, car?.pricingModel ?? 1);
@@ -8729,14 +8748,22 @@ const PWA_NO_ADS = true;
       }
 
       const existingStatus = typeof car.logisticsStatus === 'string' ? car.logisticsStatus : null;
+      // Купленная/полученная машина в своём городе уже стоит в боксе, а не «у продавца».
+      const isOwnedLocal = Boolean(car.isOwned) && (isHome || Boolean(localBranchId));
+      const effectiveStatus = isOwnedLocal && (existingStatus === 'at_seller_lot' || existingStatus === 'legacy_remote')
+        ? 'at_branch'
+        : (existingStatus || defaultStatus);
+      const effectiveBranchId = isOwnedLocal
+        ? (car.branchId || defaultBranchId || effectiveHomeBranchId)
+        : (car.branchId !== undefined ? car.branchId : (existingStatus ? null : defaultBranchId));
 
       return {
         ...car,
         currentCity: carCityName,
-        branchId: car.branchId !== undefined ? car.branchId : (existingStatus ? null : defaultBranchId),
+        branchId: effectiveBranchId,
         deliveryId: typeof car.deliveryId === 'string' ? car.deliveryId : null,
         lockedReason: typeof car.lockedReason === 'string' ? car.lockedReason : null,
-        logisticsStatus: existingStatus || defaultStatus,
+        logisticsStatus: effectiveStatus,
         isPromoted: Boolean(car.isPromoted),
         legacyAmnestyEligible: car.legacyAmnestyEligible !== undefined
           ? car.legacyAmnestyEligible
@@ -12343,13 +12370,13 @@ const PWA_NO_ADS = true;
         if (!clean) return;
         setSelectedRegion(clean);
         setManualRegionInput(clean);
-        setCurrentPlate(prev => {
-          const prevEval = evaluateGostPlate(prev.l1, prev.digits, prev.l2, prev.l3, prev.region);
-          if (prevEval.tier === 'common' && !prev.sold && !prev.saved) {
-            return { ...prev, region: clean };
-          }
-          return prev;
-        });
+        setCurrentPlate(prev => ({
+          ...prev,
+          region: clean,
+          sold: false,
+          saved: false
+        }));
+        setCanClaimPlate(false);
       };
 
       const handleSaveToSafe = () => {
@@ -12681,21 +12708,23 @@ const PWA_NO_ADS = true;
           {mreoSubTab === 'terminal' && (
             <div className={`p-3 rounded-2xl bg-slate-900/95 border border-slate-800 shadow-xl space-y-2 flex-1 flex flex-col ${terminalMode === 'safe' ? 'justify-start' : 'justify-between'}`}>
               {/* Шапка терминала */}
-              <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800 shrink-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-400 text-[9px] font-black uppercase">
-                    МРЭО ГИБДД
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-400 text-[9px] font-mono font-black">
-                    ГОСТ Р 50577
-                  </span>
+              <div className="flex flex-col gap-2 pb-2 border-b border-slate-800 shrink-0">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-400 text-[9px] font-black uppercase">
+                      МРЭО ГИБДД
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-400 text-[9px] font-mono font-black">
+                      ГОСТ Р 50577
+                    </span>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                <div className="grid grid-cols-2 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 w-full">
                   <button
                     type="button"
                     onClick={() => { if (sfx?.playTap) sfx.playTap(); setTerminalMode('spinner'); }}
-                    className={`py-1 px-2.5 rounded-lg text-xs font-black transition flex items-center gap-1 ${terminalMode === 'spinner' ? 'bg-sky-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
+                    className={`py-1.5 px-2 rounded-lg text-[10px] sm:text-xs font-black transition flex items-center justify-center gap-1 whitespace-nowrap ${terminalMode === 'spinner' ? 'bg-sky-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
                       }`}
                   >
                     <i className="fa-solid fa-car-side text-[10px]"></i>
@@ -12704,7 +12733,7 @@ const PWA_NO_ADS = true;
                   <button
                     type="button"
                     onClick={() => { if (sfx?.playTap) sfx.playTap(); setTerminalMode('safe'); }}
-                    className={`py-1 px-2.5 rounded-lg text-xs font-black transition flex items-center gap-1 ${terminalMode === 'safe' ? 'bg-sky-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
+                    className={`py-1.5 px-2 rounded-lg text-[10px] sm:text-xs font-black transition flex items-center justify-center gap-1 whitespace-nowrap ${terminalMode === 'safe' ? 'bg-sky-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
                       }`}
                   >
                     <i className="fa-solid fa-vault text-[10px]"></i>
@@ -12808,10 +12837,10 @@ const PWA_NO_ADS = true;
                     <div className="grid grid-cols-3 gap-2">
                       <button
                         type="button"
-                        disabled={isLegendaryPlate}
-                        title={isLegendaryPlate ? 'Легендарный номер: доступна только полная прокрутка' : 'Прокрутить цифры'}
+                        disabled={isLegendaryPlate || (player?.cash || 0) < effectiveDigitsCost}
+                        title={isLegendaryPlate ? 'Легендарный номер: доступна только полная прокрутка' : (player?.cash || 0) < effectiveDigitsCost ? 'Недостаточно средств' : 'Прокрутить цифры'}
                         onClick={() => handleSpin('digits')}
-                        className={`py-2 px-1.5 rounded-xl border transition text-center ${isLegendaryPlate ? 'bg-slate-950/60 border-slate-800 opacity-40 cursor-not-allowed' : 'bg-slate-800 hover:bg-slate-700 border-sky-500/30 active:scale-95'}`}
+                        className={`py-2 px-1.5 rounded-xl border transition text-center ${isLegendaryPlate || (player?.cash || 0) < effectiveDigitsCost ? 'bg-slate-950/60 border-slate-800 opacity-40 cursor-not-allowed' : 'bg-slate-800 hover:bg-slate-700 border-sky-500/30 active:scale-95'}`}
                       >
                         <div className="text-xs font-black text-sky-300">Цифры</div>
                         <div className="text-[10px] font-mono text-slate-300">{effectiveDigitsCost.toLocaleString()} ₽{isHoldingRareLetters ? ' 🔒' : ''}</div>
@@ -12819,10 +12848,10 @@ const PWA_NO_ADS = true;
 
                       <button
                         type="button"
-                        disabled={isLegendaryPlate}
-                        title={isLegendaryPlate ? 'Легендарный номер: доступна только полная прокрутка' : 'Прокрутить буквы'}
+                        disabled={isLegendaryPlate || (player?.cash || 0) < effectiveLettersCost}
+                        title={isLegendaryPlate ? 'Легендарный номер: доступна только полная прокрутка' : (player?.cash || 0) < effectiveLettersCost ? 'Недостаточно средств' : 'Прокрутить буквы'}
                         onClick={() => handleSpin('letters')}
-                        className={`py-2 px-1.5 rounded-xl border transition text-center ${isLegendaryPlate ? 'bg-slate-950/60 border-slate-800 opacity-40 cursor-not-allowed' : 'bg-slate-800 hover:bg-slate-700 border-amber-500/30 active:scale-95'}`}
+                        className={`py-2 px-1.5 rounded-xl border transition text-center ${isLegendaryPlate || (player?.cash || 0) < effectiveLettersCost ? 'bg-slate-950/60 border-slate-800 opacity-40 cursor-not-allowed' : 'bg-slate-800 hover:bg-slate-700 border-amber-500/30 active:scale-95'}`}
                       >
                         <div className="text-xs font-black text-amber-300">Буквы</div>
                         <div className="text-[10px] font-mono text-slate-300">{effectiveLettersCost.toLocaleString()} ₽{isHoldingRareDigits ? ' 🔒' : ''}</div>
@@ -12830,8 +12859,10 @@ const PWA_NO_ADS = true;
 
                       <button
                         type="button"
+                        disabled={(player?.cash || 0) < activeTariff.allCost}
+                        title={(player?.cash || 0) < activeTariff.allCost ? 'Недостаточно средств' : 'Прокрутить всё сразу'}
                         onClick={() => handleSpin('all')}
-                        className="py-2 px-1.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 text-slate-950 font-black shadow-md shadow-amber-500/20 active:scale-95 transition text-center"
+                        className="py-2 px-1.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 text-slate-950 font-black shadow-md shadow-amber-500/20 active:scale-95 transition text-center disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <div className="text-xs font-black">Всё сразу</div>
                         <div className="text-[10px] font-mono font-black">{activeTariff.allCost.toLocaleString()} ₽</div>
@@ -12860,12 +12891,13 @@ const PWA_NO_ADS = true;
                       type="button"
                       onClick={handleScrapPlate}
                       disabled={!canClaimPlate}
+                      title="Государство платит 75% оценки номера: 25% — комиссия терминала"
                       className={`h-11 rounded-2xl font-black text-xs flex items-center justify-center gap-1.5 transition ${canClaimPlate
                           ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 active:scale-95'
                           : 'bg-emerald-950/40 text-emerald-700/50 border border-emerald-900/30 opacity-40 cursor-not-allowed'
                         }`}
                     >
-                      <span>{currentPlate.sold ? '✓ Продан' : `Сдать (+${(currentPlate?.scrapPrice || evalData?.sellPrice || 1050).toLocaleString()} ₽)`}</span>
+                      <span>{currentPlate.sold ? '✓ Продан' : `Сдать (+${(currentPlate?.scrapPrice || evalData?.sellPrice || 1050).toLocaleString()} ₽ · 75%)`}</span>
                     </button>
                   </div>
                 </>
@@ -13033,10 +13065,10 @@ const PWA_NO_ADS = true;
               onClick={(e) => { if (e.target === e.currentTarget) setShowRegionModal(false); }}
               className="fixed inset-0 z-[250] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
             >
-              <div className="w-full max-w-md max-h-[80vh] flex flex-col bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+              <div className="w-full max-w-md max-h-[80dvh] flex flex-col bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
                 <div className="p-4 border-b border-slate-800 shrink-0 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-white uppercase">Выбор региона РФ (0 ₽)</span>
+                    <span className="text-xs font-black text-white uppercase">Регион РФ · {activeTariff.label} · {activeTariff.allCost.toLocaleString()} ₽</span>
                     <button type="button" onClick={() => setShowRegionModal(false)} className="text-slate-400 hover:text-white text-sm font-bold p-1">✕</button>
                   </div>
                   <input
@@ -13047,7 +13079,7 @@ const PWA_NO_ADS = true;
                     className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white outline-none focus:border-sky-500"
                   />
                 </div>
-                <div className="flex-1 overflow-y-auto p-4 custom-scrollbar space-y-2">
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 pb-24 custom-scrollbar space-y-2">
                   {RF_REGIONS_DATABASE.filter(r =>
                     r.name.toLowerCase().includes(regionQuery.toLowerCase()) ||
                     r.allCodes.some(c => c.includes(regionQuery.trim()))
@@ -13642,6 +13674,7 @@ const PWA_NO_ADS = true;
       const [purchaseConfirmModal, setPurchaseConfirmModal] = useState(null);
       const [trunkPlateModal, setTrunkPlateModal] = useState(null);
       const [dealShareModal, setDealShareModal] = useState(null);
+      const [isSharingCard, setIsSharingCard] = useState(false);
       // Механика события «Кот в мешке: Аукцион брошенных гаражей»
       const [garageAuctionModal, setGarageAuctionModal] = useState(false);
       const [containerAuction, setContainerAuction] = useState(() => {
@@ -19425,7 +19458,8 @@ const PWA_NO_ADS = true;
             mods
           };
           const freshEstimate = getCarMarketEstimate(patched).estimate;
-          return { ...patched, marketValue: freshEstimate, currentValue: freshEstimate };
+          const baseMarketValue = getCarBaseMarketValue(patched);
+          return { ...patched, baseMarketValue, currentValue: freshEstimate };
         }));
         setTrunkPlateModal(null);
         showPush('🚗 Номер оставлен на авто', `${plate.fullText} установлен. Оценка автомобиля выросла на +${bonus.toLocaleString()} ₽.`);
@@ -26321,7 +26355,7 @@ const PWA_NO_ADS = true;
                       const totalModsVal = (selectedCar.mods?.hasWheels ? wheelsVal : 0) + (selectedCar.mods?.hasSub ? audioVal : 0) + (selectedCar.mods?.hasCoolPlate ? plateVal : 0);
                       const isSelectedCarInspected = isCarInspected(selectedCar);
 
-                      const probedCount = Object.keys(selectedCar.probedParts || {}).length;
+                      const probedCount = getMeasuredBodyZones(selectedCar).length;
                       const hasLegalBan = selectedCar.hidden?.hasLegalBan;
                       const hasPledge = (selectedCar.knownDefects || []).includes('pledge');
                       const isVinCut = selectedCar.hidden?.vinCut;
@@ -27391,7 +27425,7 @@ const PWA_NO_ADS = true;
                         {/* 3. Статистика, прогресс и информационные карточки */}
                         {(() => {
                           const zonesList = getBodyZones(activeCar).map(z => ({ key: z.id, name: z.name }));
-                          const probedKeys = Object.keys(activeCar.probedParts || {});
+                          const probedKeys = getMeasuredBodyZones(activeCar);
                           const probedCount = probedKeys.length;
                           const totalZones = zonesList.length;
 
@@ -27942,7 +27976,7 @@ const PWA_NO_ADS = true;
                 const sellingPrice = targetCar.customSellingPrice !== undefined && targetCar.customSellingPrice !== ''
                   ? Number(targetCar.customSellingPrice)
                   : effectiveMarket;
-                const analysis = getMarkupAnalysis(targetCar, sellingPrice, baseCost, player.level);
+                const analysis = getMarkupAnalysis(targetCar, sellingPrice, baseCost, player.level, { onlyKnownDefects: !isDiagnosed });
                 const estProfit = sellingPrice - baseCost + eggBonus;
                 const profitMarginPct = baseCost > 0 ? Math.round((estProfit / baseCost) * 100) : 0;
 
@@ -27967,7 +28001,7 @@ const PWA_NO_ADS = true;
 
                 const totalModsVal = (targetCar.mods?.hasWheels ? wheelsVal : 0) + (targetCar.mods?.hasSub ? audioVal : 0) + (targetCar.mods?.hasCoolPlate ? plateVal : 0);
 
-                const probedCount = Object.keys(targetCar.probedParts || {}).length;
+                const probedCount = getMeasuredBodyZones(targetCar).length;
                 const hasErrors = targetCar.obdErrors && targetCar.obdErrors.length > 0;
                 const isDublikat = targetCar.hidden?.isDuplicateTitle || targetCar.hidden?.hasDublikatPTS;
                 const isPtsChecked = Boolean((targetCar.legalCheckedTiers && targetCar.legalCheckedTiers.includes(1)) || (targetCar.legalCheckedTier || 0) >= 1);
@@ -29527,6 +29561,9 @@ const PWA_NO_ADS = true;
               const activeTargetCap = selectedFilterBranch ? selectedFilterBranch.capacity : currentBranchCap;
 
               const totalEmpireCap = Object.values(branches || {}).reduce((sum, b) => sum + (Number(b?.capacity) || 0), 0) || player.garageCapacity || 2;
+              const branchList = Object.values(branches || {}).filter(Boolean);
+              const totalSlots = branchList.reduce((sum, b) => sum + (Number(b.capacity) || 0), 0) || player.garageCapacity || 2;
+              const occupiedSlots = branchList.reduce((sum, b) => sum + getBranchOccupancy(garage, b.id, branches), 0);
 
               const inTransitCount = garage.filter(c => c.logisticsStatus === 'in_carrier_delivery').length;
               const selectedCityCarsCount = isCityFilterSelected
@@ -29534,7 +29571,7 @@ const PWA_NO_ADS = true;
                 : 0;
 
               const displayedCapLabel = garageCityFilter === 'all'
-                ? `${garage.length} / ${totalEmpireCap} мест`
+                ? `${occupiedSlots} / ${totalEmpireCap} мест`
                 : garageCityFilter === 'in_carrier_delivery'
                   ? `${inTransitCount} авто в пути`
                   : `${selectedCityCarsCount} / ${activeTargetCap} мест`;
@@ -29565,10 +29602,6 @@ const PWA_NO_ADS = true;
                 }
               });
               const garageFilterCities = Array.from(filterCityMap.values());
-
-              const branchList = Object.values(branches || {}).filter(Boolean);
-              const totalSlots = branchList.reduce((sum, b) => sum + (Number(b.capacity) || 0), 0) || player.garageCapacity || 2;
-              const occupiedSlots = garage.length;
 
               const totalFleetValue = garage.reduce((sum, c) => {
                 return sum + (Number(c.marketValue || c.currentValue || c.buyPrice) || 0);
@@ -29894,22 +29927,22 @@ const PWA_NO_ADS = true;
               return (
                 <div className="flex-1 flex flex-col overflow-hidden min-h-0 h-full relative bg-slate-950 p-2 sm:p-3">
                   {/* 1. Верхняя панель: Меню | Центрированный заголовок | Яркая энергия */}
-                  <div className="relative flex items-center justify-between bg-slate-900/90 border border-slate-800/80 rounded-2xl px-3.5 py-2.5 backdrop-blur-md shadow-lg mb-2 shrink-0">
+                  <div className="relative flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800/80 rounded-2xl px-3.5 py-2.5 backdrop-blur-md shadow-lg mb-2 shrink-0">
                     {/* Кнопка возврата */}
                     <button
                       type="button"
                       onClick={() => { sfx.playTap?.(); navigateBack(); }}
-                      className="z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 border border-slate-700/70 text-xs font-semibold transition active:scale-95"
+                      className="z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 border border-slate-700/70 text-xs font-semibold transition active:scale-95 shrink-0"
                     >
                       <i className="fa-solid fa-arrow-left text-[11px]"></i>
                       <span className="hidden sm:inline">Меню</span>
                     </button>
 
-                    {/* Название: гарантированно по центру на всех экранах */}
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                      <div className="flex items-center gap-1.5 text-xs sm:text-sm font-black tracking-wider text-slate-100 uppercase">
-                        <i className="fa-solid fa-warehouse text-sky-400 text-xs"></i>
-                        <span>Мой гараж</span>
+                    {/* Название: занимает только свободное место между кнопками */}
+                    <div className="flex-1 min-w-0 flex justify-center px-1">
+                      <div className="flex items-center gap-1.5 min-w-0 text-xs sm:text-sm font-black tracking-wider text-slate-100 uppercase">
+                        <i className="fa-solid fa-warehouse text-sky-400 text-xs shrink-0"></i>
+                        <span className="truncate">Мой гараж</span>
                       </div>
                     </div>
 
@@ -29997,7 +30030,7 @@ const PWA_NO_ADS = true;
                         <div className="flex-1 min-h-0 overflow-y-auto p-1 sm:p-2 space-y-3 custom-scrollbar pb-32">
                           {/* 3. Фильтры автопарка: 3 компактных выпадающих списка с шевронами */}
                           {garageViewMode === 'fleet' && (
-                            <div className="relative grid grid-cols-3 gap-1.5 mb-2.5 z-40 shrink-0">
+                            <div className="relative grid grid-cols-2 sm:grid-cols-3 gap-1.5 mb-2.5 z-40 shrink-0">
                               {/* Дропдаун 1: Статус авто */}
                               <div className="relative">
                                 <button
@@ -30065,7 +30098,7 @@ const PWA_NO_ADS = true;
                                     }`}
                                 >
                                   <span className="truncate">
-                                    {garageCityFilter === 'all' && `Регионы (${garage.length})`}
+                                    {garageCityFilter === 'all' && `Регионы (${garage.filter(c => c.logisticsStatus !== 'in_carrier_delivery').length})`}
                                     {garageCityFilter === 'in_carrier_delivery' && `В пути (${cityCounts.in_carrier_delivery || 0})`}
                                     {garageCityFilter !== 'all' && garageCityFilter !== 'in_carrier_delivery' && (
                                       `г. ${garageFilterCities.find(c => c.cityId === garageCityFilter)?.cityName || garageCityFilter} (${cityCounts[garageCityFilter] || 0})`
@@ -30131,7 +30164,7 @@ const PWA_NO_ADS = true;
                               </div>
 
                               {/* Дропдаун 3: Сортировка */}
-                              <div className="relative">
+                              <div className="relative col-span-2 sm:col-span-1">
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -30337,6 +30370,8 @@ const PWA_NO_ADS = true;
                               const asking = car.customSellingPrice !== undefined && car.customSellingPrice !== '' ? car.customSellingPrice : carCurrentVal;
                               const analysis = getMarkupAnalysis(car, asking, baseCost, player.level);
                               const isSelected = selectedCar && selectedCar.id === car.id;
+                              const canDoLocalWork = isCarInCity(car, player.currentCity)
+                                || (car.logisticsStatus === 'legacy_remote' && car.legacyAmnestyEligible);
                               const hasErrors = car.obdErrors && car.obdErrors.length > 0;
 
                               const checkListing = canPerformCarAction(car, playerRef.current || player, 'listing', travelStateRef.current || travelState);
@@ -30426,6 +30461,11 @@ const PWA_NO_ADS = true;
                                               <span>📍 {car.currentCity || car.city || 'Удалённый город'} • Стоянка продавца</span>
                                             </span>
                                           )}
+                                        </div>
+                                      )}
+                                                                            {!canDoLocalWork && (
+                                        <div className="text-[9px] leading-snug text-slate-500 px-0.5">
+                                          Осмотр, ремонт и разбор — только в городе автомобиля. Продажа и отчёт доступны удалённо.
                                         </div>
                                       )}
                                       {car.legacyAmnestyEligible === true && (
@@ -30526,11 +30566,13 @@ const PWA_NO_ADS = true;
                                         <div className="grid grid-cols-2 gap-2 mt-3">
                                           <button
                                             type="button"
-                                            onClick={(e) => { e.stopPropagation(); openGarageCarModal(car, 'workbench'); }}
-                                            className="py-2.5 px-2 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-lg shadow-sky-900/30 active:scale-95 transition"
+                                            disabled={!canDoLocalWork}
+                                            onClick={(e) => { e.stopPropagation(); if (canDoLocalWork) openGarageCarModal(car, 'workbench'); }}
+                                            style={!canDoLocalWork ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+                                            className="py-2.5 px-2 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-lg shadow-sky-900/30 active:scale-95 transition disabled:hover:bg-sky-600"
                                           >
                                             <span>🔧</span>
-                                            <span className="truncate">Верстак и ремонт</span>
+                                            <span className="truncate">{canDoLocalWork ? 'Верстак и ремонт' : 'Только на месте'}</span>
                                           </button>
 
                                           <button
@@ -30548,14 +30590,16 @@ const PWA_NO_ADS = true;
                                           {/* Бардачок */}
                                           <button
                                             type="button"
-                                            onClick={(e) => { e.stopPropagation(); openGloveBoxModal(car); }}
+                                            disabled={!canDoLocalWork}
+                                            onClick={(e) => { e.stopPropagation(); if (canDoLocalWork) openGloveBoxModal(car); }}
+                                            style={!canDoLocalWork ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
                                             className={`py-2 px-1 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition active:scale-95 border ${car.isGloveBoxChecked
                                                 ? 'bg-slate-900/60 border-slate-800 text-slate-500'
                                                 : 'bg-amber-500/15 border-amber-500/30 text-amber-300'
                                               }`}
                                           >
                                             <span>📦</span>
-                                            <span className="truncate">{car.isGloveBoxChecked ? 'Осмотрен' : 'Бардачок'}</span>
+                                            <span className="truncate">{!canDoLocalWork ? 'Недоступно' : (car.isGloveBoxChecked ? 'Осмотрен' : 'Бардачок')}</span>
                                           </button>
 
                                           {/* Единственная кнопка автовоза */}
@@ -30571,11 +30615,13 @@ const PWA_NO_ADS = true;
                                           {/* Утиль */}
                                           <button
                                             type="button"
-                                            onClick={(e) => { e.stopPropagation(); openScrapModal(car); }}
+                                            disabled={!canDoLocalWork}
+                                            onClick={(e) => { e.stopPropagation(); if (canDoLocalWork) openScrapModal(car); }}
+                                            style={!canDoLocalWork ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
                                             className="py-2 px-1 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition active:scale-95"
                                           >
                                             <span>⚙️</span>
-                                            <span className="truncate">В утиль</span>
+                                            <span className="truncate">{canDoLocalWork ? 'В утиль' : 'Недоступно'}</span>
                                           </button>
                                         </div>
                                       </>
@@ -33983,7 +34029,7 @@ const PWA_NO_ADS = true;
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3">
+                        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3 pb-28 sm:pb-24">
                           {containerAuction.containers.map((cont, idx) => {
                             const isOpened = cont.isOpened;
                             const owner = cont.assignedTo;
@@ -34018,7 +34064,7 @@ const PWA_NO_ADS = true;
                                     showPush('Опечатан', 'Дождитесь своей очереди для вскрытия!');
                                   }
                                 }}
-                                className={`rounded-xl sm:rounded-2xl ${borderClass} p-2 sm:p-3 flex flex-col justify-between transition-all ${isBlockedByLimit ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} relative overflow-hidden`}
+                                className={`rounded-xl sm:rounded-2xl ${borderClass} p-2 sm:p-3 flex flex-col justify-between transition-all min-h-[190px] sm:min-h-[215px] ${isBlockedByLimit ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} relative overflow-hidden`}
                               >
                                 <div className="flex items-center justify-between text-[9px] sm:text-[10px] font-mono mb-1 sm:mb-1.5">
                                   <span className="font-bold text-slate-400">БОКС #{cont.number}</span>
@@ -34334,7 +34380,7 @@ const PWA_NO_ADS = true;
                             return;
                           }
                           setIsActionLocked(true);
-                          const carWithLogistics = withLogisticsDefaults(wonCar, player, claimBranchId);
+                          const carWithLogistics = withLogisticsDefaults({ ...wonCar, isOwned: true }, player, claimBranchId);
                           setGarage(g => {
                             if (g.some(c => c.id === wonCar.id)) return g;
                             return [...g, carWithLogistics];
@@ -34401,7 +34447,7 @@ const PWA_NO_ADS = true;
                         type="button"
                         onClick={() => {
                           if (!isSold && !isAlreadyInGarage && !isGarageFull) {
-                            const carWithLogistics = withLogisticsDefaults(wonCar, player, claimBranchId);
+                            const carWithLogistics = withLogisticsDefaults({ ...wonCar, isOwned: true }, player, claimBranchId);
                             setGarage(g => {
                               if (g.some(c => c.id === wonCar.id)) return g;
                               return [...g, carWithLogistics];
@@ -34982,7 +35028,7 @@ const PWA_NO_ADS = true;
                       {/* Telegram */}
                       <button
                         onClick={() => {
-                          const url = window.location.href;
+                          const url = PUBLIC_GAME_URL;
                           const tgText = `💰 Сделка закрыта в игре «Барыга: Автоимперия»!\n🚗 ${dealShareModal.carName}\n💵 Навар: +${dealShareModal.profit.toLocaleString()} ₽ (+${dealShareModal.marginPct}%)\n🏆 Ранг: ${dealShareModal.rank.title}\n📍 ${dealShareModal.playerCity}`;
                           window.open(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(tgText)}`, '_blank');
                         }}
@@ -34996,7 +35042,7 @@ const PWA_NO_ADS = true;
                       {/* WhatsApp */}
                       <button
                         onClick={() => {
-                          const url = window.location.href;
+                          const url = PUBLIC_GAME_URL;
                           const waText = `💰 Сделка закрыта в игре «Барыга: Автоимперия»!\n🚗 ${dealShareModal.carName}\n💵 Куплен за: ${dealShareModal.buyPrice.toLocaleString()} ₽ ➔ Продан за: ${dealShareModal.sellPrice.toLocaleString()} ₽\n📈 Навар: +${dealShareModal.profit.toLocaleString()} ₽ (+${dealShareModal.marginPct}%)\n🏆 Ранг: ${dealShareModal.rank.title}\n${url}`;
                           window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(waText)}`, '_blank');
                         }}
@@ -35011,7 +35057,7 @@ const PWA_NO_ADS = true;
                       {/* ВКонтакте */}
                       <button
                         onClick={() => {
-                          const url = window.location.href;
+                          const url = PUBLIC_GAME_URL;
                           const postText = `💰 Сделка закрыта в игре «Барыга: Автоимперия»!\n🚗 ${dealShareModal.carName}\n💵 Навар: +${dealShareModal.profit.toLocaleString()} ₽ (+${dealShareModal.marginPct}%)\n🏆 Ранг: ${dealShareModal.rank.title}`;
                           window.open(`https://vk.com/share.php?url=${encodeURIComponent(url)}&title=${encodeURIComponent('🔥 Улов перекупа в игре «Барыга: Автоимперия»!')}&comment=${encodeURIComponent(postText)}`, '_blank');
                         }}
@@ -35027,10 +35073,11 @@ const PWA_NO_ADS = true;
                     <div className="flex flex-col gap-1.5 pt-1 w-full">
                       <button
                         onClick={async () => {
+                          if (isSharingCard) return;
+                          setIsSharingCard(true);
                           const cardElem = document.getElementById('shareDealCard');
-                          if (!cardElem) return;
+                          if (!cardElem) { setIsSharingCard(false); return; }
                           try {
-                            showPush('Генерация PNG...', 'Формируем карточку сделки...');
                             if (typeof html2canvas === 'undefined') {
                               throw new Error('html2canvas не загружен');
                             }
@@ -35041,7 +35088,7 @@ const PWA_NO_ADS = true;
                               logging: false
                             });
                             canvas.toBlob(async (blob) => {
-                              if (!blob) return;
+                              if (!blob) { setIsSharingCard(false); return; }
                               const file = new File([blob], 'baryga_deal.png', { type: 'image/png' });
 
                               // Скачивание на устройство
@@ -35068,13 +35115,15 @@ const PWA_NO_ADS = true;
                                   await navigator.share({
                                     title: 'Сделка в Автоимперии',
                                     text: `💰 Зацени мой навар в «Барыга: Автоимперия»!\n🚗 ${dealShareModal.carName}: +${dealShareModal.profit.toLocaleString()} ₽ (+${dealShareModal.marginPct}%)\n🏆 Ранг: ${dealShareModal.rank.title}`,
-                                    url: window.location.href
+                                    url: PUBLIC_GAME_URL
                                   });
                                 } catch (_) { }
                               }
                               showPush('Карточка сохранена!', 'Изображение сделки скачано на устройство.');
+                              setIsSharingCard(false);
                             }, 'image/png');
                           } catch (err) {
+                            setIsSharingCard(false);
                             const shareText = `💰 Сделка закрыта в игре «Барыга: Автоимперия»!\n🚗 ${dealShareModal.carName}\n💵 Куплен: ${dealShareModal.buyPrice.toLocaleString()} ₽ ➔ Продан: ${dealShareModal.sellPrice.toLocaleString()} ₽\n📈 Навар: +${dealShareModal.profit.toLocaleString()} ₽ (+${dealShareModal.marginPct}%)\n🏆 Ранг: ${dealShareModal.rank.title}`;
                             if (navigator.clipboard && navigator.clipboard.writeText) {
                               navigator.clipboard.writeText(shareText).catch(() => { });
@@ -35082,10 +35131,11 @@ const PWA_NO_ADS = true;
                             showPush('Текст скопирован', 'Не удалось отрендерить PNG, текст скопирован в буфер.');
                           }
                         }}
-                        className="w-full py-2.5 bg-gradient-to-r from-amber-500 to-emerald-500 hover:from-amber-400 hover:to-emerald-400 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg active:scale-95 transition"
+                        disabled={isSharingCard}
+                        className="w-full py-2.5 bg-gradient-to-r from-amber-500 to-emerald-500 hover:from-amber-400 hover:to-emerald-400 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg active:scale-95 transition disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <i className="fa-solid fa-camera text-slate-950"></i>
-                        <span>Сохранить карточку (PNG) & Поделиться</span>
+                        <span>{isSharingCard ? 'Готовим карточку…' : 'Сохранить карточку (PNG) & Поделиться'}</span>
                       </button>
 
                       <div className="flex gap-1.5">
@@ -35106,7 +35156,7 @@ const PWA_NO_ADS = true;
                           <button
                             onClick={() => {
                               const shareText = `💰 Сделка закрыта в игре «Барыга: Автоимперия»!\n🚗 ${dealShareModal.carName}\n💵 Навар: +${dealShareModal.profit.toLocaleString()} ₽ (+${dealShareModal.marginPct}%)\n🏆 Ранг: ${dealShareModal.rank.title}`;
-                              navigator.share({ title: 'Улов перекупа', text: shareText, url: window.location.href }).catch(() => { });
+                              navigator.share({ title: 'Улов перекупа', text: shareText, url: PUBLIC_GAME_URL }).catch(() => { });
                             }}
                             className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 active:scale-95 transition"
                             title="Системное меню «Поделиться текстом»"
