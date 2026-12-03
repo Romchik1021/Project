@@ -6984,6 +6984,11 @@ function ensureLogisticsSchema(inputSave) {
         car.legacyAmnestyEligible = true;
         changed = true;
       }
+      if ((car.isOwned || car.buyPrice !== void 0 || car.boughtDay) && resolveCityIdentity(car.currentCity || car.city).id === homeCityId && (car.logisticsStatus === "at_seller_lot" || car.logisticsStatus === "legacy_remote")) {
+        car.logisticsStatus = "at_branch";
+        car.branchId = car.branchId || homeBranchId;
+        changed = true;
+      }
     });
   }
   const currentVersion = Number(save.version) || 0;

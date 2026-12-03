@@ -7788,6 +7788,14 @@ const PWA_NO_ADS = true;
             car.legacyAmnestyEligible = true;
             changed = true;
           }
+          // Купленная машина в домашнем городе не должна навсегда остаться «у продавца».
+          if ((car.isOwned || car.buyPrice !== undefined || car.boughtDay) &&
+              resolveCityIdentity(car.currentCity || car.city).id === homeCityId &&
+              (car.logisticsStatus === 'at_seller_lot' || car.logisticsStatus === 'legacy_remote')) {
+            car.logisticsStatus = 'at_branch';
+            car.branchId = car.branchId || homeBranchId;
+            changed = true;
+          }
         });
       }
 
