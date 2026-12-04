@@ -1903,6 +1903,15 @@
       padding-right: var(--sar);
     }
 
+    /* iOS: полноэкранные слои-страницы (верстак гаража, хаб «Доп. доход», шторка уведомлений)
+       не должны уходить под статус-бар/вырез. В Android WebView и на десктопе env() = 0. */
+    @supports (padding: env(safe-area-inset-top)) {
+      [class~="fixed"][class~="inset-0"][class~="flex-col"]:not([class~="items-center"]) {
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+    }
+
     /* ── Режим энергосбережения и отключение анимаций ── */
     .reduced-motion *,
     .reduced-motion {
@@ -18031,8 +18040,53 @@
         setActiveApp(app);
       };
 
+      // Свайп/назад должны работать на любом слое: если открыта модалка, шторка или
+      // полноэкранная страница — жмём её «назад/закрыть», иначе уходим по истории экранов.
+      const closeTopLayer = () => {
+        try {
+          const layers = document.querySelectorAll('.app-root-shell .fixed.inset-0');
+          let top = null;
+          let topZ = -1;
+          for (let i = 0; i < layers.length; i++) {
+            const el = layers[i];
+            const cs = getComputedStyle(el);
+            if (cs.pointerEvents === 'none' || cs.display === 'none' || cs.visibility === 'hidden') continue;
+            if (parseFloat(cs.opacity || '1') < 0.05) continue;
+            const z = parseInt(cs.zIndex, 10);
+            if (!(z > 0)) continue;
+            const r = el.getBoundingClientRect();
+            if (r.left > 2 || r.top > 2) continue;
+            if (r.width < window.innerWidth * 0.9 || r.height < window.innerHeight * 0.5) continue;
+            if (z >= topZ) { topZ = z; top = el; }
+          }
+          if (!top) return false;
+          const visible = (b) => {
+            if (b.disabled) return false;
+            const r = b.getBoundingClientRect();
+            const cs = getComputedStyle(b);
+            return r.width > 8 && r.height > 8 && cs.visibility !== 'hidden' && cs.display !== 'none' && r.bottom > 0 && r.top < window.innerHeight;
+          };
+          const label = (b) => ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '') + ' ' + (b.textContent || '')).toLowerCase().split(' ').join(' ').trim();
+          const closeWord = /^(назад|закрыть|отмена|к меню|в гараж|меню)$/;
+          const buttons = Array.prototype.slice.call(top.querySelectorAll('button, [role=button]')).filter(visible);
+          const inHeader = (b) => b.getBoundingClientRect().top < 160;
+          const icon = (b) => b.querySelector('i.fa-xmark, i.fa-times, i.fa-arrow-left, i.fa-chevron-left');
+          const pick = buttons.find((b) => b.hasAttribute('data-back-close')) ||
+            buttons.find((b) => inHeader(b) && closeWord.test(label(b))) ||
+            buttons.find((b) => inHeader(b) && icon(b)) ||
+            buttons.find((b) => closeWord.test(label(b))) ||
+            buttons.find((b) => icon(b));
+          if (pick) { pick.click(); return true; }
+          if (!top.firstElementChild) { top.click(); return true; }
+          return false;
+        } catch (_) {
+          return false;
+        }
+      };
+
       const navigateBack = () => {
         sfx.playTap();
+        if (closeTopLayer()) return;
         if (garageModalCarId) {
           setGarageModalCarId(null);
           return;
@@ -23729,7 +23783,7 @@
       const handleTouchEnd = (e) => {
         if (!e.changedTouches || e.changedTouches.length === 0) return;
         const target = touchStartTarget.current;
-        if (target && (target.closest('input') || target.closest('button') || target.closest('select') || target.closest('.overflow-x-auto') || target.closest('textarea') || target.closest('canvas'))) {
+        if (target && (target.closest('input') || target.closest('select') || target.closest('.overflow-x-auto') || target.closest('textarea') || target.closest('canvas'))) {
           return;
         }
 
@@ -30863,7 +30917,8 @@
                       </div>
 
                       {/* МОДАЛЬНОЕ ОКНО "ОБ АВТО / ОТЧЕТ И ВЕРСТАК" ДЛЯ УЗКИХ ЭКРАНОВ (MD:HIDDEN) */}
-                      {(garageModalCarId || showGarageCarModal) && (() => {
+                      {/* Только по id: после swipe/back (navigateBack сбрасывает id) слой должен закрываться */}
+                      {garageModalCarId && (() => {
                         const modalCar = garage.find(c => c.id === (garageModalCarId || (selectedGarageCar && selectedGarageCar.id)));
                         if (!modalCar) return null;
                         return (
