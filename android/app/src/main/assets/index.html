@@ -2377,6 +2377,16 @@ const requestGameFullscreen = () => {
 };
 window.addEventListener("touchstart", requestGameFullscreen, { once: true });
 window.addEventListener("click", requestGameFullscreen, { once: true });
+const UI_SFX_B64 = {
+  // click_002.mp3
+  click: "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYzLjE2LjEwMAAAAAAAAAAAAAAA//twxAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAACAAADrACqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq//////////////////////////////////////////////////////////////////8AAAAATGF2YzYzLjI0AAAAAAAAAAAAAAAAJAS+AAAAAAAAA6wBF21TAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7cMQAAA4cV1RUl4AajKupjzNAAAABsEw2K0c98ITnvgogiRnQoKsaHoe5qQegDOBnBVg5wkYh4uZOzrUCsVisZHlEYAZgAAYeHh4eAAAAAAYeHh4eAAAAAAYeHh4eAAAB+///8AAAADDw8P/4H/mHh4e/4Bn/////////4//zDAAgAAAeACBBIMhEAY8RinA4xSlL2DgSQZLZcFfNNWMQw0KV6sytVQAC4GGMEBJ0xPAcOwBgh4JBEi8YnyLFEDLqgMATAxgkDDCVJOxyksNmC0YLhhjRBX9uGrRyhQQuYmRzf/xKI6hQQ4iiQU9/UparoKNjqSiHGJdID/2dkUkUVJmRkTRiXSZMi8TRiXf/9210pMmReJoxLpdMi8XkS6XUjL//hUFSz09jCQzkBQmbPqxF+b2u1aX/+3LECAPNzJEUHYeAAAAANIAAAASls1o0/ytZaMSunP0SUJCZTahsymQ5yUpoqKNmta+z6DXWLWy9Vsar2Lr/6+fi1vBengVdlgayzxKWDgifBrK/8ShsSuleVDfBpQd/BoYHf/KnRLgr1nf5Y8IsRcsDKkxBTUU0LjCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqg==",
+  // confirmation_001.mp3
+  confirm: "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",
+  // error_005.mp3
+  error: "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",
+  // error_004.mp3
+  buzzer: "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"
+};
 class SoundEngine {
   constructor() {
     this.ctx = null;
@@ -2389,6 +2399,9 @@ class SoundEngine {
     this.travelMasterGain = null;
     this.travelInterval = null;
     this.masterGain = null;
+    this.sampleBus = null;
+    this.samples = {};
+    this.samplesLoading = {};
   }
   init() {
     if (!this.ctx && typeof window !== "undefined") {
@@ -2399,6 +2412,7 @@ class SoundEngine {
       this.ctx.resume().catch(() => {
       });
     }
+    this.preloadSamples();
   }
   setVol(val) {
     this.volume = Math.max(0, Math.min(1, val));
@@ -2406,20 +2420,112 @@ class SoundEngine {
   setEnabled(val) {
     this.enabled = val;
   }
+  // Декодируем вшитые сэмплы один раз; до готовности звучит синтез-заглушка.
+  preloadSamples() {
+    if (!this.ctx || typeof atob !== "function") return;
+    if (!this.samples) this.samples = {};
+    if (!this.samplesLoading) this.samplesLoading = {};
+    Object.keys(UI_SFX_B64).forEach((name) => {
+      const b64 = UI_SFX_B64[name];
+      if (!b64 || this.samples[name] || this.samplesLoading[name]) return;
+      this.samplesLoading[name] = true;
+      try {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const decoded = this.ctx.decodeAudioData(bytes.buffer);
+        const store = (buf) => {
+          if (buf) this.samples[name] = buf;
+        };
+        if (decoded && typeof decoded.then === "function") {
+          decoded.then(store).catch(() => {
+          });
+        } else {
+          store(decoded);
+        }
+      } catch (_) {
+        this.samplesLoading[name] = false;
+      }
+    });
+  }
+  // Шина сэмплов: только выравнивающий гейн, без фильтров — иначе lowpass «съедает»
+  // транзиент короткого клика. Мягкость здесь задаёт сам сэмпл (подобраны тёмные варианты).
+  getSampleBus() {
+    const ctx = this.ensureOutput();
+    if (!ctx) return null;
+    if (!this.sampleBus) {
+      try {
+        const bus = ctx.createGain();
+        bus.gain.setValueAtTime(0.85, ctx.currentTime);
+        bus.connect(ctx.destination);
+        this.sampleBus = bus;
+      } catch (_) {
+        return this.masterGain || ctx.destination;
+      }
+    }
+    return this.sampleBus;
+  }
+  // Проигрывание сэмпла. Возвращает false, если сэмпл ещё не готов.
+  playSample(name, gain = 0.04) {
+    if (!this.enabled) return false;
+    const ctx = this.ensureOutput();
+    if (!ctx) return false;
+    const buffer = this.samples && this.samples[name];
+    if (!buffer) return false;
+    try {
+      const t = ctx.currentTime;
+      const dur = buffer.duration;
+      const peak = Math.max(1e-4, gain * this.volume);
+      const fadeOut = Math.min(0.015, dur * 0.2);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(peak, t);
+      g.gain.setValueAtTime(peak, t + Math.max(0, dur - fadeOut));
+      g.gain.linearRampToValueAtTime(1e-4, t + dur);
+      src.connect(g);
+      g.connect(this.getSampleBus() || this.masterGain || ctx.destination);
+      src.start(t);
+      src.stop(t + dur + 0.02);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+  // Шина «мягких» звуков интерфейса: приглушённые верха, тёплый низ и щадящая компрессия.
+  // Через неё идут только UI-звуки (тапы, касса, звонок, уведомления).
+  // Звуки автомобиля (мотор, перегазовка, стетоскоп, дефекты ДВС, амбиенты поездки)
+  // подключаются напрямую к ctx.destination и этой обработкой НЕ затрагиваются.
   ensureOutput() {
     this.init();
     if (!this.ctx || this.ctx.state === "suspended") return null;
     if (!this.masterGain) {
       try {
+        const now = this.ctx.currentTime;
         const master = this.ctx.createGain();
-        master.gain.setValueAtTime(0.9, this.ctx.currentTime);
+        master.gain.setValueAtTime(0.78, now);
+        const soften = this.ctx.createBiquadFilter();
+        soften.type = "lowpass";
+        soften.frequency.setValueAtTime(3e3, now);
+        soften.Q.setValueAtTime(0.55, now);
+        const deHiss = this.ctx.createBiquadFilter();
+        deHiss.type = "highshelf";
+        deHiss.frequency.setValueAtTime(2200, now);
+        deHiss.gain.setValueAtTime(-8, now);
+        const warmth = this.ctx.createBiquadFilter();
+        warmth.type = "lowshelf";
+        warmth.frequency.setValueAtTime(200, now);
+        warmth.gain.setValueAtTime(2.5, now);
         const compressor = this.ctx.createDynamicsCompressor();
-        compressor.threshold.setValueAtTime(-20, this.ctx.currentTime);
-        compressor.knee.setValueAtTime(18, this.ctx.currentTime);
-        compressor.ratio.setValueAtTime(3.5, this.ctx.currentTime);
-        compressor.attack.setValueAtTime(4e-3, this.ctx.currentTime);
-        compressor.release.setValueAtTime(0.22, this.ctx.currentTime);
-        master.connect(compressor);
+        compressor.threshold.setValueAtTime(-14, now);
+        compressor.knee.setValueAtTime(26, now);
+        compressor.ratio.setValueAtTime(2.2, now);
+        compressor.attack.setValueAtTime(0.012, now);
+        compressor.release.setValueAtTime(0.3, now);
+        master.connect(soften);
+        soften.connect(deHiss);
+        deHiss.connect(warmth);
+        warmth.connect(compressor);
         compressor.connect(this.ctx.destination);
         this.masterGain = master;
       } catch (_) {
@@ -2438,7 +2544,10 @@ class SoundEngine {
       osc.type = type;
       osc.frequency.setValueAtTime(Math.max(20, freq), t);
       if (to && to > 0) osc.frequency.linearRampToValueAtTime(Math.max(20, to), t + dur);
-      gain.gain.setValueAtTime(Math.max(1e-4, vol * this.volume), t);
+      const peak = Math.max(1e-4, vol * this.volume);
+      const attack = Math.min(0.014, dur * 0.35);
+      gain.gain.setValueAtTime(1e-4, t);
+      gain.gain.linearRampToValueAtTime(peak, t + attack);
       gain.gain.exponentialRampToValueAtTime(1e-4, t + dur);
       osc.connect(gain);
       gain.connect(this.masterGain || ctx.destination);
@@ -2457,8 +2566,12 @@ class SoundEngine {
       const filter = ctx.createBiquadFilter();
       filter.type = type;
       filter.frequency.setValueAtTime(freq, t);
+      filter.Q.setValueAtTime(type === "bandpass" ? 0.9 : 0.7, t);
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(Math.max(1e-4, vol * this.volume), t);
+      const peak = Math.max(1e-4, vol * this.volume);
+      const attack = Math.min(8e-3, dur * 0.4);
+      gain.gain.setValueAtTime(1e-4, t);
+      gain.gain.linearRampToValueAtTime(peak, t + attack);
       gain.gain.exponentialRampToValueAtTime(1e-4, t + dur);
       source.connect(filter);
       filter.connect(gain);
@@ -2468,31 +2581,33 @@ class SoundEngine {
     } catch (_) {
     }
   }
+  // ── Звуки интерфейса: сэмплы CC0 (Kenney), приглушённые шиной; при отсутствии — синтез-заглушка ──
   playTap() {
     if (!this.enabled) return;
-    this.tone({ type: "triangle", freq: 210, to: 150, dur: 0.045, vol: 0.028 });
-    this.noise({ dur: 0.018, vol: 0.01, freq: 1100 });
+    if (this.playSample("click", 0.024)) return;
+    this.tone({ type: "sine", freq: 196, to: 147, dur: 0.06, vol: 0.021 });
+    this.noise({ dur: 0.03, vol: 4e-3, type: "lowpass", freq: 1300 });
   }
   playDice() {
     if (!this.enabled) return;
-    [0, 0.06, 0.13].forEach((start, idx) => {
-      this.tone({ type: "triangle", freq: 380 + idx * 110, to: 260 + idx * 70, start, dur: 0.035, vol: 0.03 });
+    [0, 0.065, 0.14].forEach((start, idx) => {
+      this.tone({ type: "sine", freq: 330 + idx * 95, to: 248 + idx * 62, start, dur: 0.05, vol: 0.026 });
     });
   }
   playCash() {
     if (!this.enabled) return;
-    this.tone({ type: "sine", freq: 880, to: 1046, dur: 0.11, vol: 0.045 });
-    this.tone({ type: "triangle", freq: 1174, to: 1318, start: 0.075, dur: 0.14, vol: 0.035 });
-    this.noise({ start: 0.02, dur: 0.035, vol: 8e-3, freq: 2600 });
+    this.tone({ type: "sine", freq: 784, to: 932, dur: 0.13, vol: 0.046 });
+    this.tone({ type: "sine", freq: 1046, to: 1174, start: 0.08, dur: 0.16, vol: 0.031 });
+    this.noise({ start: 0.03, dur: 0.05, vol: 4e-3, type: "lowpass", freq: 1900 });
   }
   playGauge(isPutty = false) {
     if (!this.enabled) return;
     if (isPutty) {
-      this.tone({ type: "triangle", freq: 120, to: 82, dur: 0.18, vol: 0.05 });
-      this.noise({ dur: 0.06, vol: 0.015, type: "lowpass", freq: 260 });
+      this.tone({ type: "sine", freq: 108, to: 76, dur: 0.22, vol: 0.036 });
+      this.noise({ dur: 0.09, vol: 0.011, type: "lowpass", freq: 220 });
       return;
     }
-    this.tone({ type: "sine", freq: 1600, to: 1300, dur: 0.04, vol: 0.022 });
+    this.tone({ type: "sine", freq: 1180, to: 980, dur: 0.055, vol: 0.019 });
   }
   playBeep() {
     if (!this.enabled) return;
@@ -2501,29 +2616,32 @@ class SoundEngine {
   playAiChime() {
     if (!this.enabled) return;
     [659.25, 880, 1046.5].forEach((freq, idx) => {
-      this.tone({ type: "sine", freq, start: idx * 0.06, dur: 0.18, vol: 0.035 });
+      this.tone({ type: "sine", freq, start: idx * 0.07, dur: 0.22, vol: 0.03 });
     });
   }
   playSuccess() {
     if (!this.enabled) return;
+    if (this.playSample("confirm", 0.044)) return;
     [523.25, 659.25, 783.99].forEach((freq, idx) => {
-      this.tone({ type: "triangle", freq, start: idx * 0.075, dur: 0.22, vol: 0.04 });
+      this.tone({ type: "sine", freq, start: idx * 0.08, dur: 0.26, vol: 0.034 });
     });
   }
   playBuzzer() {
     if (!this.enabled) return;
-    this.tone({ type: "triangle", freq: 170, to: 135, dur: 0.14, vol: 0.045 });
-    this.tone({ type: "sine", freq: 110, to: 92, start: 0.06, dur: 0.16, vol: 0.035 });
+    if (this.playSample("buzzer", 0.039)) return;
+    this.tone({ type: "sine", freq: 150, to: 118, dur: 0.18, vol: 0.04 });
+    this.tone({ type: "sine", freq: 98, to: 82, start: 0.05, dur: 0.2, vol: 0.029 });
   }
   playError() {
     if (!this.enabled) return;
-    this.tone({ type: "triangle", freq: 250, to: 185, dur: 0.1, vol: 0.035 });
-    this.tone({ type: "triangle", freq: 185, to: 135, start: 0.09, dur: 0.13, vol: 0.03 });
+    if (this.playSample("error", 0.039)) return;
+    this.tone({ type: "sine", freq: 262, to: 196, dur: 0.12, vol: 0.032 });
+    this.tone({ type: "sine", freq: 196, to: 150, start: 0.1, dur: 0.16, vol: 0.027 });
   }
   playDay() {
     if (!this.enabled) return;
     [392, 523.25].forEach((freq, idx) => {
-      this.tone({ type: "sine", freq, start: idx * 0.09, dur: 0.2, vol: 0.03 });
+      this.tone({ type: "sine", freq, start: idx * 0.1, dur: 0.24, vol: 0.031 });
     });
   }
   stopRingtone() {
@@ -2545,17 +2663,19 @@ class SoundEngine {
       const t = this.ctx.currentTime;
       const master = this.ctx.createGain();
       master.gain.setValueAtTime(1, t);
-      master.connect(this.ctx.destination);
+      master.connect(this.masterGain || this.ctx.destination);
       this.ringMasterGain = master;
+      const ringVol = 0.06 * this.volume;
       [0, 0.42].forEach((burst) => {
         [440, 480].forEach((freq) => {
           const osc = this.ctx.createOscillator();
           const gain = this.ctx.createGain();
           osc.type = "sine";
           osc.frequency.setValueAtTime(freq, t + burst);
-          gain.gain.setValueAtTime(0.09 * this.volume, t + burst);
-          gain.gain.setValueAtTime(0.09 * this.volume, t + burst + 0.32);
-          gain.gain.linearRampToValueAtTime(1e-3, t + burst + 0.35);
+          gain.gain.setValueAtTime(1e-4, t + burst);
+          gain.gain.linearRampToValueAtTime(ringVol, t + burst + 0.03);
+          gain.gain.setValueAtTime(ringVol, t + burst + 0.3);
+          gain.gain.linearRampToValueAtTime(Math.max(1e-4, ringVol * 0.02), t + burst + 0.35);
           osc.connect(gain);
           gain.connect(master);
           osc.start(t + burst);
@@ -15284,7 +15404,12 @@ function App() {
       if (ok) showPush("\u0424\u0430\u0439\u043B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F", message || "\u0424\u0430\u0439\u043B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u0441\u043E\u0437\u0434\u0430\u043D.");
       else showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0444\u0430\u0439\u043B\u0430", message || "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0444\u0430\u0439\u043B.");
     };
-    window.__onSaveFileImported = (contentBase64, filename) => {
+    window.__onSaveFileImported = (contentBase64, filename, errorMessage) => {
+      // Пустой base64 — сигнал от RN: импорт не удался, показываем причину без применения сейва.
+      if (!contentBase64) {
+        showPush("Ошибка импорта", errorMessage || "Не удалось прочитать выбранный файл.");
+        return;
+      }
       try {
         const text = new TextDecoder().decode(base64ToBytes(String(contentBase64 || "")));
         applyImportedSaveText(text, "file");

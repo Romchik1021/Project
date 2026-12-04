@@ -189,7 +189,7 @@ export default function App() {
             } catch (e: any) {
               if (String(e?.code || '') !== 'cancelled') {
                 injectToGame(
-                  `window.__onSaveFileExported && window.__onSaveFileExported(false, ${JSON.stringify(
+                  `window.__onSaveFileImported && window.__onSaveFileImported('', 'baryga-save.baryga', ${JSON.stringify(
                     String(e?.message || 'Не удалось прочитать файл.')
                   )});`
                 );
