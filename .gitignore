@@ -52,3 +52,13 @@ artifacts/
 
 # Deterministic stress runner
 !/scratch/run_100_bots.js
+
+# Локальные артефакты и инструменты (не в репозиторий)
+.dsh/
+tools/
+screenshots/Auto/
+*.log
+.horde_test.*
+.test_*.jpg
+.test_*.png
+
