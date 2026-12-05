@@ -2386,6 +2386,17 @@ const requestGameFullscreen = () => {
 };
 window.addEventListener("touchstart", requestGameFullscreen, { once: true });
 window.addEventListener("click", requestGameFullscreen, { once: true });
+let suppressClickUntil = 0;
+window.addEventListener("click", function(ev) {
+  if (!suppressClickUntil) return;
+  const active = Date.now() < suppressClickUntil;
+  suppressClickUntil = 0;
+  const t = ev.target;
+  if (!active || !t || !t.closest || !t.closest("button, [role=button]")) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+}, true);
 const UI_SFX_B64 = {
   // click_002.mp3
   click: "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYzLjE2LjEwMAAAAAAAAAAAAAAA//twxAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAACAAADrACqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq//////////////////////////////////////////////////////////////////8AAAAATGF2YzYzLjI0AAAAAAAAAAAAAAAAJAS+AAAAAAAAA6wBF21TAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/7cMQAAA4cV1RUl4AajKupjzNAAAABsEw2K0c98ITnvgogiRnQoKsaHoe5qQegDOBnBVg5wkYh4uZOzrUCsVisZHlEYAZgAAYeHh4eAAAAAAYeHh4eAAAAAAYeHh4eAAAB+///8AAAADDw8P/4H/mHh4e/4Bn/////////4//zDAAgAAAeACBBIMhEAY8RinA4xSlL2DgSQZLZcFfNNWMQw0KV6sytVQAC4GGMEBJ0xPAcOwBgh4JBEi8YnyLFEDLqgMATAxgkDDCVJOxyksNmC0YLhhjRBX9uGrRyhQQuYmRzf/xKI6hQQ4iiQU9/UparoKNjqSiHGJdID/2dkUkUVJmRkTRiXSZMi8TRiXf/9210pMmReJoxLpdMi8XkS6XUjL//hUFSz09jCQzkBQmbPqxF+b2u1aX/+3LECAPNzJEUHYeAAAAANIAAAASls1o0/ytZaMSunP0SUJCZTahsymQ5yUpoqKNmta+z6DXWLWy9Vsar2Lr/6+fi1vBengVdlgayzxKWDgifBrK/8ShsSuleVDfBpQd/BoYHf/KnRLgr1nf5Y8IsRcsDKkxBTUU0LjCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqg==",
@@ -15412,11 +15423,11 @@ function App() {
         return r.width > 8 && r.height > 8 && cs.visibility !== "hidden" && cs.display !== "none" && r.bottom > 0 && r.top < window.innerHeight;
       };
       const label = (b) => ((b.getAttribute("aria-label") || "") + " " + (b.getAttribute("title") || "") + " " + (b.textContent || "")).toLowerCase().split(" ").join(" ").trim();
-      const closeWord = /^(назад|закрыть|отмена|к меню|в гараж|меню)$/;
+      const closeWord = /^(назад|закрыть|✕|×)$/;
       const buttons = Array.prototype.slice.call(top.querySelectorAll("button, [role=button]")).filter(visible);
       const inHeader = (b) => b.getBoundingClientRect().top < 160;
-      const icon = (b) => b.querySelector("i.fa-xmark, i.fa-times, i.fa-arrow-left, i.fa-chevron-left");
-      const pick = buttons.find((b) => b.hasAttribute("data-back-close")) || buttons.find((b) => inHeader(b) && closeWord.test(label(b))) || buttons.find((b) => inHeader(b) && icon(b)) || buttons.find((b) => closeWord.test(label(b))) || buttons.find((b) => icon(b));
+      const icon = (b) => b.querySelector("i.fa-xmark, i.fa-times, i.fa-arrow-left, i.fa-chevron-left, i.fa-angle-left, i.fa-long-arrow-alt-left");
+      const pick = buttons.find((b) => b.hasAttribute("data-back-close")) || buttons.find((b) => inHeader(b) && closeWord.test(label(b))) || buttons.find((b) => inHeader(b) && icon(b));
       if (pick) {
         pick.click();
         return true;
@@ -15431,11 +15442,12 @@ function App() {
     }
   };
   const navigateBack = () => {
+    if (!player || !player.hasCompletedIntro) return false;
     sfx.playTap();
-    if (closeTopLayer()) return;
+    if (closeTopLayer()) return true;
     if (garageModalCarId) {
       setGarageModalCarId(null);
-      return;
+      return true;
     }
     if (activeApp === "inspect") {
       sfx.stopStethoscope?.();
@@ -15446,10 +15458,9 @@ function App() {
       const prevApp = newHistory[newHistory.length - 1];
       setNavHistory(newHistory);
       setActiveApp(prevApp);
-    } else {
-      setActiveApp("home");
-      setNavHistory(["home"]);
+      return true;
     }
+    return false;
   };
   useEffect(() => {
     window.navigateBack = navigateBack;
@@ -20310,10 +20321,12 @@ function App() {
     const screenW = window.innerWidth || document.documentElement.clientWidth || 360;
     const isTopEdgeSwipeDown = startY <= 100 && deltaY > 45 && Math.abs(deltaX) < 85;
     if (isTopEdgeSwipeDown) {
+      suppressClickUntil = Date.now() + 700;
       openNotificationDrawer();
       return;
     }
     if (isNotificationDrawerOpen && deltaY < -40) {
+      suppressClickUntil = Date.now() + 700;
       setIsNotificationDrawerOpen(false);
       return;
     }
@@ -20321,6 +20334,7 @@ function App() {
     const isRightEdgeSwipe = startX >= screenW - 60 && deltaX < -45 && Math.abs(deltaY) < 75;
     const isGeneralBackSwipe = deltaX > 85 && Math.abs(deltaY) < 45;
     if (isLeftEdgeSwipe || isRightEdgeSwipe || isGeneralBackSwipe) {
+      suppressClickUntil = Date.now() + 700;
       navigateBack();
     }
   };

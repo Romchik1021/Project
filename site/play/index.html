@@ -2388,6 +2388,20 @@
     window.addEventListener('touchstart', requestGameFullscreen, { once: true });
     window.addEventListener('click', requestGameFullscreen, { once: true });
 
+    // Инвариант Б: свайп, начавшийся на кнопке, не должен превращаться ещё и в клик.
+    // До этой метки времени клики по кнопкам гасятся в capture-фазе (один раз).
+    let suppressClickUntil = 0;
+    window.addEventListener('click', function (ev) {
+      if (!suppressClickUntil) return;
+      const active = Date.now() < suppressClickUntil;
+      suppressClickUntil = 0;
+      const t = ev.target;
+      if (!active || !t || !t.closest || !t.closest('button, [role=button]')) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+    }, true);
+
     // Звуки интерфейса — Kenney «Interface Sounds», лицензия CC0 (public domain, атрибуция не требуется).
     // Вшиты в base64: WebView одинаково их грузит на Android/iOS/PWA — без fetch, путей и CORS.
     /* @sfx-samples-start */
@@ -18077,16 +18091,17 @@ const PWA_NO_ADS = true;
             return r.width > 8 && r.height > 8 && cs.visibility !== 'hidden' && cs.display !== 'none' && r.bottom > 0 && r.top < window.innerHeight;
           };
           const label = (b) => ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '') + ' ' + (b.textContent || '')).toLowerCase().split(' ').join(' ').trim();
-          const closeWord = /^(назад|закрыть|отмена|к меню|в гараж|меню)$/;
+          // Инвариант А: закрываем только по data-back-close, точному «Назад»/«Закрыть»/«✕»
+          // в шапке слоя или иконке из whitelist. Никаких глобальных fallback по слою.
+          const closeWord = /^(назад|закрыть|✕|×)$/;
           const buttons = Array.prototype.slice.call(top.querySelectorAll('button, [role=button]')).filter(visible);
           const inHeader = (b) => b.getBoundingClientRect().top < 160;
-          const icon = (b) => b.querySelector('i.fa-xmark, i.fa-times, i.fa-arrow-left, i.fa-chevron-left');
+          const icon = (b) => b.querySelector('i.fa-xmark, i.fa-times, i.fa-arrow-left, i.fa-chevron-left, i.fa-angle-left, i.fa-long-arrow-alt-left');
           const pick = buttons.find((b) => b.hasAttribute('data-back-close')) ||
             buttons.find((b) => inHeader(b) && closeWord.test(label(b))) ||
-            buttons.find((b) => inHeader(b) && icon(b)) ||
-            buttons.find((b) => closeWord.test(label(b))) ||
-            buttons.find((b) => icon(b));
+            buttons.find((b) => inHeader(b) && icon(b));
           if (pick) { pick.click(); return true; }
+          // Последний резонный вариант — пустой backdrop с onClick.
           if (!top.firstElementChild) { top.click(); return true; }
           return false;
         } catch (_) {
@@ -18095,11 +18110,13 @@ const PWA_NO_ADS = true;
       };
 
       const navigateBack = () => {
+        // Инвариант В: онбординг (регистрация) — обязательный шаг, свайп/Back = NO-OP.
+        if (!player || !player.hasCompletedIntro) return false;
         sfx.playTap();
-        if (closeTopLayer()) return;
+        if (closeTopLayer()) return true;
         if (garageModalCarId) {
           setGarageModalCarId(null);
-          return;
+          return true;
         }
         if (activeApp === 'inspect') {
           sfx.stopStethoscope?.();
@@ -18111,11 +18128,10 @@ const PWA_NO_ADS = true;
           const prevApp = newHistory[newHistory.length - 1];
           setNavHistory(newHistory);
           setActiveApp(prevApp);
-        } else {
-          // Если история пуста, всегда мягко возвращаем на рабочий стол
-          setActiveApp('home');
-          setNavHistory(['home']);
+          return true;
         }
+        // Дно истории: NO-OP — без exitApp и без обращения к несуществующему слою.
+        return false;
       };
 
       useEffect(() => {
@@ -23806,12 +23822,14 @@ const PWA_NO_ADS = true;
         // 1. Свайп сверху вниз от верхнего края экрана (шторка уведомлений)
         const isTopEdgeSwipeDown = startY <= 100 && deltaY > 45 && Math.abs(deltaX) < 85;
         if (isTopEdgeSwipeDown) {
+          suppressClickUntil = Date.now() + 700;
           openNotificationDrawer();
           return;
         }
 
         // 2. Свайп снизу вверх при открытой шторке (закрыть шторку)
         if (isNotificationDrawerOpen && deltaY < -40) {
+          suppressClickUntil = Date.now() + 700;
           setIsNotificationDrawerOpen(false);
           return;
         }
@@ -23824,6 +23842,7 @@ const PWA_NO_ADS = true;
         const isGeneralBackSwipe = deltaX > 85 && Math.abs(deltaY) < 45;
 
         if (isLeftEdgeSwipe || isRightEdgeSwipe || isGeneralBackSwipe) {
+          suppressClickUntil = Date.now() + 700;
           navigateBack();
         }
       };
