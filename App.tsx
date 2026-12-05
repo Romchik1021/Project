@@ -98,13 +98,14 @@ export default function App() {
     const onBackPress = () => {
       if (webViewRef.current) {
         webViewRef.current.injectJavaScript(`
-          if (typeof window.navigateBack === 'function') {
-            if (window.navHistory && window.navHistory.length > 1) {
-              window.navigateBack();
-            } else if (window.activeApp && window.activeApp !== 'home') {
-              window.navigateBack();
+          (() => {
+            if (typeof window.navigateBack !== 'function') return;
+            const handled = window.navigateBack();
+            const isOnboarding = !!document.querySelector('[class*="z-[100]"]');
+            if (handled === false && !isOnboarding && typeof window.__openExitModal === 'function') {
+              window.__openExitModal();
             }
-          }
+          })();
           true;
         `);
         return true;
