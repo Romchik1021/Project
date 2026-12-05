@@ -8,3 +8,4 @@
 - fix(nav): инварианты A/Б/В — whitelist закрытия слоёв, подавление клика после свайпа, NO-OP на онбординге и дне истории
 - chore(assets): производные index.html пересобраны через sync_assets.js (esbuild)
 - docs: HANDOVER.md и AGENTS.md v6 (DeepSeek Harness + Kimi Code)
+- docs: уточнён деплой витрины — отдельный репозиторий Romchik1021.github.io

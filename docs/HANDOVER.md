@@ -17,7 +17,7 @@ cd android; .\gradlew.bat assembleRelease                    # APK для тес
 cd android; .\gradlew.bat bundleRelease                      # AAB для RuStore
 ```
 
-Сайт: статика из `site/` → GitHub Pages (`romchik1021.github.io`). После правок обязателен commit+push, иначе витрина старая, а её проверяет модерация RuStore.
+Сайт: статика из `site/` деплоится в отдельный репозиторий `Romchik1021.github.io` (скопировать содержимое `site/` в корень того репо, commit+push). Push в `Project` витрину не обновляет — проверять `Last-Modified` на https://romchik1021.github.io/play/. По состоянию на 2026-12-06 витрина отстаёт (деплой от 2026-12-03), т.е. iOS/навигационные фиксы ещё не опубликованы.
 
 ## Что сделано (последние задачи)
 
