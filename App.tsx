@@ -140,10 +140,16 @@ export default function App() {
         showsHorizontalScrollIndicator={false}
         overScrollMode="never"
         onShouldStartLoadWithRequest={(request) => {
-          // Редирект Яндекс OAuth: baryga://oauth/yandex#access_token=... — перехватываем,
-          // возвращаем токен в игру и не даём WebView уйти с локальной страницы
+          // Редирект Яндекс OAuth: после авторизации Яндекс шлёт на redirect_uri
+          // (romchik1021.github.io/play/) с токеном в хэше — перехватываем навигацию,
+          // возвращаем токен в игру и не даём WebView уйти с локальной страницы.
+          // Кастомная схема baryga:// оставлена как запасной вариант.
           const url: string = request.url || '';
-          if (url.startsWith('baryga://oauth/yandex')) {
+          const isYandexRedirect =
+            url.startsWith('baryga://oauth/yandex') ||
+            (url.startsWith('https://romchik1021.github.io/play/') && url.indexOf('access_token=') !== -1) ||
+            (url.startsWith('https://baryga-game.website.yandexcloud.net/play/') && url.indexOf('access_token=') !== -1);
+          if (isYandexRedirect) {
             const m = url.match(/access_token=([^&]+)/);
             const token = m ? decodeURIComponent(m[1]) : '';
             webViewRef.current?.injectJavaScript(

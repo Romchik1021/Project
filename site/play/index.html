@@ -24159,7 +24159,7 @@
       const CLOUD_SAVE = {
         saveUrl: 'https://functions.yandexcloud.net/d4etoecmad2llsgscqa8',
         loadUrl: 'https://functions.yandexcloud.net/d4e94jevqkpkgl71bdib',
-        yandexClientId: 'TODO_YANDEX_CLIENT_ID',
+        yandexClientId: '67c6f44164af4c1d993834741a292a5b',
         telegramBotName: 'TODO_TELEGRAM_BOT_NAME',
         authStorageKey: 'baryga_cloud_auth',
       };
@@ -24205,7 +24205,7 @@
         }
         sfx?.playTap?.();
         const redirectUri = nativeSaveBridgeAvailable()
-          ? 'baryga://oauth/yandex'
+          ? 'https://romchik1021.github.io/play/'
           : window.location.origin + window.location.pathname;
         const url = `https://oauth.yandex.ru/authorize?response_type=token&client_id=${encodeURIComponent(CLOUD_SAVE.yandexClientId)}&redirect_uri=${encodeURIComponent(redirectUri)}`;
         if (nativeSaveBridgeAvailable()) {
