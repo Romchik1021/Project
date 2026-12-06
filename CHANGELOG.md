@@ -13,7 +13,7 @@
 - chore(assets): sync_assets.js прошёл, производные пересобраны из корня (android + htmlContent), site/play зеркален корню; release_smoke.js дополнен проверками новых механик (192 passed)
 
 - chore(cleanup): удалён мёртвый `canGoBack` из App.tsx, исправлена опечатка `suppressClickUntil` в verify_invariants.js (аудит B4/B6)
-- chore(release): versionCode 120 / versionName 1.0.8 (gradle + app.json выровнены), добавлен RUSTORE_UPDATE_NOTES_120.md
+- chore(release): versionCode 121 / versionName 1.0.8 (gradle + app.json выровнены), добавлен RUSTORE_UPDATE_NOTES_121.md
 - fix(ads): кулдаун между показами rewarded 2.5 мин общий для «энергетика» и «турбо-звонка», при блокировке кнопка сообщает оставшееся время
 - fix(saves): импорт `.baryga` пишет в localStorage только ключи белого списка (`baryga_`/`reseller_`/`player`), при ошибке записи откатывает уже записанные ключи (аудит B1)
 - fix(nav): Back/свайп закрывают exit-модалку через `data-back-close` на «Залипать дальше» (аудит B2)
