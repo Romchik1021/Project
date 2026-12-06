@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- chore(release): versionCode 120 / versionName 1.0.8 (gradle + app.json выровнены), добавлен RUSTORE_UPDATE_NOTES_120.md
 - fix(ads): кулдаун между показами rewarded 2.5 мин общий для «энергетика» и «турбо-звонка», при блокировке кнопка сообщает оставшееся время
 - fix(saves): импорт `.baryga` пишет в localStorage только ключи белого списка (`baryga_`/`reseller_`/`player`), при ошибке записи откатывает уже записанные ключи (аудит B1)
 - fix(nav): Back/свайп закрывают exit-модалку через `data-back-close` на «Залипать дальше» (аудит B2)
