@@ -81,7 +81,6 @@ function NativeWheelLoader() {
 
 export default function App() {
   const webViewRef = useRef<any>(null);
-  const [canGoBack, setCanGoBack] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   const injectToGame = (script: string) => {
@@ -228,9 +227,6 @@ export default function App() {
               );
             }
           }
-        }}
-        onNavigationStateChange={(navState) => {
-          setCanGoBack(navState.canGoBack);
         }}
         onLoadEnd={() => {
           setIsLoading(false);
