@@ -8419,9 +8419,14 @@ const ThrottlePedal = React.memo(function ThrottlePedal2({ isPressed, onPedalDow
     /* @__PURE__ */ React.createElement("div", { className: "w-full flex flex-col items-center" }, /* @__PURE__ */ React.createElement("div", { className: `w-10 h-1.5 rounded-full transition-colors ${isPressed ? "bg-amber-300" : "bg-slate-400"}` }), /* @__PURE__ */ React.createElement("span", { className: `font-black uppercase tracking-tighter mt-0.5 whitespace-nowrap ${isPressed ? "text-amber-200 animate-pulse" : "text-slate-300"}`, style: { fontSize: "clamp(8px, 2.2vw, 10px)" } }, isPressed ? "\u{1F525} \u0413\u0410\u0417\u0423\u0415\u0422" : "\u0417\u0410\u0416\u0410\u0422\u042C"))
   ), /* @__PURE__ */ React.createElement("span", { className: "text-[9px] font-bold text-slate-400 text-center leading-tight" }, "\u041F\u0435\u0434\u0430\u043B\u044C \u0433\u0430\u0437\u0430"));
 });
-const EngineOscilloscope = React.memo(function EngineOscilloscope2({ isDefect, isRevving, isListening, rpm = 850 }) {
+const engineNoiseDb = (isDefect, rpm) => Math.round(
+  isDefect ? rpm >= 2500 ? 104 : 42 : rpm >= 2500 ? 66 : 38
+);
+const EngineOscilloscope = React.memo(function EngineOscilloscope2({ isDefect, isRevving, isListening, rpm = 850, misfire = false }) {
   const canvasRef = useRef(null);
   const phaseRef = useRef(0);
+  const underLoad = rpm >= 2500;
+  const showDefect = isDefect && underLoad;
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -8459,14 +8464,14 @@ const EngineOscilloscope = React.memo(function EngineOscilloscope2({ isDefect, i
         return;
       }
       ctx.beginPath();
-      ctx.lineWidth = isDefect ? 2.5 : 2;
-      ctx.strokeStyle = isDefect ? "#ff1744" : "#00ff66";
+      ctx.lineWidth = showDefect ? 2.5 : 2;
+      ctx.strokeStyle = showDefect ? "#ff1744" : "#00ff66";
       const centerY = h / 2;
       const freq = isRevving ? 0.075 : 0.045;
-      const baseAmp = isDefect ? isRevving ? 32 : 24 : isRevving ? 14 : 8;
+      const baseAmp = showDefect ? isRevving ? 32 : 24 : isRevving ? 14 : 8;
       for (let x = 0; x < w; x++) {
         let spike = 0;
-        if (isDefect) {
+        if (showDefect) {
           const spikeTrigger = Math.sin(x * 0.035 + phaseRef.current * (isRevving ? 2.8 : 1.8));
           if (spikeTrigger > 0.72) {
             spike = Math.random() * (isRevving ? 22 : 14) * (Math.random() < 0.5 ? 1 : -1);
@@ -8474,7 +8479,17 @@ const EngineOscilloscope = React.memo(function EngineOscilloscope2({ isDefect, i
         } else {
           spike = Math.random() * 2.5 - 1.25;
         }
-        const y = centerY + Math.sin(x * freq + phaseRef.current) * baseAmp + spike;
+        let amp = baseAmp;
+        if (misfire && underLoad) {
+          const seg = (x + Math.floor(phaseRef.current * 14)) % 50;
+          if (seg >= 40 && seg < 48) {
+            const t = (seg - 40) / 8;
+            const fall = Math.sin(t * Math.PI);
+            amp = baseAmp * (1 - 0.85 * fall);
+            spike = spike * (1 - fall) + (Math.random() * 3 - 1.5) * fall;
+          }
+        }
+        const y = centerY + Math.sin(x * freq + phaseRef.current) * amp + spike;
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
@@ -8484,8 +8499,8 @@ const EngineOscilloscope = React.memo(function EngineOscilloscope2({ isDefect, i
     };
     render();
     return () => cancelAnimationFrame(frameId);
-  }, [isDefect, isRevving, isListening]);
-  return /* @__PURE__ */ React.createElement("div", { className: "relative w-full h-24 rounded-xl overflow-hidden border border-emerald-500/30 shadow-inner bg-[#040d07]" }, /* @__PURE__ */ React.createElement("canvas", { ref: canvasRef, className: "w-full h-full block" }), /* @__PURE__ */ React.createElement("div", { className: "absolute top-1.5 left-2 text-[9px] font-mono font-bold text-emerald-400/80 tracking-wider" }, "CH-1 \u2022 50mV/DIV \u2022 ", isRevving ? "2500 RPM" : "820 RPM"));
+  }, [isDefect, isRevving, isListening, underLoad, misfire]);
+  return /* @__PURE__ */ React.createElement("div", { className: "relative w-full h-24 rounded-xl overflow-hidden border border-emerald-500/30 shadow-inner bg-[#040d07]" }, /* @__PURE__ */ React.createElement("canvas", { ref: canvasRef, className: "w-full h-full block" }), /* @__PURE__ */ React.createElement("div", { className: "absolute top-1.5 left-2 text-[9px] font-mono font-bold text-emerald-400/80 tracking-wider" }, "CH-1 \u2022 50mV/DIV \u2022 ", rpm, " RPM"));
 });
 const MarketSearchBar = React.memo(function MarketSearchBar2({ initialValue = "", onSearchChange }) {
   const [localVal, setLocalVal] = useState(initialValue);
@@ -14013,7 +14028,12 @@ function App() {
   const paintLastTimeRef = useRef(performance.now());
   const organolepticMissStreakRef = useRef(0);
   const [diagnosticGame, setDiagnosticGame] = useState(null);
-  const [engineInspection, setEngineInspection] = useState({ selectedNode: null, isRevving: false, diagnosis: null });
+  const [engineInspection, setEngineInspection] = useState({ selectedNode: null, isRevving: false, diagnosis: null, loadedNodes: {} });
+  const loadedNodesRef = useRef({});
+  useEffect(() => {
+    loadedNodesRef.current = {};
+    setEngineInspection({ selectedNode: null, isRevving: false, diagnosis: null, loadedNodes: {} });
+  }, [activeCar?.id]);
   const [engineRpm, setEngineRpm] = useState(850);
   const [isPedalActive, setIsPedalActive] = useState(false);
   const engineRpmRef = useRef(850);
@@ -16709,6 +16729,13 @@ function App() {
     }
     const revvingBool = r > 1600;
     setEngineInspection((prev) => prev.isRevving !== revvingBool ? { ...prev, isRevving: revvingBool } : prev);
+    if (selectedNode && r >= 2500 && !loadedNodesRef.current[selectedNode]) {
+      loadedNodesRef.current[selectedNode] = true;
+      setEngineInspection((prev) => ({
+        ...prev,
+        loadedNodes: { ...prev.loadedNodes || {}, [selectedNode]: true }
+      }));
+    }
     if (!isDown && r <= 850) {
       if (typeof sfx?.stopDynamicEngineSound === "function") {
         sfx.stopDynamicEngineSound();
@@ -16765,6 +16792,10 @@ function App() {
       return;
     }
     if (engineInspection.completed) return;
+    if (!engineInspection.loadedNodes?.[engineInspection.selectedNode]) {
+      showPush("\u041C\u0430\u043B\u043E \u0434\u0430\u043D\u043D\u044B\u0445", "\u041F\u0435\u0440\u0435\u0433\u0430\u0437\u0443\u0439\u0442\u0435 \u0434\u043E 2500 \u043E\u0431/\u043C\u0438\u043D, \u0443\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u044F \u0449\u0443\u043F \u043D\u0430 \u0443\u0437\u043B\u0435, \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u0432\u0435\u0440\u0434\u0438\u043A\u0442.");
+      return;
+    }
     const actualFault = activeCar.hidden.engineFault || "normal";
     const engineIsNormal = actualFault === "normal";
     const isCorrect = diagnosis === actualFault || actualFault === "rod_knock" && diagnosis === "rod_knock";
@@ -21924,7 +21955,7 @@ function App() {
           style: { left: `${pct}%` }
         }
       );
-    })())), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-circle-info text-sky-400" }), (player.equipment?.gaugeTier || 0) >= 1 ? "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u0437\u043E\u043D\u0443 \u043A\u0443\u0437\u043E\u0432\u0430 \u0441\u043B\u0435\u0432\u0430 \u0434\u043B\u044F \u0437\u0430\u043C\u0435\u0440\u0430 \u0442\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440\u043E\u043C" : "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u0437\u043E\u043D\u0443 \u043A\u0443\u0437\u043E\u0432\u0430 \u0441\u043B\u0435\u0432\u0430 \u0434\u043B\u044F \u0432\u0438\u0437\u0443\u0430\u043B\u044C\u043D\u043E\u0433\u043E \u043E\u0441\u043C\u043E\u0442\u0440\u0430 \u043D\u0430 \u0433\u043B\u0430\u0437"), (player.equipment?.gaugeTier || 0) < 1 && /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 p-2.5 my-2 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs shadow-sm select-none animate-fadeIn" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-triangle-exclamation text-amber-400 mt-0.5 shrink-0 text-sm" }), /* @__PURE__ */ React.createElement("span", { className: "leading-snug font-bold" }, "\u041A\u0443\u043F\u0438\u0442\u0435 \u0426\u0438\u0444\u0440\u043E\u0432\u043E\u0439 \u0442\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440 (25 000 \u20BD) \u0434\u043B\u044F \u0442\u043E\u0447\u043D\u044B\u0445 \u0437\u0430\u043C\u0435\u0440\u043E\u0432 \u0434\u043E \u043C\u0438\u043A\u0440\u043E\u043D\u0430!")), settings.showHints && /* @__PURE__ */ React.createElement("div", { className: "flex items-start gap-2 p-2.5 my-2 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-cyan-200 text-xs shadow-sm select-none animate-fadeIn" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-circle-question text-cyan-400 mt-0.5 shrink-0 text-sm" }), /* @__PURE__ */ React.createElement("span", { className: "leading-snug" }, "\u041D\u043E\u0440\u043C\u0430 \u041B\u041A\u041F: \u0434\u043E 150 \u043C\u043A\u043C \u2014 \u0440\u043E\u0434\u043D\u043E\u0439 \u043E\u043A\u0440\u0430\u0441; 160\u2013250 \u043C\u043A\u043C \u2014 \u0432\u0442\u043E\u0440\u0438\u0447\u043D\u044B\u0439 \u043E\u043A\u0440\u0430\u0441; \u043E\u0442 300 \u043C\u043A\u043C \u2014 \u0448\u043F\u0430\u043A\u043B\u0451\u0432\u043A\u0430. \u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043D\u0443\u044E \u0448\u043F\u0430\u043A\u043B\u0451\u0432\u043A\u0443 \u043A\u0430\u043A \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442 \u0432 \u0442\u043E\u0440\u0433\u0435!")))), /* @__PURE__ */ React.createElement("div", { className: `p-3.5 rounded-2xl space-y-3 border ${settings.theme === "light" ? "bg-slate-100 border-slate-300 text-slate-800" : "bg-slate-900 border-slate-800 text-slate-100"}` }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-stethoscope text-cyan-400" }), /* @__PURE__ */ React.createElement("span", null, "\u0410\u043A\u0443\u0441\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0441\u0442\u0435\u0442\u043E\u0441\u043A\u043E\u043F \u0414\u0412\u0421")), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement("span", { className: "font-mono text-[10px] px-2 py-0.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", { className: `w-2 h-2 rounded-full ${engineRpm > 5800 ? "bg-rose-500 animate-ping" : engineRpm > 2e3 ? "bg-amber-400" : "bg-emerald-400"}` }), /* @__PURE__ */ React.createElement("span", { className: engineRpm > 5800 ? "text-rose-400 font-black" : engineRpm > 2e3 ? "text-amber-300 font-bold" : "text-emerald-400 font-bold" }, Math.round(engineRpm), " RPM")))), /* @__PURE__ */ React.createElement("div", { className: `p-2.5 sm:p-3 rounded-2xl flex items-center justify-between gap-3 shadow-inner border ${settings.theme === "light" ? "bg-white border-slate-200 text-slate-800" : "bg-slate-950/90 border-slate-800 text-white"}` }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 sm:gap-3 min-w-0" }, /* @__PURE__ */ React.createElement(MiniTachometer, { rpm: engineRpm }), /* @__PURE__ */ React.createElement("div", { className: "flex flex-col min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5 font-mono text-xs font-black" }, /* @__PURE__ */ React.createElement("span", { className: engineRpm > 5800 ? "text-rose-400 animate-pulse" : engineRpm > 2e3 ? "text-amber-300" : "text-emerald-400" }, Math.round(engineRpm), " \u041E\u0411/\u041C\u0418\u041D")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-300 font-medium truncate" }, engineRpm > 5800 ? "\u{1F525} \u041E\u0442\u0441\u0435\u0447\u043A\u0430 (Redline)" : engineRpm > 2e3 ? "\u26A1 \u041F\u043E\u0434 \u043D\u0430\u0433\u0440\u0443\u0437\u043A\u043E\u0439" : "\u2713 \u0425\u043E\u043B\u043E\u0441\u0442\u043E\u0439 \u0445\u043E\u0434"), /* @__PURE__ */ React.createElement("span", { className: "text-[9px] font-mono text-slate-400 mt-0.5" }, engineInspection.selectedNode ? engineFaultAtNode(activeCar, engineInspection.selectedNode) ? `\u0428\u0443\u043C \u0443\u0437\u043B\u0430: ${Math.round(45 + engineRpm / 6500 * 65)} \u0434\u0411 (\u0410\u043D\u043E\u043C\u0430\u043B\u0438\u044F \u26A0\uFE0F)` : `\u0428\u0443\u043C \u0443\u0437\u043B\u0430: ${Math.round(35 + engineRpm / 6500 * 35)} \u0434\u0411 (\u041D\u043E\u0440\u043C\u0430 \u2713)` : "\u0429\u0443\u043F \u0432 \u0432\u043E\u0437\u0434\u0443\u0445\u0435"), /* @__PURE__ */ React.createElement("div", { className: "w-24 sm:w-32 bg-slate-900 h-1.5 rounded-full overflow-hidden mt-1 border border-slate-800" }, /* @__PURE__ */ React.createElement(
+    })())), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-circle-info text-sky-400" }), (player.equipment?.gaugeTier || 0) >= 1 ? "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u0437\u043E\u043D\u0443 \u043A\u0443\u0437\u043E\u0432\u0430 \u0441\u043B\u0435\u0432\u0430 \u0434\u043B\u044F \u0437\u0430\u043C\u0435\u0440\u0430 \u0442\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440\u043E\u043C" : "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u0437\u043E\u043D\u0443 \u043A\u0443\u0437\u043E\u0432\u0430 \u0441\u043B\u0435\u0432\u0430 \u0434\u043B\u044F \u0432\u0438\u0437\u0443\u0430\u043B\u044C\u043D\u043E\u0433\u043E \u043E\u0441\u043C\u043E\u0442\u0440\u0430 \u043D\u0430 \u0433\u043B\u0430\u0437"), (player.equipment?.gaugeTier || 0) < 1 && /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 p-2.5 my-2 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs shadow-sm select-none animate-fadeIn" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-triangle-exclamation text-amber-400 mt-0.5 shrink-0 text-sm" }), /* @__PURE__ */ React.createElement("span", { className: "leading-snug font-bold" }, "\u041A\u0443\u043F\u0438\u0442\u0435 \u0426\u0438\u0444\u0440\u043E\u0432\u043E\u0439 \u0442\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440 (25 000 \u20BD) \u0434\u043B\u044F \u0442\u043E\u0447\u043D\u044B\u0445 \u0437\u0430\u043C\u0435\u0440\u043E\u0432 \u0434\u043E \u043C\u0438\u043A\u0440\u043E\u043D\u0430!")), settings.showHints && /* @__PURE__ */ React.createElement("div", { className: "flex items-start gap-2 p-2.5 my-2 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-cyan-200 text-xs shadow-sm select-none animate-fadeIn" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-circle-question text-cyan-400 mt-0.5 shrink-0 text-sm" }), /* @__PURE__ */ React.createElement("span", { className: "leading-snug" }, "\u041D\u043E\u0440\u043C\u0430 \u041B\u041A\u041F: \u0434\u043E 150 \u043C\u043A\u043C \u2014 \u0440\u043E\u0434\u043D\u043E\u0439 \u043E\u043A\u0440\u0430\u0441; 160\u2013250 \u043C\u043A\u043C \u2014 \u0432\u0442\u043E\u0440\u0438\u0447\u043D\u044B\u0439 \u043E\u043A\u0440\u0430\u0441; \u043E\u0442 300 \u043C\u043A\u043C \u2014 \u0448\u043F\u0430\u043A\u043B\u0451\u0432\u043A\u0430. \u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043D\u0443\u044E \u0448\u043F\u0430\u043A\u043B\u0451\u0432\u043A\u0443 \u043A\u0430\u043A \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442 \u0432 \u0442\u043E\u0440\u0433\u0435!")))), /* @__PURE__ */ React.createElement("div", { className: `p-3.5 rounded-2xl space-y-3 border ${settings.theme === "light" ? "bg-slate-100 border-slate-300 text-slate-800" : "bg-slate-900 border-slate-800 text-slate-100"}` }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-stethoscope text-cyan-400" }), /* @__PURE__ */ React.createElement("span", null, "\u0410\u043A\u0443\u0441\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0441\u0442\u0435\u0442\u043E\u0441\u043A\u043E\u043F \u0414\u0412\u0421")), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement("span", { className: "font-mono text-[10px] px-2 py-0.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", { className: `w-2 h-2 rounded-full ${engineRpm > 5800 ? "bg-rose-500 animate-ping" : engineRpm > 2e3 ? "bg-amber-400" : "bg-emerald-400"}` }), /* @__PURE__ */ React.createElement("span", { className: engineRpm > 5800 ? "text-rose-400 font-black" : engineRpm > 2e3 ? "text-amber-300 font-bold" : "text-emerald-400 font-bold" }, Math.round(engineRpm), " RPM")))), /* @__PURE__ */ React.createElement("div", { className: `p-2.5 sm:p-3 rounded-2xl flex items-center justify-between gap-3 shadow-inner border ${settings.theme === "light" ? "bg-white border-slate-200 text-slate-800" : "bg-slate-950/90 border-slate-800 text-white"}` }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 sm:gap-3 min-w-0" }, /* @__PURE__ */ React.createElement(MiniTachometer, { rpm: engineRpm }), /* @__PURE__ */ React.createElement("div", { className: "flex flex-col min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5 font-mono text-xs font-black" }, /* @__PURE__ */ React.createElement("span", { className: engineRpm > 5800 ? "text-rose-400 animate-pulse" : engineRpm > 2e3 ? "text-amber-300" : "text-emerald-400" }, Math.round(engineRpm), " \u041E\u0411/\u041C\u0418\u041D")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-300 font-medium truncate" }, engineRpm > 5800 ? "\u{1F525} \u041E\u0442\u0441\u0435\u0447\u043A\u0430 (Redline)" : engineRpm > 2e3 ? "\u26A1 \u041F\u043E\u0434 \u043D\u0430\u0433\u0440\u0443\u0437\u043A\u043E\u0439" : "\u2713 \u0425\u043E\u043B\u043E\u0441\u0442\u043E\u0439 \u0445\u043E\u0434"), /* @__PURE__ */ React.createElement("span", { className: "text-[9px] font-mono text-slate-400 mt-0.5" }, engineInspection.selectedNode ? engineFaultAtNode(activeCar, engineInspection.selectedNode) ? `\u0428\u0443\u043C \u0443\u0437\u043B\u0430: ${engineNoiseDb(true, engineRpm)} \u0434\u0411 ${engineRpm >= 2500 ? "(\u0410\u043D\u043E\u043C\u0430\u043B\u0438\u044F \u26A0\uFE0F)" : "(\u0422\u0438\u0445\u043E)"}` : `\u0428\u0443\u043C \u0443\u0437\u043B\u0430: ${engineNoiseDb(false, engineRpm)} \u0434\u0411 (\u041D\u043E\u0440\u043C\u0430 \u2713)` : "\u0429\u0443\u043F \u0432 \u0432\u043E\u0437\u0434\u0443\u0445\u0435"), /* @__PURE__ */ React.createElement("div", { className: "w-24 sm:w-32 bg-slate-900 h-1.5 rounded-full overflow-hidden mt-1 border border-slate-800" }, /* @__PURE__ */ React.createElement(
       "div",
       {
         className: `h-full transition-all duration-75 ${engineRpm > 5800 ? "bg-rose-500" : engineRpm > 2e3 ? "bg-amber-400" : "bg-emerald-400"}`,
@@ -22072,15 +22103,18 @@ function App() {
           className: "animate-ping"
         }
       )
-    )), /* @__PURE__ */ React.createElement("div", { className: `rounded-xl border p-3 space-y-2 ${settings.theme === "light" ? "bg-white border-slate-300 text-slate-800" : "bg-slate-950 border-slate-700 text-white"}` }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center text-[10px]" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-300 font-bold flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-wave-square text-sky-400" }), "\u0410\u043A\u0443\u0441\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u043E\u0441\u0446\u0438\u043B\u043B\u043E\u0433\u0440\u0430\u0444"), /* @__PURE__ */ React.createElement("span", { className: `font-mono font-bold px-2 py-0.5 rounded text-[9px] ${!engineInspection.selectedNode ? "bg-slate-900 text-slate-400 border border-slate-800" : engineFaultAtNode(activeCar, engineInspection.selectedNode) ? "bg-rose-950 text-rose-300 border border-rose-500/40 animate-pulse" : "bg-emerald-950 text-emerald-300 border border-emerald-500/40"}` }, !engineInspection.selectedNode ? "\u041E\u0416\u0418\u0414\u0410\u041D\u0418\u0415 \u0429\u0423\u041F\u0410" : engineFaultAtNode(activeCar, engineInspection.selectedNode) ? `\u0428\u0423\u041C: ${engineInspection.isRevving ? "104" : "88"} \u0434\u0411 (\u0410\u041D\u041E\u041C\u0410\u041B\u0418\u042F \u26A0\uFE0F)` : `\u0428\u0423\u041C: ${engineInspection.isRevving ? "66" : "48"} \u0434\u0411 (\u041D\u041E\u0420\u041C\u0410 \u2713)`)), /* @__PURE__ */ React.createElement(
+    )), /* @__PURE__ */ React.createElement("div", { className: `rounded-xl border p-3 space-y-2 ${settings.theme === "light" ? "bg-white border-slate-300 text-slate-800" : "bg-slate-950 border-slate-700 text-white"}` }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center text-[10px]" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-300 font-bold flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-wave-square text-sky-400" }), "\u0410\u043A\u0443\u0441\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u043E\u0441\u0446\u0438\u043B\u043B\u043E\u0433\u0440\u0430\u0444"), /* @__PURE__ */ React.createElement("span", { className: `font-mono font-bold px-2 py-0.5 rounded text-[9px] ${!engineInspection.selectedNode ? "bg-slate-900 text-slate-400 border border-slate-800" : engineFaultAtNode(activeCar, engineInspection.selectedNode) && engineRpm >= 2500 ? "bg-rose-950 text-rose-300 border border-rose-500/40 animate-pulse" : "bg-emerald-950 text-emerald-300 border border-emerald-500/40"}` }, !engineInspection.selectedNode ? "\u041E\u0416\u0418\u0414\u0410\u041D\u0418\u0415 \u0429\u0423\u041F\u0410" : engineFaultAtNode(activeCar, engineInspection.selectedNode) ? engineRpm >= 2500 ? `\u0428\u0423\u041C: ${engineNoiseDb(true, engineRpm)} \u0434\u0411 (\u0410\u041D\u041E\u041C\u0410\u041B\u0418\u042F \u26A0\uFE0F)` : `\u0428\u0423\u041C: ${engineNoiseDb(true, engineRpm)} \u0434\u0411 (\u0422\u0418\u0425\u041E)` : `\u0428\u0423\u041C: ${engineNoiseDb(false, engineRpm)} \u0434\u0411 (\u041D\u041E\u0420\u041C\u0410 \u2713)`)), /* @__PURE__ */ React.createElement(
       EngineOscilloscope,
       {
         isDefect: Boolean(engineFaultAtNode(activeCar, engineInspection.selectedNode)),
         isRevving: Boolean(engineInspection.isRevving),
         isListening: Boolean(engineInspection.selectedNode),
-        rpm: engineRpm
+        rpm: engineRpm,
+        misfire: Boolean(
+          activeCar?.mechanicalDefect === "distributor" || activeCar?.mechanicalDefect?.id === "distributor" || (activeCar?.obdErrors || []).some((e) => e && ["P0300", "P0301", "P0302", "P0303", "P0304"].includes(e.code)) || (activeCar?.knownDefects || []).includes("carb_jets")
+        )
       }
-    ), engineInspection.selectedNode && /* @__PURE__ */ React.createElement("div", { className: "text-[11px] leading-tight text-slate-200 bg-slate-900/80 p-2.5 rounded-lg border border-slate-800" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-400" }, "\u0425\u0430\u0440\u0430\u043A\u0442\u0435\u0440 \u0448\u0443\u043C\u0430: "), /* @__PURE__ */ React.createElement("strong", { className: engineFaultAtNode(activeCar, engineInspection.selectedNode) ? "text-amber-300" : "text-emerald-400" }, engineInspection.activeClue))), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-1.5 text-[10px]" }, [
+    ), engineInspection.selectedNode && /* @__PURE__ */ React.createElement("div", { className: "text-[11px] leading-tight text-slate-200 bg-slate-900/80 p-2.5 rounded-lg border border-slate-800" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-400" }, "\u0425\u0430\u0440\u0430\u043A\u0442\u0435\u0440 \u0448\u0443\u043C\u0430: "), /* @__PURE__ */ React.createElement("strong", { className: engineFaultAtNode(activeCar, engineInspection.selectedNode) ? "text-amber-300" : "text-emerald-400" }, engineInspection.activeClue), /* @__PURE__ */ React.createElement("div", { className: `mt-1 text-[9px] font-bold ${engineInspection.loadedNodes?.[engineInspection.selectedNode] ? "text-emerald-400" : "text-amber-400"}` }, engineInspection.loadedNodes?.[engineInspection.selectedNode] ? "\u2713 \u043F\u0440\u043E\u0441\u043B\u0443\u0448\u0430\u043D\u043E \u043F\u043E\u0434 \u043D\u0430\u0433\u0440\u0443\u0437\u043A\u043E\u0439" : "\u043D\u0435 \u043F\u0440\u043E\u0441\u043B\u0443\u0448\u0430\u043D\u043E \u043F\u043E\u0434 \u043D\u0430\u0433\u0440\u0443\u0437\u043A\u043E\u0439 \u2014 \u043F\u0435\u0440\u0435\u0433\u0430\u0437\u0443\u0439\u0442\u0435, \u0443\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u044F \u0449\u0443\u043F \u043D\u0430 \u0443\u0437\u043B\u0435"))), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-1.5 text-[10px]" }, [
       { key: "gbc", title: "1. \u041A\u043B\u0430\u043F\u0430\u043D\u043D\u0430\u044F \u043A\u0440\u044B\u0448\u043A\u0430 / \u0413\u0411\u0426", icon: "fa-gears" },
       { key: "block", title: "2. \u0411\u043B\u043E\u043A \u0446\u0438\u043B\u0438\u043D\u0434\u0440\u043E\u0432 / \u0426\u041F\u0413", icon: "fa-cubes" },
       { key: "sump", title: "3. \u041F\u043E\u0434\u0434\u043E\u043D / \u0432\u043A\u043B\u0430\u0434\u044B\u0448\u0438 \u041A\u0412", icon: "fa-oil-can" },

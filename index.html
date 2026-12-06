@@ -9477,9 +9477,16 @@
       );
     });
 
-    const EngineOscilloscope = React.memo(function EngineOscilloscope({ isDefect, isRevving, isListening, rpm = 850 }) {
+    // Честная телеметрия шума: аномалия слышна прибору только под нагрузкой (2500+ об/мин)
+    const engineNoiseDb = (isDefect, rpm) => Math.round(
+      isDefect ? (rpm >= 2500 ? 104 : 42) : (rpm >= 2500 ? 66 : 38));
+
+    const EngineOscilloscope = React.memo(function EngineOscilloscope({ isDefect, isRevving, isListening, rpm = 850, misfire = false }) {
       const canvasRef = useRef(null);
       const phaseRef = useRef(0);
+      const underLoad = rpm >= 2500;
+      // Прибор честен только под нагрузкой: на холостых дефект выглядит как нормальная волна
+      const showDefect = isDefect && underLoad;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -9520,17 +9527,17 @@
 
           // Отрисовка акустической волны
           ctx.beginPath();
-          ctx.lineWidth = isDefect ? 2.5 : 2;
-          ctx.strokeStyle = isDefect ? '#ff1744' : '#00ff66';
+          ctx.lineWidth = showDefect ? 2.5 : 2;
+          ctx.strokeStyle = showDefect ? '#ff1744' : '#00ff66';
 
           const centerY = h / 2;
           const freq = isRevving ? 0.075 : 0.045;
-          const baseAmp = isDefect ? (isRevving ? 32 : 24) : (isRevving ? 14 : 8);
+          const baseAmp = showDefect ? (isRevving ? 32 : 24) : (isRevving ? 14 : 8);
 
           for (let x = 0; x < w; x++) {
             let spike = 0;
-            if (isDefect) {
-              // Аномальные пики соударения деталей
+            if (showDefect) {
+              // Аномальные пики соударения деталей (вертикальные выбросы стука)
               const spikeTrigger = Math.sin(x * 0.035 + phaseRef.current * (isRevving ? 2.8 : 1.8));
               if (spikeTrigger > 0.72) {
                 spike = (Math.random() * (isRevving ? 22 : 14)) * (Math.random() < 0.5 ? 1 : -1);
@@ -9539,7 +9546,19 @@
               spike = (Math.random() * 2.5 - 1.25);
             }
 
-            const y = centerY + Math.sin(x * freq + phaseRef.current) * baseAmp + spike;
+            let amp = baseAmp;
+            // Провал зажигания (пропуски): локальное «выпадение» волны к центру, только под нагрузкой
+            if (misfire && underLoad) {
+              const seg = (x + Math.floor(phaseRef.current * 14)) % 50; // окно каждые ~44–56 px, плывёт с фазой
+              if (seg >= 40 && seg < 48) {
+                const t = (seg - 40) / 8;
+                const fall = Math.sin(t * Math.PI); // 0→1→0: амплитуда падает к центру окна
+                amp = baseAmp * (1 - 0.85 * fall);
+                spike = spike * (1 - fall) + (Math.random() * 3 - 1.5) * fall; // лёгкий джиттер на провале
+              }
+            }
+
+            const y = centerY + Math.sin(x * freq + phaseRef.current) * amp + spike;
             if (x === 0) ctx.moveTo(x, y);
             else ctx.lineTo(x, y);
           }
@@ -9551,13 +9570,13 @@
 
         render();
         return () => cancelAnimationFrame(frameId);
-      }, [isDefect, isRevving, isListening]);
+      }, [isDefect, isRevving, isListening, underLoad, misfire]);
 
       return (
         <div className="relative w-full h-24 rounded-xl overflow-hidden border border-emerald-500/30 shadow-inner bg-[#040d07]">
           <canvas ref={canvasRef} className="w-full h-full block" />
           <div className="absolute top-1.5 left-2 text-[9px] font-mono font-bold text-emerald-400/80 tracking-wider">
-            CH-1 • 50mV/DIV • {isRevving ? '2500 RPM' : '820 RPM'}
+            CH-1 • 50mV/DIV • {rpm} RPM
           </div>
         </div>
       );
@@ -16548,7 +16567,15 @@
       // Промахи «на глаз» подряд: продавец начинает нервничать
       const organolepticMissStreakRef = useRef(0);
       const [diagnosticGame, setDiagnosticGame] = useState(null);
-      const [engineInspection, setEngineInspection] = useState({ selectedNode: null, isRevving: false, diagnosis: null });
+      const [engineInspection, setEngineInspection] = useState({ selectedNode: null, isRevving: false, diagnosis: null, loadedNodes: {} });
+      const loadedNodesRef = useRef({});
+
+      // Сброс осмотра ДВС при смене автомобиля (зависимость строго по id — объект activeCar пересоздаётся при апдейтах):
+      // чинит и «залипший» completed, и накопленные прослушивания под нагрузкой прошлой машины
+      useEffect(() => {
+        loadedNodesRef.current = {};
+        setEngineInspection({ selectedNode: null, isRevving: false, diagnosis: null, loadedNodes: {} });
+      }, [activeCar?.id]);
       const [engineRpm, setEngineRpm] = useState(850);
       const [isPedalActive, setIsPedalActive] = useState(false);
       const engineRpmRef = useRef(850);
@@ -19610,6 +19637,15 @@
         const revvingBool = r > 1600;
         setEngineInspection(prev => (prev.isRevving !== revvingBool ? { ...prev, isRevving: revvingBool } : prev));
 
+        // Фиксируем прослушивание узла под нагрузкой: один раз на пересечении порога 2500 об/мин
+        if (selectedNode && r >= 2500 && !loadedNodesRef.current[selectedNode]) {
+          loadedNodesRef.current[selectedNode] = true;
+          setEngineInspection(prev => ({
+            ...prev,
+            loadedNodes: { ...(prev.loadedNodes || {}), [selectedNode]: true }
+          }));
+        }
+
         // Если педаль отпущена и вернулись на холостые — глушим непрерывный синтез
         if (!isDown && r <= 850) {
           if (typeof sfx?.stopDynamicEngineSound === 'function') {
@@ -19670,6 +19706,13 @@
         }
 
         if (engineInspection.completed) return;
+
+        // Вердикт принимается только после прослушивания выбранного узла под нагрузкой (2500+ об/мин)
+        if (!engineInspection.loadedNodes?.[engineInspection.selectedNode]) {
+          showPush('Мало данных', 'Перегазуйте до 2500 об/мин, удерживая щуп на узле, и повторите вердикт.');
+          return; // без attempts++ и без штрафа
+        }
+
         const actualFault = activeCar.hidden.engineFault || 'normal';
         const engineIsNormal = actualFault === 'normal';
         const isCorrect = (diagnosis === actualFault) || (actualFault === 'rod_knock' && diagnosis === 'rod_knock');
@@ -27687,8 +27730,8 @@
                               <span className="text-[9px] font-mono text-slate-400 mt-0.5">
                                 {engineInspection.selectedNode ? (
                                   engineFaultAtNode(activeCar, engineInspection.selectedNode)
-                                    ? `Шум узла: ${Math.round(45 + (engineRpm / 6500) * 65)} дБ (Аномалия ⚠️)`
-                                    : `Шум узла: ${Math.round(35 + (engineRpm / 6500) * 35)} дБ (Норма ✓)`
+                                    ? `Шум узла: ${engineNoiseDb(true, engineRpm)} дБ ${engineRpm >= 2500 ? '(Аномалия ⚠️)' : '(Тихо)'}`
+                                    : `Шум узла: ${engineNoiseDb(false, engineRpm)} дБ (Норма ✓)`
                                 ) : 'Щуп в воздухе'}
                               </span>
                               <div className="w-24 sm:w-32 bg-slate-900 h-1.5 rounded-full overflow-hidden mt-1 border border-slate-800">
@@ -27865,15 +27908,17 @@
                             </span>
                             <span className={`font-mono font-bold px-2 py-0.5 rounded text-[9px] ${!engineInspection.selectedNode
                               ? 'bg-slate-900 text-slate-400 border border-slate-800'
-                              : engineFaultAtNode(activeCar, engineInspection.selectedNode)
+                              : (engineFaultAtNode(activeCar, engineInspection.selectedNode) && engineRpm >= 2500)
                                 ? 'bg-rose-950 text-rose-300 border border-rose-500/40 animate-pulse'
                                 : 'bg-emerald-950 text-emerald-300 border border-emerald-500/40'
                               }`}>
                               {!engineInspection.selectedNode
                                 ? 'ОЖИДАНИЕ ЩУПА'
                                 : engineFaultAtNode(activeCar, engineInspection.selectedNode)
-                                  ? `ШУМ: ${engineInspection.isRevving ? '104' : '88'} дБ (АНОМАЛИЯ ⚠️)`
-                                  : `ШУМ: ${engineInspection.isRevving ? '66' : '48'} дБ (НОРМА ✓)`}
+                                  ? (engineRpm >= 2500
+                                    ? `ШУМ: ${engineNoiseDb(true, engineRpm)} дБ (АНОМАЛИЯ ⚠️)`
+                                    : `ШУМ: ${engineNoiseDb(true, engineRpm)} дБ (ТИХО)`)
+                                  : `ШУМ: ${engineNoiseDb(false, engineRpm)} дБ (НОРМА ✓)`}
                             </span>
                           </div>
 
@@ -27883,6 +27928,12 @@
                             isRevving={Boolean(engineInspection.isRevving)}
                             isListening={Boolean(engineInspection.selectedNode)}
                             rpm={engineRpm}
+                            misfire={Boolean(
+                              activeCar?.mechanicalDefect === 'distributor' ||
+                              activeCar?.mechanicalDefect?.id === 'distributor' ||
+                              (activeCar?.obdErrors || []).some(e => e && ['P0300', 'P0301', 'P0302', 'P0303', 'P0304'].includes(e.code)) ||
+                              (activeCar?.knownDefects || []).includes('carb_jets')
+                            )}
                           />
 
                           {/* Текстовая подсказка симптома */}
@@ -27892,6 +27943,11 @@
                               <strong className={engineFaultAtNode(activeCar, engineInspection.selectedNode) ? 'text-amber-300' : 'text-emerald-400'}>
                                 {engineInspection.activeClue}
                               </strong>
+                              <div className={`mt-1 text-[9px] font-bold ${engineInspection.loadedNodes?.[engineInspection.selectedNode] ? 'text-emerald-400' : 'text-amber-400'}`}>
+                                {engineInspection.loadedNodes?.[engineInspection.selectedNode]
+                                  ? '✓ прослушано под нагрузкой'
+                                  : 'не прослушано под нагрузкой — перегазуйте, удерживая щуп на узле'}
+                              </div>
                             </div>
                           )}
                         </div>
