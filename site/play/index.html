@@ -28696,6 +28696,48 @@
 
               const selectedCar = garage.find(c => c.id === selectedGarageCarId) || filtered[0] || garage[0] || null;
 
+              {/* Шапка мобильной модалки верстака: НЕ внутри скролл-контейнера (sticky во flex-цепочке деградировал на Android WebView — шапка сползала вниз), а обычным flex-элементом над скроллом */}
+              const renderGarageModalHeader = (targetCar, onClose) => {
+                if (!targetCar) return null;
+                return (
+                  <div className={`shrink-0 border-b py-2.5 px-3 flex justify-between items-center gap-2 ${settings.theme === 'light' ? 'bg-white border-slate-200' : 'bg-slate-950 border-slate-800'}`}>
+                    <button
+                      onClick={onClose}
+                      className={`px-3 py-1.5 font-bold text-xs rounded-xl flex items-center gap-1.5 active:scale-95 transition shrink-0 ${settings.theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-900' : 'bg-slate-800 hover:bg-slate-700 text-white'}`}
+                    >
+                      <i className="fa-solid fa-arrow-left"></i> <span className="hidden sm:inline">В гараж</span>
+                    </button>
+                    <div className="text-center truncate px-2 hidden sm:block">
+                      <div className={`text-xs font-black truncate ${settings.theme === 'light' ? 'text-slate-900' : 'text-white'}`}>{targetCar.fullName}</div>
+                      <div className="text-[10px] text-amber-400 font-mono">Досье об авто • Верстак СТО</div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {/* Блок ресурсов в шапке экрана (Деньги + Энергия) */}
+                      <div className="flex items-center gap-1.5 shrink-0 select-none">
+                        <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-900/95 border border-emerald-500/30 text-emerald-400 font-extrabold text-[11px] sm:text-xs shadow-sm shrink-0 whitespace-nowrap">
+                          <span>{((player.cash ?? player.balance) || 0) >= 1000000000 ? formatCompactNumber((player.cash ?? player.balance) || 0) : ((player.cash ?? player.balance) || 0).toLocaleString('ru-RU')} ₽</span>
+                        </div>
+                        <div
+                          onClick={() => setShowEnergyModal && setShowEnergyModal(true)}
+                          className="flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-900/95 border border-amber-500/30 text-amber-400 font-bold text-[11px] sm:text-xs cursor-pointer active:scale-95 transition shrink-0 whitespace-nowrap"
+                        >
+                          <span>⚡</span>
+                          <span>{Math.round(player.energy || 0)}</span>
+                          <span className="text-[10px] text-slate-400 font-normal">/{player.maxEnergy || 100}</span>
+                        </div>
+                      </div>
+                      <button
+                        onClick={onClose}
+                        className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center text-xs active:scale-95 transition"
+                        title="Закрыть"
+                      >
+                        <i className="fa-solid fa-xmark text-sm"></i>
+                      </button>
+                    </div>
+                  </div>
+                );
+              };
+
               const renderGarageWorkstation = (targetCar, isModal = false, onClose = null) => {
                 if (!targetCar) return null;
                 const car = targetCar;
@@ -28803,45 +28845,6 @@
 
                 return (
                   <div className={`space-y-4 w-full ${isModal ? 'max-w-none pb-10 pt-1' : 'max-w-4xl mx-auto pb-8'}`}>
-                    {/* Если в режиме модального окна — плашка закрытия */}
-                    {isModal && (
-                      <div className={`sticky top-0 z-50 border-b py-2.5 px-3 -mt-1 mb-3 flex justify-between items-center gap-2 ${settings.theme === 'light' ? 'bg-white border-slate-200' : 'bg-slate-950 border-slate-800'}`}>
-                        <button
-                          onClick={onClose}
-                          className={`px-3 py-1.5 font-bold text-xs rounded-xl flex items-center gap-1.5 active:scale-95 transition shrink-0 ${settings.theme === 'light' ? 'bg-slate-100 hover:bg-slate-200 text-slate-900' : 'bg-slate-800 hover:bg-slate-700 text-white'}`}
-                        >
-                          <i className="fa-solid fa-arrow-left"></i> <span className="hidden sm:inline">В гараж</span>
-                        </button>
-                        <div className="text-center truncate px-2 hidden sm:block">
-                          <div className={`text-xs font-black truncate ${settings.theme === 'light' ? 'text-slate-900' : 'text-white'}`}>{targetCar.fullName}</div>
-                          <div className="text-[10px] text-amber-400 font-mono">Досье об авто • Верстак СТО</div>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          {/* Блок ресурсов в шапке экрана (Деньги + Энергия) */}
-                          <div className="flex items-center gap-1.5 shrink-0 select-none">
-                            <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-900/95 border border-emerald-500/30 text-emerald-400 font-extrabold text-[11px] sm:text-xs shadow-sm shrink-0 whitespace-nowrap">
-                              <span>{((player.cash ?? player.balance) || 0) >= 1000000000 ? formatCompactNumber((player.cash ?? player.balance) || 0) : ((player.cash ?? player.balance) || 0).toLocaleString('ru-RU')} ₽</span>
-                            </div>
-                            <div
-                              onClick={() => setShowEnergyModal && setShowEnergyModal(true)}
-                              className="flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-900/95 border border-amber-500/30 text-amber-400 font-bold text-[11px] sm:text-xs cursor-pointer active:scale-95 transition shrink-0 whitespace-nowrap"
-                            >
-                              <span>⚡</span>
-                              <span>{Math.round(player.energy || 0)}</span>
-                              <span className="text-[10px] text-slate-400 font-normal">/{player.maxEnergy || 100}</span>
-                            </div>
-                          </div>
-                          <button
-                            onClick={onClose}
-                            className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center text-xs active:scale-95 transition"
-                            title="Закрыть"
-                          >
-                            <i className="fa-solid fa-xmark text-sm"></i>
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
                     {/* [БЛОК А — Шапка и фотовитрина верстака] */}
                     <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xl space-y-4 relative overflow-hidden" data-ftue-context={targetCar.id === 'car_tutorial_cheburek' ? 'garage-tutorial-card' : undefined}>
                       <div className="flex flex-wrap justify-between items-start gap-2">
@@ -31495,6 +31498,7 @@
                         if (!modalCar) return null;
                         return (
                           <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col lg:hidden overflow-hidden overscroll-none">
+                            {renderGarageModalHeader(modalCar, () => { setGarageModalCarId(null); setShowGarageCarModal(false); })}
                             <div ref={garageWorkbenchScrollRef} className="flex-1 min-h-0 overflow-y-auto px-0 pt-3 custom-scrollbar pb-32 overscroll-contain">
                               {renderGarageWorkstation(modalCar, true, () => { setGarageModalCarId(null); setShowGarageCarModal(false); })}
                             </div>
