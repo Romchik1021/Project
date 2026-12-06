@@ -24153,6 +24153,183 @@
         showPush('Импорт из файла', 'Выберите файл сохранения Барыги.');
       };
 
+      // ── Облачные сейвы (опциональный синк; MVP: Telegram + Яндекс) ──
+      // Бэкенд: Yandex Cloud Functions (cloud-saves/save.js, load.js), хранение в бакете baryga-game/saves/.
+      // Токен верифицируется на сервере; клиент хранит только provider + authData/accessToken в localStorage.
+      const CLOUD_SAVE = {
+        saveUrl: 'https://functions.yandexcloud.net/d4etoecmad2llsgscqa8',
+        loadUrl: 'https://functions.yandexcloud.net/d4e94jevqkpkgl71bdib',
+        yandexClientId: 'TODO_YANDEX_CLIENT_ID',
+        telegramBotName: 'TODO_TELEGRAM_BOT_NAME',
+        authStorageKey: 'baryga_cloud_auth',
+      };
+      const [cloudAuth, setCloudAuth] = useState(() => {
+        try { return JSON.parse(localStorage.getItem(CLOUD_SAVE.authStorageKey) || 'null'); } catch (_) { return null; }
+      });
+      const [cloudBusy, setCloudBusy] = useState(false);
+      const [telegramWidgetNonce, setTelegramWidgetNonce] = useState(0);
+
+      const persistCloudAuth = (auth) => {
+        setCloudAuth(auth);
+        try {
+          if (auth) localStorage.setItem(CLOUD_SAVE.authStorageKey, JSON.stringify(auth));
+          else localStorage.removeItem(CLOUD_SAVE.authStorageKey);
+        } catch (_) { }
+      };
+
+      // Провайдер вернул токен (колбэк из OAuth-редиректа / Telegram-виджета)
+      window.__onYandexAuth = (accessToken) => {
+        if (!accessToken) return;
+        persistCloudAuth({ provider: 'yandex', accessToken, label: 'Яндекс ID' });
+        showPush('Облако подключено', 'Вход через Яндекс выполнен. Теперь можно сохранять прогресс в облако.');
+      };
+      window.__onTelegramAuth = (user) => {
+        if (!user || !user.hash) return;
+        const name = [user.first_name, user.last_name].filter(Boolean).join(' ') || ('id ' + user.id);
+        persistCloudAuth({ provider: 'telegram', authData: user, label: 'Telegram: ' + name });
+        showPush('Облако подключено', 'Вход через Telegram выполнен. Теперь можно сохранять прогресс в облако.');
+      };
+
+      // Обработка редиректа Яндекс OAuth на сайте (в приложении перехватывает App.tsx → __onYandexAuth)
+      if (!window.__barygaYaHashHandled && typeof window !== 'undefined' && window.location && (window.location.hash || '').indexOf('access_token=') !== -1) {
+        window.__barygaYaHashHandled = true;
+        const m = window.location.hash.match(/access_token=([^&]+)/);
+        if (m && window.__onYandexAuth) window.__onYandexAuth(decodeURIComponent(m[1]));
+        try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (_) { window.location.hash = ''; }
+      }
+
+      const handleCloudLoginYandex = () => {
+        if (!CLOUD_SAVE.yandexClientId || CLOUD_SAVE.yandexClientId.indexOf('TODO') === 0) {
+          showPush('Скоро', 'Вход через Яндекс появится в следующем обновлении.');
+          return;
+        }
+        sfx?.playTap?.();
+        const redirectUri = nativeSaveBridgeAvailable()
+          ? 'baryga://oauth/yandex'
+          : window.location.origin + window.location.pathname;
+        const url = `https://oauth.yandex.ru/authorize?response_type=token&client_id=${encodeURIComponent(CLOUD_SAVE.yandexClientId)}&redirect_uri=${encodeURIComponent(redirectUri)}`;
+        if (nativeSaveBridgeAvailable()) {
+          // В WebView навигация перехватывается нативным слоем (App.tsx) и токен возвращается через __onYandexAuth
+          window.location.assign(url);
+        } else {
+          window.open(url, '_blank', 'noopener');
+        }
+      };
+
+      const handleCloudLoginTelegram = () => {
+        if (!CLOUD_SAVE.telegramBotName || CLOUD_SAVE.telegramBotName.indexOf('TODO') === 0) {
+          showPush('Скоро', 'Вход через Telegram появится в следующем обновлении.');
+          return;
+        }
+        sfx?.playTap?.();
+        setTelegramWidgetNonce(Date.now());
+      };
+
+      useEffect(() => {
+        if (!telegramWidgetNonce) return;
+        const mount = document.getElementById('tg-login-widget-mount');
+        if (!mount) return;
+        mount.innerHTML = '';
+        const s = document.createElement('script');
+        s.src = 'https://telegram.org/js/telegram-widget.js?22';
+        s.setAttribute('data-telegram-login', CLOUD_SAVE.telegramBotName);
+        s.setAttribute('data-size', 'large');
+        s.setAttribute('data-onauth', '__onTelegramAuth(user)');
+        s.setAttribute('data-request-access', 'write');
+        s.async = true;
+        mount.appendChild(s);
+      }, [telegramWidgetNonce]);
+
+      const cloudRequestBody = () => {
+        if (!cloudAuth) return null;
+        if (cloudAuth.provider === 'telegram') return { provider: 'telegram', authData: cloudAuth.authData };
+        if (cloudAuth.provider === 'yandex') return { provider: 'yandex', accessToken: cloudAuth.accessToken };
+        return null;
+      };
+
+      const handleCloudSave = async () => {
+        const reqBody = cloudRequestBody();
+        if (!reqBody) return;
+        setCloudBusy(true);
+        try {
+          const backupJson = collectSaveBackup();
+          const r = await fetch(CLOUD_SAVE.saveUrl, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...reqBody, save: JSON.parse(backupJson) }),
+          });
+          const data = await r.json().catch(() => ({}));
+          if (r.status === 200 && data.ok) {
+            sfx?.playCash?.();
+            showPush('Облако', 'Прогресс сохранён в облаке. Доступен на любом устройстве после входа.');
+          } else if (r.status === 401) {
+            showPush('Сессия истекла', 'Войдите в облако заново.');
+            persistCloudAuth(null);
+          } else {
+            showPush('Ошибка облака', 'Не удалось сохранить. Проверьте интернет и попробуйте позже.');
+          }
+        } catch (_) {
+          showPush('Ошибка облака', 'Нет соединения с сервером сохранений.');
+        } finally {
+          setCloudBusy(false);
+        }
+      };
+
+      const readLocalSavedAt = () => {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+          return Number(parsed && parsed.savedAt) || 0;
+        } catch (_) { return 0; }
+      };
+
+      const handleCloudLoad = async () => {
+        const reqBody = cloudRequestBody();
+        if (!reqBody) return;
+        setCloudBusy(true);
+        try {
+          const r = await fetch(CLOUD_SAVE.loadUrl, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(reqBody),
+          });
+          const data = await r.json().catch(() => ({}));
+          if (r.status === 401) {
+            showPush('Сессия истекла', 'Войдите в облако заново.');
+            persistCloudAuth(null);
+            return;
+          }
+          if (r.status !== 200 || !data.ok) {
+            showPush('Ошибка облака', 'Не удалось загрузить сохранение.');
+            return;
+          }
+          if (!data.save) {
+            showPush('Облако пустое', 'В облаке пока нет сохранения. Сначала сохраните прогресс.');
+            return;
+          }
+          // Облако новее локального — иначе не перезаписываем прогресс
+          let cloudSavedAt = 0;
+          try {
+            const cloudMain = typeof data.save[SAVE_KEY] === 'string' ? JSON.parse(data.save[SAVE_KEY]) : data.save[SAVE_KEY];
+            cloudSavedAt = Number(cloudMain && cloudMain.savedAt) || Number(data.save.cloudSavedAt) || 0;
+          } catch (_) { }
+          const localSavedAt = readLocalSavedAt();
+          if (localSavedAt > cloudSavedAt && cloudSavedAt !== 0) {
+            showPush('Локальное сохранение новее', 'Облачный сейв старше вашего текущего прогресса — загрузка отменена, чтобы ничего не потерять. Сначала сохранитесь в облако.');
+            return;
+          }
+          delete data.save.cloudSavedAt;
+          const code = bytesToBase64(new TextEncoder().encode(JSON.stringify(data.save)));
+          await applyImportedSaveText(code, 'cloud');
+        } catch (_) {
+          showPush('Ошибка облака', 'Нет соединения с сервером сохранений.');
+        } finally {
+          setCloudBusy(false);
+        }
+      };
+
+      const handleCloudLogout = () => {
+        persistCloudAuth(null);
+        showPush('Облако отключено', 'Локальный прогресс не затронут. Сейв остаётся в облаке до следующей записи.');
+      };
+
       // Погашение кредита инвестора: закрывает тело долга, проценты перестают начисляться
       const handleRepayLoan = () => {
         const current = playerRef.current || player;
@@ -33296,6 +33473,81 @@
                     <p className="text-[9px] text-emerald-500/80 leading-snug">
                       Файл удобнее для переноса: его можно отправить в Telegram как документ и открыть на другом телефоне.
                     </p>
+                  </section>
+
+                  {/* 6. ОБЛАЧНОЕ СОХРАНЕНИЕ (опциональный синк; игра остаётся 100% оффлайн) */}
+                  <section className="bg-[#0f172a]/70 border border-slate-800/90 rounded-2xl p-3.5 shadow-lg space-y-2.5 settings-card">
+                    <div className="text-[10px] font-black tracking-wider uppercase text-slate-400 flex items-center gap-1.5">
+                      <i className="fa-solid fa-cloud text-indigo-400"></i>
+                      <span>Облачное сохранение</span>
+                    </div>
+                    {!cloudAuth ? (
+                      <>
+                        <p className="text-[10px] text-slate-400 leading-relaxed">
+                          Опционально: один прогресс на телефоне и на сайте. Без интернета игра работает как раньше.
+                        </p>
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={handleCloudLoginTelegram}
+                            className="py-2.5 px-3 bg-sky-950/70 hover:bg-sky-900/80 border border-sky-500/50 text-sky-300 rounded-xl text-xs font-bold transition active:scale-95 flex items-center justify-center gap-1.5"
+                          >
+                            <i className="fa-brands fa-telegram"></i>
+                            <span>Через Telegram</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleCloudLoginYandex}
+                            className="py-2.5 px-3 bg-red-950/70 hover:bg-red-900/80 border border-red-500/50 text-red-300 rounded-xl text-xs font-bold transition active:scale-95 flex items-center justify-center gap-1.5"
+                          >
+                            <i className="fa-solid fa-y"></i>
+                            <span>Через Яндекс</span>
+                          </button>
+                        </div>
+                        {telegramWidgetNonce > 0 && (
+                          <div id="tg-login-widget-mount" className="pt-1 flex justify-center"></div>
+                        )}
+                        <p className="text-[9px] text-slate-500 leading-snug">
+                          Сохраняется только игровой прогресс, без персональных данных. Хранение — Яндекс.Облако (РФ).
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-[10px] text-slate-400 leading-relaxed">
+                          Подключено: <span className="text-indigo-300 font-bold">{cloudAuth.label || cloudAuth.provider}</span>
+                        </p>
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={cloudBusy}
+                            onClick={handleCloudSave}
+                            className="py-2.5 px-3 bg-indigo-950/70 hover:bg-indigo-900/80 border border-indigo-500/50 text-indigo-300 rounded-xl text-xs font-black transition active:scale-95 flex items-center justify-center gap-1.5 disabled:opacity-50"
+                          >
+                            <i className="fa-solid fa-cloud-arrow-up"></i>
+                            <span>Сохранить в облако</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={cloudBusy}
+                            onClick={handleCloudLoad}
+                            className="py-2.5 px-3 bg-indigo-950/70 hover:bg-indigo-900/80 border border-indigo-500/50 text-indigo-300 rounded-xl text-xs font-black transition active:scale-95 flex items-center justify-center gap-1.5 disabled:opacity-50"
+                          >
+                            <i className="fa-solid fa-cloud-arrow-down"></i>
+                            <span>Загрузить из облака</span>
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleCloudLogout}
+                          className="w-full py-2 px-3 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-400 rounded-xl text-[11px] font-bold transition active:scale-95"
+                        >
+                          Отвязать аккаунт
+                        </button>
+                        <p className="text-[9px] text-slate-500 leading-snug">
+                          Загрузка сработает, только если облачный сейв новее локального — прогресс не перезапишется старым.
+                        </p>
+                      </>
+                    )}
                   </section>
 
                   {/* 6. СООБЩЕСТВО И ОБНОВЛЕНИЯ */}

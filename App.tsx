@@ -139,6 +139,20 @@ export default function App() {
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         overScrollMode="never"
+        onShouldStartLoadWithRequest={(request) => {
+          // Редирект Яндекс OAuth: baryga://oauth/yandex#access_token=... — перехватываем,
+          // возвращаем токен в игру и не даём WebView уйти с локальной страницы
+          const url: string = request.url || '';
+          if (url.startsWith('baryga://oauth/yandex')) {
+            const m = url.match(/access_token=([^&]+)/);
+            const token = m ? decodeURIComponent(m[1]) : '';
+            webViewRef.current?.injectJavaScript(
+              `window.__onYandexAuth && window.__onYandexAuth(${JSON.stringify(token)}); true;`
+            );
+            return false;
+          }
+          return true;
+        }}
         onMessage={async (event) => {
           let data: any;
           try {
