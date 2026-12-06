@@ -11220,7 +11220,7 @@
         icon: 'fa-city',
         badge: 'Столица ⚡',
         badgeColor: 'text-amber-300 bg-amber-950/60 border-amber-500/40',
-        trait: 'Звонки покупателей на +25% быстрее, доступнее запчасти на Европу, но выше риск скрытой коррозии от реагентов и залогов банков.',
+        trait: 'Звонки покупателей на +30% быстрее, доступнее запчасти на Европу, но выше риск скрытой коррозии от реагентов и залогов банков.',
         cities: [
           { id: 'msk', name: 'Москва', reg: '777', icon: 'fa-city', desc: 'Крупнейший трафик покупателей и быстрый сбыт' },
           { id: 'podolsk', name: 'Подольск', reg: '50', icon: 'fa-tree-city', desc: 'Гаражная классика и строительные универсалы Подольска' },
@@ -11234,7 +11234,7 @@
         icon: 'fa-ship',
         badge: 'Пруль & JDM 🚢',
         badgeColor: 'text-fuchsia-300 bg-fuchsia-950/60 border-fuchsia-500/40',
-        trait: 'Культ правого руля, контрактные моторы и коробки JDM на -30% дешевле, но есть риски распилов, вваренных планок и фальшивых аукционников.',
+        trait: 'Культ правого руля, контрактные моторы и JDM на 12-15% дешевле, но есть риски распилов, вваренных планок и фальшивых аукционников.',
         cities: [
           { id: 'vld', name: 'Владивосток', reg: '125', icon: 'fa-anchor', desc: 'Морские ворота, Зелёный Угол, культовый JDM' },
           { id: 'khb', name: 'Хабаровск', reg: '27', icon: 'fa-train-subway', desc: 'Континентальный транзитный хаб Дальнего Востока' },
@@ -11284,7 +11284,7 @@
         title: 'Суетолог с рынка',
         icon: 'fa-comments-dollar',
         bonusTitle: '+1 ход терпения',
-        desc: 'Продавцы в чате не кидают в ЧС при жестком торге'
+        desc: 'Продавцы выдерживают на один жёсткий аргумент больше, прежде чем слать в ЧС'
       },
       {
         id: 'diagnostic',
@@ -11319,7 +11319,7 @@
         badgeClass: 'text-amber-400 bg-amber-950/60 border-amber-500/40',
         cash: 150000,
         debt: 40000,
-        desc: 'Вход сразу в класс «Комфорт», но через 10 игровых дней нужно отдать 40 000 ₽ процентов.'
+        desc: 'Вход сразу в класс «Комфорт», но кредит 40 000 ₽ капает 0.8% в день — гасите скорее!'
       }
     ];
 
@@ -11365,6 +11365,12 @@
 
       const finalCash = selectedDiff.cash;
       const fullCallsign = nickname.trim() ? `${firstName.trim()} «${nickname.trim()}»` : (firstName.trim() || 'Перекуп');
+
+      // Реальные модификаторы выбранного города (те же CITY_MARKET_MODS, что работают в игре)
+      const REG_TIER_LABELS = { budget: 'бюджет', comfort: 'комфорт', business: 'бизнес', premium: 'премиум', sport: 'спорт', luxury: 'люкс' };
+      const cityBuyEntries = Object.entries(CITY_MARKET_MODS.BUY[selectedCity.id] || {});
+      const cityDemandMod = CITY_MARKET_MODS.DEMAND[selectedCity.id] || 1;
+      const cityDistToMsk = (CITIES_DB.find(x => x.id === selectedCity.id)?.dist) || 0;
 
       const handleConfirm = () => {
         if (sfx?.playCash) sfx.playCash();
@@ -11593,7 +11599,7 @@
               })}
             </div>
 
-            {/* Описание региональной специфики */}
+            {/* Описание региональной специфики: флейвор кластера + реальные модификаторы города */}
             <div className="text-[10px] text-slate-300 bg-slate-950/90 p-2.5 rounded-xl border border-slate-800/80 leading-snug space-y-1">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-amber-300">Специфика региона ({selectedCluster?.name || 'Регион'}):</span>
@@ -11602,6 +11608,36 @@
                 </span>
               </div>
               <div className="text-slate-400">{selectedCluster.trait}</div>
+              <div className="pt-1.5 mt-1 border-t border-slate-800/80 space-y-0.5 font-mono text-[9px]">
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 shrink-0">Закупка в г. {selectedCity.name}:</span>
+                  <span className="font-bold text-right">
+                    {cityBuyEntries.length > 0
+                      ? cityBuyEntries.map(([t, m]) => (
+                        <span key={t} className={m < 1 ? 'text-emerald-400' : 'text-rose-400'}>
+                          {REG_TIER_LABELS[t] || t} {m < 1 ? '−' : '+'}{Math.abs(Math.round((1 - m) * 100))}%{' '}
+                        </span>
+                      ))
+                      : <span className="text-slate-400">без модификаторов</span>}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 shrink-0">Скорость сбыта:</span>
+                  <span className={`font-bold ${cityDemandMod > 1 ? 'text-emerald-400' : (cityDemandMod < 1 ? 'text-rose-400' : 'text-slate-400')}`}>
+                    {cityDemandMod > 1 ? `×${cityDemandMod} быстрее` : (cityDemandMod < 1 ? `×${cityDemandMod} медленнее` : 'обычная')}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 shrink-0">Транспорт:</span>
+                  <span className="text-slate-300">🚗 попутка сразу · 🚆 поезд с 3 ур. · ✈️ самолёт с 6 ур.</span>
+                </div>
+                {cityDistToMsk > 1500 && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500 shrink-0">До Москвы:</span>
+                    <span className="text-amber-400 font-bold">{cityDistToMsk.toLocaleString()} км — дёшево тут, дорого в столице</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
@@ -11688,6 +11724,12 @@
                 {selectedSpec.id === 'diagnostic' ? 'Сканер ELM 327 ✓' : 'Блокнот подборщика'}
               </div>
             </div>
+          </div>
+
+          {/* Бейдж стартового квеста: мотивация пройти обучающую цепочку */}
+          <div className="text-[10px] text-sky-300 font-bold flex items-center justify-center gap-1.5 bg-sky-950/40 border border-sky-500/30 rounded-xl py-1.5 px-2">
+            <i className="fa-solid fa-graduation-cap"></i>
+            <span>Стартовый квест «Курс молодого перекупа»: +5 000 ₽ и +1 очко навыков</span>
           </div>
 
           {/* Кнопка выхода на авторынок */}
