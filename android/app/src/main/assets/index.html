@@ -9084,6 +9084,13 @@ function LiveTutorialOverlay({ tutorialStep, setTutorialStep, onSkip, onComplete
             const r = tEl.getBoundingClientRect();
             if (r.width > 0 && r.height > 0) {
               setTargetRect({ left: r.left, top: r.top, width: r.width, height: r.height, right: r.right, bottom: r.bottom });
+              const vh = window.innerHeight || 800;
+              if (r.top < 8 || r.bottom > vh - 8) {
+                try {
+                  tEl.scrollIntoView({ block: "center", behavior: "auto" });
+                } catch (_) {
+                }
+              }
             }
           } else {
             setTargetRect(null);
@@ -9271,25 +9278,34 @@ function LiveTutorialOverlay({ tutorialStep, setTutorialStep, onSkip, onComplete
     const measured = cardHeight > 0 ? cardHeight : 220;
     const cardH = Math.min(Math.max(measured, 160), Math.round(winH * 0.52));
     const safeBottom = 12;
-    const minTop = 64;
+    const minTop = Math.min(64, Math.max(24, Math.round(winH * 0.08)));
     if (tutorialStep === "STEP_6_FINALE" || conf?.dialogPos === "center") {
       return { position: "fixed", left: 12, right: 12, top: Math.max(80, Math.round((winH - cardH) / 2)), bottom: "auto", zIndex: 970, maxHeight: "calc(100dvh - 96px)", overflowY: "auto" };
     }
     if (targetRect) {
+      const GAP = 12;
       const targetCenter = targetRect.top + targetRect.height / 2;
       const isTargetBottom = targetCenter > winH * 0.55;
-      const spaceBelow = winH - targetRect.bottom - 24;
-      const spaceAbove = targetRect.top - 24;
+      const aboveH = targetRect.top - GAP - minTop;
+      const belowH = winH - targetRect.bottom - GAP - safeBottom;
+      const styleTop = (top, h) => ({
+        position: "fixed",
+        left: 12,
+        right: 12,
+        top,
+        bottom: "auto",
+        zIndex: 970,
+        maxHeight: `${Math.max(120, Math.round(h))}px`,
+        overflowY: "auto"
+      });
       if (isTargetBottom) {
-        return { position: "fixed", left: 12, right: 12, top: minTop, bottom: "auto", zIndex: 970, maxHeight: "calc(100dvh - 96px)", overflowY: "auto" };
+        if (aboveH >= 140) return styleTop(minTop, Math.min(cardH, aboveH));
+        if (belowH >= 140) return styleTop(targetRect.bottom + GAP, Math.min(cardH, belowH));
+        return styleTop(minTop, Math.max(120, targetRect.top - GAP - minTop));
       }
-      if (spaceBelow >= cardH) {
-        return { position: "fixed", left: 12, right: 12, top: Math.round(targetRect.bottom + 12), bottom: "auto", zIndex: 970, maxHeight: "calc(100dvh - 96px)", overflowY: "auto" };
-      }
-      if (spaceAbove >= cardH) {
-        return { position: "fixed", left: 12, right: 12, top: Math.max(minTop, Math.round(targetRect.top - cardH - 12)), bottom: "auto", zIndex: 970, maxHeight: "calc(100dvh - 96px)", overflowY: "auto" };
-      }
-      return { position: "fixed", left: 12, right: 12, top: minTop, bottom: "auto", zIndex: 970, maxHeight: "calc(100dvh - 96px)", overflowY: "auto" };
+      if (belowH >= Math.min(cardH, 180)) return styleTop(targetRect.bottom + GAP, Math.min(cardH, belowH));
+      if (aboveH >= 140) return styleTop(Math.max(minTop, targetRect.top - GAP - Math.min(cardH, aboveH)), Math.min(cardH, aboveH));
+      return styleTop(minTop, Math.max(120, targetRect.top - GAP - minTop));
     }
     if (conf?.dialogPos === "top") {
       return { position: "fixed", left: 12, right: 12, top: minTop, bottom: "auto", zIndex: 970, maxHeight: "calc(100dvh - 96px)", overflowY: "auto" };

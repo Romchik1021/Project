@@ -10183,6 +10183,12 @@
                 const r = tEl.getBoundingClientRect();
                 if (r.width > 0 && r.height > 0) {
                   setTargetRect({ left: r.left, top: r.top, width: r.width, height: r.height, right: r.right, bottom: r.bottom });
+                  // Цель уехала за пределы экрана (случайный тап/скролл) — дотягиваем её обратно,
+                  // иначе диалог может встать над ней и заблокировать единственную рабочую кнопку.
+                  const vh = window.innerHeight || 800;
+                  if (r.top < 8 || r.bottom > vh - 8) {
+                    try { tEl.scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (_) { }
+                  }
                 }
               } else {
                 setTargetRect(null);
@@ -10482,32 +10488,34 @@
         const measured = cardHeight > 0 ? cardHeight : 220;
         const cardH = Math.min(Math.max(measured, 160), Math.round(winH * 0.52));
         const safeBottom = 12;
-        const minTop = 64;
+        const minTop = Math.min(64, Math.max(24, Math.round(winH * 0.08))); // в landscape сверху меньше места
 
         if (tutorialStep === 'STEP_6_FINALE' || conf?.dialogPos === 'center') {
           return { position: 'fixed', left: 12, right: 12, top: Math.max(80, Math.round((winH - cardH) / 2)), bottom: 'auto', zIndex: 970, maxHeight: 'calc(100dvh - 96px)', overflowY: 'auto' };
         }
 
         if (targetRect) {
+          const GAP = 12;
           const targetCenter = targetRect.top + targetRect.height / 2;
           const isTargetBottom = targetCenter > winH * 0.55;
-          const spaceBelow = winH - targetRect.bottom - 24;
-          const spaceAbove = targetRect.top - 24;
+          const aboveH = targetRect.top - GAP - minTop;               // свободная высота НАД целью
+          const belowH = winH - targetRect.bottom - GAP - safeBottom; // свободная высость ПОД целью
+          const styleTop = (top, h) => ({
+            position: 'fixed', left: 12, right: 12, top, bottom: 'auto', zIndex: 970,
+            maxHeight: `${Math.max(120, Math.round(h))}px`, overflowY: 'auto'
+          });
 
-          // Для нижних кнопок карточку всегда уводим наверх, чтобы не перекрыть панель торга.
+          // ВАЖНО: карточка НИКОГДА не должна перекрывать целевую кнопку (иначе тап попадает в карточку — софтлок).
+          // Поэтому maxHeight жёстко ограничиваем свободной щелью с выбранной стороны.
           if (isTargetBottom) {
-            return { position: 'fixed', left: 12, right: 12, top: minTop, bottom: 'auto', zIndex: 970, maxHeight: 'calc(100dvh - 96px)', overflowY: 'auto' };
+            if (aboveH >= 140) return styleTop(minTop, Math.min(cardH, aboveH));
+            if (belowH >= 140) return styleTop(targetRect.bottom + GAP, Math.min(cardH, belowH));
+            return styleTop(minTop, Math.max(120, targetRect.top - GAP - minTop));
           }
-
-          // Variant C: ставим карточку с той стороны цели, где реально хватает места.
-          if (spaceBelow >= cardH) {
-            return { position: 'fixed', left: 12, right: 12, top: Math.round(targetRect.bottom + 12), bottom: 'auto', zIndex: 970, maxHeight: 'calc(100dvh - 96px)', overflowY: 'auto' };
-          }
-          if (spaceAbove >= cardH) {
-            return { position: 'fixed', left: 12, right: 12, top: Math.max(minTop, Math.round(targetRect.top - cardH - 12)), bottom: 'auto', zIndex: 970, maxHeight: 'calc(100dvh - 96px)', overflowY: 'auto' };
-          }
-          // Если места нет ни сверху, ни снизу — прижимаем к верху и даём карточке прокрутку.
-          return { position: 'fixed', left: 12, right: 12, top: minTop, bottom: 'auto', zIndex: 970, maxHeight: 'calc(100dvh - 96px)', overflowY: 'auto' };
+          if (belowH >= Math.min(cardH, 180)) return styleTop(targetRect.bottom + GAP, Math.min(cardH, belowH));
+          if (aboveH >= 140) return styleTop(Math.max(minTop, targetRect.top - GAP - Math.min(cardH, aboveH)), Math.min(cardH, aboveH));
+          // Места нет ни там ни там — карточка над целью впритык, с прокруткой внутри себя
+          return styleTop(minTop, Math.max(120, targetRect.top - GAP - minTop));
         }
 
         if (conf?.dialogPos === 'top') {
