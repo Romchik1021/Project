@@ -20611,6 +20611,27 @@ function App() {
   });
   const [cloudBusy, setCloudBusy] = useState(false);
   const [telegramWidgetNonce, setTelegramWidgetNonce] = useState(0);
+  {
+  }
+  const [storageAsked, setStorageAsked] = useState(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+      if (s && s.hasCompletedIntro) return true;
+      return localStorage.getItem("baryga_storage_asked") === "1";
+    } catch (_) {
+      return false;
+    }
+  });
+  const markStorageAsked = () => {
+    setStorageAsked(true);
+    try {
+      localStorage.setItem("baryga_storage_asked", "1");
+    } catch (_) {
+    }
+  };
+  useEffect(() => {
+    if (cloudAuth && !storageAsked) markStorageAsked();
+  }, [cloudAuth]);
   const persistCloudAuth = (auth) => {
     setCloudAuth(auth);
     try {
@@ -21253,7 +21274,7 @@ function App() {
         )))
       )
     ),
-    player.hasCompletedIntro && tutorialStep && tutorialStep !== "COMPLETED" && /* @__PURE__ */ React.createElement(
+    player.hasCompletedIntro && storageAsked && tutorialStep && tutorialStep !== "COMPLETED" && /* @__PURE__ */ React.createElement(
       LiveTutorialOverlay,
       {
         tutorialStep,
@@ -21271,6 +21292,37 @@ function App() {
         onComplete: handleCompleteRegistration
       }
     ))),
+    player.hasCompletedIntro && !storageAsked && tutorialStep && tutorialStep !== "COMPLETED" && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[100] bg-slate-950/95 overlay-solid p-4 flex justify-center items-center overflow-y-auto" }, /* @__PURE__ */ React.createElement("div", { className: "w-full max-w-md my-auto bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl space-y-4", "data-ftue-context": "storage-ask-modal" }, /* @__PURE__ */ React.createElement("div", { className: "text-center space-y-1.5" }, /* @__PURE__ */ React.createElement("div", { className: "w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 flex items-center justify-center text-2xl mx-auto" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-cloud" })), /* @__PURE__ */ React.createElement("h3", { className: "text-lg font-black text-white" }, "\u0413\u0434\u0435 \u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435?"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-400 leading-relaxed" }, "\xAB", player.name, "\xBB, \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441 \u043C\u043E\u0436\u043D\u043E \u0434\u0435\u0440\u0436\u0430\u0442\u044C \u0442\u043E\u043B\u044C\u043A\u043E \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435 \u0438\u043B\u0438 \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0441 \u0441\u0430\u0439\u0442\u043E\u043C \u0438 \u0434\u0440\u0443\u0433\u0438\u043C \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u043E\u043C \u0447\u0435\u0440\u0435\u0437 \u043E\u0431\u043B\u0430\u043A\u043E. \u042D\u0442\u043E \u043D\u0435\u043E\u0431\u044F\u0437\u0430\u0442\u0435\u043B\u044C\u043D\u043E \u2014 \u0440\u0435\u0448\u0438\u0442\u044C \u043C\u043E\u0436\u043D\u043E \u0438 \u043F\u043E\u0437\u0436\u0435 \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445.")), /* @__PURE__ */ React.createElement("div", { className: "space-y-2" }, /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        onClick: () => {
+          sfx?.playTap?.();
+          markStorageAsked();
+        },
+        className: "w-full py-3 px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white rounded-xl text-sm font-black transition active:scale-95 flex items-center justify-center gap-2"
+      },
+      /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-mobile-screen" }),
+      "\u0422\u043E\u043B\u044C\u043A\u043E \u043D\u0430 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435"
+    ), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        onClick: handleCloudLoginYandex,
+        className: "w-full py-3 px-4 bg-red-950/70 hover:bg-red-900/80 border border-red-500/50 text-red-300 rounded-xl text-sm font-black transition active:scale-95 flex items-center justify-center gap-2"
+      },
+      /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-y" }),
+      "\u0412\u0445\u043E\u0434 \u0447\u0435\u0440\u0435\u0437 \u042F\u043D\u0434\u0435\u043A\u0441"
+    ), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        onClick: handleCloudLoginTelegram,
+        className: "w-full py-3 px-4 bg-sky-950/70 hover:bg-sky-900/80 border border-sky-500/50 text-sky-300 rounded-xl text-sm font-black transition active:scale-95 flex items-center justify-center gap-2"
+      },
+      /* @__PURE__ */ React.createElement("i", { className: "fa-brands fa-telegram" }),
+      "\u0412\u0445\u043E\u0434 \u0447\u0435\u0440\u0435\u0437 Telegram"
+    ), telegramWidgetNonce > 0 && /* @__PURE__ */ React.createElement("div", { id: "tg-login-widget-mount", className: "pt-1 flex justify-center" })), /* @__PURE__ */ React.createElement("p", { className: "text-[9px] text-slate-500 leading-snug text-center" }, "\u0412 \u043E\u0431\u043B\u0430\u043A\u043E \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u0438\u0433\u0440\u043E\u0432\u043E\u0439 \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441. \u0425\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u2014 \u042F\u043D\u0434\u0435\u043A\u0441.\u041E\u0431\u043B\u0430\u043A\u043E (\u0420\u0424), \u0431\u0435\u0437 \u0438\u043C\u0435\u043D\u0438 \u0438 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0430."))),
     paintGame?.running && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[150] bg-slate-950 overlay-solid p-4 flex items-center justify-center" }, /* @__PURE__ */ React.createElement("div", { className: "w-full max-w-sm bg-slate-900 border border-sky-500/50 rounded-3xl p-5 shadow-2xl space-y-4", "data-ftue-context": "paint-probe-modal" }, /* @__PURE__ */ React.createElement("div", { className: "text-center" }, /* @__PURE__ */ React.createElement("div", { className: "w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-500/40 text-sky-300 flex items-center justify-center text-2xl mx-auto mb-2" }, /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${(player?.equipment?.gaugeTier || 0) >= 1 ? "fa-ruler-combined" : "fa-eye"}` })), /* @__PURE__ */ React.createElement("div", { className: "text-sm font-black text-white" }, (player?.equipment?.gaugeTier || 0) >= 1 ? "\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 \u0442\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440\u0430" : "\u0412\u0438\u0437\u0443\u0430\u043B\u044C\u043D\u044B\u0439 \u043E\u0441\u043C\u043E\u0442\u0440 (\u041E\u0440\u0433\u0430\u043D\u043E\u043B\u0435\u043F\u0442\u0438\u043A\u0430)"), settings.showHints && /* @__PURE__ */ React.createElement("div", { className: "text-[11px] text-slate-400 mt-1" }, (player?.equipment?.gaugeTier || 0) >= 1 ? "\u041E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u0435 \u0431\u0435\u0433\u0443\u043D\u043E\u043A \u0432 \u0437\u0435\u043B\u0451\u043D\u043E\u0439 \u0437\u043E\u043D\u0435 \u0434\u043B\u044F \u0442\u043E\u0447\u043D\u043E\u0433\u043E \u0437\u0430\u043C\u0435\u0440\u0430 (\u{1F3AF} \u041F\u0440\u0443\u0444 100%)" : "\u0421\u0444\u043E\u043A\u0443\u0441\u0438\u0440\u0443\u0439\u0442\u0435 \u0432\u0437\u0433\u043B\u044F\u0434 \u043D\u0430 \u0434\u0435\u0442\u0430\u043B\u0438 \u0432 \u0437\u0435\u043B\u0451\u043D\u043E\u0439 \u0437\u043E\u043D\u0435 \u0434\u043B\u044F \u0442\u043E\u0447\u043D\u043E\u0439 \u043E\u0446\u0435\u043D\u043A\u0438 \u041B\u041A\u041F \u043D\u0430 \u0433\u043B\u0430\u0437")), travelBuff && /* @__PURE__ */ React.createElement("div", { className: `p-2.5 rounded-xl text-[11px] flex items-center gap-2.5 font-medium ${travelBuff.type === "fresh_look" ? "bg-emerald-950/80 border border-emerald-500/50 text-emerald-300" : travelBuff.type === "hand_shaking" ? "bg-rose-950/80 border border-rose-500/50 text-rose-300" : "bg-amber-950/80 border border-amber-500/50 text-amber-300"}` }, /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${travelBuff.type === "fresh_look" ? "fa-wand-magic-sparkles text-emerald-400 text-lg" : travelBuff.type === "hand_shaking" ? "fa-hand-dots text-rose-400 text-lg" : "fa-bolt text-amber-400 text-lg"}` }), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 text-left" }, /* @__PURE__ */ React.createElement("div", { className: "font-bold truncate" }, travelBuff.label), /* @__PURE__ */ React.createElement("div", { className: "text-[9px] opacity-80" }, travelBuff.desc || (travelBuff.type === "fresh_look" ? "\u0417\u043E\u043D\u0430 \u0440\u0430\u0441\u0448\u0438\u0440\u0435\u043D\u0430 +45%, \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u044C \u0437\u0430\u043D\u0438\u0436\u0435\u043D\u0430" : "\u0414\u0440\u043E\u0436\u044C \u0432 \u0440\u0443\u043A\u0430\u0445: \u0437\u043E\u043D\u0430 \u0441\u0443\u0436\u0435\u043D\u0430 -25%, \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u044C +35%")))), /* @__PURE__ */ React.createElement("div", { className: "space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "paint-gauge-track relative h-10 border rounded-xl overflow-hidden" }, /* @__PURE__ */ React.createElement(
       "div",
       {

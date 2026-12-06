@@ -24169,6 +24169,23 @@
       const [cloudBusy, setCloudBusy] = useState(false);
       const [telegramWidgetNonce, setTelegramWidgetNonce] = useState(0);
 
+      {/* Модалка выбора хранилища сейва: после регистрации, до старта обучения.
+          Для старых сейвов (hasCompletedIntro уже true) — не показываем. */}
+      const [storageAsked, setStorageAsked] = useState(() => {
+        try {
+          const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+          if (s && s.hasCompletedIntro) return true;
+          return localStorage.getItem('baryga_storage_asked') === '1';
+        } catch (_) { return false; }
+      });
+      const markStorageAsked = () => {
+        setStorageAsked(true);
+        try { localStorage.setItem('baryga_storage_asked', '1'); } catch (_) { }
+      };
+      useEffect(() => {
+        if (cloudAuth && !storageAsked) markStorageAsked();
+      }, [cloudAuth]);
+
       const persistCloudAuth = (auth) => {
         setCloudAuth(auth);
         try {
@@ -25065,8 +25082,8 @@
             </div>
           )}
 
-          {/* ЖИВОЕ ВНУТРИИГРОВОЕ ОБУЧЕНИЕ С МИХАЛЫЧЕМ (LIVE GUIDED TOUR) */}
-          {player.hasCompletedIntro && tutorialStep && tutorialStep !== 'COMPLETED' && (
+          {/* ЖИВОЕ ВНУТРИИГРОВОЕ ОБУЧЕНИЕ С МИХАЛЫЧЕМ (LIVE GUIDED TOUR) — стартует после выбора хранилища сейва */}
+          {player.hasCompletedIntro && storageAsked && tutorialStep && tutorialStep !== 'COMPLETED' && (
             <LiveTutorialOverlay
               tutorialStep={tutorialStep}
               setTutorialStep={setTutorialStep}
@@ -25085,6 +25102,55 @@
                   sfx={sfx}
                   onComplete={handleCompleteRegistration}
                 />
+              </div>
+            </div>
+          )}
+
+          {/* 3.5 ВЫБОР ХРАНИЛИЩА СЕЙВА (после регистрации, до обучения; обязательный шаг — крестика нет, как у регистрации) */}
+          {player.hasCompletedIntro && !storageAsked && tutorialStep && tutorialStep !== 'COMPLETED' && (
+            <div className="fixed inset-0 z-[100] bg-slate-950/95 overlay-solid p-4 flex justify-center items-center overflow-y-auto">
+              <div className="w-full max-w-md my-auto bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl space-y-4" data-ftue-context="storage-ask-modal">
+                <div className="text-center space-y-1.5">
+                  <div className="w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 flex items-center justify-center text-2xl mx-auto">
+                    <i className="fa-solid fa-cloud"></i>
+                  </div>
+                  <h3 className="text-lg font-black text-white">Где хранить сохранение?</h3>
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    «{player.name}», прогресс можно держать только на этом устройстве или синхронизировать с сайтом и другим телефоном через облако. Это необязательно — решить можно и позже в настройках.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => { sfx?.playTap?.(); markStorageAsked(); }}
+                    className="w-full py-3 px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white rounded-xl text-sm font-black transition active:scale-95 flex items-center justify-center gap-2"
+                  >
+                    <i className="fa-solid fa-mobile-screen"></i>
+                    Только на устройстве
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCloudLoginYandex}
+                    className="w-full py-3 px-4 bg-red-950/70 hover:bg-red-900/80 border border-red-500/50 text-red-300 rounded-xl text-sm font-black transition active:scale-95 flex items-center justify-center gap-2"
+                  >
+                    <i className="fa-solid fa-y"></i>
+                    Вход через Яндекс
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCloudLoginTelegram}
+                    className="w-full py-3 px-4 bg-sky-950/70 hover:bg-sky-900/80 border border-sky-500/50 text-sky-300 rounded-xl text-sm font-black transition active:scale-95 flex items-center justify-center gap-2"
+                  >
+                    <i className="fa-brands fa-telegram"></i>
+                    Вход через Telegram
+                  </button>
+                  {telegramWidgetNonce > 0 && (
+                    <div id="tg-login-widget-mount" className="pt-1 flex justify-center"></div>
+                  )}
+                </div>
+                <p className="text-[9px] text-slate-500 leading-snug text-center">
+                  В облако сохраняется только игровой прогресс. Хранение — Яндекс.Облако (РФ), без имени и телефона.
+                </p>
               </div>
             </div>
           )}
