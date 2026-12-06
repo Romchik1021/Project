@@ -10,6 +10,7 @@ import {
   View,
   StatusBar,
   BackHandler,
+  Linking,
   Image,
   Text,
   Animated,
@@ -148,6 +149,12 @@ export default function App() {
 
           if (data?.type === 'EXIT_APP') {
             BackHandler.exitApp();
+            return;
+          }
+
+          if (data?.type === 'OPEN_REVIEW') {
+            // Открываем страницу игры в RuStore системным интентом, вне WebView
+            Linking.openURL('https://www.rustore.ru/catalog/app/com.baryga.game').catch(() => {});
             return;
           }
 

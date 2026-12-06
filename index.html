@@ -3854,8 +3854,8 @@
       return 99999;
     }
 
-    const APP_VERSION = '1.0.8';
-    const APP_VERSION_CODE = 121;
+    const APP_VERSION = '1.0.9';
+    const APP_VERSION_CODE = 122;
 
     function getAdEnergyReward(usedToday = 0) {
       const rewards = BALANCE_CONFIG.ENERGY.AD_ENERGY_REWARDS || [];
@@ -14123,6 +14123,9 @@
       const lastVersionTapRef = useRef(0);
       const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
       const [isExitGameModalOpen, setIsExitGameModalOpen] = useState(false);
+      // Модалка «Оставьте отзыв в RuStore» (аудит фичи review): 1 раз, уровни 3–6, после закрытия чека дня
+      const [reviewAskOpen, setReviewAskOpen] = useState(false);
+      const [reviewStoreOpened, setReviewStoreOpened] = useState(false);
       const [exportSaveModalOpen, setExportSaveModalOpen] = useState(false);
       const [exportSaveCode, setExportSaveCode] = useState('');
       const [importSaveModalOpen, setImportSaveModalOpen] = useState(false);
@@ -16513,6 +16516,53 @@
       const lastAdAtRef = useRef(0);
       const isAdCoolingDown = () => Date.now() - lastAdAtRef.current < AD_COOLDOWN_MS;
       const adCooldownLeftSec = () => Math.max(0, Math.ceil((AD_COOLDOWN_MS - (Date.now() - lastAdAtRef.current)) / 1000));
+
+      // Просьба об отзыве в RuStore: показываем после закрытия чека дня, уровни 3–6, строго 1 награда на сейв.
+      // Факта публикации у приложения нет — защита честная: флаг в сейве + выдача по возврату из стора.
+      const maybeShowReviewAsk = () => {
+        const p = playerRef.current;
+        if (!p || !p.hasCompletedIntro) return;
+        if (tutorialActiveRef.current) return;
+        const lvl = Number(p.level) || 1;
+        if (lvl < 3 || lvl > 6) return;
+        const st = p.reviewAskState;
+        if (st === 'rewarded' || st === 'never') return;
+        if (st === 'later' && (Number(p.day) || 1) <= (Number(p.reviewAskDay) || 0)) return;
+        setReviewStoreOpened(false);
+        setReviewAskOpen(true);
+      };
+      const openReviewStore = () => {
+        if (sfx?.playTap) sfx.playTap();
+        if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'OPEN_REVIEW' }));
+        } else {
+          try { window.open('https://www.rustore.ru/catalog/app/com.baryga.game', '_blank'); } catch (_) {}
+        }
+        setReviewStoreOpened(true);
+      };
+      const claimReviewReward = () => {
+        if (sfx?.playSuccess) sfx.playSuccess();
+        setPlayer(prev => ({
+          ...prev,
+          cash: (prev.cash || 0) + 20000,
+          skillPoints: Math.min(getMaxSkillPointsPool(), (prev.skillPoints || 0) + 1),
+          reviewAskState: 'rewarded'
+        }));
+        addBankRecord('income', 'Бонус за отзыв в RuStore', 20000, 'other');
+        setReviewAskOpen(false);
+        setReviewStoreOpened(false);
+        showPush('Спасибо за поддержку!', '+20 000 ₽ и +1 очко навыков начислено.');
+      };
+      const postponeReviewAsk = () => {
+        if (sfx?.playTap) sfx.playTap();
+        setPlayer(prev => ({ ...prev, reviewAskState: 'later', reviewAskDay: Number(prev.day) || 1 }));
+        setReviewAskOpen(false);
+      };
+      const dismissReviewAsk = () => {
+        if (sfx?.playTap) sfx.playTap();
+        setPlayer(prev => ({ ...prev, reviewAskState: 'never' }));
+        setReviewAskOpen(false);
+      };
       const preloadedAdsRef = useRef({});
       const energyDrinksTodayRef = useRef(player.energyDrinksToday || 0);
 
@@ -36348,12 +36398,79 @@
 
                   {/* Кнопка закрытия модалки чека */}
                   <button
-                    onClick={() => setDailyReportModal(prev => ({ ...prev, isOpen: false }))}
+                    onClick={() => {
+                      setDailyReportModal(prev => ({ ...prev, isOpen: false }));
+                      maybeShowReviewAsk();
+                    }}
                     className="w-full py-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black rounded-2xl text-xs flex items-center justify-center gap-2 active:scale-95 shadow-xl shadow-indigo-600/30 transition"
                   >
                     <span>Встретить рассвет (День {dailyReportModal.day + 1})</span>
                     <i className="fa-solid fa-sun text-amber-300"></i>
                   </button>
+                </div>
+              </div>
+            )}
+
+            {/* МОДАЛЬНОЕ ОКНО: ПРОСЬБА ОБ ОТЗЫВЕ В RUSTORE */}
+            {reviewAskOpen && (
+              <div className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+                <div className="bg-slate-900 border border-amber-500/40 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl relative">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center text-2xl shrink-0 shadow-inner">
+                      <i className="fa-solid fa-star"></i>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-black text-white uppercase tracking-wider">Понравилась игра?</h3>
+                      <p className="text-[11px] text-amber-400 font-bold">Поддержите «Барыгу» отзывом</p>
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800 text-xs text-slate-300 leading-relaxed">
+                    Оставьте отзыв в RuStore — для одиночного разработника это лучшая мотивация и шанс быть замеченным.
+                    В благодарность: <span className="text-emerald-400 font-bold">+20 000 ₽</span> и <span className="text-amber-400 font-bold">+1 очко навыков</span> (один раз на профиль).
+                  </div>
+
+                  {!reviewStoreOpened ? (
+                    <button
+                      type="button"
+                      onClick={openReviewStore}
+                      className="w-full py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black rounded-2xl text-xs flex items-center justify-center gap-2 active:scale-95 shadow-lg shadow-amber-950/40 transition"
+                    >
+                      <i className="fa-solid fa-arrow-up-right-from-square"></i>
+                      <span>Оценить в RuStore</span>
+                    </button>
+                  ) : (
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={claimReviewReward}
+                        className="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black rounded-2xl text-xs flex items-center justify-center gap-2 active:scale-95 shadow-lg shadow-emerald-950/40 transition"
+                      >
+                        <i className="fa-solid fa-gift"></i>
+                        <span>Забрать награду</span>
+                      </button>
+                      <p className="text-center text-[10px] text-slate-500">Спасибо! Награда ждёт, даже если отложите отзыв.</p>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      data-back-close
+                      onClick={postponeReviewAsk}
+                      className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition active:scale-95 border border-slate-700"
+                    >
+                      Напомнить завтра
+                    </button>
+                    <button
+                      type="button"
+                      data-back-close
+                      onClick={dismissReviewAsk}
+                      className="py-2.5 px-3 rounded-xl bg-transparent hover:bg-slate-800/60 text-slate-400 font-bold text-xs transition active:scale-95 border border-slate-800"
+                    >
+                      Не напоминать
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

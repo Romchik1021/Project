@@ -3660,8 +3660,8 @@ function getMaxTravelDistByLevel(lvl) {
   if (lvl === 5) return 6500;
   return 99999;
 }
-const APP_VERSION = "1.0.8";
-const APP_VERSION_CODE = 121;
+const APP_VERSION = "1.0.9";
+const APP_VERSION_CODE = 122;
 function getAdEnergyReward(usedToday = 0) {
   const rewards = BALANCE_CONFIG.ENERGY.AD_ENERGY_REWARDS || [];
   const index = Math.max(0, Math.min(rewards.length - 1, Math.floor(Number(usedToday) || 0)));
@@ -11926,6 +11926,8 @@ function App() {
   const lastVersionTapRef = useRef(0);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
   const [isExitGameModalOpen, setIsExitGameModalOpen] = useState(false);
+  const [reviewAskOpen, setReviewAskOpen] = useState(false);
+  const [reviewStoreOpened, setReviewStoreOpened] = useState(false);
   const [exportSaveModalOpen, setExportSaveModalOpen] = useState(false);
   const [exportSaveCode, setExportSaveCode] = useState("");
   const [importSaveModalOpen, setImportSaveModalOpen] = useState(false);
@@ -13990,6 +13992,53 @@ function App() {
   const lastAdAtRef = useRef(0);
   const isAdCoolingDown = () => Date.now() - lastAdAtRef.current < AD_COOLDOWN_MS;
   const adCooldownLeftSec = () => Math.max(0, Math.ceil((AD_COOLDOWN_MS - (Date.now() - lastAdAtRef.current)) / 1e3));
+  const maybeShowReviewAsk = () => {
+    const p = playerRef.current;
+    if (!p || !p.hasCompletedIntro) return;
+    if (tutorialActiveRef.current) return;
+    const lvl = Number(p.level) || 1;
+    if (lvl < 3 || lvl > 6) return;
+    const st = p.reviewAskState;
+    if (st === "rewarded" || st === "never") return;
+    if (st === "later" && (Number(p.day) || 1) <= (Number(p.reviewAskDay) || 0)) return;
+    setReviewStoreOpened(false);
+    setReviewAskOpen(true);
+  };
+  const openReviewStore = () => {
+    if (sfx?.playTap) sfx.playTap();
+    if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: "OPEN_REVIEW" }));
+    } else {
+      try {
+        window.open("https://www.rustore.ru/catalog/app/com.baryga.game", "_blank");
+      } catch (_) {
+      }
+    }
+    setReviewStoreOpened(true);
+  };
+  const claimReviewReward = () => {
+    if (sfx?.playSuccess) sfx.playSuccess();
+    setPlayer((prev) => ({
+      ...prev,
+      cash: (prev.cash || 0) + 2e4,
+      skillPoints: Math.min(getMaxSkillPointsPool(), (prev.skillPoints || 0) + 1),
+      reviewAskState: "rewarded"
+    }));
+    addBankRecord("income", "\u0411\u043E\u043D\u0443\u0441 \u0437\u0430 \u043E\u0442\u0437\u044B\u0432 \u0432 RuStore", 2e4, "other");
+    setReviewAskOpen(false);
+    setReviewStoreOpened(false);
+    showPush("\u0421\u043F\u0430\u0441\u0438\u0431\u043E \u0437\u0430 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0443!", "+20 000 \u20BD \u0438 +1 \u043E\u0447\u043A\u043E \u043D\u0430\u0432\u044B\u043A\u043E\u0432 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D\u043E.");
+  };
+  const postponeReviewAsk = () => {
+    if (sfx?.playTap) sfx.playTap();
+    setPlayer((prev) => ({ ...prev, reviewAskState: "later", reviewAskDay: Number(prev.day) || 1 }));
+    setReviewAskOpen(false);
+  };
+  const dismissReviewAsk = () => {
+    if (sfx?.playTap) sfx.playTap();
+    setPlayer((prev) => ({ ...prev, reviewAskState: "never" }));
+    setReviewAskOpen(false);
+  };
   const preloadedAdsRef = useRef({});
   const energyDrinksTodayRef = useRef(player.energyDrinksToday || 0);
   useEffect(() => {
@@ -25462,12 +25511,51 @@ ${url}`;
     }))), dailyReportModal?.arrivedDeliveries && dailyReportModal.arrivedDeliveries.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "mt-3 p-3 bg-blue-950/40 border border-blue-500/30 rounded-xl space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-bold text-blue-300 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", null, "\u{1F69B}"), " \u0414\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E \u0430\u0432\u0442\u043E\u0432\u043E\u0437\u0430\u043C\u0438 (", dailyReportModal.arrivedDeliveries.length, "):"), /* @__PURE__ */ React.createElement("div", { className: "space-y-1.5" }, dailyReportModal.arrivedDeliveries.map((del, idx) => /* @__PURE__ */ React.createElement("div", { key: idx, className: "flex justify-between items-center text-xs bg-slate-900/60 p-2 rounded-lg border border-slate-800" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "font-medium text-white flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", null, del.carSnapshot?.fullName || "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C"), del.isInsured ? /* @__PURE__ */ React.createElement("span", { className: "text-[9px] bg-emerald-500/20 text-emerald-300 px-1 py-0.2 rounded border border-emerald-500/30" }, "\u{1F6E1}\uFE0F \u0417\u0430\u0441\u0442\u0440\u0430\u0445\u043E\u0432\u0430\u043D") : /* @__PURE__ */ React.createElement("span", { className: "text-[9px] bg-slate-800 text-slate-400 px-1 py-0.2 rounded border border-slate-700" }, "\u0411\u0435\u0437 \u0441\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0438"))), /* @__PURE__ */ React.createElement("div", { className: "text-emerald-400 font-semibold text-[11px]" }, "\u0412 \u0444\u0438\u043B\u0438\u0430\u043B\u0435 \u0433. ", del.toCityName, " \u2713"))))), dailyReportModal?.detailingActions && dailyReportModal.detailingActions.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "mt-3 p-3 bg-purple-950/30 border border-purple-500/40 rounded-xl space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-bold text-purple-300 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-wand-magic-sparkles text-purple-400" }), /* @__PURE__ */ React.createElement("span", null, "\u041F\u0440\u0435\u0434\u043F\u0440\u043E\u0434\u0430\u0436\u043D\u044B\u0439 \u0434\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433 \u0432 \u0444\u0438\u043B\u0438\u0430\u043B\u0430\u0445 (", dailyReportModal.detailingActions.length, "):")), /* @__PURE__ */ React.createElement("div", { className: "space-y-1.5" }, dailyReportModal.detailingActions.map((act, idx) => /* @__PURE__ */ React.createElement("div", { key: idx, className: "flex justify-between items-center text-xs bg-slate-900/60 p-2.5 rounded-lg border border-purple-500/30" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "font-bold text-white flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", null, act.carName), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-purple-300 font-normal" }, "\u0433. ", act.branchName)), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-emerald-300" }, "\u0423\u0441\u0442\u0440\u0430\u043D\u0435\u043D\u0430 \u043F\u0440\u0438\u0442\u0451\u0440\u0442\u043E\u0441\u0442\u044C (", act.partName, ") \u2192 \u0417\u0430\u0432\u043E\u0434\u0441\u043A\u043E\u0439 \u043E\u043A\u0440\u0430\u0441 (115 \u043C\u043A\u043C)")), /* @__PURE__ */ React.createElement("div", { className: "font-mono font-bold text-rose-400 text-xs" }, "-", act.cost.toLocaleString(), " \u20BD"))))), /* @__PURE__ */ React.createElement(
       "button",
       {
-        onClick: () => setDailyReportModal((prev) => ({ ...prev, isOpen: false })),
+        onClick: () => {
+          setDailyReportModal((prev) => ({ ...prev, isOpen: false }));
+          maybeShowReviewAsk();
+        },
         className: "w-full py-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black rounded-2xl text-xs flex items-center justify-center gap-2 active:scale-95 shadow-xl shadow-indigo-600/30 transition"
       },
       /* @__PURE__ */ React.createElement("span", null, "\u0412\u0441\u0442\u0440\u0435\u0442\u0438\u0442\u044C \u0440\u0430\u0441\u0441\u0432\u0435\u0442 (\u0414\u0435\u043D\u044C ", dailyReportModal.day + 1, ")"),
       /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-sun text-amber-300" })
-    ))), /* @__PURE__ */ React.createElement(
+    ))), reviewAskOpen && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" }, /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-amber-500/40 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl relative" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-3" }, /* @__PURE__ */ React.createElement("div", { className: "w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center text-2xl shrink-0 shadow-inner" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-star" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "text-sm font-black text-white uppercase tracking-wider" }, "\u041F\u043E\u043D\u0440\u0430\u0432\u0438\u043B\u0430\u0441\u044C \u0438\u0433\u0440\u0430?"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-amber-400 font-bold" }, "\u041F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0442\u0435 \xAB\u0411\u0430\u0440\u044B\u0433\u0443\xBB \u043E\u0442\u0437\u044B\u0432\u043E\u043C"))), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800 text-xs text-slate-300 leading-relaxed" }, "\u041E\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u043E\u0442\u0437\u044B\u0432 \u0432 RuStore \u2014 \u0434\u043B\u044F \u043E\u0434\u0438\u043D\u043E\u0447\u043D\u043E\u0433\u043E \u0440\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u043D\u0438\u043A\u0430 \u044D\u0442\u043E \u043B\u0443\u0447\u0448\u0430\u044F \u043C\u043E\u0442\u0438\u0432\u0430\u0446\u0438\u044F \u0438 \u0448\u0430\u043D\u0441 \u0431\u044B\u0442\u044C \u0437\u0430\u043C\u0435\u0447\u0435\u043D\u043D\u044B\u043C. \u0412 \u0431\u043B\u0430\u0433\u043E\u0434\u0430\u0440\u043D\u043E\u0441\u0442\u044C: ", /* @__PURE__ */ React.createElement("span", { className: "text-emerald-400 font-bold" }, "+20 000 \u20BD"), " \u0438 ", /* @__PURE__ */ React.createElement("span", { className: "text-amber-400 font-bold" }, "+1 \u043E\u0447\u043A\u043E \u043D\u0430\u0432\u044B\u043A\u043E\u0432"), " (\u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u043D\u0430 \u043F\u0440\u043E\u0444\u0438\u043B\u044C)."), !reviewStoreOpened ? /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        onClick: openReviewStore,
+        className: "w-full py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black rounded-2xl text-xs flex items-center justify-center gap-2 active:scale-95 shadow-lg shadow-amber-950/40 transition"
+      },
+      /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-arrow-up-right-from-square" }),
+      /* @__PURE__ */ React.createElement("span", null, "\u041E\u0446\u0435\u043D\u0438\u0442\u044C \u0432 RuStore")
+    ) : /* @__PURE__ */ React.createElement("div", { className: "space-y-2" }, /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        onClick: claimReviewReward,
+        className: "w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black rounded-2xl text-xs flex items-center justify-center gap-2 active:scale-95 shadow-lg shadow-emerald-950/40 transition"
+      },
+      /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-gift" }),
+      /* @__PURE__ */ React.createElement("span", null, "\u0417\u0430\u0431\u0440\u0430\u0442\u044C \u043D\u0430\u0433\u0440\u0430\u0434\u0443")
+    ), /* @__PURE__ */ React.createElement("p", { className: "text-center text-[10px] text-slate-500" }, "\u0421\u043F\u0430\u0441\u0438\u0431\u043E! \u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0436\u0434\u0451\u0442, \u0434\u0430\u0436\u0435 \u0435\u0441\u043B\u0438 \u043E\u0442\u043B\u043E\u0436\u0438\u0442\u0435 \u043E\u0442\u0437\u044B\u0432.")), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2" }, /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        "data-back-close": true,
+        onClick: postponeReviewAsk,
+        className: "py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition active:scale-95 border border-slate-700"
+      },
+      "\u041D\u0430\u043F\u043E\u043C\u043D\u0438\u0442\u044C \u0437\u0430\u0432\u0442\u0440\u0430"
+    ), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        "data-back-close": true,
+        onClick: dismissReviewAsk,
+        className: "py-2.5 px-3 rounded-xl bg-transparent hover:bg-slate-800/60 text-slate-400 font-bold text-xs transition active:scale-95 border border-slate-800"
+      },
+      "\u041D\u0435 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u0442\u044C"
+    )))), /* @__PURE__ */ React.createElement(
       EnergyStatementModal,
       {
         isOpen: energyStatementState.isOpen,

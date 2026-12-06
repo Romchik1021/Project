@@ -178,6 +178,7 @@ cd android
 | `SAVE_FILE_EXPORT` | `text`, `filename` | `__onSaveFileExported(ok, message)` |
 | `SAVE_FILE_IMPORT` | — | `__onSaveFileImported(base64, filename[, error])` |
 | `EXIT_APP` | — | — |
+| `OPEN_REVIEW` | — | открывает страницу игры в RuStore системным интентом (App.tsx → `Linking`); веб-ветка открывает вкладку сама |
 
 - Ветка ошибки импорта обязана звать `__onSaveFileImported` (НЕ `__onSaveFileExported`); пустой `base64` = сигнал «импорт не удался», третий аргумент — текст ошибки.
 - Success-ветка импорта передаёт `(base64, filename)` как строки; base64 летит строкой, не объектом.
