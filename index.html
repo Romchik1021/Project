@@ -3869,6 +3869,11 @@
       return Math.max(2000, Math.min(300000, scaled || BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE || 5000));
     }
 
+    // Удалённый задаток за лот: базовые 5 000 ₽, специализация «Торгаш» снижает вдвое
+    function getRemoteDepositAmount(player) {
+      return Math.round(5000 * (1 - (Number(player?.depositDiscount) || 0)));
+    }
+
     const BALANCE_CONFIG = {
       ENERGY: {
         BASE_MAX: 100,
@@ -9108,7 +9113,7 @@
             const v = Math.max(0, Math.min(s.maxLevel || 5, Number(parsedSave.player.perks[s.key]) || 0));
             parsedSave.player.perks[s.key] = v;
           });
-          const starterPerkAllocated = (parsedSave.player.perks.mechanic > 0 || parsedSave.player.perks.psychologist > 0 || parsedSave.player.perks.it_diagnostic > 0) ? 1 : 0;
+          const starterPerkAllocated = (parsedSave.player.perks.mechanic > 0 || parsedSave.player.perks.psychologist > 0 || parsedSave.player.perks.it_diagnostic > 0 || parsedSave.player.perks.bargain > 0 || parsedSave.player.perks.eye > 0) ? 1 : 0;
           const netPerksSpent = Math.max(0, getSpentSkillPoints(parsedSave.player.perks) - starterPerkAllocated);
           const expSP = Math.max(0, calcEarnedSP - netPerksSpent);
           parsedSave.player.skillPoints = Math.max(0, Math.min(getMaxSkillPointsPool() - netPerksSpent, Math.max(Number(parsedSave.player.skillPoints) || 0, expSP)));
@@ -11280,11 +11285,18 @@
         desc: 'Выгоднее восстанавливать битый хлам и устранять стуки ДВС'
       },
       {
-        id: 'bargainer',
-        title: 'Суетолог с рынка',
+        id: 'trader',
+        title: 'Торгаш с рынка',
         icon: 'fa-comments-dollar',
-        bonusTitle: '+1 ход терпения',
-        desc: 'Продавцы выдерживают на один жёсткий аргумент больше, прежде чем слать в ЧС'
+        bonusTitle: 'Задаток-бронь −50%',
+        desc: '+5% скидки за каждый аргумент в торге и вдвое дешевле удалённый задаток за лот'
+      },
+      {
+        id: 'eye',
+        title: 'Сыщик',
+        icon: 'fa-magnifying-glass',
+        bonusTitle: 'Глаз вместо прибора',
+        desc: '+25% шанс вскрыть скрытую шпатлёвку органолептически — экономия на толщиномере'
       },
       {
         id: 'diagnostic',
@@ -11396,10 +11408,10 @@
           },
           perks: {
             mechanic: selectedSpec.id === 'mechanic' ? 1 : 0,
-            psychologist: selectedSpec.id === 'bargainer' ? 1 : 0,
+            bargain: selectedSpec.id === 'trader' ? 1 : 0,
+            eye: selectedSpec.id === 'eye' ? 1 : 0,
             it_diagnostic: selectedSpec.id === 'diagnostic' ? 1 : 0,
-            eye: 0,
-            bargain: 0,
+            psychologist: 0,
             logistics: 0,
             media: 0,
             lawyer: 0,
@@ -11649,7 +11661,7 @@
               </label>
               <span className="text-amber-400 font-bold">{selectedSpec.title}</span>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {SPECIALIZATIONS.map(s => {
                 const isSelected = selectedSpec.id === s.id;
                 return (
@@ -13607,7 +13619,7 @@
                 const v = Math.max(0, Math.min(s.maxLevel || 5, Number(loadedPerks[s.key]) || 0));
                 loadedPerks[s.key] = v;
               });
-              const starterPerkAllocated = (loadedPerks.mechanic > 0 || loadedPerks.psychologist > 0 || loadedPerks.it_diagnostic > 0) ? 1 : 0;
+              const starterPerkAllocated = (loadedPerks.mechanic > 0 || loadedPerks.psychologist > 0 || loadedPerks.it_diagnostic > 0 || loadedPerks.bargain > 0 || loadedPerks.eye > 0) ? 1 : 0;
               const netPerksSpent = Math.max(0, getSpentSkillPoints(loadedPerks) - starterPerkAllocated);
               const expSP = Math.max(0, calcEarnedSP - netPerksSpent);
               const finalSkillPoints = Math.max(0, Math.min(getMaxSkillPointsPool() - netPerksSpent, Math.max(Number(p.skillPoints) || 0, expSP)));
@@ -18532,8 +18544,9 @@
 
         const starterPlate = generateRandomPlateNumber(chosenCity);
         const starterObd = chosenSpec === 'diagnostic' ? 1 : 0;
-        const patienceBonus = chosenSpec === 'bargainer' ? 1 : 0;
+        const patienceBonus = chosenSpec === 'bargainer' ? 1 : 0; // легаси-специализация старых сейвов
         const repairDiscount = chosenSpec === 'mechanic' ? 0.20 : 0;
+        const depositDiscount = chosenSpec === 'trader' ? 0.5 : 0;
 
         const newPlayer = {
           ...player,
@@ -18552,6 +18565,7 @@
           debt: chosenDebt,
           patienceBonus: patienceBonus,
           repairDiscount: repairDiscount,
+          depositDiscount: depositDiscount,
           boughtCities: [chosenCity],
           equipment: {
             gaugeTier: 0,
@@ -18571,6 +18585,8 @@
             ...(player.perks || {}),
             psychologist: chosenSpec === 'bargainer' ? 1 : 0,
             mechanic: chosenSpec === 'mechanic' ? 1 : 0,
+            bargain: chosenSpec === 'trader' ? 1 : 0,
+            eye: chosenSpec === 'eye' ? 1 : 0,
             it_diagnostic: chosenSpec === 'diagnostic' ? 1 : 0
           },
           garageSlots: 2,
@@ -21794,9 +21810,9 @@
           showPush('Уже забронирован', 'Задаток за этот автомобиль уже внесён!');
           return;
         }
-        const depositAmount = 5000;
+        const depositAmount = getRemoteDepositAmount(player);
         if (player.cash < depositAmount) {
-          showPush('Недостаточно средств', 'На балансе нужно минимум 5 000 ₽ для задатка.');
+          showPush('Недостаточно средств', `На балансе нужно минимум ${depositAmount.toLocaleString()} ₽ для задатка.`);
           return;
         }
 
@@ -21814,7 +21830,7 @@
           setTravelState(prev => prev ? { ...prev, isDepositPaid: true, targetedCarId: carId } : prev);
         }
         setTargetedCarId(carId);
-        showPush('Задаток 5 000 ₽ внесён!', `Бронь на ${targetCar.fullName} закреплена в П-Банке. Авто гарантированно защищено от перехвата перекупами!`);
+        showPush(`Задаток ${depositAmount.toLocaleString()} ₽ внесён!`, `Бронь на ${targetCar.fullName} закреплена в П-Банке. Авто гарантированно защищено от перехвата перекупами!`);
       };
 
       const handleRemoteInspection = (car) => {
@@ -22162,7 +22178,7 @@
             if (isDepositPaid) {
               carOutcome = {
                 status: 'safe',
-                title: '🛡️ Задаток 5 000 ₽ спас лот!',
+                title: '🛡️ Задаток спас лот!',
                 text: `Удалённый задаток через П-Банк надёжно закрепил ${foundCar.fullName} за вами. Местные перекупы не смогли его перехватить!`,
                 car: foundCar
               };
@@ -26761,7 +26777,7 @@
                                       {!car.isDepositPaid ? (
                                         <button
                                           onClick={() => payCarDeposit(car.id)}
-                                          title="Внести задаток 5 000 ₽ через П-Банк (защита от перекупа)"
+                                          title={`Внести задаток ${getRemoteDepositAmount(player).toLocaleString()} ₽ через П-Банк (защита от перекупа)`}
                                           className="px-2.5 py-2 bg-emerald-600/20 hover:bg-emerald-600 border border-emerald-500/40 hover:text-white text-emerald-400 rounded-xl text-xs font-bold active:scale-95 transition flex items-center gap-1"
                                         >
                                           <i className="fa-solid fa-shield-halved"></i>
@@ -27206,7 +27222,7 @@
                                       className="py-3.5 px-3 bg-emerald-600/20 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-400 hover:text-white font-bold rounded-2xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5 shadow text-center leading-snug whitespace-normal"
                                     >
                                       <i className="fa-solid fa-shield-halved shrink-0"></i>
-                                      <span>Задаток 5 000 ₽ (Бронь)</span>
+                                      <span>Задаток {getRemoteDepositAmount(player).toLocaleString()} ₽ (Бронь)</span>
                                     </button>
                                   )}
                                   <button
@@ -27307,7 +27323,7 @@
                             {activeCar.isDepositPaid ? (
                               <div className="px-3 py-2 bg-emerald-950/90 border border-emerald-500/60 text-emerald-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shrink-0">
                                 <i className="fa-solid fa-shield-halved text-emerald-400"></i>
-                                <span>🛡️ Задаток 5 000 ₽ внесён</span>
+                                <span>🛡️ Задаток {getRemoteDepositAmount(player).toLocaleString()} ₽ внесён</span>
                               </div>
                             ) : (
                               <button
@@ -27315,7 +27331,7 @@
                                 className="py-2 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 active:scale-95 transition shrink-0"
                               >
                                 <i className="fa-solid fa-shield-halved"></i>
-                                <span>Внести задаток 5 000 ₽</span>
+                                <span>Внести задаток {getRemoteDepositAmount(player).toLocaleString()} ₽</span>
                               </button>
                             )}
                           </div>
@@ -31644,8 +31660,8 @@
                             <div className="text-xs text-white font-bold truncate">{tCar.fullName}</div>
                             <div className="text-[10px] text-slate-400 leading-snug">
                               {tCar.isDepositPaid
-                                ? 'Задаток 5 000 ₽ уже внесен. Машина зафиксирована за вами и гарантированно дождётся вашего приезда!'
-                                : 'Внесите предоплату 5 000 ₽ через П-Банк, чтобы местные перекупы не смогли перехватить автомобиль, пока вы находитесь в дороге.'}
+                                ? `Задаток ${getRemoteDepositAmount(player).toLocaleString()} ₽ уже внесен. Машина зафиксирована за вами и гарантированно дождётся вашего приезда!`
+                                : `Внесите предоплату ${getRemoteDepositAmount(player).toLocaleString()} ₽ через П-Банк, чтобы местные перекупы не смогли перехватить автомобиль, пока вы находитесь в дороге.`}
                             </div>
                             {!tCar.isDepositPaid && (
                               <button
@@ -31653,7 +31669,7 @@
                                 className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs flex items-center justify-center gap-1.5 active:scale-95 shadow transition"
                               >
                                 <i className="fa-solid fa-lock"></i>
-                                <span>Внести задаток 5 000 ₽</span>
+                                <span>Внести задаток {getRemoteDepositAmount(player).toLocaleString()} ₽</span>
                               </button>
                             )}
                           </div>
@@ -32164,7 +32180,7 @@
                             </div>
 
                             <div className="text-[10px] text-rose-300/90 leading-snug bg-rose-950/40 p-2.5 rounded-xl border border-rose-500/30">
-                              ⚠️ Высокий риск (38%): пока вы в пути ({travelState.pendingTimeMinutes <= 60 ? `${travelState.pendingTimeMinutes} мин.` : `${(travelState.pendingTimeMinutes / 60).toFixed(1)} ч.`}) на попутке, целевую машину может забрать местный перекуп! Внесите задаток 5 000 ₽ через П-Банк, чтобы застраховать лот.
+                              ⚠️ Высокий риск (38%): пока вы в пути ({travelState.pendingTimeMinutes <= 60 ? `${travelState.pendingTimeMinutes} мин.` : `${(travelState.pendingTimeMinutes / 60).toFixed(1)} ч.`}) на попутке, целевую машину может забрать местный перекуп! Внесите задаток {getRemoteDepositAmount(player).toLocaleString()} ₽ через П-Банк, чтобы застраховать лот.
                             </div>
                           </div>
                         )}
@@ -32197,7 +32213,7 @@
                                   className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 active:scale-95 shadow transition"
                                 >
                                   <i className="fa-solid fa-shield-halved"></i>
-                                  <span>Внести задаток 5 000 ₽ (100% бронь)</span>
+                                  <span>Внести задаток {getRemoteDepositAmount(player).toLocaleString()} ₽ (100% бронь)</span>
                                 </button>
                               ) : (
                                 <div className="text-[10px] text-emerald-400 text-center font-bold py-1 bg-emerald-950/60 rounded-xl border border-emerald-500/30">
