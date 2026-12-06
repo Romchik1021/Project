@@ -13749,6 +13749,10 @@
         }
         if (adLoading) return;
         if (adLockRef.current) return;
+        if (isAdCoolingDown()) {
+          showPush('Реклама отдыхает', `Следующий ролик через ${adCooldownLeftSec()} сек.`);
+          return;
+        }
 
         adLockRef.current = true;
         adPausedRef.current = true;
@@ -13759,6 +13763,7 @@
         setAdLoading('energy');
         try {
           await requestRewardedAd('energy');
+          lastAdAtRef.current = Date.now();
           const reward = getAdEnergyReward(energyDrinksTodayRef.current);
           energyDrinksTodayRef.current += 1;
           setPlayer(prev => ({
@@ -16193,6 +16198,11 @@
       const adRequestSeqRef = useRef(0);
       const adLockRef = useRef(false);
       const adPausedRef = useRef(false);
+      // Кулдаун между показами rewarded: не чаще 1 раза в 2–3 минуты (правило AGENTS.md).
+      const AD_COOLDOWN_MS = 2.5 * 60 * 1000;
+      const lastAdAtRef = useRef(0);
+      const isAdCoolingDown = () => Date.now() - lastAdAtRef.current < AD_COOLDOWN_MS;
+      const adCooldownLeftSec = () => Math.max(0, Math.ceil((AD_COOLDOWN_MS - (Date.now() - lastAdAtRef.current)) / 1000));
       const preloadedAdsRef = useRef({});
       const energyDrinksTodayRef = useRef(player.energyDrinksToday || 0);
 
@@ -25172,6 +25182,10 @@
                         handleTurboFallback();
                         return;
                       }
+                      if (isAdCoolingDown()) {
+                        showPush('Реклама отдыхает', `Турбо-звонок за ролик будет доступен через ${adCooldownLeftSec()} сек.`);
+                        return;
+                      }
                       const target = turboModalCar;
                       adLockRef.current = true;
                       adPausedRef.current = true;
@@ -25182,6 +25196,7 @@
                       setAdLoading('turbo');
                       try {
                         await requestRewardedAd('turbo');
+                        lastAdAtRef.current = Date.now();
                         adPausedRef.current = false;
                         setTurboModalCar(null);
                         setTurboAdFailed(false);

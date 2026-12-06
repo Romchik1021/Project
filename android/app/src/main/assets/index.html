@@ -11617,6 +11617,10 @@ function App() {
     }
     if (adLoading) return;
     if (adLockRef.current) return;
+    if (isAdCoolingDown()) {
+      showPush("\u0420\u0435\u043A\u043B\u0430\u043C\u0430 \u043E\u0442\u0434\u044B\u0445\u0430\u0435\u0442", `\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u0440\u043E\u043B\u0438\u043A \u0447\u0435\u0440\u0435\u0437 ${adCooldownLeftSec()} \u0441\u0435\u043A.`);
+      return;
+    }
     adLockRef.current = true;
     adPausedRef.current = true;
     if (nextCallScheduleTimerRef.current) {
@@ -11626,6 +11630,7 @@ function App() {
     setAdLoading("energy");
     try {
       await requestRewardedAd("energy");
+      lastAdAtRef.current = Date.now();
       const reward = getAdEnergyReward(energyDrinksTodayRef.current);
       energyDrinksTodayRef.current += 1;
       setPlayer((prev) => ({
@@ -13735,6 +13740,10 @@ function App() {
   const adRequestSeqRef = useRef(0);
   const adLockRef = useRef(false);
   const adPausedRef = useRef(false);
+  const AD_COOLDOWN_MS = 2.5 * 60 * 1e3;
+  const lastAdAtRef = useRef(0);
+  const isAdCoolingDown = () => Date.now() - lastAdAtRef.current < AD_COOLDOWN_MS;
+  const adCooldownLeftSec = () => Math.max(0, Math.ceil((AD_COOLDOWN_MS - (Date.now() - lastAdAtRef.current)) / 1e3));
   const preloadedAdsRef = useRef({});
   const energyDrinksTodayRef = useRef(player.energyDrinksToday || 0);
   useEffect(() => {
@@ -20910,6 +20919,10 @@ function App() {
             handleTurboFallback();
             return;
           }
+          if (isAdCoolingDown()) {
+            showPush("\u0420\u0435\u043A\u043B\u0430\u043C\u0430 \u043E\u0442\u0434\u044B\u0445\u0430\u0435\u0442", `\u0422\u0443\u0440\u0431\u043E-\u0437\u0432\u043E\u043D\u043E\u043A \u0437\u0430 \u0440\u043E\u043B\u0438\u043A \u0431\u0443\u0434\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0447\u0435\u0440\u0435\u0437 ${adCooldownLeftSec()} \u0441\u0435\u043A.`);
+            return;
+          }
           const target = turboModalCar;
           adLockRef.current = true;
           adPausedRef.current = true;
@@ -20920,6 +20933,7 @@ function App() {
           setAdLoading("turbo");
           try {
             await requestRewardedAd("turbo");
+            lastAdAtRef.current = Date.now();
             adPausedRef.current = false;
             setTurboModalCar(null);
             setTurboAdFailed(false);
