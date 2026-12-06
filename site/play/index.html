@@ -6723,6 +6723,35 @@
       );
     }
 
+    // «Живой» симптом скрытых дефектов ДВС: короткая улика в карточке лота до покупки,
+    // чтобы находка в СТО логично подтверждала замеченное, а не появлялась из ниоткуда.
+    function getCarSymptomHint(car) {
+      if (!car || car.isEV || (typeof getCarSpecs === 'function' && car.engineType === 'electric')) return null;
+      const hidden = car.hidden || {};
+      const hints = [];
+      const fault = hidden.engineFault;
+      if (fault === 'lifters') hints.push('на холодную из-под клапанной крышки слышен лёгкий цокот');
+      else if (fault === 'chain') hints.push('при запуске мотор коротко дребезжит — похоже на растянутую цепь ГРМ');
+      else if (fault === 'bearing') hints.push('на прогреве из-под капота доносится глухой гул');
+      else if (fault === 'rod_knock') hints.push('на горячую мотор подстукивает на низких оборотах');
+      if (Array.isArray(hidden.cylinderScoring) && hidden.cylinderScoring.some(Boolean)) {
+        hints.push('после прогазовки из выхлопа тянет синеватым дымком');
+      } else if (hidden.engineSmoke) {
+        hints.push('в расширительном бачке заметна масляная эмульсия');
+      }
+      if (Array.isArray(hidden.valveDefects) && hidden.valveDefects.some(Boolean)) {
+        hints.push('холостые обороты плавают, мотор слегка подтраивает');
+      }
+      if (car.hasInjectorClog || car.hasEmulsion) {
+        hints.push('на разгоне ощущаются лёгкие провалы педали газа');
+      }
+      if (hints.length === 0 && Array.isArray(car.obdErrors) && car.obdErrors.length > 0) {
+        hints.push('на приборке периодически моргает Check Engine');
+      }
+      if (hints.length === 0) return null;
+      return hints.slice(0, 2).join('; ');
+    }
+
     function getCarMarketEstimate(car, options = {}) {
       const { onlyKnownDefects = false } = (options || {});
       if (!car) {
@@ -9401,7 +9430,7 @@
             onPointerLeave={onPedalUp}
             onPointerCancel={onPedalUp}
             onContextMenu={(e) => e.preventDefault()}
-            className={`relative w-16 sm:w-20 h-22 sm:h-24 rounded-2xl p-1.5 transition-all duration-75 touch-none flex flex-col items-center justify-between shadow-2xl ${disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer active:scale-95'
+            className={`relative w-[70px] sm:w-[84px] h-22 sm:h-24 rounded-2xl p-1.5 transition-all duration-75 touch-none flex flex-col items-center justify-between shadow-2xl ${disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer active:scale-95'
               } ${isPressed
                 ? 'bg-gradient-to-b from-amber-400 via-amber-600 to-amber-800 shadow-[0_0_25px_rgba(245,158,11,0.65)] border-2 border-amber-300'
                 : 'bg-gradient-to-b from-slate-600 via-slate-700 to-slate-900 border-2 border-slate-500 hover:border-slate-400 shadow-[0_8px_16px_rgba(0,0,0,0.5)]'
@@ -9416,7 +9445,7 @@
             {/* Верхняя металлическая накладка с перфорацией */}
             <div className="w-full flex justify-between items-center px-1 pt-0.5">
               <div className="w-1.5 h-1.5 rounded-full bg-slate-900/80 border border-slate-400/50"></div>
-              <span className="text-[9px] font-black tracking-widest text-slate-200 uppercase drop-shadow flex items-center gap-0.5">
+              <span className="font-black tracking-widest text-slate-200 uppercase drop-shadow flex items-center gap-0.5 whitespace-nowrap" style={{ fontSize: 'clamp(9px, 2.6vw, 11px)' }}>
                 <i className="fa-solid fa-bolt text-amber-400 text-[8px]"></i> ГАЗ
               </span>
               <div className="w-1.5 h-1.5 rounded-full bg-slate-900/80 border border-slate-400/50"></div>
@@ -9436,7 +9465,7 @@
             {/* Нижняя опора педали */}
             <div className="w-full flex flex-col items-center">
               <div className={`w-10 h-1.5 rounded-full transition-colors ${isPressed ? 'bg-amber-300' : 'bg-slate-400'}`}></div>
-              <span className={`text-[8px] font-black uppercase tracking-tighter mt-0.5 ${isPressed ? 'text-amber-200 animate-pulse' : 'text-slate-300'}`}>
+              <span className={`font-black uppercase tracking-tighter mt-0.5 whitespace-nowrap ${isPressed ? 'text-amber-200 animate-pulse' : 'text-slate-300'}`} style={{ fontSize: 'clamp(8px, 2.2vw, 10px)' }}>
                 {isPressed ? '🔥 ГАЗУЕТ' : 'ЗАЖАТЬ'}
               </span>
             </div>
@@ -15637,6 +15666,16 @@
         setGarageModalTab(initialTab);
         setShowGarageCarModal(true); if (typeof setMobileGarageDetailOpen === "function") setMobileGarageDetailOpen(true);
       }
+
+      // Верстак: при смене авто/вкладки контейнер прокручивается к шапке,
+      // иначе после перерисовки плашка «уезжает», а сверху остаётся пустая полоса
+      const garageWorkbenchScrollRef = useRef(null);
+      useEffect(() => {
+        const el = garageWorkbenchScrollRef.current;
+        if (el && garageModalCarId) {
+          el.scrollTop = 0;
+        }
+      }, [garageModalCarId, garageModalTab]);
       const [activeCarId, setActiveCarId] = useState(null);
 
       // Стейт модального окна коммерческого автовоза (Этап 3B / Этап 4)
@@ -16236,13 +16275,20 @@
             }
           }
         } catch (e) { }
+        // Совет Михалыча не подсовываем во время обучения: он придёт отдельным
+        // отложенным уведомлением уже в основной сессии (см. handleCompleteTutorial)
+        try {
+          const tutDone = localStorage.getItem('reseller_tutorial_completed') === 'true' || localStorage.getItem('auto_empire_tutorial_completed') === 'true';
+          if (!tutDone) return [];
+        } catch (e) { }
+        const now = new Date();
         return [
           {
             id: 'welcome-tip',
             title: 'Совет от Михалыча',
             desc: 'Привет, перекуп! В игре появилась шторка уведомлений. Свайпай сверху вниз в любой момент, чтобы перечитать важные отчеты и историю сделок!',
-            time: '12:00',
-            timestamp: Date.now(),
+            time: now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
+            timestamp: now.getTime(),
             category: 'system',
             read: false
           }
@@ -23992,6 +24038,26 @@
           localStorage.setItem('auto_empire_tutorial_completed', 'true');
         } catch (e) { }
 
+        // Отложенный совет Михалыча: приходит уже в основной сессии, с актуальным временем
+        setTimeout(() => {
+          try {
+            const now = new Date();
+            setNotifications(prev => {
+              const list = Array.isArray(prev) ? prev : [];
+              if (list.some(n => n && n.id === 'welcome-tip')) return list;
+              return [{
+                id: 'welcome-tip',
+                title: 'Совет от Михалыча',
+                desc: 'Привет, перекуп! В игре появилась шторка уведомлений. Свайпай сверху вниз в любой момент, чтобы перечитать важные отчеты и историю сделок!',
+                time: now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
+                timestamp: now.getTime(),
+                category: 'system',
+                read: false
+              }, ...list].slice(0, 100);
+            });
+          } catch (_) { }
+        }, 2500);
+
         // Восстанавливаем состояние игрока до обучения:
         // Никакие деньги, опыт или ачивки с обучения не попадают в реальную игру!
         if (tutorialPreStateRef.current) {
@@ -27120,6 +27186,12 @@
                                 <div className="bg-slate-950/80 p-3.5 rounded-2xl border border-slate-800/90 text-xs text-slate-300 italic leading-relaxed shadow-inner">
                                   «{selectedCar.description || 'Продам автомобиль в хорошем состоянии. Ездил аккуратно, все расходники менялись вовремя. Сел и поехал. Любые проверки приветствуются, торг строго у капота!'}»
                                 </div>
+                                {getCarSymptomHint(selectedCar) && (
+                                  <div className="bg-amber-950/30 border border-amber-500/30 rounded-2xl px-3.5 py-2.5 text-[11px] text-amber-200/90 leading-snug flex items-start gap-2">
+                                    <i className="fa-solid fa-ear-listen text-amber-400 mt-0.5 shrink-0"></i>
+                                    <span><strong className="font-bold">Заметно при осмотре:</strong> {getCarSymptomHint(selectedCar)}.</span>
+                                  </div>
+                                )}
                               </div>
                               <div className="text-[10px] text-slate-500 flex items-center justify-between pt-1">
                                 <span>Объявление №{selectedCar.adNumber || '74291'}</span>
@@ -31221,8 +31293,8 @@
                         const modalCar = garage.find(c => c.id === (garageModalCarId || (selectedGarageCar && selectedGarageCar.id)));
                         if (!modalCar) return null;
                         return (
-                          <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col lg:hidden overflow-hidden">
-                            <div className="flex-1 min-h-0 overflow-y-auto px-0 pt-3 custom-scrollbar pb-32">
+                          <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col lg:hidden overflow-hidden overscroll-none">
+                            <div ref={garageWorkbenchScrollRef} className="flex-1 min-h-0 overflow-y-auto px-0 pt-3 custom-scrollbar pb-32 overscroll-contain">
                               {renderGarageWorkstation(modalCar, true, () => { setGarageModalCarId(null); setShowGarageCarModal(false); })}
                             </div>
                           </div>
