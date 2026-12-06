@@ -3874,6 +3874,78 @@
       return Math.round(5000 * (1 - (Number(player?.depositDiscount) || 0)));
     }
 
+    // ── Веб-реклама РСЯ (Rewarded) для сайта/PWA на iPhone ──
+    // Работает ТОЛЬКО в браузере (когда нет нативного моста ReactNativeWebView).
+    // Блоки R-A-... создаются в partner.yandex.ru → «Реклама на сайтах» → тип Rewarded,
+    // платформа «Мобильная». Доступ к формату Rewarded выдаёт поддержка РСЯ по запросу.
+    // Пока ID-блоки не заполнены, игра молча использует рублёвый фоллбэк (энергетик/звонок за ₽).
+    const WEB_AD_BLOCKS = {
+      energy: 'R-A-XXXXXX-1', // блок Rewarded «energy_rewarded» (веб, мобильная платформа)
+      turbo: 'R-A-XXXXXX-2'   // блок Rewarded «turbo_rewarded» (веб, мобильная платформа)
+    };
+    const WEB_AD_ID_RE = /^R-A-\d+-\d+$/;
+    let webAdsSdkRequested = false;
+
+    function isWebAdsEnvironment() {
+      return !window.ReactNativeWebView && typeof document !== 'undefined';
+    }
+
+    function isWebAdsConfigured() {
+      return isWebAdsEnvironment() && Object.values(WEB_AD_BLOCKS).every(id => WEB_AD_ID_RE.test(id));
+    }
+
+    // Ленивая подгрузка SDK РСЯ: один раз, только в браузере, только при реальной нужде в рекламе.
+    // Игра остаётся оффлайн: без сети/без SDK срабатывает рублёвый фоллбэк.
+    function ensureWebAdsSdk() {
+      if (!isWebAdsEnvironment()) return false;
+      if (typeof Ya !== 'undefined' && Ya.Context && Ya.Context.AdvManager) return true;
+      if (!webAdsSdkRequested) {
+        webAdsSdkRequested = true;
+        try {
+          window.yaContextCb = window.yaContextCb || [];
+          const s = document.createElement('script');
+          s.async = true;
+          s.src = 'https://yandex.ru/ads/system/context.js';
+          s.onerror = () => { webAdsSdkRequested = false; };
+          document.head.appendChild(s);
+        } catch (_) { webAdsSdkRequested = false; }
+      }
+      return false;
+    }
+
+    function showWebRewardedAd(placement) {
+      return new Promise((resolve, reject) => {
+        const blockId = WEB_AD_BLOCKS[placement];
+        if (!blockId || !WEB_AD_ID_RE.test(blockId)) {
+          reject(new Error('no_native_ads')); // блоки не настроены — общий путь фоллбэка
+          return;
+        }
+        if (typeof Ya === 'undefined' || !Ya.Context || !Ya.Context.AdvManager) {
+          reject(new Error('no_native_ads')); // SDK не загрузился (оффлайн/блокировщик)
+          return;
+        }
+        let settled = false;
+        const done = (fn, v) => { if (!settled) { settled = true; fn(v); } };
+        try {
+          window.yaContextCb = window.yaContextCb || [];
+          window.yaContextCb.push(() => {
+            try {
+              const platform = Ya.Context.AdvManager.getPlatform() === 'desktop' ? 'desktop' : 'touch';
+              Ya.Context.AdvManager.render({
+                blockId,
+                type: 'rewarded',
+                platform,
+                onRewarded: (isRewarded) => {
+                  if (isRewarded) done(resolve, true);
+                  else done(reject, new Error('reward_not_earned')); // закрыл раньше таймера
+                }
+              });
+            } catch (e) { done(reject, e); }
+          });
+        } catch (e) { done(reject, e); }
+      });
+    }
+
     const BALANCE_CONFIG = {
       ENERGY: {
         BASE_MAX: 100,
@@ -13998,14 +14070,19 @@
           showPush('Энергетик!', `Бодрость восстановлена (+${reward}⚡)!`);
           if (sfx?.playSuccess) sfx.playSuccess();
         } catch (e) {
-          setAdsUnavailable(true);
-          setEnergyAdFailed(true);
-          showPush(
-            'Реклама недоступна',
-            isOnline
-              ? 'Не удалось загрузить ролик. Можно купить энергетик.'
-              : 'Нет подключения к интернету. Можно купить энергетик.'
-          );
+          if (e && e.message === 'reward_not_earned') {
+            // Зритель закрыл ролик раньше таймера: реклама жива, награды просто нет
+            showPush('Ролик закрыт раньше времени', 'Досмотрите рекламу до конца, чтобы получить энергетик.');
+          } else {
+            setAdsUnavailable(true);
+            setEnergyAdFailed(true);
+            showPush(
+              'Реклама недоступна',
+              isOnline
+                ? 'Не удалось загрузить ролик. Можно купить энергетик.'
+                : 'Нет подключения к интернету. Можно купить энергетик.'
+            );
+          }
         } finally {
           adLockRef.current = false;
           adPausedRef.current = false;
@@ -16460,7 +16537,17 @@
 
       const requestRewardedAd = (placement) => new Promise((resolve, reject) => {
         if (!window.ReactNativeWebView) {
-          reject(new Error('no_native_ads'));
+          // Веб-ветка (сайт/PWA на iPhone): rewarded-блоки РСЯ для сайтов
+          if (!isWebAdsConfigured()) {
+            reject(new Error('no_native_ads'));
+            return;
+          }
+          ensureWebAdsSdk();
+          const timeout = setTimeout(() => reject(new Error('ad_timeout')), 180000);
+          showWebRewardedAd(placement).then(
+            (v) => { clearTimeout(timeout); resolve(v); },
+            (e) => { clearTimeout(timeout); reject(e); }
+          );
           return;
         }
         const requestId = `ad_${++adRequestSeqRef.current}_${Date.now()}`;
@@ -16484,7 +16571,11 @@
       });
 
       const preloadRewardedAd = (placement) => {
-        if (!window.ReactNativeWebView) return;
+        if (!window.ReactNativeWebView) {
+          // В браузере «предзагрузка» — это прогрев SDK РСЯ, сам блок рендерится по клику
+          if (isWebAdsConfigured()) ensureWebAdsSdk();
+          return;
+        }
         try {
           window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'PRELOAD_REWARDED', placement }));
         } catch (_) { }
@@ -25564,12 +25655,16 @@
                         triggerBuyerCallForCar(target);
                         showPush('🔥 Покупатель на линии!', 'Ответьте на входящий звонок');
                       } catch (e) {
-                        setAdsUnavailable(true);
-                        setTurboAdFailed(true);
-                        showPush(
-                          'Реклама не загрузилась',
-                          `Можно вызвать покупателя за ${turboFallbackPrice.toLocaleString()} ₽.`
-                        );
+                        if (e && e.message === 'reward_not_earned') {
+                          showPush('Ролик закрыт раньше времени', 'Досмотрите рекламу до конца, чтобы вызвать покупателя.');
+                        } else {
+                          setAdsUnavailable(true);
+                          setTurboAdFailed(true);
+                          showPush(
+                            'Реклама не загрузилась',
+                            `Можно вызвать покупателя за ${turboFallbackPrice.toLocaleString()} ₽.`
+                          );
+                        }
                       } finally {
                         adLockRef.current = false;
                         adPausedRef.current = false;
