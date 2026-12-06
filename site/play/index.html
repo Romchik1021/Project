@@ -6,15 +6,6 @@
   <link rel="preload" as="image" href="assets/splash.png">
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Барыга: Автоимперия</title>
-  <meta name="theme-color" content="#020617">
-  <meta name="description" content="Симулятор перекупа: авторынок, торг, диагностика, ремонт и своя автоимперия.">
-  <link rel="icon" type="image/png" href="icon-192.png">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Барыга">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icon-180.png">
   <script>
     if (typeof window !== 'undefined' && !window.__DEV__) {
       const noop = function () { };
@@ -3878,8 +3869,7 @@
       return Math.max(2000, Math.min(300000, scaled || BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE || 5000));
     }
 
-const PWA_NO_ADS = true;
-        const BALANCE_CONFIG = {
+    const BALANCE_CONFIG = {
       ENERGY: {
         BASE_MAX: 100,
         COFFEE_RESTORE: 20,       // Было 30. Легкий аварийный перекус за рубли
@@ -16181,7 +16171,7 @@ const PWA_NO_ADS = true;
       const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false);
       const [adsUnavailable, setAdsUnavailable] = useState(false);
 
-      const canUseAd = !PWA_NO_ADS && BALANCE_CONFIG.ENERGY.ADS_ENABLED && isOnline && !adsUnavailable;
+      const canUseAd = BALANCE_CONFIG.ENERGY.ADS_ENABLED && isOnline && !adsUnavailable;
       const nextAdEnergyReward = getAdEnergyReward(player?.energyDrinksToday || 0);
       const turboFallbackPrice = turboModalCar ? getTurboFallbackPrice(turboModalCar) : BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE;
 
@@ -18156,8 +18146,12 @@ const PWA_NO_ADS = true;
             showPush('Ошибка импорта', 'Не удалось прочитать выбранный файл.');
           }
         };
-        // Аппаратная кнопка «Назад» на главном экране открывает штатный диалог выхода
-        window.__openExitModal = () => setIsExitGameModalOpen(true);
+        // Аппаратная кнопка «Назад» на главном экране открывает штатный диалог выхода.
+        // Аудит B3: во время живого обучения (LiveTutorial) exit-модалка под спотлайтом = NO-OP.
+        window.__openExitModal = () => {
+          if (tutorialActiveRef.current) return;
+          setIsExitGameModalOpen(true);
+        };
       }, [activeApp, navHistory]);
 
       const travelToActiveCar = () => {
@@ -23597,11 +23591,21 @@ const PWA_NO_ADS = true;
             }
           }
 
-          Object.keys(data).forEach(k => {
-            if (typeof data[k] === 'string') {
+          // Аудит B1: белый список ключей = как в collectSaveBackup (baryga_/reseller_/player);
+          // запись неатомарна — при ошибке (квота и т.п.) откатываем уже записанные ключи.
+          const importableKeys = Object.keys(data).filter(k =>
+            typeof data[k] === 'string' &&
+            (k.startsWith('baryga_') || k.startsWith('reseller_') || k === 'player'));
+          const writtenKeys = [];
+          try {
+            importableKeys.forEach(k => {
               localStorage.setItem(k, data[k]);
-            }
-          });
+              writtenKeys.push(k);
+            });
+          } catch (storageErr) {
+            writtenKeys.forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });
+            throw storageErr;
+          }
 
           // Обновление React-стейтов логистики при импорте строго с фоллбэками
           if (sanitizedSave) {
@@ -25061,7 +25065,7 @@ const PWA_NO_ADS = true;
                   <p className="text-xs text-slate-300 text-left leading-relaxed">
                     {canUseAd && !energyAdFailed
                       ? 'Посмотрите короткий рекламный ролик и сразу восполните энергию. Это бесплатно.'
-                      : PWA_NO_ADS ? 'Купить энергетик за рубли.' : 'Реклама не загрузилась. Можно купить энергетик.'}
+                      : 'Реклама не загрузилась. Можно купить энергетик.'}
                   </p>
                 </div>
                 <div className="space-y-2 pt-1">
@@ -25154,7 +25158,7 @@ const PWA_NO_ADS = true;
                     <br /><br />
                     {canUseAd && !turboAdFailed
                       ? 'Вы можете поднять объявление в ТОП прямо сейчас за просмотр короткого спонсорского ролика — звонок платежеспособного клиента придёт сразу после просмотра.'
-                      : PWA_NO_ADS ? `Можно сразу вызвать покупателя за ${turboFallbackPrice.toLocaleString()} ₽.` : `Реклама не загрузилась. Можно сразу вызвать покупателя за ${turboFallbackPrice.toLocaleString()} ₽.`}
+                      : `Реклама не загрузилась. Можно сразу вызвать покупателя за ${turboFallbackPrice.toLocaleString()} ₽.`}
                   </p>
                 </div>
 
@@ -32912,6 +32916,7 @@ const PWA_NO_ADS = true;
                   <div className="grid grid-cols-2 gap-2 pt-1">
                     <button
                       type="button"
+                      data-back-close
                       onClick={() => {
                         if (sfx && sfx.playTap) sfx.playTap();
                         setIsExitGameModalOpen(false);
@@ -32976,7 +32981,7 @@ const PWA_NO_ADS = true;
                     </div>
                     <div>
                       <div className="font-bold text-white text-xs mb-1">3. Реклама и рекламный SDK</div>
-                      <p className="text-slate-400 text-[11px]">В веб-версии реклама не используется.</p>
+                      <p className="text-slate-400 text-[11px]">Для показа рекламы с вознаграждением используется Yandex Mobile Ads. Яндекс может обрабатывать рекламный идентификатор устройства (AD_ID), модель устройства, версию ОС, IP-адрес и сведения о показе/клике — для подбора рекламы, ограничения частоты и защиты от мошенничества. Разработчик получает только агрегированную статистику. Персонализацию можно отключить в настройках Android → Google → Реклама. Политика Яндекса: yandex.ru/legal/confidential</p>
                     </div>
                     <div>
                       <div className="font-bold text-white text-xs mb-1">4. Право на удаление данных</div>
@@ -35977,14 +35982,6 @@ const PWA_NO_ADS = true;
     const rootElement = document.getElementById('root');
     const root = ReactDOM.createRoot(rootElement);
     root.render(<GameRoot />);
-  </script>
-
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
-      });
-    }
   </script>
 </body>
 

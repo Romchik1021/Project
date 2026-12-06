@@ -15483,7 +15483,10 @@ function App() {
         showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0438\u043C\u043F\u043E\u0440\u0442\u0430", "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u044B\u0439 \u0444\u0430\u0439\u043B.");
       }
     };
-    window.__openExitModal = () => setIsExitGameModalOpen(true);
+    window.__openExitModal = () => {
+      if (tutorialActiveRef.current) return;
+      setIsExitGameModalOpen(true);
+    };
   }, [activeApp, navHistory]);
   const travelToActiveCar = () => {
     if (!activeCar || canInspectPhysicalCar) return;
@@ -20121,11 +20124,22 @@ function App() {
           }
         }
       }
-      Object.keys(data).forEach((k) => {
-        if (typeof data[k] === "string") {
+      const importableKeys = Object.keys(data).filter((k) => typeof data[k] === "string" && (k.startsWith("baryga_") || k.startsWith("reseller_") || k === "player"));
+      const writtenKeys = [];
+      try {
+        importableKeys.forEach((k) => {
           localStorage.setItem(k, data[k]);
-        }
-      });
+          writtenKeys.push(k);
+        });
+      } catch (storageErr) {
+        writtenKeys.forEach((k) => {
+          try {
+            localStorage.removeItem(k);
+          } catch (_) {
+          }
+        });
+        throw storageErr;
+      }
       if (sanitizedSave) {
         setBranches(sanitizedSave.branches && typeof sanitizedSave.branches === "object" ? sanitizedSave.branches : {});
         setDeliveries(Array.isArray(sanitizedSave.deliveries) ? sanitizedSave.deliveries : []);
@@ -23971,6 +23985,7 @@ function App() {
       "button",
       {
         type: "button",
+        "data-back-close": true,
         onClick: () => {
           if (sfx && sfx.playTap) sfx.playTap();
           setIsExitGameModalOpen(false);

@@ -18146,8 +18146,12 @@
             showPush('Ошибка импорта', 'Не удалось прочитать выбранный файл.');
           }
         };
-        // Аппаратная кнопка «Назад» на главном экране открывает штатный диалог выхода
-        window.__openExitModal = () => setIsExitGameModalOpen(true);
+        // Аппаратная кнопка «Назад» на главном экране открывает штатный диалог выхода.
+        // Аудит B3: во время живого обучения (LiveTutorial) exit-модалка под спотлайтом = NO-OP.
+        window.__openExitModal = () => {
+          if (tutorialActiveRef.current) return;
+          setIsExitGameModalOpen(true);
+        };
       }, [activeApp, navHistory]);
 
       const travelToActiveCar = () => {
@@ -23587,11 +23591,21 @@
             }
           }
 
-          Object.keys(data).forEach(k => {
-            if (typeof data[k] === 'string') {
+          // Аудит B1: белый список ключей = как в collectSaveBackup (baryga_/reseller_/player);
+          // запись неатомарна — при ошибке (квота и т.п.) откатываем уже записанные ключи.
+          const importableKeys = Object.keys(data).filter(k =>
+            typeof data[k] === 'string' &&
+            (k.startsWith('baryga_') || k.startsWith('reseller_') || k === 'player'));
+          const writtenKeys = [];
+          try {
+            importableKeys.forEach(k => {
               localStorage.setItem(k, data[k]);
-            }
-          });
+              writtenKeys.push(k);
+            });
+          } catch (storageErr) {
+            writtenKeys.forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });
+            throw storageErr;
+          }
 
           // Обновление React-стейтов логистики при импорте строго с фоллбэками
           if (sanitizedSave) {
@@ -32902,6 +32916,7 @@
                   <div className="grid grid-cols-2 gap-2 pt-1">
                     <button
                       type="button"
+                      data-back-close
                       onClick={() => {
                         if (sfx && sfx.playTap) sfx.playTap();
                         setIsExitGameModalOpen(false);
