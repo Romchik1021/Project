@@ -14,7 +14,9 @@ const exported = `
 ;globalThis.__E = {
   roundPrice, getRequiredXP, generateCarLot, syncCarDiagnostics, resolveEngineFault,
   getAllKnownDefects, getCarMarketEstimate, getPaintThickness, evaluateGostPlate,
-  getPerkBonusValue, BALANCE_CONFIG, EQUIP_PRICES, ACHIEVEMENTS_DB, MARKET_TIER_UNLOCK
+  getPerkBonusValue, BALANCE_CONFIG, EQUIP_PRICES, ACHIEVEMENTS_DB, MARKET_TIER_UNLOCK,
+  getSkillRankCost, getMaxSkillPointsPool, getSpentSkillPoints, SKILLS_DB, PLAYER_RANKS,
+  getCityBuyMod, getCityDemandMod, calculateCarrierQuote
 };`;
 
 function el() {
@@ -103,7 +105,7 @@ for (let lvl = 1; lvl <= 60; lvl++) {
   ok('xp grows on lvl ' + lvl, xp > prevXp, xp + ' vs ' + prevXp);
   prevXp = xp;
 }
-ok('xp lvl1 = 180', E.getRequiredXP(1) === 180, E.getRequiredXP(1));
+ok('xp lvl1 = 120', E.getRequiredXP(1) === 120, E.getRequiredXP(1));
 
 // 3. Генерация машин
 let genOk = true;
@@ -185,7 +187,22 @@ ok('evaluateGostPlate returns markup', plate && typeof plate.markup === 'number'
 // 8. Конфиги и награды
 const P = E.BALANCE_CONFIG.PRICING;
 ok('markup budget 15', P.MAX_MARKUP_TIER.budget === 15, P.MAX_MARKUP_TIER.budget);
-ok('markup luxury 5', P.MAX_MARKUP_TIER.luxury === 5);
+ok('markup luxury 9', P.MAX_MARKUP_TIER.luxury === 9);
+
+// 8.1 Прогрессия: ранги, стоимость перков
+ok('ranks to lvl 50', E.PLAYER_RANKS.length === 14 && E.PLAYER_RANKS[E.PLAYER_RANKS.length - 1].minLvl === 50, E.PLAYER_RANKS.length);
+ok('rank cost 1/1/1/2/3', E.getSkillRankCost(1) === 1 && E.getSkillRankCost(3) === 1 && E.getSkillRankCost(4) === 2 && E.getSkillRankCost(5) === 3);
+ok('skill pool = 88', E.getMaxSkillPointsPool() === E.SKILLS_DB.length * 8, E.getMaxSkillPointsPool());
+ok('spent SP for 5/5 = 8', E.getSpentSkillPoints({ eye: 5 }) === 8, E.getSpentSkillPoints({ eye: 5 }));
+
+// 8.2 География: арбитраж и автовоз
+ok('buy mod samara budget < 1', E.getCityBuyMod('Самара', 'budget') < 1, E.getCityBuyMod('Самара', 'budget'));
+ok('buy mod default = 1', E.getCityBuyMod('Тверь', 'budget') === 1);
+ok('demand msk > 1', E.getCityDemandMod('Москва') > 1, E.getCityDemandMod('Москва'));
+const qCar = { currentValue: 200000, marketValue: 200000 };
+const q1 = E.calculateCarrierQuote(qCar, 'Москва', 'Екатеринбург', false, false, 0);
+const q2 = E.calculateCarrierQuote(qCar, 'Москва', 'Екатеринбург', false, false, 1);
+ok('carrier batch discount 20%', q1.allowed && q2.allowed && q2.cost < q1.cost && q2.batchDiscount === 0.8, q1.cost + ' -> ' + q2.cost);
 ok('floor budget 0.82', P.MIN_FLOOR_BY_TIER.budget === 0.82, P.MIN_FLOOR_BY_TIER.budget);
 ok('floor luxury 0.94', P.MIN_FLOOR_BY_TIER.luxury === 0.94);
 ok('equip gauge 25/70k', E.EQUIP_PRICES.gaugeTier[1] === 25000 && E.EQUIP_PRICES.gaugeTier[2] === 70000);

@@ -3696,7 +3696,7 @@
     }
 
     function getRequiredXP(lvl) {
-      return Math.round(180 * Math.pow(lvl, 1.35));
+      return Math.round(120 * Math.pow(lvl, 1.22));
     }
 
     // Все денежные величины в игре округляются до 500 ₽: никаких «копеек» в ценах
@@ -3966,9 +3966,9 @@
           budget: 15,
           comfort: 12,
           business: 9,
-          premium: 7,
-          sport: 6,
-          luxury: 5
+          premium: 10,
+          sport: 10,
+          luxury: 9
         }
       },
 
@@ -4045,7 +4045,7 @@
           DEFAULT_COST: 80000
         },
         SERVICES: {
-          MIN_LEVEL: 15, // Строго с 15 уровня (ранг «Легенда Рынка»)
+          MIN_LEVEL: 12, // С ранга «Магнат»+ (12 уровень)
           DETAILER: {
             id: 'detailer',
             title: 'Мастер предпродажки',
@@ -4107,7 +4107,7 @@
       },
 
       REMOTE_INSPECTOR: {
-        MIN_LEVEL: 10, // Ранг «Магнат»
+        MIN_LEVEL: 7, // Ранг «АвтоБарыга»
         ALLOWED_CATEGORIES: ['business', 'sport', 'premium', 'luxury'],
         ENERGY_COST: 1, // 1 ⚡ на координацию эксперта
         FEES: {
@@ -4147,6 +4147,61 @@
     };
 
 
+    // Региональный арбитраж: где дешевле покупать и где быстрее продавать.
+    // BUY — множитель цены продавца (ниже 1 = выгодная закупка), DEMAND — множитель скорости сбыта.
+    const CITY_MARKET_MODS = {
+      BUY: {
+        sam: { budget: 0.88 },            // Родина АвтоВАЗа: классика и бюджет дешевле
+        omsk: { budget: 0.92 },
+        krd: { budget: 0.94 },            // Юг: живое железо, но бюджет чуть дешевле
+        vld: { comfort: 0.85, sport: 0.88 }, // Порт JDM: правый руль и спорт дешевле
+        khb: { comfort: 0.92 },
+        nsk: { comfort: 0.92 },           // Сибирские седаны
+        msk: { premium: 1.05, luxury: 1.05 } // В столице премиум дороже на старте
+      },
+      DEMAND: { // >1 — покупатели звонят быстрее, <1 — рынок вялый
+        msk: 1.30, podolsk: 1.10, spb: 1.15,
+        kzn: 1.05, ekb: 1.05,
+        nsk: 1.05,
+        vld: 0.90, khb: 0.90, blg: 0.85
+      }
+    };
+
+    function getCityBuyMod(cityName, tier) {
+      const city = typeof resolveCityIdentityStrict === 'function' ? resolveCityIdentityStrict(cityName) : null;
+      if (!city) return 1;
+      return CITY_MARKET_MODS.BUY[city.id]?.[tier] || 1;
+    }
+
+    function getCityDemandMod(cityName) {
+      const city = typeof resolveCityIdentityStrict === 'function' ? resolveCityIdentityStrict(cityName) : null;
+      if (!city) return 1;
+      return CITY_MARKET_MODS.DEMAND[city.id] || 1;
+    }
+
+    // Глобальный контекст спроса (горячие точки и «вычерпанность» рынка).
+    // Синхронизируется из состояния игрока, чтобы чистые генераторы видели актуальные модификаторы.
+    window.__marketCtx = window.__marketCtx || { hotSpot: null, farm: null, day: 1 };
+
+    function getHotSpotDemandBonus(cityName, tier) {
+      const hs = window.__marketCtx?.hotSpot;
+      if (!hs) return 1;
+      if ((Number(hs.expiresDay) || 0) < (Number(window.__marketCtx?.day) || 0)) return 1;
+      const city = typeof resolveCityIdentityStrict === 'function' ? resolveCityIdentityStrict(cityName) : null;
+      if (!city || city.name !== hs.cityName) return 1;
+      if (hs.tier && hs.tier !== 'any' && hs.tier !== tier) return 1;
+      return 1 + (Number(hs.bonusPct) || 0) / 100;
+    }
+
+    // Сколько дней подряд игрок «доит» один город (0 = свежий рынок, макс 4)
+    function getFarmFatigue(cityName) {
+      const farm = window.__marketCtx?.farm;
+      if (!farm) return 0;
+      const city = typeof resolveCityIdentityStrict === 'function' ? resolveCityIdentityStrict(cityName) : null;
+      if (!city || city.name !== farm.cityName) return 0;
+      return Math.max(0, Math.min(4, (Number(farm.days) || 1) - 1));
+    }
+
     const EQUIP_PRICES = {
       gaugeTier: { 1: 25000, 2: 70000 },
       obdTier: { 1: 18000, 2: 85000, 3: 250000 },
@@ -4171,7 +4226,7 @@
       { id: 'shark_bargain', title: 'Акула перекупа', desc: 'Сбить цену в торге более чем на 15%', reward: 3000, xp: 60, icon: 'fa-handshake' },
       { id: 'detective', title: 'Шерлок у капота', desc: 'Обнаружить 2 и более дефекта в одном автомобиле', reward: 2000, xp: 50, icon: 'fa-magnifying-glass' },
       { id: 'millionaire', title: 'Первый миллион', desc: 'Накопить на балансе 1 000 000 ₽', reward: 250000, xp: 200, icon: 'fa-money-bill-trend-up' },
-      { id: 'garage_king', title: 'Магнат автопарка', desc: 'Расширить гараж до 4 и более мест', reward: 100000, xp: 120, icon: 'fa-warehouse' },
+      { id: 'garage_king', title: 'Магнат автопарка', desc: 'Расширить гараж до 4 и более мест', reward: 40000, xp: 200, icon: 'fa-warehouse' },
       { id: 'clean_rep', title: 'Кристальная репутация', desc: 'Достичь максимального рейтинга доверия 5.0 звёзд', reward: 50000, xp: 100, icon: 'fa-star' },
       { id: 'repair_master', title: 'Золотые руки', desc: 'Качественно отремонтировать Check Engine в сервисе', reward: 7000, xp: 70, icon: 'fa-wrench' },
       { id: 'media_star', title: 'Блогер миллионник', desc: 'Набрать 1 000 подписчиков в AvtoBlog', reward: 75000, xp: 150, icon: 'fa-camera-retro' },
@@ -4179,15 +4234,15 @@
       { id: 'elm_surprise', title: 'Китайский сюрприз', desc: 'Столкнуться со сбоем или возвратом ошибки сканера ELM 327', reward: 20000, xp: 40, icon: 'fa-microchip' },
       { id: 'ultrasound_pro', title: 'Рентген на колёсах', desc: 'Вскрыть скрытую пену в порогах дефектоскопом «Коршун»', reward: 45000, xp: 80, icon: 'fa-crosshairs' },
       { id: 'ecu_hacker', title: 'Хакер ЭБУ', desc: 'Успешно закодировать скрытые опции через Launch PROS', reward: 50000, xp: 90, icon: 'fa-wand-magic-sparkles' },
-      { id: 'workshop_max', title: 'Полный фарш цеха', desc: 'Собрать топовый комплект оснащения мастерской', reward: 500000, xp: 400, icon: 'fa-gears' },
+      { id: 'workshop_max', title: 'Полный фарш цеха', desc: 'Собрать топовый комплект оснащения мастерской', reward: 200000, xp: 800, icon: 'fa-gears' },
       { id: 'anti_reseller', title: 'Выкуси, перекуп!', desc: 'Разоблачить «Опытного перекупа» со скрученным пробегом', reward: 70000, xp: 120, icon: 'fa-user-secret' },
       { id: 'bank_trap', title: 'Банковский капкан', desc: 'Выявить залог/лизинг в отчете РСА до покупки', reward: 45000, xp: 80, icon: 'fa-building-columns' },
       { id: 'door_slam', title: 'Дверью хлопнул', desc: 'Получить свой первый ЧС от продавца за наглый торг', reward: 500, xp: 30, icon: 'fa-ban' },
       { id: 'stripped_car', title: 'Голый кузов', desc: 'Снять с одного автомобиля сразу все 3 типа ништяков на продажу', reward: 60000, xp: 100, icon: 'fa-scissors' },
-      { id: 'white_history', title: 'Белая история', desc: 'Отремонтировать 3 автомобиля оригинальными запчастями с чеками', reward: 150000, xp: 180, icon: 'fa-file-circle-check' },
+      { id: 'white_history', title: 'Белая история', desc: 'Отремонтировать 3 автомобиля оригинальными запчастями с чеками', reward: 60000, xp: 300, icon: 'fa-file-circle-check' },
       { id: 'phoenix_car', title: 'Восставший из пепла', desc: 'Восстановить авто с чеком и продать с наваром от +35%', reward: 15000, xp: 250, icon: 'fa-fire' },
       { id: 'accountant', title: 'Педантичный бухгалтер', desc: 'Воспользоваться выпиской истории операций в П-Банке', reward: 10000, xp: 30, icon: 'fa-calendar-days' },
-      { id: 'fed_network', title: 'Федеральная сеть', desc: 'Приобрести автомобили минимум в 4 разных городах РФ', reward: 300000, xp: 300, icon: 'fa-map-location-dot' },
+      { id: 'fed_network', title: 'Федеральная сеть', desc: 'Приобрести автомобили минимум в 4 разных городах РФ', reward: 120000, xp: 600, icon: 'fa-map-location-dot' },
       { id: 'guild_master', title: 'Подборщик высшей гильдии', desc: 'Выполнить 5 клиентских заказов на автоподбор под ключ', reward: 60000, xp: 300, icon: 'fa-award' },
       { id: 'all_cars_in_garage', title: 'Абсолютный коллекционер', desc: 'Собрать 105 разных моделей автомобилей за всё время игры', reward: 10000000, xp: 5000, icon: 'fa-cubes-stacked' },
       { id: 'baptism_by_fire', title: 'Боевое крещение', desc: 'Пройти стартовую цепочку квестов «Курс молодого перекупа»', reward: 5000, xp: 50, icon: 'fa-graduation-cap' },
@@ -4271,7 +4326,7 @@
       return pool[pool.length - 1];
     }
 
-    function generateFoundTrunkPlate(car) {
+    function generateFoundTrunkPlate(car, playerLevel = 1) {
       const city = car?.purchaseCity || car?.city || car?.currentCity || 'Москва';
       const region = CITY_PLATE_REGIONS[city] || CITY_PLATE_REGIONS['Москва'] || '777';
       const seriesPool = [
@@ -4283,7 +4338,9 @@
       const [l1, l2, l3] = seriesPool[Math.floor(Math.random() * seriesPool.length)];
       const digits = digitsPool[Math.floor(Math.random() * digitsPool.length)];
       const ev = evaluateGostPlate(l1, digits, l2, l3, region);
-      const cappedMarkup = Math.min(50000, Math.max(15000, Number(ev.markup) || 15000));
+      // Кап по уровню: ранний игрок не должен лутать номера дороже своего прогресса (анти-«миллионы в первые дни»)
+      const lvlCap = Math.min(50000, 15000 + Math.max(1, Number(playerLevel) || 1) * 2500);
+      const cappedMarkup = Math.min(lvlCap, Math.max(15000, Number(ev.markup) || 15000));
       return {
         ...ev,
         markup: cappedMarkup,
@@ -4307,6 +4364,13 @@
       { minLvl: 10, title: 'Магнат', icon: 'fa-gem', color: 'text-purple-400' },
       { minLvl: 13, title: 'АвтоИмператор', icon: 'fa-chess-king', color: 'text-rose-400' },
       { minLvl: 16, title: 'Легенда Рынка', icon: 'fa-fire-flame-curved', color: 'text-yellow-300' },
+      { minLvl: 20, title: 'Гуру торга', icon: 'fa-comments-dollar', color: 'text-emerald-300' },
+      { minLvl: 25, title: 'Король перекупов', icon: 'fa-crown', color: 'text-amber-300' },
+      { minLvl: 30, title: 'Автоолигарх', icon: 'fa-gem', color: 'text-fuchsia-300' },
+      { minLvl: 35, title: 'Хозяин сети', icon: 'fa-network-wired', color: 'text-sky-300' },
+      { minLvl: 40, title: 'Властелин рынка', icon: 'fa-chess-king', color: 'text-rose-300' },
+      { minLvl: 45, title: 'Картель единого окна', icon: 'fa-building-columns', color: 'text-orange-300' },
+      { minLvl: 50, title: 'Легенда навсегда', icon: 'fa-fire-flame-curved', color: 'text-yellow-200' },
     ];
 
     function getRankByLevel(lvl) {
@@ -4399,7 +4463,7 @@
       } else {
         base = (newLevel % 2 === 0) ? 1 : 0; // Уровни 31-50: по 1 очку только на четных уровнях (10 очков)
       }
-      // Вехи 25/35/45 дают дополнительное очко: к 50-му уровню можно закрыть 10 из 11 перков
+      // Вехи 25/35/45 дают дополнительное очко: к 50-му уровню можно закрыть ~6-7 перков в макс
       const milestoneBonus = (newLevel === 25 || newLevel === 35 || newLevel === 45) ? 1 : 0;
       return base + milestoneBonus;
     }
@@ -4455,6 +4519,32 @@
       { key: 'garage_boss', title: 'Шеф Гаража', desc: '+15% за ранг к оплате сервисных заказов и -1 ⚡ за ранг на ремонт', maxLevel: 5 },
       { key: 'auctioneer', title: 'Аукционист', desc: 'Скидка на победную ставку в гаражах (-5% за ранг, до -25%) и шанс +4% за ранг выбить редкий джекпот/капсулу', maxLevel: 5 },
     ];
+
+    // Прогрессивная цена рангов навыка: ранги 1-3 по 1 SP, ранг 4 — 2 SP, ранг 5 — 3 SP.
+    // Полная прокачка всех навыков стоит 99 SP при доходе ~65 SP к 50 уровню — билд обязан выбирать.
+    const SKILL_RANK_COSTS = [1, 1, 1, 2, 3];
+
+    function getSkillRankCost(nextRank) {
+      return SKILL_RANK_COSTS[Math.max(0, Math.min(SKILL_RANK_COSTS.length - 1, nextRank - 1))] || 1;
+    }
+
+    function getMaxSkillPointsPool() {
+      return SKILLS_DB.reduce((sum, s) => {
+        const maxRank = s.maxLevel || 5;
+        let total = 0;
+        for (let r = 1; r <= maxRank; r++) total += getSkillRankCost(r);
+        return sum + total;
+      }, 0);
+    }
+
+    function getSpentSkillPoints(perks = {}) {
+      return SKILLS_DB.reduce((sum, s) => {
+        const cur = Math.max(0, Math.min(s.maxLevel || 5, Number(perks?.[s.key]) || 0));
+        let total = 0;
+        for (let r = 1; r <= cur; r++) total += getSkillRankCost(r);
+        return sum + total;
+      }, 0);
+    }
 
     const ENDGAME_GOALS_DB = [
       {
@@ -7028,6 +7118,14 @@
       let estimatedSeconds = Math.round(baseWaitSeconds * tierTimeMultiplier * penaltyMultiplier);
       let callChancePerTick = Math.min(0.85, (1 / (estimatedSeconds * 0.4)));
 
+      // Региональный спрос, горячие точки и «вычерпанность» рынка влияют на скорость сбыта
+      const dealCity = car?.currentCity || car?.city || '';
+      const demandMod = getCityDemandMod(dealCity) * getHotSpotDemandBonus(dealCity, tier) / (1 + getFarmFatigue(dealCity) * 0.05);
+      if (demandMod !== 1) {
+        estimatedSeconds = Math.max(8, Math.round(estimatedSeconds / demandMod));
+        callChancePerTick = Math.min(0.9, callChancePerTick * demandMod);
+      }
+
       if (car?.isPromoted) {
         estimatedSeconds = Math.max(8, Math.round(estimatedSeconds / (BALANCE_CONFIG.BRANCHES?.SERVICES?.PROMOTER?.speedMultiplier || 2.2)));
         callChancePerTick = Math.min(0.95, callChancePerTick * 2.2);
@@ -7071,6 +7169,12 @@
       if (car?.mods?.audioStripped || car?.mods?.wheelsStripped || car?.strippedMods?.includes('sub') || car?.strippedMods?.includes('wheels')) days += 1;
       if (car?.isPromoted) days = Math.max(1, days - 1);
       if (homeCluster === 'central') days = Math.max(1, days - 1);
+
+      // Региональный спрос и горячие точки ускоряют/тормозят первый звонок
+      const leadCity = car?.currentCity || car?.city || '';
+      const leadDemand = getCityDemandMod(leadCity) * getHotSpotDemandBonus(leadCity, tier);
+      if (leadDemand > 1) days = Math.max(1, Math.round(days / leadDemand));
+      else if (leadDemand < 1) days += 1;
 
       return Math.max(1, days + Math.floor(Math.random() * 2));
     }
@@ -7143,7 +7247,7 @@
     }
 
     // Опыт за сделку зависит от класса авто: дорогие машины двигают прогресс заметнее
-    const DEAL_XP_BY_TIER = { budget: 25, comfort: 35, business: 50, premium: 65, sport: 80, luxury: 100 };
+    const DEAL_XP_BY_TIER = { budget: 40, comfort: 60, business: 100, premium: 140, sport: 180, luxury: 250 };
 
     function generateCarLot(index = 1, forceCity = null, forceCategory = null, playerLevel = 1) {
       const allowedCats = getAllowedMarketCategories(playerLevel);
@@ -7346,6 +7450,13 @@
       const markupFactor = markupRange[0] + Math.random() * (markupRange[1] - markupRange[0]);
       let baseAsking = Math.round((sellerView.estimate * markupFactor) / 5000) * 5000;
       baseAsking += plateExtra;
+
+      // Региональный арбитраж: профильный регион продаёт дешевле, «вычерпанный» рынок — дороже
+      const regionBuyMod = getCityBuyMod(city, tmpl.category);
+      const farmMarkup = 1 + getFarmFatigue(city) * 0.02;
+      if (regionBuyMod !== 1 || farmMarkup !== 1) {
+        baseAsking = Math.max(5000, Math.round((baseAsking * regionBuyMod * farmMarkup) / 5000) * 5000);
+      }
 
       const fullCarProto = {
         ...partialCar,
@@ -8172,7 +8283,7 @@
       return { allowed: true, reason: null };
     }
 
-    function calculateCarrierQuote(car, fromCityLike, toCityLike, isExpress = false, isInsured = false) {
+    function calculateCarrierQuote(car, fromCityLike, toCityLike, isExpress = false, isInsured = false, batchCount = 0) {
       if (!car) {
         return { cost: 0, days: 0, distanceKm: 0, fromCity: null, toCity: null, allowed: false, reason: 'Автомобиль не найден', insuranceCost: 0, isInsured: false };
       }
@@ -8213,7 +8324,9 @@
 
       const carVal = Number(car.currentValue || car.marketValue || car.buyPrice || 100000);
       const insuranceCost = isInsured ? Math.round(carVal * (cfg.INSURANCE_RATE || 0.015)) : 0;
-      const baseFreight = (cfg.BASE_FEE + distanceKm * cfg.KM_RATE + carVal * cfg.VALUE_RATE) * (isExpress ? cfg.EXPRESS_MULTIPLIER : 1);
+      // Пакетная скидка: если по этому маршруту уже едет автовоз игрока, попутная подача дешевле на 20%
+      const batchDiscount = (Number(batchCount) || 0) >= 1 ? 0.8 : 1;
+      const baseFreight = (cfg.BASE_FEE + distanceKm * cfg.KM_RATE + carVal * cfg.VALUE_RATE) * (isExpress ? cfg.EXPRESS_MULTIPLIER : 1) * batchDiscount;
       const cost = Math.round(baseFreight + insuranceCost);
 
       return {
@@ -8225,7 +8338,8 @@
         allowed: true,
         reason: null,
         insuranceCost,
-        isInsured: Boolean(isInsured)
+        isInsured: Boolean(isInsured),
+        batchDiscount
       };
     }
 
@@ -8274,7 +8388,9 @@
       }
 
       const fromCityName = car.currentCity || car.city || 'Москва';
-      const quote = calculateCarrierQuote(car, fromCityName, targetCityLike, isExpress, isInsured);
+      const toCityResolved = (typeof targetCityLike === 'object' && targetCityLike?.id) ? targetCityLike : resolveCityIdentityStrict(targetCityLike);
+      const batchCount = (deliveries || []).filter(d => d && d.status === 'in_carrier_delivery' && d.toCityId === toCityResolved?.id).length;
+      const quote = calculateCarrierQuote(car, fromCityName, targetCityLike, isExpress, isInsured, batchCount);
       if (!quote.allowed) {
         return { allowed: false, reason: quote.reason, quote, targetBranchId: null };
       }
@@ -8521,7 +8637,7 @@
         return { success: false, reason: 'INVALID_CAR', message: 'Автомобиль не указан' };
       }
       const cfg = BALANCE_CONFIG?.REMOTE_INSPECTOR || {
-        MIN_LEVEL: 10,
+        MIN_LEVEL: 7,
         ALLOWED_CATEGORIES: ['business', 'sport', 'premium', 'luxury'],
         ENERGY_COST: 1,
         FEES: { business: 18000, sport: 22000, premium: 40000, luxury: 75000 },
@@ -8532,7 +8648,7 @@
 
       const playerLevel = Number(player?.level || 1);
       if (playerLevel < cfg.MIN_LEVEL) {
-        return { success: false, reason: 'LEVEL_TOO_LOW', message: 'Доступно с 10 уровня (ранг «Магнат»)' };
+        return { success: false, reason: 'LEVEL_TOO_LOW', message: 'Доступно с 7 уровня (ранг «АвтоБарыга»)' };
       }
 
       const tier = car.tier || car.category || 'budget';
@@ -8717,13 +8833,13 @@
 
     // Обработка разовой активации локального продвижения авто (Этап 6)
     function promoteCarListing(car, player) {
-      const minLevel = BALANCE_CONFIG?.BRANCHES?.SERVICES?.MIN_LEVEL || 15;
+      const minLevel = BALANCE_CONFIG?.BRANCHES?.SERVICES?.MIN_LEVEL || 12;
       const promoterCfg = BALANCE_CONFIG?.BRANCHES?.SERVICES?.PROMOTER || { costPerListing: 8000, speedMultiplier: 2.2 };
       if (!car || typeof car !== 'object') {
         return { success: false, reason: 'CAR_NOT_FOUND', message: 'Автомобиль не найден' };
       }
       if ((player?.level || 1) < minLevel) {
-        return { success: false, reason: 'LEVEL_TOO_LOW', message: 'Доступно с 15 уровня (ранг «Легенда Рынка»)' };
+        return { success: false, reason: 'LEVEL_TOO_LOW', message: 'Доступно с 12 уровня' };
       }
       if (!car.branchId || car.logisticsStatus !== 'at_branch') {
         return { success: false, reason: 'NOT_AT_BRANCH', message: 'Продвижение доступно только для авто в филиалах' };
@@ -8988,16 +9104,14 @@
           if (isTutDone) calcEarnedSP += 1;
 
           parsedSave.player.perks = parsedSave.player.perks || {};
-          let allocatedPerks = 0;
           SKILLS_DB.forEach(s => {
-            const v = Math.max(0, Math.min(5, Number(parsedSave.player.perks[s.key]) || 0));
+            const v = Math.max(0, Math.min(s.maxLevel || 5, Number(parsedSave.player.perks[s.key]) || 0));
             parsedSave.player.perks[s.key] = v;
-            allocatedPerks += v;
           });
           const starterPerkAllocated = (parsedSave.player.perks.mechanic > 0 || parsedSave.player.perks.psychologist > 0 || parsedSave.player.perks.it_diagnostic > 0) ? 1 : 0;
-          const netPerksBought = Math.max(0, allocatedPerks - starterPerkAllocated);
-          const expSP = Math.max(0, calcEarnedSP - netPerksBought);
-          parsedSave.player.skillPoints = Math.max(0, Math.min(55 - netPerksBought, Math.max(Number(parsedSave.player.skillPoints) || 0, expSP)));
+          const netPerksSpent = Math.max(0, getSpentSkillPoints(parsedSave.player.perks) - starterPerkAllocated);
+          const expSP = Math.max(0, calcEarnedSP - netPerksSpent);
+          parsedSave.player.skillPoints = Math.max(0, Math.min(getMaxSkillPointsPool() - netPerksSpent, Math.max(Number(parsedSave.player.skillPoints) || 0, expSP)));
           changed = true;
         }
         if (Array.isArray(parsedSave?.marketCars)) {
@@ -13447,16 +13561,14 @@
               if (isTutDone) calcEarnedSP += 1;
 
               const loadedPerks = { ...defaultPlayer.perks, ...(p.perks || {}) };
-              let allocatedPerks = 0;
               SKILLS_DB.forEach(s => {
-                const v = Math.max(0, Math.min(5, Number(loadedPerks[s.key]) || 0));
+                const v = Math.max(0, Math.min(s.maxLevel || 5, Number(loadedPerks[s.key]) || 0));
                 loadedPerks[s.key] = v;
-                allocatedPerks += v;
               });
               const starterPerkAllocated = (loadedPerks.mechanic > 0 || loadedPerks.psychologist > 0 || loadedPerks.it_diagnostic > 0) ? 1 : 0;
-              const netPerksBought = Math.max(0, allocatedPerks - starterPerkAllocated);
-              const expSP = Math.max(0, calcEarnedSP - netPerksBought);
-              const finalSkillPoints = Math.max(0, Math.min(55 - netPerksBought, Math.max(Number(p.skillPoints) || 0, expSP)));
+              const netPerksSpent = Math.max(0, getSpentSkillPoints(loadedPerks) - starterPerkAllocated);
+              const expSP = Math.max(0, calcEarnedSP - netPerksSpent);
+              const finalSkillPoints = Math.max(0, Math.min(getMaxSkillPointsPool() - netPerksSpent, Math.max(Number(p.skillPoints) || 0, expSP)));
 
               return {
                 ...defaultPlayer,
@@ -16147,6 +16259,8 @@
       playerRef.current = player;
       const marketCarsRef = useRef(marketCars);
       marketCarsRef.current = marketCars;
+      // Контекст спроса для чистых генераторов (горячие точки + вычерпанность рынка)
+      window.__marketCtx = { hotSpot: player?.hotSpot || null, farm: player?.farmCity || null, day: player?.day || 1 };
       const travelStateRef = useRef(travelState);
       travelStateRef.current = travelState;
       const isActionProcessingRef = useRef(false);
@@ -17668,12 +17782,46 @@
           const seasons = ['Зима ❄️', 'Весна 🌱', 'Лето ☀️', 'Осень 🍂'];
           const seasonIndex = (Math.floor((nextDayVal - 1) / 7) + 2) % seasons.length;
           const curSeason = seasons[seasonIndex];
+
+          // Горячая точка спроса: раз в 2-3 дня случайный город получает ажиот на класс авто
+          let hotSpot = p.hotSpot || null;
+          if (hotSpot && (Number(hotSpot.expiresDay) || 0) < nextDayVal) hotSpot = null;
+          if (!hotSpot && Math.random() < 0.4) {
+            const otherCities = CITIES_DB.filter(c => c.name !== (p.currentCity || ''));
+            const pick = otherCities[Math.floor(Math.random() * otherCities.length)];
+            if (pick) {
+              const tierKeys = ['any', 'budget', 'comfort', 'business', 'sport'];
+              const tierLabels = { any: 'на все авто', budget: 'на бюджетные авто', comfort: 'на комфорт-класс', business: 'на бизнес-класс', sport: 'на спорткары' };
+              const hsTier = tierKeys[Math.floor(Math.random() * tierKeys.length)];
+              hotSpot = {
+                cityName: pick.name,
+                tier: hsTier,
+                bonusPct: 12 + Math.floor(Math.random() * 9),
+                expiresDay: nextDayVal + 2
+              };
+              const hsCopy = hotSpot;
+              setTimeout(() => showPush('🔥 Горячая точка!', `В городе ${hsCopy.cityName} ажиот: спрос +${hsCopy.bonusPct}% (${tierLabels[hsCopy.tier]}). Привозите — разберут быстро!`), 600);
+            }
+          }
+
+          // Вычерпанность рынка: дни подряд в одном городе продавцы дорожают, покупатели остывают
+          const curCityName = p.currentCity || 'Москва';
+          const prevFarm = p.farmCity || null;
+          const farmCity = (prevFarm && prevFarm.cityName === curCityName)
+            ? { cityName: curCityName, days: (Number(prevFarm.days) || 1) + 1 }
+            : { cityName: curCityName, days: 1 };
+          if (farmCity.days === 3) {
+            setTimeout(() => showPush('Рынок вычерпан', `Вы ${farmCity.days} дн. подряд в городе ${curCityName}: цены продавцов растут, звонки редеют. Смените город!`), 900);
+          }
+
           return {
             ...p,
             day: nextDayVal,
             season: curSeason,
             cash: p.cash + emergencyGrant,
-            emergencyGrantsUsed: (Number(p.emergencyGrantsUsed) || 0) + (emergencyGrant > 0 ? 1 : 0)
+            emergencyGrantsUsed: (Number(p.emergencyGrantsUsed) || 0) + (emergencyGrant > 0 ? 1 : 0),
+            hotSpot,
+            farmCity
           };
         });
 
@@ -19640,8 +19788,8 @@
         const drop = pickTrunkLoot(car);
 
         if (drop.isPlate) {
-          const plate = generateFoundTrunkPlate(car);
-          const bonus = Math.min(50000, Math.max(15000, Number(plate.markup) || 15000));
+          const plate = generateFoundTrunkPlate(car, player?.level || 1);
+          const bonus = Math.max(15000, Number(plate.markup) || 15000);
           setTrunkPlateModal({ carId: car.id, plate, bonus });
           if (sfx?.playSuccess) sfx.playSuccess();
           else if (sfx?.playCash) sfx.playCash();
@@ -20704,7 +20852,9 @@
             currentDeliveries,
             selectedBranch.id
           );
-          quote = calculateCarrierQuote(car, curCity.name, selectedBranch.cityName || selectedBranch.cityId, carrierIsExpress, carrierIsInsured);
+          const toCityForQuote = resolveCityIdentityStrict(selectedBranch.cityName || selectedBranch.cityId);
+          const batchCountForQuote = (currentDeliveries || []).filter(d => d && d.status === 'in_carrier_delivery' && d.toCityId === toCityForQuote?.id).length;
+          quote = calculateCarrierQuote(car, curCity.name, selectedBranch.cityName || selectedBranch.cityId, carrierIsExpress, carrierIsInsured, batchCountForQuote);
           dispatchCheck = canDispatchCarrier(
             car,
             selectedBranch.cityId || selectedBranch.id,
@@ -20974,6 +21124,12 @@
                           {quote.cost.toLocaleString('ru-RU')} ₽
                         </span>
                       </div>
+                      {quote.batchDiscount < 1 && (
+                        <div className="text-[10px] text-emerald-400 font-bold flex items-center gap-1.5 pt-1">
+                          <i className="fa-solid fa-boxes-stacked"></i>
+                          <span>Пакетная скидка −20%: по маршруту уже едет ваш автовоз</span>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -21649,7 +21805,7 @@
       const renderRemoteInspectorBlock = (car) => {
         if (!car) return null;
         const cfg = BALANCE_CONFIG?.REMOTE_INSPECTOR || {
-          MIN_LEVEL: 10,
+          MIN_LEVEL: 7,
           ALLOWED_CATEGORIES: ['business', 'sport', 'premium', 'luxury'],
           FEES: { business: 18000, sport: 22000, premium: 40000, luxury: 75000 },
           DEFAULT_FEE: 25000
@@ -21674,7 +21830,7 @@
                 <i className="fa-solid fa-gem text-purple-400"></i>
                 <span>Клуб выездных экспертов</span>
               </span>
-              <span className="font-bold text-slate-400">Открывается на 10 ур. (Магнат)</span>
+              <span className="font-bold text-slate-400">Открывается на 7 ур. (АвтоБарыга)</span>
             </div>
           );
         }
@@ -21724,9 +21880,9 @@
 
       const handleToggleBranchDetailing = (branchId) => {
         const curLevel = playerRef.current?.level || player.level || 1;
-        const minLevel = BALANCE_CONFIG?.BRANCHES?.SERVICES?.MIN_LEVEL || 15;
+        const minLevel = BALANCE_CONFIG?.BRANCHES?.SERVICES?.MIN_LEVEL || 12;
         if (curLevel < minLevel) {
-          showToast('Недоступно', 'Доступно с 15 уровня (ранг «Легенда Рынка»)', 'warning');
+          showToast('Недоступно', 'Доступно с 12 уровня', 'warning');
           return;
         }
         sfx?.playTap?.();
@@ -22102,6 +22258,10 @@
         let gameMinutes = 120;
 
         if (normalizedMode === 'plane') {
+          if ((player.level || 1) < 6) {
+            showPush('Авиасообщение закрыто', 'Самолёты доступны с 6 уровня — бизнесмены летают, новички едут поездом.');
+            return;
+          }
           if (dist < 200) {
             showPush('Авиасообщение недоступно', 'В близлежащие города (до 200 км) самолёты не летают. Выберите поезд или попутку.');
             return;
@@ -22110,6 +22270,10 @@
           waitSec = 15;
           gameMinutes = 120;
         } else if (normalizedMode === 'train') {
+          if ((player.level || 1) < 3) {
+            showPush('Ж/д кассы закрыты', 'Поезд доступен с 3 уровня. Пока добирайтесь попуткой — дёшево и сурово.');
+            return;
+          }
           cost = Math.max(700, Math.round((2200 + dist * 2.2) * logDiscount));
           waitSec = 35;
           gameMinutes = 540;
@@ -22333,7 +22497,7 @@
           const planeEnergy = BALANCE_CONFIG.calculateTravel('plane', dist).energy;
           const trainEnergy = BALANCE_CONFIG.calculateTravel('train', dist).energy;
           const poputkaEnergy = BALANCE_CONFIG.calculateTravel('car', dist).energy;
-          return { ...city, dist, isLocked, hasFlight, planeCost, trainCost, poputkaCost, planeEnergy, trainEnergy, poputkaEnergy };
+          return { ...city, dist, isLocked, hasFlight, planeCost, trainCost, poputkaCost, planeEnergy, trainEnergy, poputkaEnergy, planeLocked: (player.level || 1) < 6, trainLocked: (player.level || 1) < 3 };
         }).sort((a, b) => a.dist - b.dist);
       }, [player.currentCity, player.level, player.perks.logistics]);
 
@@ -23001,7 +23165,10 @@
           addBankRecord('income', `Продажа ништяка: ${car.easterEgg.title}`, eggBonus, 'other');
           showPush('🎁 Ништяк продан!', `${car.easterEgg.title} принес +${eggBonus.toLocaleString()} ₽!`);
         }
-        addXP((DEAL_XP_BY_TIER[car.tier] || 25) + (analysis.pct >= 20 ? 10 : 0));
+        addXP((DEAL_XP_BY_TIER[car.tier] || 40)
+          + Math.round((Number(finalPrice) || 0) / 25000)
+          + Math.round(Math.max(0, Number(calculatedProfit) || 0) / 1500)
+          + (analysis.pct >= 20 ? 10 : 0));
         targetCar.isSold = true;
         setDeliveries(prev => prev.filter(d => d.carId !== targetCarId));
         setGarage(prev => prev.filter(c => c.id !== targetCarId));
@@ -23260,13 +23427,15 @@
 
       const upgradePerk = (perkKey) => {
         const cur = player.perks[perkKey] || 0;
-        const maxRank = 5;
+        const skillDef = SKILLS_DB.find(s => s.key === perkKey);
+        const maxRank = skillDef?.maxLevel || 5;
         if (cur >= maxRank) {
           showPush('Максимальный навык', `Навык уже прокачан до ${maxRank} уровня!`);
           return;
         }
-        if (player.skillPoints <= 0) {
-          showPush('Нет очков навыков', 'Повышайте уровень персонажа и статус перекупа, чтобы получать очки навыков.');
+        const rankCost = getSkillRankCost(cur + 1);
+        if ((player.skillPoints || 0) < rankCost) {
+          showPush('Нет очков навыков', `Для ранга ${cur + 1} нужно ${rankCost} очк. навыков. Повышайте уровень персонажа и статус перекупа.`);
           return;
         }
         sfx.playCash();
@@ -23276,10 +23445,34 @@
         }
         setPlayer(p => ({
           ...p,
-          skillPoints: p.skillPoints - 1,
+          skillPoints: p.skillPoints - rankCost,
           perks: { ...p.perks, [perkKey]: nextLevel }
         }));
         showPush('Навык улучшен!', `Уровень повышен до ${nextLevel}/${maxRank}!`);
+      };
+
+      const resetPerks = () => {
+        const spent = getSpentSkillPoints(player.perks || {});
+        if (spent <= 0) {
+          showPush('Сброс не нужен', 'У вас нет изученных навыков.');
+          return;
+        }
+        const totalAssets = (Number(player.cash) || 0) + (garage || []).reduce((sum, car) => sum + (Number(car?.currentValue) || 0), 0);
+        const resetCost = roundPrice(50000 + totalAssets * 0.05);
+        if ((player.cash || 0) < resetCost) {
+          sfx.playBuzzer?.();
+          showPush('Недостаточно средств', `Переобучение у наставника стоит ${resetCost.toLocaleString()} ₽.`);
+          return;
+        }
+        sfx.playCash();
+        setPlayer(p => ({
+          ...p,
+          cash: p.cash - resetCost,
+          skillPoints: (p.skillPoints || 0) + getSpentSkillPoints(p.perks || {}),
+          perks: Object.fromEntries(Object.keys(p.perks || {}).map(key => [key, 0]))
+        }));
+        addBankRecord('expense', 'Переобучение навыков (сброс перков)', resetCost, 'other');
+        showPush('Навыки сброшены!', `Возвращено ${spent} очк. навыков за ${resetCost.toLocaleString()} ₽. Распределите их заново.`);
       };
 
       const currentTheme = settings.theme === 'neon' ? 'theme-neon bg-[#07111f] border-pink-500/40 text-pink-50' :
@@ -23315,7 +23508,7 @@
           xp: 0,
           rank: getRankByLevel(level).title,
           claimedRankBonuses: earnedRanks,
-          skillPoints: Math.min(55, sp)
+          skillPoints: Math.min(getMaxSkillPointsPool(), sp)
         }));
         showPush('Режим разработчика', `Установлен уровень ${level} (${sp} SP)`);
       };
@@ -29990,7 +30183,7 @@
                               {/* Кнопки действий филиала */}
                               <div className="flex items-center gap-2 flex-wrap">
                                 {/* Переключатель сдельного авто-детейлинга (Этап 6) */}
-                                {player.level >= (BALANCE_CONFIG.BRANCHES?.SERVICES?.MIN_LEVEL || 15) ? (
+                                {player.level >= (BALANCE_CONFIG.BRANCHES?.SERVICES?.MIN_LEVEL || 12) ? (
                                   <button
                                     type="button"
                                     onClick={() => handleToggleBranchDetailing(branch.id)}
@@ -30006,10 +30199,10 @@
                                 ) : (
                                   <div
                                     className="px-2.5 py-1.5 bg-slate-800/40 border border-slate-700/50 text-slate-500 font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-not-allowed opacity-60"
-                                    title="Требуется 15 уровень (ранг «Легенда Рынка»)"
+                                    title="Требуется 12 уровень"
                                   >
                                     <i className="fa-solid fa-lock text-[10px]"></i>
-                                    <span>Детейлинг (ур. 15)</span>
+                                    <span>Детейлинг (ур. 12)</span>
                                   </div>
                                 )}
 
@@ -31269,7 +31462,7 @@
                       {SKILLS_DB.map(s => {
                         const cur = player.perks[s.key] || 0;
                         const maxRank = s.maxLevel || 5;
-                        const skillCost = s.cost || 1;
+                        const skillCost = getSkillRankCost(cur + 1);
                         const canUpgrade = (player.skillPoints || 0) >= skillCost && cur < maxRank;
                         return (
                           <div key={s.key} className={`border p-3.5 rounded-2xl flex items-center justify-between gap-3 shadow-md transition-all ${settings.theme === 'light' ? 'bg-white border-slate-200 hover:border-purple-300' : 'bg-slate-900 border-slate-800 hover:border-purple-500/30'}`}>
@@ -31278,9 +31471,9 @@
                                 <span>{s.title}</span>
                                 <span className={`font-mono font-normal text-[11px] ${settings.theme === 'light' ? 'text-purple-600' : 'text-purple-300'}`}>({cur} / {maxRank})</span>
                               </div>
-                              {/* 5-сегментная шкала прогресса */}
+                              {/* Сегментная шкала прогресса */}
                               <div className="flex items-center gap-1 mt-1.5">
-                                {[1, 2, 3, 4, 5].map((step) => (
+                                {Array.from({ length: maxRank }, (_, i) => i + 1).map((step) => (
                                   <div
                                     key={step}
                                     className={`h-1.5 w-4 rounded-full transition-all duration-300 ${step <= cur
@@ -31311,6 +31504,18 @@
                         );
                       })}
                     </div>
+
+                    {/* Переобучение: сброс всех навыков за деньги */}
+                    {getSpentSkillPoints(player.perks || {}) > 0 && (
+                      <button
+                        type="button"
+                        onClick={resetPerks}
+                        className={`w-full p-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2 transition active:scale-95 ${settings.theme === 'light' ? 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100' : 'bg-rose-950/40 border-rose-500/30 text-rose-300 hover:bg-rose-900/40'}`}
+                      >
+                        <i className="fa-solid fa-rotate-left"></i>
+                        <span>Переобучение: вернуть {getSpentSkillPoints(player.perks || {})} очк. за {roundPrice(50000 + ((Number(player.cash) || 0) + (garage || []).reduce((sum, car) => sum + (Number(car?.currentValue) || 0), 0)) * 0.05).toLocaleString()} ₽</span>
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -32118,36 +32323,41 @@
                           ) : (
                             <div className="grid grid-cols-3 gap-1.5 text-center">
                               <button
-                                disabled={!c.hasFlight}
+                                disabled={!c.hasFlight || c.planeLocked}
                                 onClick={() => executeDirectTravel(c.name, 'plane', targetedCarId)}
-                                className={`p-2 rounded-xl transition travel-btn-plane ${!c.hasFlight
+                                className={`p-2 rounded-xl transition travel-btn-plane ${(!c.hasFlight || c.planeLocked)
                                   ? 'bg-slate-950/40 border border-slate-800/60 opacity-40 cursor-not-allowed'
                                   : (player.energy || 0) < (c.planeEnergy || 10)
                                     ? 'bg-rose-950/40 border border-rose-500/40 opacity-70'
                                     : 'bg-indigo-950/70 border border-indigo-500/40 hover:bg-indigo-900 active:scale-95'
                                   }`}
                               >
-                                <div className={`text-[10px] font-bold ${!c.hasFlight ? 'text-slate-500' : 'text-indigo-300'}`}>
-                                  ✈️ {!c.hasFlight ? 'Нет рейса' : 'Самолёт'}
+                                <div className={`text-[10px] font-bold ${(!c.hasFlight || c.planeLocked) ? 'text-slate-500' : 'text-indigo-300'}`}>
+                                  ✈️ {c.planeLocked ? 'С 6 ур.' : (!c.hasFlight ? 'Нет рейса' : 'Самолёт')}
                                 </div>
                                 <div className="text-[11px] font-mono font-bold text-white mt-0.5">
-                                  {!c.hasFlight ? '—' : `${c.planeCost.toLocaleString()} ₽`}
+                                  {(!c.hasFlight || c.planeLocked) ? '—' : `${c.planeCost.toLocaleString()} ₽`}
                                 </div>
-                                {c.hasFlight && (
+                                {c.hasFlight && !c.planeLocked && (
                                   <div className="text-[9px] font-mono font-bold text-indigo-400 mt-0.5">{c.planeEnergy || 10}⚡</div>
                                 )}
                               </button>
 
                               <button
+                                disabled={c.trainLocked}
                                 onClick={() => executeDirectTravel(c.name, 'train', targetedCarId)}
-                                className={`p-2 rounded-xl active:scale-95 transition travel-btn-train ${(player.energy || 0) < (c.trainEnergy || 25)
-                                  ? 'bg-rose-950/40 border border-rose-500/40 opacity-70'
-                                  : 'bg-sky-950/70 border border-sky-500/40 hover:bg-sky-900'
+                                className={`p-2 rounded-xl transition travel-btn-train ${c.trainLocked
+                                  ? 'bg-slate-950/40 border border-slate-800/60 opacity-40 cursor-not-allowed'
+                                  : (player.energy || 0) < (c.trainEnergy || 25)
+                                    ? 'bg-rose-950/40 border border-rose-500/40 opacity-70'
+                                    : 'bg-sky-950/70 border border-sky-500/40 hover:bg-sky-900 active:scale-95'
                                   }`}
                               >
-                                <div className="text-[10px] text-sky-300 font-bold">🚆 Поезд</div>
-                                <div className="text-[11px] font-mono font-bold text-white mt-0.5">{c.trainCost.toLocaleString()} ₽</div>
-                                <div className="text-[9px] font-mono font-bold text-sky-400 mt-0.5">{c.trainEnergy || 25}⚡</div>
+                                <div className={`text-[10px] font-bold ${c.trainLocked ? 'text-slate-500' : 'text-sky-300'}`}>{c.trainLocked ? '🔒 С 3 ур.' : '🚆 Поезд'}</div>
+                                <div className="text-[11px] font-mono font-bold text-white mt-0.5">{c.trainLocked ? '—' : `${c.trainCost.toLocaleString()} ₽`}</div>
+                                {!c.trainLocked && (
+                                  <div className="text-[9px] font-mono font-bold text-sky-400 mt-0.5">{c.trainEnergy || 25}⚡</div>
+                                )}
                               </button>
 
                               <button

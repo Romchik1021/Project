@@ -3531,7 +3531,7 @@ if (typeof window !== "undefined") {
   });
 }
 function getRequiredXP(lvl) {
-  return Math.round(180 * Math.pow(lvl, 1.35));
+  return Math.round(120 * Math.pow(lvl, 1.22));
 }
 function roundPrice(value) {
   return Math.round((Number(value) || 0) / 500) * 500;
@@ -3792,9 +3792,9 @@ const BALANCE_CONFIG = {
       budget: 15,
       comfort: 12,
       business: 9,
-      premium: 7,
-      sport: 6,
-      luxury: 5
+      premium: 10,
+      sport: 10,
+      luxury: 9
     }
   },
   calculateTravel: (type, distanceKm) => {
@@ -3868,8 +3868,8 @@ const BALANCE_CONFIG = {
       DEFAULT_COST: 8e4
     },
     SERVICES: {
-      MIN_LEVEL: 15,
-      // Строго с 15 уровня (ранг «Легенда Рынка»)
+      MIN_LEVEL: 12,
+      // С ранга «Магнат»+ (12 уровень)
       DETAILER: {
         id: "detailer",
         title: "\u041C\u0430\u0441\u0442\u0435\u0440 \u043F\u0440\u0435\u0434\u043F\u0440\u043E\u0434\u0430\u0436\u043A\u0438",
@@ -3942,8 +3942,8 @@ const BALANCE_CONFIG = {
     }
   },
   REMOTE_INSPECTOR: {
-    MIN_LEVEL: 10,
-    // Ранг «Магнат»
+    MIN_LEVEL: 7,
+    // Ранг «АвтоБарыга»
     ALLOWED_CATEGORIES: ["business", "sport", "premium", "luxury"],
     ENERGY_COST: 1,
     // 1 ⚡ на координацию эксперта
@@ -3980,6 +3980,61 @@ const BALANCE_CONFIG = {
     return { rent, remoteBranchesRent, holdingFee, loanInterest, blogIncome, totalExpenses, netFlow };
   }
 };
+const CITY_MARKET_MODS = {
+  BUY: {
+    sam: { budget: 0.88 },
+    // Родина АвтоВАЗа: классика и бюджет дешевле
+    omsk: { budget: 0.92 },
+    krd: { budget: 0.94 },
+    // Юг: живое железо, но бюджет чуть дешевле
+    vld: { comfort: 0.85, sport: 0.88 },
+    // Порт JDM: правый руль и спорт дешевле
+    khb: { comfort: 0.92 },
+    nsk: { comfort: 0.92 },
+    // Сибирские седаны
+    msk: { premium: 1.05, luxury: 1.05 }
+    // В столице премиум дороже на старте
+  },
+  DEMAND: {
+    // >1 — покупатели звонят быстрее, <1 — рынок вялый
+    msk: 1.3,
+    podolsk: 1.1,
+    spb: 1.15,
+    kzn: 1.05,
+    ekb: 1.05,
+    nsk: 1.05,
+    vld: 0.9,
+    khb: 0.9,
+    blg: 0.85
+  }
+};
+function getCityBuyMod(cityName, tier) {
+  const city = typeof resolveCityIdentityStrict === "function" ? resolveCityIdentityStrict(cityName) : null;
+  if (!city) return 1;
+  return CITY_MARKET_MODS.BUY[city.id]?.[tier] || 1;
+}
+function getCityDemandMod(cityName) {
+  const city = typeof resolveCityIdentityStrict === "function" ? resolveCityIdentityStrict(cityName) : null;
+  if (!city) return 1;
+  return CITY_MARKET_MODS.DEMAND[city.id] || 1;
+}
+window.__marketCtx = window.__marketCtx || { hotSpot: null, farm: null, day: 1 };
+function getHotSpotDemandBonus(cityName, tier) {
+  const hs = window.__marketCtx?.hotSpot;
+  if (!hs) return 1;
+  if ((Number(hs.expiresDay) || 0) < (Number(window.__marketCtx?.day) || 0)) return 1;
+  const city = typeof resolveCityIdentityStrict === "function" ? resolveCityIdentityStrict(cityName) : null;
+  if (!city || city.name !== hs.cityName) return 1;
+  if (hs.tier && hs.tier !== "any" && hs.tier !== tier) return 1;
+  return 1 + (Number(hs.bonusPct) || 0) / 100;
+}
+function getFarmFatigue(cityName) {
+  const farm = window.__marketCtx?.farm;
+  if (!farm) return 0;
+  const city = typeof resolveCityIdentityStrict === "function" ? resolveCityIdentityStrict(cityName) : null;
+  if (!city || city.name !== farm.cityName) return 0;
+  return Math.max(0, Math.min(4, (Number(farm.days) || 1) - 1));
+}
 const EQUIP_PRICES = {
   gaugeTier: { 1: 25e3, 2: 7e4 },
   obdTier: { 1: 18e3, 2: 85e3, 3: 25e4 },
@@ -4002,7 +4057,7 @@ const ACHIEVEMENTS_DB = [
   { id: "shark_bargain", title: "\u0410\u043A\u0443\u043B\u0430 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430", desc: "\u0421\u0431\u0438\u0442\u044C \u0446\u0435\u043D\u0443 \u0432 \u0442\u043E\u0440\u0433\u0435 \u0431\u043E\u043B\u0435\u0435 \u0447\u0435\u043C \u043D\u0430 15%", reward: 3e3, xp: 60, icon: "fa-handshake" },
   { id: "detective", title: "\u0428\u0435\u0440\u043B\u043E\u043A \u0443 \u043A\u0430\u043F\u043E\u0442\u0430", desc: "\u041E\u0431\u043D\u0430\u0440\u0443\u0436\u0438\u0442\u044C 2 \u0438 \u0431\u043E\u043B\u0435\u0435 \u0434\u0435\u0444\u0435\u043A\u0442\u0430 \u0432 \u043E\u0434\u043D\u043E\u043C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u0435", reward: 2e3, xp: 50, icon: "fa-magnifying-glass" },
   { id: "millionaire", title: "\u041F\u0435\u0440\u0432\u044B\u0439 \u043C\u0438\u043B\u043B\u0438\u043E\u043D", desc: "\u041D\u0430\u043A\u043E\u043F\u0438\u0442\u044C \u043D\u0430 \u0431\u0430\u043B\u0430\u043D\u0441\u0435 1 000 000 \u20BD", reward: 25e4, xp: 200, icon: "fa-money-bill-trend-up" },
-  { id: "garage_king", title: "\u041C\u0430\u0433\u043D\u0430\u0442 \u0430\u0432\u0442\u043E\u043F\u0430\u0440\u043A\u0430", desc: "\u0420\u0430\u0441\u0448\u0438\u0440\u0438\u0442\u044C \u0433\u0430\u0440\u0430\u0436 \u0434\u043E 4 \u0438 \u0431\u043E\u043B\u0435\u0435 \u043C\u0435\u0441\u0442", reward: 1e5, xp: 120, icon: "fa-warehouse" },
+  { id: "garage_king", title: "\u041C\u0430\u0433\u043D\u0430\u0442 \u0430\u0432\u0442\u043E\u043F\u0430\u0440\u043A\u0430", desc: "\u0420\u0430\u0441\u0448\u0438\u0440\u0438\u0442\u044C \u0433\u0430\u0440\u0430\u0436 \u0434\u043E 4 \u0438 \u0431\u043E\u043B\u0435\u0435 \u043C\u0435\u0441\u0442", reward: 4e4, xp: 200, icon: "fa-warehouse" },
   { id: "clean_rep", title: "\u041A\u0440\u0438\u0441\u0442\u0430\u043B\u044C\u043D\u0430\u044F \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F", desc: "\u0414\u043E\u0441\u0442\u0438\u0447\u044C \u043C\u0430\u043A\u0441\u0438\u043C\u0430\u043B\u044C\u043D\u043E\u0433\u043E \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u0430 \u0434\u043E\u0432\u0435\u0440\u0438\u044F 5.0 \u0437\u0432\u0451\u0437\u0434", reward: 5e4, xp: 100, icon: "fa-star" },
   { id: "repair_master", title: "\u0417\u043E\u043B\u043E\u0442\u044B\u0435 \u0440\u0443\u043A\u0438", desc: "\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u0435\u043D\u043D\u043E \u043E\u0442\u0440\u0435\u043C\u043E\u043D\u0442\u0438\u0440\u043E\u0432\u0430\u0442\u044C Check Engine \u0432 \u0441\u0435\u0440\u0432\u0438\u0441\u0435", reward: 7e3, xp: 70, icon: "fa-wrench" },
   { id: "media_star", title: "\u0411\u043B\u043E\u0433\u0435\u0440 \u043C\u0438\u043B\u043B\u0438\u043E\u043D\u043D\u0438\u043A", desc: "\u041D\u0430\u0431\u0440\u0430\u0442\u044C 1 000 \u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u043E\u0432 \u0432 AvtoBlog", reward: 75e3, xp: 150, icon: "fa-camera-retro" },
@@ -4010,15 +4065,15 @@ const ACHIEVEMENTS_DB = [
   { id: "elm_surprise", title: "\u041A\u0438\u0442\u0430\u0439\u0441\u043A\u0438\u0439 \u0441\u044E\u0440\u043F\u0440\u0438\u0437", desc: "\u0421\u0442\u043E\u043B\u043A\u043D\u0443\u0442\u044C\u0441\u044F \u0441\u043E \u0441\u0431\u043E\u0435\u043C \u0438\u043B\u0438 \u0432\u043E\u0437\u0432\u0440\u0430\u0442\u043E\u043C \u043E\u0448\u0438\u0431\u043A\u0438 \u0441\u043A\u0430\u043D\u0435\u0440\u0430 ELM 327", reward: 2e4, xp: 40, icon: "fa-microchip" },
   { id: "ultrasound_pro", title: "\u0420\u0435\u043D\u0442\u0433\u0435\u043D \u043D\u0430 \u043A\u043E\u043B\u0451\u0441\u0430\u0445", desc: "\u0412\u0441\u043A\u0440\u044B\u0442\u044C \u0441\u043A\u0440\u044B\u0442\u0443\u044E \u043F\u0435\u043D\u0443 \u0432 \u043F\u043E\u0440\u043E\u0433\u0430\u0445 \u0434\u0435\u0444\u0435\u043A\u0442\u043E\u0441\u043A\u043E\u043F\u043E\u043C \xAB\u041A\u043E\u0440\u0448\u0443\u043D\xBB", reward: 45e3, xp: 80, icon: "fa-crosshairs" },
   { id: "ecu_hacker", title: "\u0425\u0430\u043A\u0435\u0440 \u042D\u0411\u0423", desc: "\u0423\u0441\u043F\u0435\u0448\u043D\u043E \u0437\u0430\u043A\u043E\u0434\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0441\u043A\u0440\u044B\u0442\u044B\u0435 \u043E\u043F\u0446\u0438\u0438 \u0447\u0435\u0440\u0435\u0437 Launch PROS", reward: 5e4, xp: 90, icon: "fa-wand-magic-sparkles" },
-  { id: "workshop_max", title: "\u041F\u043E\u043B\u043D\u044B\u0439 \u0444\u0430\u0440\u0448 \u0446\u0435\u0445\u0430", desc: "\u0421\u043E\u0431\u0440\u0430\u0442\u044C \u0442\u043E\u043F\u043E\u0432\u044B\u0439 \u043A\u043E\u043C\u043F\u043B\u0435\u043A\u0442 \u043E\u0441\u043D\u0430\u0449\u0435\u043D\u0438\u044F \u043C\u0430\u0441\u0442\u0435\u0440\u0441\u043A\u043E\u0439", reward: 5e5, xp: 400, icon: "fa-gears" },
+  { id: "workshop_max", title: "\u041F\u043E\u043B\u043D\u044B\u0439 \u0444\u0430\u0440\u0448 \u0446\u0435\u0445\u0430", desc: "\u0421\u043E\u0431\u0440\u0430\u0442\u044C \u0442\u043E\u043F\u043E\u0432\u044B\u0439 \u043A\u043E\u043C\u043F\u043B\u0435\u043A\u0442 \u043E\u0441\u043D\u0430\u0449\u0435\u043D\u0438\u044F \u043C\u0430\u0441\u0442\u0435\u0440\u0441\u043A\u043E\u0439", reward: 2e5, xp: 800, icon: "fa-gears" },
   { id: "anti_reseller", title: "\u0412\u044B\u043A\u0443\u0441\u0438, \u043F\u0435\u0440\u0435\u043A\u0443\u043F!", desc: "\u0420\u0430\u0437\u043E\u0431\u043B\u0430\u0447\u0438\u0442\u044C \xAB\u041E\u043F\u044B\u0442\u043D\u043E\u0433\u043E \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430\xBB \u0441\u043E \u0441\u043A\u0440\u0443\u0447\u0435\u043D\u043D\u044B\u043C \u043F\u0440\u043E\u0431\u0435\u0433\u043E\u043C", reward: 7e4, xp: 120, icon: "fa-user-secret" },
   { id: "bank_trap", title: "\u0411\u0430\u043D\u043A\u043E\u0432\u0441\u043A\u0438\u0439 \u043A\u0430\u043F\u043A\u0430\u043D", desc: "\u0412\u044B\u044F\u0432\u0438\u0442\u044C \u0437\u0430\u043B\u043E\u0433/\u043B\u0438\u0437\u0438\u043D\u0433 \u0432 \u043E\u0442\u0447\u0435\u0442\u0435 \u0420\u0421\u0410 \u0434\u043E \u043F\u043E\u043A\u0443\u043F\u043A\u0438", reward: 45e3, xp: 80, icon: "fa-building-columns" },
   { id: "door_slam", title: "\u0414\u0432\u0435\u0440\u044C\u044E \u0445\u043B\u043E\u043F\u043D\u0443\u043B", desc: "\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0441\u0432\u043E\u0439 \u043F\u0435\u0440\u0432\u044B\u0439 \u0427\u0421 \u043E\u0442 \u043F\u0440\u043E\u0434\u0430\u0432\u0446\u0430 \u0437\u0430 \u043D\u0430\u0433\u043B\u044B\u0439 \u0442\u043E\u0440\u0433", reward: 500, xp: 30, icon: "fa-ban" },
   { id: "stripped_car", title: "\u0413\u043E\u043B\u044B\u0439 \u043A\u0443\u0437\u043E\u0432", desc: "\u0421\u043D\u044F\u0442\u044C \u0441 \u043E\u0434\u043D\u043E\u0433\u043E \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F \u0441\u0440\u0430\u0437\u0443 \u0432\u0441\u0435 3 \u0442\u0438\u043F\u0430 \u043D\u0438\u0448\u0442\u044F\u043A\u043E\u0432 \u043D\u0430 \u043F\u0440\u043E\u0434\u0430\u0436\u0443", reward: 6e4, xp: 100, icon: "fa-scissors" },
-  { id: "white_history", title: "\u0411\u0435\u043B\u0430\u044F \u0438\u0441\u0442\u043E\u0440\u0438\u044F", desc: "\u041E\u0442\u0440\u0435\u043C\u043E\u043D\u0442\u0438\u0440\u043E\u0432\u0430\u0442\u044C 3 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u044C\u043D\u044B\u043C\u0438 \u0437\u0430\u043F\u0447\u0430\u0441\u0442\u044F\u043C\u0438 \u0441 \u0447\u0435\u043A\u0430\u043C\u0438", reward: 15e4, xp: 180, icon: "fa-file-circle-check" },
+  { id: "white_history", title: "\u0411\u0435\u043B\u0430\u044F \u0438\u0441\u0442\u043E\u0440\u0438\u044F", desc: "\u041E\u0442\u0440\u0435\u043C\u043E\u043D\u0442\u0438\u0440\u043E\u0432\u0430\u0442\u044C 3 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u044C\u043D\u044B\u043C\u0438 \u0437\u0430\u043F\u0447\u0430\u0441\u0442\u044F\u043C\u0438 \u0441 \u0447\u0435\u043A\u0430\u043C\u0438", reward: 6e4, xp: 300, icon: "fa-file-circle-check" },
   { id: "phoenix_car", title: "\u0412\u043E\u0441\u0441\u0442\u0430\u0432\u0448\u0438\u0439 \u0438\u0437 \u043F\u0435\u043F\u043B\u0430", desc: "\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E \u0441 \u0447\u0435\u043A\u043E\u043C \u0438 \u043F\u0440\u043E\u0434\u0430\u0442\u044C \u0441 \u043D\u0430\u0432\u0430\u0440\u043E\u043C \u043E\u0442 +35%", reward: 15e3, xp: 250, icon: "fa-fire" },
   { id: "accountant", title: "\u041F\u0435\u0434\u0430\u043D\u0442\u0438\u0447\u043D\u044B\u0439 \u0431\u0443\u0445\u0433\u0430\u043B\u0442\u0435\u0440", desc: "\u0412\u043E\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C\u0441\u044F \u0432\u044B\u043F\u0438\u0441\u043A\u043E\u0439 \u0438\u0441\u0442\u043E\u0440\u0438\u0438 \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u0439 \u0432 \u041F-\u0411\u0430\u043D\u043A\u0435", reward: 1e4, xp: 30, icon: "fa-calendar-days" },
-  { id: "fed_network", title: "\u0424\u0435\u0434\u0435\u0440\u0430\u043B\u044C\u043D\u0430\u044F \u0441\u0435\u0442\u044C", desc: "\u041F\u0440\u0438\u043E\u0431\u0440\u0435\u0441\u0442\u0438 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u0438 \u043C\u0438\u043D\u0438\u043C\u0443\u043C \u0432 4 \u0440\u0430\u0437\u043D\u044B\u0445 \u0433\u043E\u0440\u043E\u0434\u0430\u0445 \u0420\u0424", reward: 3e5, xp: 300, icon: "fa-map-location-dot" },
+  { id: "fed_network", title: "\u0424\u0435\u0434\u0435\u0440\u0430\u043B\u044C\u043D\u0430\u044F \u0441\u0435\u0442\u044C", desc: "\u041F\u0440\u0438\u043E\u0431\u0440\u0435\u0441\u0442\u0438 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u0438 \u043C\u0438\u043D\u0438\u043C\u0443\u043C \u0432 4 \u0440\u0430\u0437\u043D\u044B\u0445 \u0433\u043E\u0440\u043E\u0434\u0430\u0445 \u0420\u0424", reward: 12e4, xp: 600, icon: "fa-map-location-dot" },
   { id: "guild_master", title: "\u041F\u043E\u0434\u0431\u043E\u0440\u0449\u0438\u043A \u0432\u044B\u0441\u0448\u0435\u0439 \u0433\u0438\u043B\u044C\u0434\u0438\u0438", desc: "\u0412\u044B\u043F\u043E\u043B\u043D\u0438\u0442\u044C 5 \u043A\u043B\u0438\u0435\u043D\u0442\u0441\u043A\u0438\u0445 \u0437\u0430\u043A\u0430\u0437\u043E\u0432 \u043D\u0430 \u0430\u0432\u0442\u043E\u043F\u043E\u0434\u0431\u043E\u0440 \u043F\u043E\u0434 \u043A\u043B\u044E\u0447", reward: 6e4, xp: 300, icon: "fa-award" },
   { id: "all_cars_in_garage", title: "\u0410\u0431\u0441\u043E\u043B\u044E\u0442\u043D\u044B\u0439 \u043A\u043E\u043B\u043B\u0435\u043A\u0446\u0438\u043E\u043D\u0435\u0440", desc: "\u0421\u043E\u0431\u0440\u0430\u0442\u044C 105 \u0440\u0430\u0437\u043D\u044B\u0445 \u043C\u043E\u0434\u0435\u043B\u0435\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u0435\u0439 \u0437\u0430 \u0432\u0441\u0451 \u0432\u0440\u0435\u043C\u044F \u0438\u0433\u0440\u044B", reward: 1e7, xp: 5e3, icon: "fa-cubes-stacked" },
   { id: "baptism_by_fire", title: "\u0411\u043E\u0435\u0432\u043E\u0435 \u043A\u0440\u0435\u0449\u0435\u043D\u0438\u0435", desc: "\u041F\u0440\u043E\u0439\u0442\u0438 \u0441\u0442\u0430\u0440\u0442\u043E\u0432\u0443\u044E \u0446\u0435\u043F\u043E\u0447\u043A\u0443 \u043A\u0432\u0435\u0441\u0442\u043E\u0432 \xAB\u041A\u0443\u0440\u0441 \u043C\u043E\u043B\u043E\u0434\u043E\u0433\u043E \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430\xBB", reward: 5e3, xp: 50, icon: "fa-graduation-cap" },
@@ -4102,7 +4157,7 @@ function pickTrunkLoot(car) {
   }
   return pool[pool.length - 1];
 }
-function generateFoundTrunkPlate(car) {
+function generateFoundTrunkPlate(car, playerLevel = 1) {
   const city = car?.purchaseCity || car?.city || car?.currentCity || "\u041C\u043E\u0441\u043A\u0432\u0430";
   const region = CITY_PLATE_REGIONS[city] || CITY_PLATE_REGIONS["\u041C\u043E\u0441\u043A\u0432\u0430"] || "777";
   const seriesPool = [
@@ -4123,7 +4178,8 @@ function generateFoundTrunkPlate(car) {
   const [l1, l2, l3] = seriesPool[Math.floor(Math.random() * seriesPool.length)];
   const digits = digitsPool[Math.floor(Math.random() * digitsPool.length)];
   const ev = evaluateGostPlate(l1, digits, l2, l3, region);
-  const cappedMarkup = Math.min(5e4, Math.max(15e3, Number(ev.markup) || 15e3));
+  const lvlCap = Math.min(5e4, 15e3 + Math.max(1, Number(playerLevel) || 1) * 2500);
+  const cappedMarkup = Math.min(lvlCap, Math.max(15e3, Number(ev.markup) || 15e3));
   return {
     ...ev,
     markup: cappedMarkup,
@@ -4149,7 +4205,14 @@ const PLAYER_RANKS = [
   { minLvl: 7, title: "\u0410\u0432\u0442\u043E\u0411\u0430\u0440\u044B\u0433\u0430", icon: "fa-crown", color: "text-orange-400" },
   { minLvl: 10, title: "\u041C\u0430\u0433\u043D\u0430\u0442", icon: "fa-gem", color: "text-purple-400" },
   { minLvl: 13, title: "\u0410\u0432\u0442\u043E\u0418\u043C\u043F\u0435\u0440\u0430\u0442\u043E\u0440", icon: "fa-chess-king", color: "text-rose-400" },
-  { minLvl: 16, title: "\u041B\u0435\u0433\u0435\u043D\u0434\u0430 \u0420\u044B\u043D\u043A\u0430", icon: "fa-fire-flame-curved", color: "text-yellow-300" }
+  { minLvl: 16, title: "\u041B\u0435\u0433\u0435\u043D\u0434\u0430 \u0420\u044B\u043D\u043A\u0430", icon: "fa-fire-flame-curved", color: "text-yellow-300" },
+  { minLvl: 20, title: "\u0413\u0443\u0440\u0443 \u0442\u043E\u0440\u0433\u0430", icon: "fa-comments-dollar", color: "text-emerald-300" },
+  { minLvl: 25, title: "\u041A\u043E\u0440\u043E\u043B\u044C \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u043E\u0432", icon: "fa-crown", color: "text-amber-300" },
+  { minLvl: 30, title: "\u0410\u0432\u0442\u043E\u043E\u043B\u0438\u0433\u0430\u0440\u0445", icon: "fa-gem", color: "text-fuchsia-300" },
+  { minLvl: 35, title: "\u0425\u043E\u0437\u044F\u0438\u043D \u0441\u0435\u0442\u0438", icon: "fa-network-wired", color: "text-sky-300" },
+  { minLvl: 40, title: "\u0412\u043B\u0430\u0441\u0442\u0435\u043B\u0438\u043D \u0440\u044B\u043D\u043A\u0430", icon: "fa-chess-king", color: "text-rose-300" },
+  { minLvl: 45, title: "\u041A\u0430\u0440\u0442\u0435\u043B\u044C \u0435\u0434\u0438\u043D\u043E\u0433\u043E \u043E\u043A\u043D\u0430", icon: "fa-building-columns", color: "text-orange-300" },
+  { minLvl: 50, title: "\u041B\u0435\u0433\u0435\u043D\u0434\u0430 \u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430", icon: "fa-fire-flame-curved", color: "text-yellow-200" }
 ];
 function getRankByLevel(lvl) {
   let rank = PLAYER_RANKS[0];
@@ -4283,6 +4346,26 @@ const SKILLS_DB = [
   { key: "garage_boss", title: "\u0428\u0435\u0444 \u0413\u0430\u0440\u0430\u0436\u0430", desc: "+15% \u0437\u0430 \u0440\u0430\u043D\u0433 \u043A \u043E\u043F\u043B\u0430\u0442\u0435 \u0441\u0435\u0440\u0432\u0438\u0441\u043D\u044B\u0445 \u0437\u0430\u043A\u0430\u0437\u043E\u0432 \u0438 -1 \u26A1 \u0437\u0430 \u0440\u0430\u043D\u0433 \u043D\u0430 \u0440\u0435\u043C\u043E\u043D\u0442", maxLevel: 5 },
   { key: "auctioneer", title: "\u0410\u0443\u043A\u0446\u0438\u043E\u043D\u0438\u0441\u0442", desc: "\u0421\u043A\u0438\u0434\u043A\u0430 \u043D\u0430 \u043F\u043E\u0431\u0435\u0434\u043D\u0443\u044E \u0441\u0442\u0430\u0432\u043A\u0443 \u0432 \u0433\u0430\u0440\u0430\u0436\u0430\u0445 (-5% \u0437\u0430 \u0440\u0430\u043D\u0433, \u0434\u043E -25%) \u0438 \u0448\u0430\u043D\u0441 +4% \u0437\u0430 \u0440\u0430\u043D\u0433 \u0432\u044B\u0431\u0438\u0442\u044C \u0440\u0435\u0434\u043A\u0438\u0439 \u0434\u0436\u0435\u043A\u043F\u043E\u0442/\u043A\u0430\u043F\u0441\u0443\u043B\u0443", maxLevel: 5 }
 ];
+const SKILL_RANK_COSTS = [1, 1, 1, 2, 3];
+function getSkillRankCost(nextRank) {
+  return SKILL_RANK_COSTS[Math.max(0, Math.min(SKILL_RANK_COSTS.length - 1, nextRank - 1))] || 1;
+}
+function getMaxSkillPointsPool() {
+  return SKILLS_DB.reduce((sum, s) => {
+    const maxRank = s.maxLevel || 5;
+    let total = 0;
+    for (let r = 1; r <= maxRank; r++) total += getSkillRankCost(r);
+    return sum + total;
+  }, 0);
+}
+function getSpentSkillPoints(perks = {}) {
+  return SKILLS_DB.reduce((sum, s) => {
+    const cur = Math.max(0, Math.min(s.maxLevel || 5, Number(perks?.[s.key]) || 0));
+    let total = 0;
+    for (let r = 1; r <= cur; r++) total += getSkillRankCost(r);
+    return sum + total;
+  }, 0);
+}
 const ENDGAME_GOALS_DB = [
   {
     id: "monopoly",
@@ -6271,6 +6354,12 @@ function calculateDealExposure(car, sellingPrice, baseCost, playerLevel = 1) {
   }
   let estimatedSeconds = Math.round(baseWaitSeconds * tierTimeMultiplier * penaltyMultiplier);
   let callChancePerTick = Math.min(0.85, 1 / (estimatedSeconds * 0.4));
+  const dealCity = car?.currentCity || car?.city || "";
+  const demandMod = getCityDemandMod(dealCity) * getHotSpotDemandBonus(dealCity, tier) / (1 + getFarmFatigue(dealCity) * 0.05);
+  if (demandMod !== 1) {
+    estimatedSeconds = Math.max(8, Math.round(estimatedSeconds / demandMod));
+    callChancePerTick = Math.min(0.9, callChancePerTick * demandMod);
+  }
   if (car?.isPromoted) {
     estimatedSeconds = Math.max(8, Math.round(estimatedSeconds / (BALANCE_CONFIG.BRANCHES?.SERVICES?.PROMOTER?.speedMultiplier || 2.2)));
     callChancePerTick = Math.min(0.95, callChancePerTick * 2.2);
@@ -6305,6 +6394,10 @@ function getListingLeadDays(car, playerLevel = 1, homeCluster = "") {
   if (car?.mods?.audioStripped || car?.mods?.wheelsStripped || car?.strippedMods?.includes("sub") || car?.strippedMods?.includes("wheels")) days += 1;
   if (car?.isPromoted) days = Math.max(1, days - 1);
   if (homeCluster === "central") days = Math.max(1, days - 1);
+  const leadCity = car?.currentCity || car?.city || "";
+  const leadDemand = getCityDemandMod(leadCity) * getHotSpotDemandBonus(leadCity, tier);
+  if (leadDemand > 1) days = Math.max(1, Math.round(days / leadDemand));
+  else if (leadDemand < 1) days += 1;
   return Math.max(1, days + Math.floor(Math.random() * 2));
 }
 function getSearchKeyword(make, model) {
@@ -6381,7 +6474,7 @@ function getAllowedMarketCategories(playerLevel = 1) {
   const lvl = Math.max(1, Number(playerLevel) || 1);
   return Object.keys(MARKET_TIER_UNLOCK).filter((tier) => lvl >= MARKET_TIER_UNLOCK[tier]);
 }
-const DEAL_XP_BY_TIER = { budget: 25, comfort: 35, business: 50, premium: 65, sport: 80, luxury: 100 };
+const DEAL_XP_BY_TIER = { budget: 40, comfort: 60, business: 100, premium: 140, sport: 180, luxury: 250 };
 function generateCarLot(index = 1, forceCity = null, forceCategory = null, playerLevel = 1) {
   const allowedCats = getAllowedMarketCategories(playerLevel);
   let pool = CAR_TEMPLATES.filter((t) => allowedCats.includes(t.category));
@@ -6543,6 +6636,11 @@ function generateCarLot(index = 1, forceCity = null, forceCategory = null, playe
   const markupFactor = markupRange[0] + Math.random() * (markupRange[1] - markupRange[0]);
   let baseAsking = Math.round(sellerView.estimate * markupFactor / 5e3) * 5e3;
   baseAsking += plateExtra;
+  const regionBuyMod = getCityBuyMod(city, tmpl.category);
+  const farmMarkup = 1 + getFarmFatigue(city) * 0.02;
+  if (regionBuyMod !== 1 || farmMarkup !== 1) {
+    baseAsking = Math.max(5e3, Math.round(baseAsking * regionBuyMod * farmMarkup / 5e3) * 5e3);
+  }
   const fullCarProto = {
     ...partialCar,
     hasCylinderScuffs: Boolean(hidden.cylinderScoring?.some?.(Boolean)),
@@ -7304,7 +7402,7 @@ function canPerformCarAction(car, player, actionType, travelState = null) {
   }
   return { allowed: true, reason: null };
 }
-function calculateCarrierQuote(car, fromCityLike, toCityLike, isExpress = false, isInsured = false) {
+function calculateCarrierQuote(car, fromCityLike, toCityLike, isExpress = false, isInsured = false, batchCount = 0) {
   if (!car) {
     return { cost: 0, days: 0, distanceKm: 0, fromCity: null, toCity: null, allowed: false, reason: "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D", insuranceCost: 0, isInsured: false };
   }
@@ -7336,7 +7434,8 @@ function calculateCarrierQuote(car, fromCityLike, toCityLike, isExpress = false,
   }
   const carVal = Number(car.currentValue || car.marketValue || car.buyPrice || 1e5);
   const insuranceCost = isInsured ? Math.round(carVal * (cfg.INSURANCE_RATE || 0.015)) : 0;
-  const baseFreight = (cfg.BASE_FEE + distanceKm * cfg.KM_RATE + carVal * cfg.VALUE_RATE) * (isExpress ? cfg.EXPRESS_MULTIPLIER : 1);
+  const batchDiscount = (Number(batchCount) || 0) >= 1 ? 0.8 : 1;
+  const baseFreight = (cfg.BASE_FEE + distanceKm * cfg.KM_RATE + carVal * cfg.VALUE_RATE) * (isExpress ? cfg.EXPRESS_MULTIPLIER : 1) * batchDiscount;
   const cost = Math.round(baseFreight + insuranceCost);
   return {
     cost,
@@ -7347,7 +7446,8 @@ function calculateCarrierQuote(car, fromCityLike, toCityLike, isExpress = false,
     allowed: true,
     reason: null,
     insuranceCost,
-    isInsured: Boolean(isInsured)
+    isInsured: Boolean(isInsured),
+    batchDiscount
   };
 }
 function getBranchFreeSlotsWithIncoming(branches, garage, deliveries, branchId) {
@@ -7383,7 +7483,9 @@ function canDispatchCarrier(car, targetCityLike, player, branches, garage, deliv
     return { allowed: false, reason: "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0443\u0436\u0435 \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u0441\u044F \u0432 \u043F\u0440\u043E\u0446\u0435\u0441\u0441\u0435 \u0434\u043E\u0441\u0442\u0430\u0432\u043A\u0438", quote: null, targetBranchId: null };
   }
   const fromCityName = car.currentCity || car.city || "\u041C\u043E\u0441\u043A\u0432\u0430";
-  const quote = calculateCarrierQuote(car, fromCityName, targetCityLike, isExpress, isInsured);
+  const toCityResolved = typeof targetCityLike === "object" && targetCityLike?.id ? targetCityLike : resolveCityIdentityStrict(targetCityLike);
+  const batchCount = (deliveries || []).filter((d) => d && d.status === "in_carrier_delivery" && d.toCityId === toCityResolved?.id).length;
+  const quote = calculateCarrierQuote(car, fromCityName, targetCityLike, isExpress, isInsured, batchCount);
   if (!quote.allowed) {
     return { allowed: false, reason: quote.reason, quote, targetBranchId: null };
   }
@@ -7601,7 +7703,7 @@ function performRemoteInspection(car, player, customRng = Math.random) {
     return { success: false, reason: "INVALID_CAR", message: "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D" };
   }
   const cfg = BALANCE_CONFIG?.REMOTE_INSPECTOR || {
-    MIN_LEVEL: 10,
+    MIN_LEVEL: 7,
     ALLOWED_CATEGORIES: ["business", "sport", "premium", "luxury"],
     ENERGY_COST: 1,
     FEES: { business: 18e3, sport: 22e3, premium: 4e4, luxury: 75e3 },
@@ -7611,7 +7713,7 @@ function performRemoteInspection(car, player, customRng = Math.random) {
   };
   const playerLevel = Number(player?.level || 1);
   if (playerLevel < cfg.MIN_LEVEL) {
-    return { success: false, reason: "LEVEL_TOO_LOW", message: "\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u0441 10 \u0443\u0440\u043E\u0432\u043D\u044F (\u0440\u0430\u043D\u0433 \xAB\u041C\u0430\u0433\u043D\u0430\u0442\xBB)" };
+    return { success: false, reason: "LEVEL_TOO_LOW", message: "\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u0441 7 \u0443\u0440\u043E\u0432\u043D\u044F (\u0440\u0430\u043D\u0433 \xAB\u0410\u0432\u0442\u043E\u0411\u0430\u0440\u044B\u0433\u0430\xBB)" };
   }
   const tier = car.tier || car.category || "budget";
   if (!cfg.ALLOWED_CATEGORIES.includes(tier)) {
@@ -7761,13 +7863,13 @@ function processBranchDetailingNight(branches, garage, player) {
   };
 }
 function promoteCarListing(car, player) {
-  const minLevel = BALANCE_CONFIG?.BRANCHES?.SERVICES?.MIN_LEVEL || 15;
+  const minLevel = BALANCE_CONFIG?.BRANCHES?.SERVICES?.MIN_LEVEL || 12;
   const promoterCfg = BALANCE_CONFIG?.BRANCHES?.SERVICES?.PROMOTER || { costPerListing: 8e3, speedMultiplier: 2.2 };
   if (!car || typeof car !== "object") {
     return { success: false, reason: "CAR_NOT_FOUND", message: "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D" };
   }
   if ((player?.level || 1) < minLevel) {
-    return { success: false, reason: "LEVEL_TOO_LOW", message: "\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u0441 15 \u0443\u0440\u043E\u0432\u043D\u044F (\u0440\u0430\u043D\u0433 \xAB\u041B\u0435\u0433\u0435\u043D\u0434\u0430 \u0420\u044B\u043D\u043A\u0430\xBB)" };
+    return { success: false, reason: "LEVEL_TOO_LOW", message: "\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u0441 12 \u0443\u0440\u043E\u0432\u043D\u044F" };
   }
   if (!car.branchId || car.logisticsStatus !== "at_branch") {
     return { success: false, reason: "NOT_AT_BRANCH", message: "\u041F\u0440\u043E\u0434\u0432\u0438\u0436\u0435\u043D\u0438\u0435 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043B\u044F \u0430\u0432\u0442\u043E \u0432 \u0444\u0438\u043B\u0438\u0430\u043B\u0430\u0445" };
@@ -8013,16 +8115,14 @@ try {
       calcEarnedSP += parsedSave.player.claimedRankBonuses.length;
       if (isTutDone) calcEarnedSP += 1;
       parsedSave.player.perks = parsedSave.player.perks || {};
-      let allocatedPerks = 0;
       SKILLS_DB.forEach((s) => {
-        const v = Math.max(0, Math.min(5, Number(parsedSave.player.perks[s.key]) || 0));
+        const v = Math.max(0, Math.min(s.maxLevel || 5, Number(parsedSave.player.perks[s.key]) || 0));
         parsedSave.player.perks[s.key] = v;
-        allocatedPerks += v;
       });
       const starterPerkAllocated = parsedSave.player.perks.mechanic > 0 || parsedSave.player.perks.psychologist > 0 || parsedSave.player.perks.it_diagnostic > 0 ? 1 : 0;
-      const netPerksBought = Math.max(0, allocatedPerks - starterPerkAllocated);
-      const expSP = Math.max(0, calcEarnedSP - netPerksBought);
-      parsedSave.player.skillPoints = Math.max(0, Math.min(55 - netPerksBought, Math.max(Number(parsedSave.player.skillPoints) || 0, expSP)));
+      const netPerksSpent = Math.max(0, getSpentSkillPoints(parsedSave.player.perks) - starterPerkAllocated);
+      const expSP = Math.max(0, calcEarnedSP - netPerksSpent);
+      parsedSave.player.skillPoints = Math.max(0, Math.min(getMaxSkillPointsPool() - netPerksSpent, Math.max(Number(parsedSave.player.skillPoints) || 0, expSP)));
       changed = true;
     }
     if (Array.isArray(parsedSave?.marketCars)) {
@@ -11344,16 +11444,14 @@ function App() {
           calcEarnedSP += claimedRankBonuses.length;
           if (isTutDone) calcEarnedSP += 1;
           const loadedPerks = { ...defaultPlayer.perks, ...p.perks || {} };
-          let allocatedPerks = 0;
           SKILLS_DB.forEach((s) => {
-            const v = Math.max(0, Math.min(5, Number(loadedPerks[s.key]) || 0));
+            const v = Math.max(0, Math.min(s.maxLevel || 5, Number(loadedPerks[s.key]) || 0));
             loadedPerks[s.key] = v;
-            allocatedPerks += v;
           });
           const starterPerkAllocated = loadedPerks.mechanic > 0 || loadedPerks.psychologist > 0 || loadedPerks.it_diagnostic > 0 ? 1 : 0;
-          const netPerksBought = Math.max(0, allocatedPerks - starterPerkAllocated);
-          const expSP = Math.max(0, calcEarnedSP - netPerksBought);
-          const finalSkillPoints = Math.max(0, Math.min(55 - netPerksBought, Math.max(Number(p.skillPoints) || 0, expSP)));
+          const netPerksSpent = Math.max(0, getSpentSkillPoints(loadedPerks) - starterPerkAllocated);
+          const expSP = Math.max(0, calcEarnedSP - netPerksSpent);
+          const finalSkillPoints = Math.max(0, Math.min(getMaxSkillPointsPool() - netPerksSpent, Math.max(Number(p.skillPoints) || 0, expSP)));
           return {
             ...defaultPlayer,
             ...p,
@@ -13697,6 +13795,7 @@ function App() {
   playerRef.current = player;
   const marketCarsRef = useRef(marketCars);
   marketCarsRef.current = marketCars;
+  window.__marketCtx = { hotSpot: player?.hotSpot || null, farm: player?.farmCity || null, day: player?.day || 1 };
   const travelStateRef = useRef(travelState);
   travelStateRef.current = travelState;
   const isActionProcessingRef = useRef(false);
@@ -15077,12 +15176,39 @@ function App() {
       const seasons = ["\u0417\u0438\u043C\u0430 \u2744\uFE0F", "\u0412\u0435\u0441\u043D\u0430 \u{1F331}", "\u041B\u0435\u0442\u043E \u2600\uFE0F", "\u041E\u0441\u0435\u043D\u044C \u{1F342}"];
       const seasonIndex = (Math.floor((nextDayVal - 1) / 7) + 2) % seasons.length;
       const curSeason = seasons[seasonIndex];
+      let hotSpot = p.hotSpot || null;
+      if (hotSpot && (Number(hotSpot.expiresDay) || 0) < nextDayVal) hotSpot = null;
+      if (!hotSpot && Math.random() < 0.4) {
+        const otherCities = CITIES_DB.filter((c) => c.name !== (p.currentCity || ""));
+        const pick = otherCities[Math.floor(Math.random() * otherCities.length)];
+        if (pick) {
+          const tierKeys = ["any", "budget", "comfort", "business", "sport"];
+          const tierLabels = { any: "\u043D\u0430 \u0432\u0441\u0435 \u0430\u0432\u0442\u043E", budget: "\u043D\u0430 \u0431\u044E\u0434\u0436\u0435\u0442\u043D\u044B\u0435 \u0430\u0432\u0442\u043E", comfort: "\u043D\u0430 \u043A\u043E\u043C\u0444\u043E\u0440\u0442-\u043A\u043B\u0430\u0441\u0441", business: "\u043D\u0430 \u0431\u0438\u0437\u043D\u0435\u0441-\u043A\u043B\u0430\u0441\u0441", sport: "\u043D\u0430 \u0441\u043F\u043E\u0440\u0442\u043A\u0430\u0440\u044B" };
+          const hsTier = tierKeys[Math.floor(Math.random() * tierKeys.length)];
+          hotSpot = {
+            cityName: pick.name,
+            tier: hsTier,
+            bonusPct: 12 + Math.floor(Math.random() * 9),
+            expiresDay: nextDayVal + 2
+          };
+          const hsCopy = hotSpot;
+          setTimeout(() => showPush("\u{1F525} \u0413\u043E\u0440\u044F\u0447\u0430\u044F \u0442\u043E\u0447\u043A\u0430!", `\u0412 \u0433\u043E\u0440\u043E\u0434\u0435 ${hsCopy.cityName} \u0430\u0436\u0438\u043E\u0442: \u0441\u043F\u0440\u043E\u0441 +${hsCopy.bonusPct}% (${tierLabels[hsCopy.tier]}). \u041F\u0440\u0438\u0432\u043E\u0437\u0438\u0442\u0435 \u2014 \u0440\u0430\u0437\u0431\u0435\u0440\u0443\u0442 \u0431\u044B\u0441\u0442\u0440\u043E!`), 600);
+        }
+      }
+      const curCityName = p.currentCity || "\u041C\u043E\u0441\u043A\u0432\u0430";
+      const prevFarm = p.farmCity || null;
+      const farmCity = prevFarm && prevFarm.cityName === curCityName ? { cityName: curCityName, days: (Number(prevFarm.days) || 1) + 1 } : { cityName: curCityName, days: 1 };
+      if (farmCity.days === 3) {
+        setTimeout(() => showPush("\u0420\u044B\u043D\u043E\u043A \u0432\u044B\u0447\u0435\u0440\u043F\u0430\u043D", `\u0412\u044B ${farmCity.days} \u0434\u043D. \u043F\u043E\u0434\u0440\u044F\u0434 \u0432 \u0433\u043E\u0440\u043E\u0434\u0435 ${curCityName}: \u0446\u0435\u043D\u044B \u043F\u0440\u043E\u0434\u0430\u0432\u0446\u043E\u0432 \u0440\u0430\u0441\u0442\u0443\u0442, \u0437\u0432\u043E\u043D\u043A\u0438 \u0440\u0435\u0434\u0435\u044E\u0442. \u0421\u043C\u0435\u043D\u0438\u0442\u0435 \u0433\u043E\u0440\u043E\u0434!`), 900);
+      }
       return {
         ...p,
         day: nextDayVal,
         season: curSeason,
         cash: p.cash + emergencyGrant,
-        emergencyGrantsUsed: (Number(p.emergencyGrantsUsed) || 0) + (emergencyGrant > 0 ? 1 : 0)
+        emergencyGrantsUsed: (Number(p.emergencyGrantsUsed) || 0) + (emergencyGrant > 0 ? 1 : 0),
+        hotSpot,
+        farmCity
       };
     });
     const listedForCall = (garageRef.current || garage || []).filter((car) => car && car.isListed && !car.isSold && !car.reservedDeposit);
@@ -16780,8 +16906,8 @@ function App() {
     }
     const drop = pickTrunkLoot(car);
     if (drop.isPlate) {
-      const plate = generateFoundTrunkPlate(car);
-      const bonus = Math.min(5e4, Math.max(15e3, Number(plate.markup) || 15e3));
+      const plate = generateFoundTrunkPlate(car, player?.level || 1);
+      const bonus = Math.max(15e3, Number(plate.markup) || 15e3);
       setTrunkPlateModal({ carId: car.id, plate, bonus });
       if (sfx?.playSuccess) sfx.playSuccess();
       else if (sfx?.playCash) sfx.playCash();
@@ -17798,7 +17924,9 @@ function App() {
         currentDeliveries,
         selectedBranch.id
       );
-      quote = calculateCarrierQuote(car, curCity.name, selectedBranch.cityName || selectedBranch.cityId, carrierIsExpress, carrierIsInsured);
+      const toCityForQuote = resolveCityIdentityStrict(selectedBranch.cityName || selectedBranch.cityId);
+      const batchCountForQuote = (currentDeliveries || []).filter((d) => d && d.status === "in_carrier_delivery" && d.toCityId === toCityForQuote?.id).length;
+      quote = calculateCarrierQuote(car, curCity.name, selectedBranch.cityName || selectedBranch.cityId, carrierIsExpress, carrierIsInsured, batchCountForQuote);
       dispatchCheck = canDispatchCarrier(
         car,
         selectedBranch.cityId || selectedBranch.id,
@@ -17894,7 +18022,7 @@ function App() {
       },
       /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: `w-5 h-5 rounded-lg border flex items-center justify-center transition shrink-0 ${carrierIsInsured ? "bg-emerald-500 border-emerald-400 text-slate-950" : "border-slate-600 bg-slate-900 text-transparent"}` }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-check text-[11px]" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-bold text-white flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", null, "\u041F\u043E\u043B\u043D\u043E\u0435 \u041A\u0410\u0421\u041A\u041E \u043D\u0430 \u0432\u0440\u0435\u043C\u044F \u0440\u0435\u0439\u0441\u0430"), carrierIsInsured ? /* @__PURE__ */ React.createElement("span", { className: "text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-500/40" }, "\u0417\u0430\u0449\u0438\u0442\u0430 \u0430\u043A\u0442\u0438\u0432\u043D\u0430") : /* @__PURE__ */ React.createElement("span", { className: "text-[9px] bg-slate-800 text-slate-400 px-1.5 py-0.2 rounded" }, "\u0411\u0435\u0437 \u0441\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0438")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 mt-0.5 leading-snug" }, carrierIsInsured ? "\u0412\u044B\u043F\u043B\u0430\u0442\u0430 7 500 \u20BD \u043F\u0440\u0438 \u0441\u043A\u043E\u043B\u0430\u0445 \u041B\u041A\u041F \u043E\u0442 \u0432\u0441\u0442\u0440\u0435\u0447\u043D\u043E\u0433\u043E \u0433\u0440\u0430\u0432\u0438\u044F" : "\u0420\u0438\u0441\u043A \u0441\u043A\u043E\u043B\u043E\u0432 \u041B\u041A\u041F \u0437\u0430 \u0432\u0430\u0448 \u0441\u0447\u0451\u0442 (\u043F\u043E\u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u043F\u043E\u043A\u0440\u0430\u0441\u043A\u0430 \u0434\u0435\u0442\u0430\u043B\u0438)"))),
       /* @__PURE__ */ React.createElement("div", { className: "text-right shrink-0" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-mono font-bold text-emerald-400" }, "+", kaskoFee.toLocaleString(), " \u20BD"))
-    )), quote && /* @__PURE__ */ React.createElement("div", { className: "p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-2 text-xs" }, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] font-bold text-slate-400 uppercase tracking-wider" }, "\u041A\u0430\u043B\u044C\u043A\u0443\u043B\u044F\u0446\u0438\u044F \u0440\u0435\u0439\u0441\u0430:"), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2 text-[11px]" }, /* @__PURE__ */ React.createElement("div", { className: "text-slate-400" }, "\u0420\u0430\u0441\u0441\u0442\u043E\u044F\u043D\u0438\u0435: ", /* @__PURE__ */ React.createElement("strong", { className: "text-white font-mono" }, distanceKm, " \u043A\u043C")), /* @__PURE__ */ React.createElement("div", { className: "text-slate-400 text-right" }, "\u0421\u0440\u043E\u043A: ", /* @__PURE__ */ React.createElement("strong", { className: "text-amber-300 font-mono" }, quote.days, " \u0434\u043D."))), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 pt-1 border-t border-slate-800/80 space-y-0.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", null, "\u041F\u043E\u0434\u0430\u0447\u0430 \u0430\u0432\u0442\u043E\u0432\u043E\u0437\u0430:"), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-slate-300" }, baseFee.toLocaleString(), " \u20BD")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", null, "\u041A\u0438\u043B\u043E\u043C\u0435\u0442\u0440\u0430\u0436 (", distanceKm, " \u043A\u043C \xD7 ", kmRate, " \u20BD):"), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-slate-300" }, kmFee.toLocaleString(), " \u20BD")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", null, "\u041B\u043E\u0433\u0438\u0441\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0441\u0431\u043E\u0440 (0.25%):"), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-slate-300" }, logisticsFee.toLocaleString(), " \u20BD")), carrierIsExpress && /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-amber-400 font-bold" }, /* @__PURE__ */ React.createElement("span", null, "\u0421\u0440\u043E\u0447\u043D\u044B\u0439 \u0442\u0430\u0440\u0438\u0444 (\u042D\u043A\u0441\u043F\u0440\u0435\u0441\u0441):"), /* @__PURE__ */ React.createElement("span", null, "\xD71.5")), carrierIsInsured ? /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-emerald-400 font-bold pt-0.5" }, /* @__PURE__ */ React.createElement("span", { className: "flex items-center gap-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-shield-halved text-[10px]" }), /* @__PURE__ */ React.createElement("span", null, "\u041A\u0410\u0421\u041A\u041E \u0440\u0435\u0439\u0441\u0430 (1.5%):")), /* @__PURE__ */ React.createElement("span", { className: "font-mono" }, "+", kaskoFee.toLocaleString(), " \u20BD")) : /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-slate-500 pt-0.5" }, /* @__PURE__ */ React.createElement("span", null, "\u041A\u0410\u0421\u041A\u041E \u0440\u0435\u0439\u0441\u0430:"), /* @__PURE__ */ React.createElement("span", null, "\u041D\u0435 \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u043E")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-slate-300 pt-1 border-t border-slate-800/80" }, /* @__PURE__ */ React.createElement("span", null, "\u041E\u0436\u0438\u0434\u0430\u0435\u043C\u043E\u0435 \u043F\u0440\u0438\u0431\u044B\u0442\u0438\u0435:"), /* @__PURE__ */ React.createElement("strong", { className: "text-sky-300" }, "\u0414\u0435\u043D\u044C ", arrivalDay))), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center pt-1.5 border-t border-slate-800 text-xs" }, /* @__PURE__ */ React.createElement("span", { className: "font-bold text-white" }, "\u0418\u0442\u043E\u0433\u043E\u0432\u0430\u044F \u0441\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C:"), /* @__PURE__ */ React.createElement("span", { className: "font-mono font-black text-amber-400 text-sm" }, quote.cost.toLocaleString("ru-RU"), " \u20BD"))), /* @__PURE__ */ React.createElement("div", { className: "space-y-1.5 pt-1" }, /* @__PURE__ */ React.createElement(
+    )), quote && /* @__PURE__ */ React.createElement("div", { className: "p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-2 text-xs" }, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] font-bold text-slate-400 uppercase tracking-wider" }, "\u041A\u0430\u043B\u044C\u043A\u0443\u043B\u044F\u0446\u0438\u044F \u0440\u0435\u0439\u0441\u0430:"), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2 text-[11px]" }, /* @__PURE__ */ React.createElement("div", { className: "text-slate-400" }, "\u0420\u0430\u0441\u0441\u0442\u043E\u044F\u043D\u0438\u0435: ", /* @__PURE__ */ React.createElement("strong", { className: "text-white font-mono" }, distanceKm, " \u043A\u043C")), /* @__PURE__ */ React.createElement("div", { className: "text-slate-400 text-right" }, "\u0421\u0440\u043E\u043A: ", /* @__PURE__ */ React.createElement("strong", { className: "text-amber-300 font-mono" }, quote.days, " \u0434\u043D."))), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 pt-1 border-t border-slate-800/80 space-y-0.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", null, "\u041F\u043E\u0434\u0430\u0447\u0430 \u0430\u0432\u0442\u043E\u0432\u043E\u0437\u0430:"), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-slate-300" }, baseFee.toLocaleString(), " \u20BD")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", null, "\u041A\u0438\u043B\u043E\u043C\u0435\u0442\u0440\u0430\u0436 (", distanceKm, " \u043A\u043C \xD7 ", kmRate, " \u20BD):"), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-slate-300" }, kmFee.toLocaleString(), " \u20BD")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", null, "\u041B\u043E\u0433\u0438\u0441\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0441\u0431\u043E\u0440 (0.25%):"), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-slate-300" }, logisticsFee.toLocaleString(), " \u20BD")), carrierIsExpress && /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-amber-400 font-bold" }, /* @__PURE__ */ React.createElement("span", null, "\u0421\u0440\u043E\u0447\u043D\u044B\u0439 \u0442\u0430\u0440\u0438\u0444 (\u042D\u043A\u0441\u043F\u0440\u0435\u0441\u0441):"), /* @__PURE__ */ React.createElement("span", null, "\xD71.5")), carrierIsInsured ? /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-emerald-400 font-bold pt-0.5" }, /* @__PURE__ */ React.createElement("span", { className: "flex items-center gap-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-shield-halved text-[10px]" }), /* @__PURE__ */ React.createElement("span", null, "\u041A\u0410\u0421\u041A\u041E \u0440\u0435\u0439\u0441\u0430 (1.5%):")), /* @__PURE__ */ React.createElement("span", { className: "font-mono" }, "+", kaskoFee.toLocaleString(), " \u20BD")) : /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-slate-500 pt-0.5" }, /* @__PURE__ */ React.createElement("span", null, "\u041A\u0410\u0421\u041A\u041E \u0440\u0435\u0439\u0441\u0430:"), /* @__PURE__ */ React.createElement("span", null, "\u041D\u0435 \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u043E")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-slate-300 pt-1 border-t border-slate-800/80" }, /* @__PURE__ */ React.createElement("span", null, "\u041E\u0436\u0438\u0434\u0430\u0435\u043C\u043E\u0435 \u043F\u0440\u0438\u0431\u044B\u0442\u0438\u0435:"), /* @__PURE__ */ React.createElement("strong", { className: "text-sky-300" }, "\u0414\u0435\u043D\u044C ", arrivalDay))), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center pt-1.5 border-t border-slate-800 text-xs" }, /* @__PURE__ */ React.createElement("span", { className: "font-bold text-white" }, "\u0418\u0442\u043E\u0433\u043E\u0432\u0430\u044F \u0441\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C:"), /* @__PURE__ */ React.createElement("span", { className: "font-mono font-black text-amber-400 text-sm" }, quote.cost.toLocaleString("ru-RU"), " \u20BD")), quote.batchDiscount < 1 && /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-emerald-400 font-bold flex items-center gap-1.5 pt-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-boxes-stacked" }), /* @__PURE__ */ React.createElement("span", null, "\u041F\u0430\u043A\u0435\u0442\u043D\u0430\u044F \u0441\u043A\u0438\u0434\u043A\u0430 \u221220%: \u043F\u043E \u043C\u0430\u0440\u0448\u0440\u0443\u0442\u0443 \u0443\u0436\u0435 \u0435\u0434\u0435\u0442 \u0432\u0430\u0448 \u0430\u0432\u0442\u043E\u0432\u043E\u0437"))), /* @__PURE__ */ React.createElement("div", { className: "space-y-1.5 pt-1" }, /* @__PURE__ */ React.createElement(
       "button",
       {
         type: "button",
@@ -18403,7 +18531,7 @@ function App() {
   const renderRemoteInspectorBlock = (car) => {
     if (!car) return null;
     const cfg = BALANCE_CONFIG?.REMOTE_INSPECTOR || {
-      MIN_LEVEL: 10,
+      MIN_LEVEL: 7,
       ALLOWED_CATEGORIES: ["business", "sport", "premium", "luxury"],
       FEES: { business: 18e3, sport: 22e3, premium: 4e4, luxury: 75e3 },
       DEFAULT_FEE: 25e3
@@ -18415,7 +18543,7 @@ function App() {
       return /* @__PURE__ */ React.createElement("div", { className: "p-2 rounded-xl bg-slate-950/60 border border-slate-800 text-[10px] text-slate-500 flex items-center gap-2" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-lock text-slate-600" }), /* @__PURE__ */ React.createElement("span", null, "\u0412\u044B\u0435\u0437\u0434\u043D\u0430\u044F \u044D\u043A\u0441\u043F\u0435\u0440\u0442\u0438\u0437\u0430 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043B\u044F \u043A\u043B\u0430\u0441\u0441\u043E\u0432 Business, Sport, Premium \u0438 Luxury"));
     }
     if (playerLvl < cfg.MIN_LEVEL) {
-      return /* @__PURE__ */ React.createElement("div", { className: "p-2 rounded-xl bg-slate-950/60 border border-purple-500/20 text-[10px] text-purple-400 flex items-center justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-gem text-purple-400" }), /* @__PURE__ */ React.createElement("span", null, "\u041A\u043B\u0443\u0431 \u0432\u044B\u0435\u0437\u0434\u043D\u044B\u0445 \u044D\u043A\u0441\u043F\u0435\u0440\u0442\u043E\u0432")), /* @__PURE__ */ React.createElement("span", { className: "font-bold text-slate-400" }, "\u041E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u043D\u0430 10 \u0443\u0440. (\u041C\u0430\u0433\u043D\u0430\u0442)"));
+      return /* @__PURE__ */ React.createElement("div", { className: "p-2 rounded-xl bg-slate-950/60 border border-purple-500/20 text-[10px] text-purple-400 flex items-center justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-gem text-purple-400" }), /* @__PURE__ */ React.createElement("span", null, "\u041A\u043B\u0443\u0431 \u0432\u044B\u0435\u0437\u0434\u043D\u044B\u0445 \u044D\u043A\u0441\u043F\u0435\u0440\u0442\u043E\u0432")), /* @__PURE__ */ React.createElement("span", { className: "font-bold text-slate-400" }, "\u041E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u043D\u0430 7 \u0443\u0440. (\u0410\u0432\u0442\u043E\u0411\u0430\u0440\u044B\u0433\u0430)"));
     }
     if (!car.hasRemoteInspection) {
       const fee = cfg.FEES?.[tier] || cfg.DEFAULT_FEE;
@@ -18434,9 +18562,9 @@ function App() {
   };
   const handleToggleBranchDetailing = (branchId) => {
     const curLevel = playerRef.current?.level || player.level || 1;
-    const minLevel = BALANCE_CONFIG?.BRANCHES?.SERVICES?.MIN_LEVEL || 15;
+    const minLevel = BALANCE_CONFIG?.BRANCHES?.SERVICES?.MIN_LEVEL || 12;
     if (curLevel < minLevel) {
-      showToast("\u041D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E", "\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u0441 15 \u0443\u0440\u043E\u0432\u043D\u044F (\u0440\u0430\u043D\u0433 \xAB\u041B\u0435\u0433\u0435\u043D\u0434\u0430 \u0420\u044B\u043D\u043A\u0430\xBB)", "warning");
+      showToast("\u041D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E", "\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u0441 12 \u0443\u0440\u043E\u0432\u043D\u044F", "warning");
       return;
     }
     sfx?.playTap?.();
@@ -18781,6 +18909,10 @@ function App() {
     let waitSec = 15;
     let gameMinutes = 120;
     if (normalizedMode === "plane") {
+      if ((player.level || 1) < 6) {
+        showPush("\u0410\u0432\u0438\u0430\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0437\u0430\u043A\u0440\u044B\u0442\u043E", "\u0421\u0430\u043C\u043E\u043B\u0451\u0442\u044B \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B \u0441 6 \u0443\u0440\u043E\u0432\u043D\u044F \u2014 \u0431\u0438\u0437\u043D\u0435\u0441\u043C\u0435\u043D\u044B \u043B\u0435\u0442\u0430\u044E\u0442, \u043D\u043E\u0432\u0438\u0447\u043A\u0438 \u0435\u0434\u0443\u0442 \u043F\u043E\u0435\u0437\u0434\u043E\u043C.");
+        return;
+      }
       if (dist < 200) {
         showPush("\u0410\u0432\u0438\u0430\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E", "\u0412 \u0431\u043B\u0438\u0437\u043B\u0435\u0436\u0430\u0449\u0438\u0435 \u0433\u043E\u0440\u043E\u0434\u0430 (\u0434\u043E 200 \u043A\u043C) \u0441\u0430\u043C\u043E\u043B\u0451\u0442\u044B \u043D\u0435 \u043B\u0435\u0442\u0430\u044E\u0442. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043F\u043E\u0435\u0437\u0434 \u0438\u043B\u0438 \u043F\u043E\u043F\u0443\u0442\u043A\u0443.");
         return;
@@ -18789,6 +18921,10 @@ function App() {
       waitSec = 15;
       gameMinutes = 120;
     } else if (normalizedMode === "train") {
+      if ((player.level || 1) < 3) {
+        showPush("\u0416/\u0434 \u043A\u0430\u0441\u0441\u044B \u0437\u0430\u043A\u0440\u044B\u0442\u044B", "\u041F\u043E\u0435\u0437\u0434 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0441 3 \u0443\u0440\u043E\u0432\u043D\u044F. \u041F\u043E\u043A\u0430 \u0434\u043E\u0431\u0438\u0440\u0430\u0439\u0442\u0435\u0441\u044C \u043F\u043E\u043F\u0443\u0442\u043A\u043E\u0439 \u2014 \u0434\u0451\u0448\u0435\u0432\u043E \u0438 \u0441\u0443\u0440\u043E\u0432\u043E.");
+        return;
+      }
       cost = Math.max(700, Math.round((2200 + dist * 2.2) * logDiscount));
       waitSec = 35;
       gameMinutes = 540;
@@ -18979,7 +19115,7 @@ function App() {
       const planeEnergy = BALANCE_CONFIG.calculateTravel("plane", dist).energy;
       const trainEnergy = BALANCE_CONFIG.calculateTravel("train", dist).energy;
       const poputkaEnergy = BALANCE_CONFIG.calculateTravel("car", dist).energy;
-      return { ...city, dist, isLocked, hasFlight, planeCost, trainCost, poputkaCost, planeEnergy, trainEnergy, poputkaEnergy };
+      return { ...city, dist, isLocked, hasFlight, planeCost, trainCost, poputkaCost, planeEnergy, trainEnergy, poputkaEnergy, planeLocked: (player.level || 1) < 6, trainLocked: (player.level || 1) < 3 };
     }).sort((a, b) => a.dist - b.dist);
   }, [player.currentCity, player.level, player.perks.logistics]);
   const filteredCars = useMemo(() => {
@@ -19598,7 +19734,7 @@ function App() {
       addBankRecord("income", `\u041F\u0440\u043E\u0434\u0430\u0436\u0430 \u043D\u0438\u0448\u0442\u044F\u043A\u0430: ${car.easterEgg.title}`, eggBonus, "other");
       showPush("\u{1F381} \u041D\u0438\u0448\u0442\u044F\u043A \u043F\u0440\u043E\u0434\u0430\u043D!", `${car.easterEgg.title} \u043F\u0440\u0438\u043D\u0435\u0441 +${eggBonus.toLocaleString()} \u20BD!`);
     }
-    addXP((DEAL_XP_BY_TIER[car.tier] || 25) + (analysis.pct >= 20 ? 10 : 0));
+    addXP((DEAL_XP_BY_TIER[car.tier] || 40) + Math.round((Number(finalPrice) || 0) / 25e3) + Math.round(Math.max(0, Number(calculatedProfit) || 0) / 1500) + (analysis.pct >= 20 ? 10 : 0));
     targetCar.isSold = true;
     setDeliveries((prev) => prev.filter((d) => d.carId !== targetCarId));
     setGarage((prev) => prev.filter((c) => c.id !== targetCarId));
@@ -19826,13 +19962,15 @@ function App() {
   };
   const upgradePerk = (perkKey) => {
     const cur = player.perks[perkKey] || 0;
-    const maxRank = 5;
+    const skillDef = SKILLS_DB.find((s) => s.key === perkKey);
+    const maxRank = skillDef?.maxLevel || 5;
     if (cur >= maxRank) {
       showPush("\u041C\u0430\u043A\u0441\u0438\u043C\u0430\u043B\u044C\u043D\u044B\u0439 \u043D\u0430\u0432\u044B\u043A", `\u041D\u0430\u0432\u044B\u043A \u0443\u0436\u0435 \u043F\u0440\u043E\u043A\u0430\u0447\u0430\u043D \u0434\u043E ${maxRank} \u0443\u0440\u043E\u0432\u043D\u044F!`);
       return;
     }
-    if (player.skillPoints <= 0) {
-      showPush("\u041D\u0435\u0442 \u043E\u0447\u043A\u043E\u0432 \u043D\u0430\u0432\u044B\u043A\u043E\u0432", "\u041F\u043E\u0432\u044B\u0448\u0430\u0439\u0442\u0435 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u0436\u0430 \u0438 \u0441\u0442\u0430\u0442\u0443\u0441 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0430\u0442\u044C \u043E\u0447\u043A\u0438 \u043D\u0430\u0432\u044B\u043A\u043E\u0432.");
+    const rankCost = getSkillRankCost(cur + 1);
+    if ((player.skillPoints || 0) < rankCost) {
+      showPush("\u041D\u0435\u0442 \u043E\u0447\u043A\u043E\u0432 \u043D\u0430\u0432\u044B\u043A\u043E\u0432", `\u0414\u043B\u044F \u0440\u0430\u043D\u0433\u0430 ${cur + 1} \u043D\u0443\u0436\u043D\u043E ${rankCost} \u043E\u0447\u043A. \u043D\u0430\u0432\u044B\u043A\u043E\u0432. \u041F\u043E\u0432\u044B\u0448\u0430\u0439\u0442\u0435 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u0436\u0430 \u0438 \u0441\u0442\u0430\u0442\u0443\u0441 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430.`);
       return;
     }
     sfx.playCash();
@@ -19842,10 +19980,33 @@ function App() {
     }
     setPlayer((p) => ({
       ...p,
-      skillPoints: p.skillPoints - 1,
+      skillPoints: p.skillPoints - rankCost,
       perks: { ...p.perks, [perkKey]: nextLevel }
     }));
     showPush("\u041D\u0430\u0432\u044B\u043A \u0443\u043B\u0443\u0447\u0448\u0435\u043D!", `\u0423\u0440\u043E\u0432\u0435\u043D\u044C \u043F\u043E\u0432\u044B\u0448\u0435\u043D \u0434\u043E ${nextLevel}/${maxRank}!`);
+  };
+  const resetPerks = () => {
+    const spent = getSpentSkillPoints(player.perks || {});
+    if (spent <= 0) {
+      showPush("\u0421\u0431\u0440\u043E\u0441 \u043D\u0435 \u043D\u0443\u0436\u0435\u043D", "\u0423 \u0432\u0430\u0441 \u043D\u0435\u0442 \u0438\u0437\u0443\u0447\u0435\u043D\u043D\u044B\u0445 \u043D\u0430\u0432\u044B\u043A\u043E\u0432.");
+      return;
+    }
+    const totalAssets = (Number(player.cash) || 0) + (garage || []).reduce((sum, car) => sum + (Number(car?.currentValue) || 0), 0);
+    const resetCost = roundPrice(5e4 + totalAssets * 0.05);
+    if ((player.cash || 0) < resetCost) {
+      sfx.playBuzzer?.();
+      showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0441\u0440\u0435\u0434\u0441\u0442\u0432", `\u041F\u0435\u0440\u0435\u043E\u0431\u0443\u0447\u0435\u043D\u0438\u0435 \u0443 \u043D\u0430\u0441\u0442\u0430\u0432\u043D\u0438\u043A\u0430 \u0441\u0442\u043E\u0438\u0442 ${resetCost.toLocaleString()} \u20BD.`);
+      return;
+    }
+    sfx.playCash();
+    setPlayer((p) => ({
+      ...p,
+      cash: p.cash - resetCost,
+      skillPoints: (p.skillPoints || 0) + getSpentSkillPoints(p.perks || {}),
+      perks: Object.fromEntries(Object.keys(p.perks || {}).map((key) => [key, 0]))
+    }));
+    addBankRecord("expense", "\u041F\u0435\u0440\u0435\u043E\u0431\u0443\u0447\u0435\u043D\u0438\u0435 \u043D\u0430\u0432\u044B\u043A\u043E\u0432 (\u0441\u0431\u0440\u043E\u0441 \u043F\u0435\u0440\u043A\u043E\u0432)", resetCost, "other");
+    showPush("\u041D\u0430\u0432\u044B\u043A\u0438 \u0441\u0431\u0440\u043E\u0448\u0435\u043D\u044B!", `\u0412\u043E\u0437\u0432\u0440\u0430\u0449\u0435\u043D\u043E ${spent} \u043E\u0447\u043A. \u043D\u0430\u0432\u044B\u043A\u043E\u0432 \u0437\u0430 ${resetCost.toLocaleString()} \u20BD. \u0420\u0430\u0441\u043F\u0440\u0435\u0434\u0435\u043B\u0438\u0442\u0435 \u0438\u0445 \u0437\u0430\u043D\u043E\u0432\u043E.`);
   };
   const currentTheme = settings.theme === "neon" ? "theme-neon bg-[#07111f] border-pink-500/40 text-pink-50" : settings.theme === "gold" ? "theme-gold bg-[#1f1409] border-amber-500/40 text-amber-50" : settings.theme === "light" ? "theme-light bg-slate-100 border-slate-300 text-slate-900" : "bg-slate-900 border-slate-800 text-slate-100";
   const currentReqXP = getRequiredXP(player.level);
@@ -19873,7 +20034,7 @@ function App() {
       xp: 0,
       rank: getRankByLevel(level).title,
       claimedRankBonuses: earnedRanks,
-      skillPoints: Math.min(55, sp)
+      skillPoints: Math.min(getMaxSkillPointsPool(), sp)
     }));
     showPush("\u0420\u0435\u0436\u0438\u043C \u0440\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A\u0430", `\u0423\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D \u0443\u0440\u043E\u0432\u0435\u043D\u044C ${level} (${sp} SP)`);
   };
@@ -22744,7 +22905,7 @@ function App() {
           const maxCap = branch.isHome ? 105 : expCfg?.MAX_CAPACITY || 10;
           const step = branch.isHome ? 1 : expCfg?.STEP_SLOTS || 2;
           const expandCost = branch.isHome ? nextExpandCost : branch.cityId && expCfg?.COSTS?.[branch.cityId] || expCfg?.DEFAULT_COST || 8e4;
-          return /* @__PURE__ */ React.createElement("div", { key: branch.id, className: "bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 flex-wrap" }, /* @__PURE__ */ React.createElement("span", { className: "text-base font-black text-white" }, "\u0433. ", branch.cityName), branch.isHome ? /* @__PURE__ */ React.createElement("span", { className: "text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold" }, "\u2B50 \u0411\u0430\u0437\u0430") : /* @__PURE__ */ React.createElement("span", { className: "text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40 font-bold" }, "\u0410\u0440\u0435\u043D\u0434\u0430"), isPlayerHere && /* @__PURE__ */ React.createElement("span", { className: "text-[10px] px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-400 border border-emerald-500/40 font-bold" }, "\u0412\u044B \u0437\u0434\u0435\u0441\u044C \u2713")), /* @__PURE__ */ React.createElement("div", { className: "text-[11px] text-slate-400 font-mono mt-0.5" }, "\u0412\u043C\u0435\u0441\u0442\u0438\u043C\u043E\u0441\u0442\u044C: ", /* @__PURE__ */ React.createElement("strong", { className: "text-slate-200" }, branch.capacity, " \u043C\u0435\u0441\u0442"), " \u2022 \u0410\u0440\u0435\u043D\u0434\u0430: ", /* @__PURE__ */ React.createElement("strong", { className: branch.isHome ? "text-emerald-400" : "text-rose-400" }, branch.isHome ? "\u0411\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E" : `-${(branch.capacity * (BALANCE_CONFIG.BRANCHES?.DAILY_RENT_PER_SLOT || 150)).toLocaleString()} \u20BD/\u0441\u0443\u0442`))), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 flex-wrap" }, player.level >= (BALANCE_CONFIG.BRANCHES?.SERVICES?.MIN_LEVEL || 15) ? /* @__PURE__ */ React.createElement(
+          return /* @__PURE__ */ React.createElement("div", { key: branch.id, className: "bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 flex-wrap" }, /* @__PURE__ */ React.createElement("span", { className: "text-base font-black text-white" }, "\u0433. ", branch.cityName), branch.isHome ? /* @__PURE__ */ React.createElement("span", { className: "text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold" }, "\u2B50 \u0411\u0430\u0437\u0430") : /* @__PURE__ */ React.createElement("span", { className: "text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40 font-bold" }, "\u0410\u0440\u0435\u043D\u0434\u0430"), isPlayerHere && /* @__PURE__ */ React.createElement("span", { className: "text-[10px] px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-400 border border-emerald-500/40 font-bold" }, "\u0412\u044B \u0437\u0434\u0435\u0441\u044C \u2713")), /* @__PURE__ */ React.createElement("div", { className: "text-[11px] text-slate-400 font-mono mt-0.5" }, "\u0412\u043C\u0435\u0441\u0442\u0438\u043C\u043E\u0441\u0442\u044C: ", /* @__PURE__ */ React.createElement("strong", { className: "text-slate-200" }, branch.capacity, " \u043C\u0435\u0441\u0442"), " \u2022 \u0410\u0440\u0435\u043D\u0434\u0430: ", /* @__PURE__ */ React.createElement("strong", { className: branch.isHome ? "text-emerald-400" : "text-rose-400" }, branch.isHome ? "\u0411\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E" : `-${(branch.capacity * (BALANCE_CONFIG.BRANCHES?.DAILY_RENT_PER_SLOT || 150)).toLocaleString()} \u20BD/\u0441\u0443\u0442`))), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 flex-wrap" }, player.level >= (BALANCE_CONFIG.BRANCHES?.SERVICES?.MIN_LEVEL || 12) ? /* @__PURE__ */ React.createElement(
             "button",
             {
               type: "button",
@@ -22758,10 +22919,10 @@ function App() {
             "div",
             {
               className: "px-2.5 py-1.5 bg-slate-800/40 border border-slate-700/50 text-slate-500 font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-not-allowed opacity-60",
-              title: "\u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F 15 \u0443\u0440\u043E\u0432\u0435\u043D\u044C (\u0440\u0430\u043D\u0433 \xAB\u041B\u0435\u0433\u0435\u043D\u0434\u0430 \u0420\u044B\u043D\u043A\u0430\xBB)"
+              title: "\u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F 12 \u0443\u0440\u043E\u0432\u0435\u043D\u044C"
             },
             /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-lock text-[10px]" }),
-            /* @__PURE__ */ React.createElement("span", null, "\u0414\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433 (\u0443\u0440. 15)")
+            /* @__PURE__ */ React.createElement("span", null, "\u0414\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433 (\u0443\u0440. 12)")
           ), branch.capacity >= maxCap ? /* @__PURE__ */ React.createElement("span", { className: "text-[10px] px-2.5 py-1 rounded-xl bg-slate-800/80 text-slate-400 font-bold border border-slate-700" }, "\u041C\u0430\u043A\u0441. \u0432\u043C\u0435\u0441\u0442\u0438\u043C\u043E\u0441\u0442\u044C") : /* @__PURE__ */ React.createElement(
             "button",
             {
@@ -23320,9 +23481,9 @@ function App() {
     })())), upgradeActiveTab === "skills" && /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto p-4 space-y-3 custom-scrollbar pb-28" }, /* @__PURE__ */ React.createElement("div", { className: `p-3.5 rounded-2xl flex justify-between items-center shadow-lg border ${settings.theme === "light" ? "bg-purple-50 border-purple-200" : "bg-gradient-to-r from-purple-950/80 via-slate-900 to-indigo-950/80 border-purple-500/40"}` }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "w-8 h-8 rounded-xl bg-purple-500/20 text-purple-500 flex items-center justify-center font-bold text-sm" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-bolt-lightning" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: `text-xs font-bold ${settings.theme === "light" ? "text-purple-950" : "text-white"}` }, "\u041E\u0447\u043A\u0438 \u043F\u0440\u043E\u043A\u0430\u0447\u043A\u0438 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430"), /* @__PURE__ */ React.createElement("div", { className: `text-[10px] ${settings.theme === "light" ? "text-purple-800/70" : "text-slate-400"}` }, "\u041D\u0430\u0447\u0438\u0441\u043B\u044F\u044E\u0442\u0441\u044F \u0437\u0430 \u043A\u0430\u0436\u0434\u044B\u0439 \u043D\u043E\u0432\u044B\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u0430\u0432\u0442\u043E\u0440\u0438\u0442\u0435\u0442\u0430"))), /* @__PURE__ */ React.createElement("div", { className: `flex items-center gap-1.5 border px-3 py-1 rounded-xl ${settings.theme === "light" ? "bg-amber-100 border-amber-300" : "bg-amber-500/20 border-amber-500/40"}` }, /* @__PURE__ */ React.createElement("span", { className: `text-xs font-mono font-black ${settings.theme === "light" ? "text-amber-900" : "text-amber-300"}` }, "+", player.skillPoints), /* @__PURE__ */ React.createElement("span", { className: `text-[10px] font-bold ${settings.theme === "light" ? "text-amber-700" : "text-amber-400"}` }, "\u043E\u0447\u043A\u043E\u0432"))), /* @__PURE__ */ React.createElement("div", { className: "space-y-2.5" }, SKILLS_DB.map((s) => {
       const cur = player.perks[s.key] || 0;
       const maxRank = s.maxLevel || 5;
-      const skillCost = s.cost || 1;
+      const skillCost = getSkillRankCost(cur + 1);
       const canUpgrade = (player.skillPoints || 0) >= skillCost && cur < maxRank;
-      return /* @__PURE__ */ React.createElement("div", { key: s.key, className: `border p-3.5 rounded-2xl flex items-center justify-between gap-3 shadow-md transition-all ${settings.theme === "light" ? "bg-white border-slate-200 hover:border-purple-300" : "bg-slate-900 border-slate-800 hover:border-purple-500/30"}` }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-bold text-purple-500 flex items-center gap-2" }, /* @__PURE__ */ React.createElement("span", null, s.title), /* @__PURE__ */ React.createElement("span", { className: `font-mono font-normal text-[11px] ${settings.theme === "light" ? "text-purple-600" : "text-purple-300"}` }, "(", cur, " / ", maxRank, ")")), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1 mt-1.5" }, [1, 2, 3, 4, 5].map((step) => /* @__PURE__ */ React.createElement(
+      return /* @__PURE__ */ React.createElement("div", { key: s.key, className: `border p-3.5 rounded-2xl flex items-center justify-between gap-3 shadow-md transition-all ${settings.theme === "light" ? "bg-white border-slate-200 hover:border-purple-300" : "bg-slate-900 border-slate-800 hover:border-purple-500/30"}` }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-bold text-purple-500 flex items-center gap-2" }, /* @__PURE__ */ React.createElement("span", null, s.title), /* @__PURE__ */ React.createElement("span", { className: `font-mono font-normal text-[11px] ${settings.theme === "light" ? "text-purple-600" : "text-purple-300"}` }, "(", cur, " / ", maxRank, ")")), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1 mt-1.5" }, Array.from({ length: maxRank }, (_, i) => i + 1).map((step) => /* @__PURE__ */ React.createElement(
         "div",
         {
           key: step,
@@ -23338,7 +23499,16 @@ function App() {
         /* @__PURE__ */ React.createElement("span", null, cur >= maxRank ? "\u0418\u0437\u0443\u0447\u0435\u043D\u043E" : "+ \u041A\u0430\u0447\u0430\u0442\u044C"),
         cur < maxRank && /* @__PURE__ */ React.createElement("span", { className: "px-1.5 py-0.5 rounded-md bg-purple-950/60 text-[10px] text-purple-200 border border-purple-400/20" }, skillCost, " ", skillCost === 1 ? "\u043E\u0447\u043A\u043E" : "\u043E\u0447\u043A\u0430")
       ));
-    })))), activeApp === "bank" && /* @__PURE__ */ React.createElement("div", { className: "flex-1 flex flex-col h-full min-h-0 overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950 border-b border-slate-800 flex justify-between items-center shrink-0 gap-2" }, /* @__PURE__ */ React.createElement("button", { onClick: navigateBack, className: "font-bold text-xs text-slate-400 hover:text-white flex items-center gap-1.5 shrink-0 active:scale-95 transition" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-arrow-left" }), " \u041C\u0435\u043D\u044E"), /* @__PURE__ */ React.createElement("span", { className: "font-bold text-xs text-emerald-400 uppercase tracking-wider hidden sm:inline" }, "\u041F-\u0411\u0430\u043D\u043A \u041E\u043D\u043B\u0430\u0439\u043D"), /* @__PURE__ */ React.createElement(EnergyWidget, { player, onBuyCoffee: handleBuyCoffee, energyLossEffect, onOpenStatement: () => setEnergyStatementState({ isOpen: true, day: "all" }) })), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto custom-scrollbar grid grid-cols-1 md:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)] gap-3" }, /* @__PURE__ */ React.createElement("div", { className: "w-full min-w-0 flex flex-col space-y-3.5 md:overflow-y-auto custom-scrollbar md:pr-1" }, /* @__PURE__ */ React.createElement("div", { className: "bg-gradient-to-tr from-emerald-950 via-slate-900 to-slate-900 p-4 rounded-3xl border border-emerald-500/40 shadow-xl space-y-2 bank-account-card" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center text-xs text-slate-400" }, /* @__PURE__ */ React.createElement("span", null, "\u0420\u0430\u0441\u0447\u0435\u0442\u043D\u044B\u0439 \u0441\u0447\u0435\u0442 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430"), /* @__PURE__ */ React.createElement("span", { className: "text-emerald-400 font-bold bank-status-active" }, "\u0410\u043A\u0442\u0438\u0432\u0435\u043D \u2713")), /* @__PURE__ */ React.createElement("div", { className: "text-2xl font-black text-white font-mono bank-balance" }, player.cash.toLocaleString(), " \u20BD"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-800" }, /* @__PURE__ */ React.createElement("span", null, "\u041F\u0440\u0438\u0431\u044B\u043B\u044C \u0441\u043E \u0441\u0434\u0435\u043B\u043E\u043A \u0438 \u0440\u0435\u043C\u043E\u043D\u0442\u0430:"), /* @__PURE__ */ React.createElement("strong", { className: "text-sky-400 font-mono bank-profit" }, "+", (Number(player.totalProfit) || 0).toLocaleString(), " \u20BD"))), Number(player.debt || player.bankLoan || 0) > 0 && (() => {
+    })), getSpentSkillPoints(player.perks || {}) > 0 && /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        onClick: resetPerks,
+        className: `w-full p-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2 transition active:scale-95 ${settings.theme === "light" ? "bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100" : "bg-rose-950/40 border-rose-500/30 text-rose-300 hover:bg-rose-900/40"}`
+      },
+      /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-rotate-left" }),
+      /* @__PURE__ */ React.createElement("span", null, "\u041F\u0435\u0440\u0435\u043E\u0431\u0443\u0447\u0435\u043D\u0438\u0435: \u0432\u0435\u0440\u043D\u0443\u0442\u044C ", getSpentSkillPoints(player.perks || {}), " \u043E\u0447\u043A. \u0437\u0430 ", roundPrice(5e4 + ((Number(player.cash) || 0) + (garage || []).reduce((sum, car) => sum + (Number(car?.currentValue) || 0), 0)) * 0.05).toLocaleString(), " \u20BD")
+    ))), activeApp === "bank" && /* @__PURE__ */ React.createElement("div", { className: "flex-1 flex flex-col h-full min-h-0 overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950 border-b border-slate-800 flex justify-between items-center shrink-0 gap-2" }, /* @__PURE__ */ React.createElement("button", { onClick: navigateBack, className: "font-bold text-xs text-slate-400 hover:text-white flex items-center gap-1.5 shrink-0 active:scale-95 transition" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-arrow-left" }), " \u041C\u0435\u043D\u044E"), /* @__PURE__ */ React.createElement("span", { className: "font-bold text-xs text-emerald-400 uppercase tracking-wider hidden sm:inline" }, "\u041F-\u0411\u0430\u043D\u043A \u041E\u043D\u043B\u0430\u0439\u043D"), /* @__PURE__ */ React.createElement(EnergyWidget, { player, onBuyCoffee: handleBuyCoffee, energyLossEffect, onOpenStatement: () => setEnergyStatementState({ isOpen: true, day: "all" }) })), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto custom-scrollbar grid grid-cols-1 md:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)] gap-3" }, /* @__PURE__ */ React.createElement("div", { className: "w-full min-w-0 flex flex-col space-y-3.5 md:overflow-y-auto custom-scrollbar md:pr-1" }, /* @__PURE__ */ React.createElement("div", { className: "bg-gradient-to-tr from-emerald-950 via-slate-900 to-slate-900 p-4 rounded-3xl border border-emerald-500/40 shadow-xl space-y-2 bank-account-card" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center text-xs text-slate-400" }, /* @__PURE__ */ React.createElement("span", null, "\u0420\u0430\u0441\u0447\u0435\u0442\u043D\u044B\u0439 \u0441\u0447\u0435\u0442 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430"), /* @__PURE__ */ React.createElement("span", { className: "text-emerald-400 font-bold bank-status-active" }, "\u0410\u043A\u0442\u0438\u0432\u0435\u043D \u2713")), /* @__PURE__ */ React.createElement("div", { className: "text-2xl font-black text-white font-mono bank-balance" }, player.cash.toLocaleString(), " \u20BD"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-800" }, /* @__PURE__ */ React.createElement("span", null, "\u041F\u0440\u0438\u0431\u044B\u043B\u044C \u0441\u043E \u0441\u0434\u0435\u043B\u043E\u043A \u0438 \u0440\u0435\u043C\u043E\u043D\u0442\u0430:"), /* @__PURE__ */ React.createElement("strong", { className: "text-sky-400 font-mono bank-profit" }, "+", (Number(player.totalProfit) || 0).toLocaleString(), " \u20BD"))), Number(player.debt || player.bankLoan || 0) > 0 && (() => {
       const debtNow = Math.max(0, Number(player.debt || player.bankLoan || 0));
       const rate = typeof BALANCE_CONFIG !== "undefined" && BALANCE_CONFIG.OVERNIGHT_EXPENSES && BALANCE_CONFIG.OVERNIGHT_EXPENSES.LOAN_DAILY_INTEREST_RATE || 8e-3;
       const dailyInterest = Math.round(debtNow * rate);
@@ -23600,22 +23770,23 @@ function App() {
       })(), c.isLocked ? /* @__PURE__ */ React.createElement("div", { className: "text-[11px] text-amber-400/90 font-medium flex items-center gap-1.5 py-1 bg-slate-950/60 px-3 rounded-xl border border-slate-800 travel-locked-badge" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-lock text-xs" }), /* @__PURE__ */ React.createElement("span", null, "\u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u0431\u043E\u043B\u0435\u0435 \u0432\u044B\u0441\u043E\u043A\u0438\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C (\u041C\u0430\u043A\u0441: ", getMaxTravelDistByLevel(player.level), " \u043A\u043C)")) : /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-3 gap-1.5 text-center" }, /* @__PURE__ */ React.createElement(
         "button",
         {
-          disabled: !c.hasFlight,
+          disabled: !c.hasFlight || c.planeLocked,
           onClick: () => executeDirectTravel(c.name, "plane", targetedCarId),
-          className: `p-2 rounded-xl transition travel-btn-plane ${!c.hasFlight ? "bg-slate-950/40 border border-slate-800/60 opacity-40 cursor-not-allowed" : (player.energy || 0) < (c.planeEnergy || 10) ? "bg-rose-950/40 border border-rose-500/40 opacity-70" : "bg-indigo-950/70 border border-indigo-500/40 hover:bg-indigo-900 active:scale-95"}`
+          className: `p-2 rounded-xl transition travel-btn-plane ${!c.hasFlight || c.planeLocked ? "bg-slate-950/40 border border-slate-800/60 opacity-40 cursor-not-allowed" : (player.energy || 0) < (c.planeEnergy || 10) ? "bg-rose-950/40 border border-rose-500/40 opacity-70" : "bg-indigo-950/70 border border-indigo-500/40 hover:bg-indigo-900 active:scale-95"}`
         },
-        /* @__PURE__ */ React.createElement("div", { className: `text-[10px] font-bold ${!c.hasFlight ? "text-slate-500" : "text-indigo-300"}` }, "\u2708\uFE0F ", !c.hasFlight ? "\u041D\u0435\u0442 \u0440\u0435\u0439\u0441\u0430" : "\u0421\u0430\u043C\u043E\u043B\u0451\u0442"),
-        /* @__PURE__ */ React.createElement("div", { className: "text-[11px] font-mono font-bold text-white mt-0.5" }, !c.hasFlight ? "\u2014" : `${c.planeCost.toLocaleString()} \u20BD`),
-        c.hasFlight && /* @__PURE__ */ React.createElement("div", { className: "text-[9px] font-mono font-bold text-indigo-400 mt-0.5" }, c.planeEnergy || 10, "\u26A1")
+        /* @__PURE__ */ React.createElement("div", { className: `text-[10px] font-bold ${!c.hasFlight || c.planeLocked ? "text-slate-500" : "text-indigo-300"}` }, "\u2708\uFE0F ", c.planeLocked ? "\u0421 6 \u0443\u0440." : !c.hasFlight ? "\u041D\u0435\u0442 \u0440\u0435\u0439\u0441\u0430" : "\u0421\u0430\u043C\u043E\u043B\u0451\u0442"),
+        /* @__PURE__ */ React.createElement("div", { className: "text-[11px] font-mono font-bold text-white mt-0.5" }, !c.hasFlight || c.planeLocked ? "\u2014" : `${c.planeCost.toLocaleString()} \u20BD`),
+        c.hasFlight && !c.planeLocked && /* @__PURE__ */ React.createElement("div", { className: "text-[9px] font-mono font-bold text-indigo-400 mt-0.5" }, c.planeEnergy || 10, "\u26A1")
       ), /* @__PURE__ */ React.createElement(
         "button",
         {
+          disabled: c.trainLocked,
           onClick: () => executeDirectTravel(c.name, "train", targetedCarId),
-          className: `p-2 rounded-xl active:scale-95 transition travel-btn-train ${(player.energy || 0) < (c.trainEnergy || 25) ? "bg-rose-950/40 border border-rose-500/40 opacity-70" : "bg-sky-950/70 border border-sky-500/40 hover:bg-sky-900"}`
+          className: `p-2 rounded-xl transition travel-btn-train ${c.trainLocked ? "bg-slate-950/40 border border-slate-800/60 opacity-40 cursor-not-allowed" : (player.energy || 0) < (c.trainEnergy || 25) ? "bg-rose-950/40 border border-rose-500/40 opacity-70" : "bg-sky-950/70 border border-sky-500/40 hover:bg-sky-900 active:scale-95"}`
         },
-        /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-sky-300 font-bold" }, "\u{1F686} \u041F\u043E\u0435\u0437\u0434"),
-        /* @__PURE__ */ React.createElement("div", { className: "text-[11px] font-mono font-bold text-white mt-0.5" }, c.trainCost.toLocaleString(), " \u20BD"),
-        /* @__PURE__ */ React.createElement("div", { className: "text-[9px] font-mono font-bold text-sky-400 mt-0.5" }, c.trainEnergy || 25, "\u26A1")
+        /* @__PURE__ */ React.createElement("div", { className: `text-[10px] font-bold ${c.trainLocked ? "text-slate-500" : "text-sky-300"}` }, c.trainLocked ? "\u{1F512} \u0421 3 \u0443\u0440." : "\u{1F686} \u041F\u043E\u0435\u0437\u0434"),
+        /* @__PURE__ */ React.createElement("div", { className: "text-[11px] font-mono font-bold text-white mt-0.5" }, c.trainLocked ? "\u2014" : `${c.trainCost.toLocaleString()} \u20BD`),
+        !c.trainLocked && /* @__PURE__ */ React.createElement("div", { className: "text-[9px] font-mono font-bold text-sky-400 mt-0.5" }, c.trainEnergy || 25, "\u26A1")
       ), /* @__PURE__ */ React.createElement(
         "button",
         {
