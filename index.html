@@ -24221,6 +24221,20 @@
         showPush('Облако подключено', 'Вход через Telegram выполнен. Теперь можно сохранять прогресс в облако.');
       };
 
+      // Возврат Telegram-виджета: после подтверждения oauth.telegram.org перезагружает страницу
+      // с #tgAuthResult=<base64(json)>. Виджет после перезагрузки не восстанавливается (React-стейт сброшен),
+      // поэтому декодируем auth сами — иначе вход теряется (баг на iPhone Safari).
+      try {
+        const tgHash = (window.location.hash || '');
+        if (tgHash.indexOf('tgAuthResult=') !== -1 && !window.__barygaTgHashHandled) {
+          window.__barygaTgHashHandled = true;
+          const encoded = tgHash.split('tgAuthResult=')[1].split('&')[0].replace(/-/g, '+').replace(/_/g, '/');
+          const user = JSON.parse(decodeURIComponent(escape(atob(encoded))));
+          if (user && user.hash) window.__onTelegramAuth(user);
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+      } catch (err) { console.warn('tgAuthResult parse failed', err); }
+
       // Основное окно: принимает auth из popup-моста (другой сайт, другой origin — только так: домен Telegram один)
       useEffect(() => {
         const onMessage = (e) => {
