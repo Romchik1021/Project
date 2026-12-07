@@ -1901,6 +1901,10 @@
     .app-root-shell {
       padding-left: var(--sal);
       padding-right: var(--sar);
+      /* Верхняя/нижняя шапка основного экрана не должна уходить под вырез/индикатор iPhone.
+         В Android WebView и на десктопе env() = 0 — поведение не меняется. */
+      padding-top: var(--sat);
+      padding-bottom: var(--sab);
     }
 
     /* iOS: полноэкранные слои-страницы (верстак гаража, хаб «Доп. доход», шторка уведомлений)

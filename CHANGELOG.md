@@ -45,3 +45,4 @@
 - docs: HANDOVER.md и AGENTS.md v6 (DeepSeek Harness + Kimi Code)
 - docs: уточнён деплой витрины — отдельный репозиторий Romchik1021.github.io
 - fix(cloud): Telegram-вход с зеркала Яндекс.Облака через popup-мост на основном домене (у Telegram один домен на бота)
+- fix(ui): сайт под iPhone — верх/низ основного экрана с отступами под вырез и индикатор (safe-area, в Android без изменений)
