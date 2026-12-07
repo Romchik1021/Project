@@ -25,6 +25,35 @@ import { htmlContent } from './src/assets/htmlContent';
 const YandexAds = NativeModules.YandexAds;
 const SaveTransfer = NativeModules.SaveTransfer;
 
+// OAuth возврат из внешнего браузера: baryga://oauth/<provider>#<данные>.
+// Игра при этом НЕ умирает (WebView не покидал страницу) — токен просто инжектим обратно.
+const handleOAuthDeepLink = (url: string | null, webViewRef: any) => {
+  try {
+    if (!url || url.indexOf('baryga://oauth/') !== 0) return;
+    if (!webViewRef?.current) return;
+    const hashIdx = url.indexOf('#');
+    const hash = hashIdx >= 0 ? url.slice(hashIdx + 1) : '';
+    if (url.indexOf('baryga://oauth/telegram') === 0) {
+      const user: Record<string, string> = {};
+      hash.split('&').forEach((p) => {
+        const eq = p.indexOf('=');
+        if (eq > 0) user[decodeURIComponent(p.slice(0, eq))] = decodeURIComponent(p.slice(eq + 1) || '');
+      });
+      if (user.hash) {
+        webViewRef.current.injectJavaScript(
+          `window.__onTelegramAuth && window.__onTelegramAuth(${JSON.stringify(user)}); true;`
+        );
+      }
+    } else {
+      const m = hash.match(/access_token=([^&]+)/);
+      const token = m ? decodeURIComponent(m[1]) : '';
+      webViewRef.current.injectJavaScript(
+        `window.__onYandexAuth && window.__onYandexAuth(${JSON.stringify(token)}); true;`
+      );
+    }
+  } catch (_) { }
+};
+
 // Компонент нативного автомобильного колеса-лоадера (60 FPS на GPU)
 function NativeWheelLoader() {
   const spinAnim = useRef(new Animated.Value(0)).current;
@@ -114,6 +143,13 @@ export default function App() {
     };
 
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, []);
+
+  // Возврат из OAuth во внешнем браузере через deep link baryga://oauth/...
+  useEffect(() => {
+    Linking.getInitialURL().then((url) => handleOAuthDeepLink(url, webViewRef)).catch(() => {});
+    const sub = Linking.addEventListener('url', (event) => handleOAuthDeepLink(event?.url, webViewRef));
     return () => sub.remove();
   }, []);
 
@@ -222,6 +258,13 @@ export default function App() {
                 );
               }
             }
+            return;
+          }
+
+          if (data?.type === 'OPEN_OAUTH' && data.url) {
+            // OAuth открываем во внешнем браузере: WebView не покидает игру,
+            // возврат — через deep link baryga://oauth/... (см. handleOAuthDeepLink)
+            try { await Linking.openURL(String(data.url)); } catch (_) { }
             return;
           }
 

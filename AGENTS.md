@@ -179,6 +179,7 @@ cd android
 | `SAVE_FILE_IMPORT` | — | `__onSaveFileImported(base64, filename[, error])` |
 | `EXIT_APP` | — | — |
 | `OPEN_REVIEW` | — | открывает страницу игры в RuStore системным интентом (App.tsx → `Linking`); веб-ветка открывает вкладку сама |
+| `OPEN_OAUTH` | `url` | открывает OAuth (Яндекс/Telegram) во внешнем браузере (App.tsx → `Linking.openURL`); возврат в игру через deep link `baryga://oauth/<provider>#…` — перехват `Linking` в App.tsx (`handleOAuthDeepLink`), токен/данные инжектятся в `__onYandexAuth(token)` / `__onTelegramAuth(user)`. WebView НИКОГДА не уходит на OAuth-страницу напрямую — игра выгружается из WebView. Требует intent-filter `baryga://oauth` в AndroidManifest (есть) |
 
 - Ветка ошибки импорта обязана звать `__onSaveFileImported` (НЕ `__onSaveFileExported`); пустой `base64` = сигнал «импорт не удался», третий аргумент — текст ошибки.
 - Success-ветка импорта передаёт `(base64, filename)` как строки; base64 летит строкой, не объектом.

@@ -20616,6 +20616,7 @@ function App() {
     loadUrl: "https://functions.yandexcloud.net/d4e94jevqkpkgl71bdib",
     yandexClientId: "67c6f44164af4c1d993834741a292a5b",
     telegramBotName: "Baryga_autoBot",
+    telegramBotId: "9009405896",
     authStorageKey: "baryga_cloud_auth"
   };
   const [cloudAuth, setCloudAuth] = useState(() => {
@@ -20670,26 +20671,45 @@ function App() {
   if (!window.__barygaYaHashHandled && typeof window !== "undefined" && window.location && (window.location.hash || "").indexOf("access_token=") !== -1) {
     window.__barygaYaHashHandled = true;
     const m = window.location.hash.match(/access_token=([^&]+)/);
-    if (m && window.__onYandexAuth) window.__onYandexAuth(decodeURIComponent(m[1]));
+    if (m && window.__onYandexAuth) {
+      window.__onYandexAuth(decodeURIComponent(m[1]));
+      try {
+        if (window.opener) window.close();
+      } catch (_) {
+      }
+    }
     try {
       history.replaceState(null, "", window.location.pathname + window.location.search);
     } catch (_) {
       window.location.hash = "";
     }
   }
+  useEffect(() => {
+    const onStorage = () => {
+      try {
+        const a = JSON.parse(localStorage.getItem(CLOUD_SAVE.authStorageKey) || "null");
+        if (a) setCloudAuth(a);
+      } catch (_) {
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   const handleCloudLoginYandex = () => {
     if (!CLOUD_SAVE.yandexClientId || CLOUD_SAVE.yandexClientId.indexOf("TODO") === 0) {
       showPush("\u0421\u043A\u043E\u0440\u043E", "\u0412\u0445\u043E\u0434 \u0447\u0435\u0440\u0435\u0437 \u042F\u043D\u0434\u0435\u043A\u0441 \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u0432 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u043C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0438.");
       return;
     }
     sfx?.playTap?.();
-    const redirectUri = nativeSaveBridgeAvailable() ? "https://romchik1021.github.io/play/" : window.location.origin + window.location.pathname;
-    const url = `https://oauth.yandex.ru/authorize?response_type=token&client_id=${encodeURIComponent(CLOUD_SAVE.yandexClientId)}&redirect_uri=${encodeURIComponent(redirectUri)}`;
     if (nativeSaveBridgeAvailable()) {
-      window.location.assign(url);
-    } else {
-      window.open(url, "_blank", "noopener");
+      const url2 = `https://oauth.yandex.ru/authorize?response_type=token&client_id=${encodeURIComponent(CLOUD_SAVE.yandexClientId)}&redirect_uri=${encodeURIComponent("baryga://oauth/yandex")}`;
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: "OPEN_OAUTH", url: url2 }));
+      showPush("\u0410\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u044F", "\u0412\u043E\u0439\u0434\u0438\u0442\u0435 \u0432 \u042F\u043D\u0434\u0435\u043A\u0441 \u0432 \u043E\u0442\u043A\u0440\u044B\u0432\u0448\u0435\u043C\u0441\u044F \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 \u2014 \u0438\u0433\u0440\u0430 \u043F\u043E\u0434\u043E\u0436\u0434\u0451\u0442.");
+      return;
     }
+    const redirectUri = window.location.origin + window.location.pathname;
+    const url = `https://oauth.yandex.ru/authorize?response_type=token&client_id=${encodeURIComponent(CLOUD_SAVE.yandexClientId)}&redirect_uri=${encodeURIComponent(redirectUri)}`;
+    window.open(url, "_blank", "noopener");
   };
   const handleCloudLoginTelegram = () => {
     if (!CLOUD_SAVE.telegramBotName || CLOUD_SAVE.telegramBotName.indexOf("TODO") === 0) {
@@ -20697,6 +20717,12 @@ function App() {
       return;
     }
     sfx?.playTap?.();
+    if (nativeSaveBridgeAvailable()) {
+      const tgUrl = `https://oauth.telegram.org/auth?bot_id=${encodeURIComponent(CLOUD_SAVE.telegramBotId)}&origin=${encodeURIComponent("https://romchik1021.github.io")}&embed=1&request_access=write&return_to=${encodeURIComponent("baryga://oauth/telegram")}`;
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: "OPEN_OAUTH", url: tgUrl }));
+      showPush("\u0410\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u044F", "\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0435 \u0432\u0445\u043E\u0434 \u0432 Telegram \u0432 \u043E\u0442\u043A\u0440\u044B\u0432\u0448\u0435\u043C\u0441\u044F \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 \u2014 \u0438\u0433\u0440\u0430 \u043F\u043E\u0434\u043E\u0436\u0434\u0451\u0442.");
+      return;
+    }
     setTelegramWidgetNonce(Date.now());
   };
   useEffect(() => {

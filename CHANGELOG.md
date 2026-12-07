@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- fix(cloud): OAuth в приложении через внешний браузер + deep link baryga://oauth/... (новый bridge OPEN_OAUTH, intent-filter в AndroidManifest, обработка Linking в App.tsx) — WebView больше не покидает игру, что чинило «бесконечную загрузку» у Яндекса и мёртвую кнопку Telegram (WebView режет popup виджета); на сайте popup-вход сам закрывается, основное окно подхватывает auth через событие storage
 - feat(cloud): облачные сейвы (опционально) — вход через Telegram / Яндекс, синк прогресса телефон ↔ сайт; бэкенд Yandex Cloud Functions (save/load) + бакет baryga-game/saves, верификация токена на сервере, загрузка только если облако новее локального; перехват baryga://oauth/yandex в App.tsx; PRIVACY_POLICY.md v2.1.0
 - fix(ui): шапка мобильной модалки верстака гаража (назад / деньги / энергия) прибита к верху экрана — вынесена из скролл-контейнера в flex-макет модалки (sticky во flex-цепочке деградировал в Android WebView, шапка сползала вниз и съедала высоту экрана)
 - chore(release): фича отзыва уходит в существующую 1.0.8 (121) (в RuStore ещё не заливалась), RUSTORE_UPDATE_NOTES_121.md дополнен; откат бампа 122/1.0.9

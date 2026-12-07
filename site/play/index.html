@@ -24162,6 +24162,7 @@
         loadUrl: 'https://functions.yandexcloud.net/d4e94jevqkpkgl71bdib',
         yandexClientId: '67c6f44164af4c1d993834741a292a5b',
         telegramBotName: 'Baryga_autoBot',
+        telegramBotId: '9009405896',
         authStorageKey: 'baryga_cloud_auth',
       };
       const [cloudAuth, setCloudAuth] = useState(() => {
@@ -24208,13 +24209,29 @@
         showPush('Облако подключено', 'Вход через Telegram выполнен. Теперь можно сохранять прогресс в облако.');
       };
 
-      // Обработка редиректа Яндекс OAuth на сайте (в приложении перехватывает App.tsx → __onYandexAuth)
+      // Обработка редиректа Яндекс OAuth на сайте (в приложении — deep link baryga://oauth/yandex)
       if (!window.__barygaYaHashHandled && typeof window !== 'undefined' && window.location && (window.location.hash || '').indexOf('access_token=') !== -1) {
         window.__barygaYaHashHandled = true;
         const m = window.location.hash.match(/access_token=([^&]+)/);
-        if (m && window.__onYandexAuth) window.__onYandexAuth(decodeURIComponent(m[1]));
+        if (m && window.__onYandexAuth) {
+          window.__onYandexAuth(decodeURIComponent(m[1]));
+          // Вход открылся в popup-окне: закрываем его — основное окно подхватит auth через событие storage
+          try { if (window.opener) window.close(); } catch (_) { }
+        }
         try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (_) { window.location.hash = ''; }
       }
+
+      // Основное окно сайта: подхватывает авторизацию, записанную popup-окном OAuth (localStorage общий)
+      useEffect(() => {
+        const onStorage = () => {
+          try {
+            const a = JSON.parse(localStorage.getItem(CLOUD_SAVE.authStorageKey) || 'null');
+            if (a) setCloudAuth(a);
+          } catch (_) { }
+        };
+        window.addEventListener('storage', onStorage);
+        return () => window.removeEventListener('storage', onStorage);
+      }, []);
 
       const handleCloudLoginYandex = () => {
         if (!CLOUD_SAVE.yandexClientId || CLOUD_SAVE.yandexClientId.indexOf('TODO') === 0) {
@@ -24222,16 +24239,16 @@
           return;
         }
         sfx?.playTap?.();
-        const redirectUri = nativeSaveBridgeAvailable()
-          ? 'https://romchik1021.github.io/play/'
-          : window.location.origin + window.location.pathname;
-        const url = `https://oauth.yandex.ru/authorize?response_type=token&client_id=${encodeURIComponent(CLOUD_SAVE.yandexClientId)}&redirect_uri=${encodeURIComponent(redirectUri)}`;
         if (nativeSaveBridgeAvailable()) {
-          // В WebView навигация перехватывается нативным слоем (App.tsx) и токен возвращается через __onYandexAuth
-          window.location.assign(url);
-        } else {
-          window.open(url, '_blank', 'noopener');
+          // В приложении: OAuth во внешнем браузере, возврат через deep link baryga://oauth/yandex
+          const url = `https://oauth.yandex.ru/authorize?response_type=token&client_id=${encodeURIComponent(CLOUD_SAVE.yandexClientId)}&redirect_uri=${encodeURIComponent('baryga://oauth/yandex')}`;
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'OPEN_OAUTH', url }));
+          showPush('Авторизация', 'Войдите в Яндекс в открывшемся браузере — игра подождёт.');
+          return;
         }
+        const redirectUri = window.location.origin + window.location.pathname;
+        const url = `https://oauth.yandex.ru/authorize?response_type=token&client_id=${encodeURIComponent(CLOUD_SAVE.yandexClientId)}&redirect_uri=${encodeURIComponent(redirectUri)}`;
+        window.open(url, '_blank', 'noopener');
       };
 
       const handleCloudLoginTelegram = () => {
@@ -24240,6 +24257,14 @@
           return;
         }
         sfx?.playTap?.();
+        if (nativeSaveBridgeAvailable()) {
+          // В приложении: вход через oauth.telegram.org во внешнем браузере, return_to — deep link.
+          // WebView-блокирует popup'ы виджета, поэтому виджет используем только на сайте.
+          const tgUrl = `https://oauth.telegram.org/auth?bot_id=${encodeURIComponent(CLOUD_SAVE.telegramBotId)}&origin=${encodeURIComponent('https://romchik1021.github.io')}&embed=1&request_access=write&return_to=${encodeURIComponent('baryga://oauth/telegram')}`;
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'OPEN_OAUTH', url: tgUrl }));
+          showPush('Авторизация', 'Подтвердите вход в Telegram в открывшемся браузере — игра подождёт.');
+          return;
+        }
         setTelegramWidgetNonce(Date.now());
       };
 
