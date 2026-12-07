@@ -27,10 +27,16 @@ const SaveTransfer = NativeModules.SaveTransfer;
 
 // OAuth возврат из внешнего браузера: baryga://oauth/<provider>#<данные>.
 // Игра при этом НЕ умирает (WebView не покидал страницу) — токен просто инжектим обратно.
+// Если deep link пришёл раньше, чем WebView смонтировался — кладём в очередь и шлём при готовности.
+let pendingOAuthUrl: string | null = null;
+
 const handleOAuthDeepLink = (url: string | null, webViewRef: any) => {
   try {
     if (!url || url.indexOf('baryga://oauth/') !== 0) return;
-    if (!webViewRef?.current) return;
+    if (!webViewRef?.current) {
+      pendingOAuthUrl = url;
+      return;
+    }
     const hashIdx = url.indexOf('#');
     const hash = hashIdx >= 0 ? url.slice(hashIdx + 1) : '';
     if (url.indexOf('baryga://oauth/telegram') === 0) {
@@ -158,7 +164,15 @@ export default function App() {
       <StatusBar hidden={true} translucent backgroundColor="transparent" />
 
       <WebView
-        ref={webViewRef}
+        ref={(r) => {
+          webViewRef.current = r;
+          // Гонка: deep link мог прийти до монтирования WebView — досылаем из очереди
+          if (r && pendingOAuthUrl) {
+            const url = pendingOAuthUrl;
+            pendingOAuthUrl = null;
+            handleOAuthDeepLink(url, webViewRef);
+          }
+        }}
         originWhitelist={['*']}
         source={{ html: htmlContent, baseUrl: 'file:///android_asset/' }}
         injectedJavaScriptBeforeContentLoaded="window.__DSH_NATIVE_ADS__ = true; true;"

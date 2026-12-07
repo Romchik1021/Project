@@ -20738,7 +20738,7 @@ function App() {
     }
     sfx?.playTap?.();
     if (nativeSaveBridgeAvailable()) {
-      const url2 = `https://oauth.yandex.ru/authorize?response_type=token&client_id=${encodeURIComponent(CLOUD_SAVE.yandexClientId)}&redirect_uri=${encodeURIComponent("baryga://oauth/yandex")}`;
+      const url2 = `https://oauth.yandex.ru/authorize?response_type=token&client_id=${encodeURIComponent(CLOUD_SAVE.yandexClientId)}&redirect_uri=${encodeURIComponent("https://romchik1021.github.io/play/oauth-bridge.html")}`;
       window.ReactNativeWebView.postMessage(JSON.stringify({ type: "OPEN_OAUTH", url: url2 }));
       showPush("\u0410\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u044F", "\u0412\u043E\u0439\u0434\u0438\u0442\u0435 \u0432 \u042F\u043D\u0434\u0435\u043A\u0441 \u0432 \u043E\u0442\u043A\u0440\u044B\u0432\u0448\u0435\u043C\u0441\u044F \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 \u2014 \u0438\u0433\u0440\u0430 \u043F\u043E\u0434\u043E\u0436\u0434\u0451\u0442.");
       return;
@@ -20759,7 +20759,7 @@ function App() {
       return;
     }
     if (nativeSaveBridgeAvailable()) {
-      const tgUrl = `https://oauth.telegram.org/auth?bot_id=${encodeURIComponent(CLOUD_SAVE.telegramBotId)}&origin=${encodeURIComponent("https://romchik1021.github.io")}&embed=1&request_access=write&return_to=${encodeURIComponent("baryga://oauth/telegram")}`;
+      const tgUrl = `https://oauth.telegram.org/auth?bot_id=${encodeURIComponent(CLOUD_SAVE.telegramBotId)}&origin=${encodeURIComponent("https://romchik1021.github.io")}&embed=1&request_access=write&return_to=${encodeURIComponent("https://romchik1021.github.io/play/oauth-bridge.html")}`;
       window.ReactNativeWebView.postMessage(JSON.stringify({ type: "OPEN_OAUTH", url: tgUrl }));
       showPush("\u0410\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u044F", "\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0435 \u0432\u0445\u043E\u0434 \u0432 Telegram \u0432 \u043E\u0442\u043A\u0440\u044B\u0432\u0448\u0435\u043C\u0441\u044F \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 \u2014 \u0438\u0433\u0440\u0430 \u043F\u043E\u0434\u043E\u0436\u0434\u0451\u0442.");
       return;

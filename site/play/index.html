@@ -24279,8 +24279,11 @@
         }
         sfx?.playTap?.();
         if (nativeSaveBridgeAvailable()) {
-          // В приложении: OAuth во внешнем браузере, возврат через deep link baryga://oauth/yandex
-          const url = `https://oauth.yandex.ru/authorize?response_type=token&client_id=${encodeURIComponent(CLOUD_SAVE.yandexClientId)}&redirect_uri=${encodeURIComponent('baryga://oauth/yandex')}`;
+          // В приложении: OAuth во внешнем браузере. Возврат — через промежуточную страницу
+          // oauth-bridge.html (romchik1021.github.io уже в домене бота и в Callback URL Яндекса):
+          // она перекидывает baryga://oauth/yandex#access_token=... deep link'ом обратно в игру.
+          // Кастомная схема baryga:// напрямую у Яндекса/TG не регистрируется — даёт 400.
+          const url = `https://oauth.yandex.ru/authorize?response_type=token&client_id=${encodeURIComponent(CLOUD_SAVE.yandexClientId)}&redirect_uri=${encodeURIComponent('https://romchik1021.github.io/play/oauth-bridge.html')}`;
           window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'OPEN_OAUTH', url }));
           showPush('Авторизация', 'Войдите в Яндекс в открывшемся браузере — игра подождёт.');
           return;
@@ -24304,9 +24307,10 @@
           return;
         }
         if (nativeSaveBridgeAvailable()) {
-          // В приложении: вход через oauth.telegram.org во внешнем браузере, return_to — deep link.
+          // В приложении: вход через oauth.telegram.org во внешнем браузере.
           // WebView-блокирует popup'ы виджета, поэтому виджет используем только на сайте.
-          const tgUrl = `https://oauth.telegram.org/auth?bot_id=${encodeURIComponent(CLOUD_SAVE.telegramBotId)}&origin=${encodeURIComponent('https://romchik1021.github.io')}&embed=1&request_access=write&return_to=${encodeURIComponent('baryga://oauth/telegram')}`;
+          // Возврат — через oauth-bridge.html: кастомная схема baryga:// как return_to у TG не срабатывает.
+          const tgUrl = `https://oauth.telegram.org/auth?bot_id=${encodeURIComponent(CLOUD_SAVE.telegramBotId)}&origin=${encodeURIComponent('https://romchik1021.github.io')}&embed=1&request_access=write&return_to=${encodeURIComponent('https://romchik1021.github.io/play/oauth-bridge.html')}`;
           window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'OPEN_OAUTH', url: tgUrl }));
           showPush('Авторизация', 'Подтвердите вход в Telegram в открывшемся браузере — игра подождёт.');
           return;

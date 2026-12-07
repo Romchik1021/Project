@@ -47,3 +47,4 @@
 - fix(cloud): Telegram-вход с зеркала Яндекс.Облака через popup-мост на основном домене (у Telegram один домен на бота)
 - fix(ui): сайт под iPhone — верх/низ основного экрана с отступами под вырез и индикатор (safe-area, в Android без изменений)
 - fix(cloud): Telegram-вход на iPhone/Safari — страница перезагружается с #tgAuthResult, декодируем auth сами, а не ждём виджет (стейт сбрасывается)
+- fix(cloud): app-вход Яндекс/TG через промежуточную oauth-bridge.html (кастомная схема baryga:// у OAuth-провайдеров не принимается — был 400) + очередь deep link в App.tsx, если WebView ещё не готов
