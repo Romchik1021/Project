@@ -41,6 +41,7 @@
             });
             btn.href = 'baryga://oauth/telegram#' + parts.join('&');
             msg.textContent = 'Вход через Telegram подтверждён.';
+            btn.style.display = 'inline-block';
             window.location.href = btn.href;
             return;
           }
@@ -51,6 +52,7 @@
       if (hash.indexOf('access_token=') !== -1) {
         btn.href = 'baryga://oauth/yandex' + hash;
         msg.textContent = 'Вход через Яндекс подтверждён.';
+        btn.style.display = 'inline-block';
         window.location.href = btn.href;
         return;
       }

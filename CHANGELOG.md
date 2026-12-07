@@ -48,3 +48,4 @@
 - fix(ui): сайт под iPhone — верх/низ основного экрана с отступами под вырез и индикатор (safe-area, в Android без изменений)
 - fix(cloud): Telegram-вход на iPhone/Safari — страница перезагружается с #tgAuthResult, декодируем auth сами, а не ждём виджет (стейт сбрасывается)
 - fix(cloud): app-вход Яндекс/TG через промежуточную oauth-bridge.html (кастомная схема baryga:// у OAuth-провайдеров не принимается — был 400) + очередь deep link в App.tsx, если WebView ещё не готов
+- fix(cloud): Яндекс-вход на зеркале через popup-мост основного домена (?yaoauth=1, postMessage) — URI зеркала не прописан в Callback URL; повтор при сбое save/load; код ошибки в пуше; bridge всегда с кнопкой «Открыть игру»

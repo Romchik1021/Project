@@ -20697,6 +20697,8 @@ function App() {
       try {
         if (e.data && e.data.type === "baryga-tg-auth" && e.data.user && e.data.user.hash) {
           window.__onTelegramAuth(e.data.user);
+        } else if (e.data && e.data.type === "baryga-ya-auth" && e.data.token) {
+          window.__onYandexAuth(e.data.token);
         }
       } catch (_) {
       }
@@ -20707,11 +20709,34 @@ function App() {
   if (!window.__barygaYaHashHandled && typeof window !== "undefined" && window.location && (window.location.hash || "").indexOf("access_token=") !== -1) {
     window.__barygaYaHashHandled = true;
     const m = window.location.hash.match(/access_token=([^&]+)/);
-    if (m && window.__onYandexAuth) {
-      window.__onYandexAuth(decodeURIComponent(m[1]));
+    const yaPopupMode = (() => {
       try {
-        if (window.opener) window.close();
+        return sessionStorage.getItem("baryga_ya_popup") === "1";
       } catch (_) {
+        return false;
+      }
+    })();
+    if (m) {
+      const yaToken = decodeURIComponent(m[1]);
+      if (yaPopupMode) {
+        try {
+          sessionStorage.removeItem("baryga_ya_popup");
+        } catch (_) {
+        }
+        try {
+          if (window.opener) window.opener.postMessage({ type: "baryga-ya-auth", token: yaToken }, "*");
+        } catch (_) {
+        }
+        try {
+          window.close();
+        } catch (_) {
+        }
+      } else if (window.__onYandexAuth) {
+        window.__onYandexAuth(yaToken);
+        try {
+          if (window.opener) window.close();
+        } catch (_) {
+        }
       }
     }
     try {
@@ -20719,6 +20744,15 @@ function App() {
     } catch (_) {
       window.location.hash = "";
     }
+  }
+  try {
+    if (!window.__barygaYaPopupStarted && new URLSearchParams(window.location.search).get("yaoauth") === "1" && (window.location.hash || "").indexOf("access_token=") === -1) {
+      window.__barygaYaPopupStarted = true;
+      sessionStorage.setItem("baryga_ya_popup", "1");
+      const cb = window.location.origin + window.location.pathname;
+      window.location.replace("https://oauth.yandex.ru/authorize?response_type=token&client_id=" + encodeURIComponent(CLOUD_SAVE.yandexClientId) + "&redirect_uri=" + encodeURIComponent(cb));
+    }
+  } catch (_) {
   }
   useEffect(() => {
     const onStorage = () => {
@@ -20744,6 +20778,11 @@ function App() {
       return;
     }
     const redirectUri = window.location.origin + window.location.pathname;
+    if (window.location.host.indexOf("yandexcloud") !== -1) {
+      window.open("https://romchik1021.github.io/play/?yaoauth=1", "_blank");
+      showPush("\u0410\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u044F", "\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0435 \u0432\u0445\u043E\u0434 \u0432 \u042F\u043D\u0434\u0435\u043A\u0441 \u0432\u043E \u0432\u0441\u043F\u043B\u044B\u0432\u0448\u0435\u043C \u043E\u043A\u043D\u0435 \u2014 \u0438\u0433\u0440\u0430 \u043F\u043E\u0434\u043E\u0436\u0434\u0451\u0442.");
+      return;
+    }
     const url = `https://oauth.yandex.ru/authorize?response_type=token&client_id=${encodeURIComponent(CLOUD_SAVE.yandexClientId)}&redirect_uri=${encodeURIComponent(redirectUri)}`;
     window.open(url, "_blank", "noopener");
   };
@@ -20784,6 +20823,21 @@ function App() {
   useEffect(() => {
     if (tgLoginBridgeMode) setTelegramWidgetNonce(Date.now());
   }, [tgLoginBridgeMode]);
+  const cloudPost = async (url, payload) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const r = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (r.status < 500) return r;
+      } catch (e) {
+        if (attempt === 1) throw e;
+      }
+      await new Promise((res) => setTimeout(res, 1500));
+    }
+  };
   const cloudRequestBody = () => {
     if (!cloudAuth) return null;
     if (cloudAuth.provider === "telegram") return { provider: "telegram", authData: cloudAuth.authData };
@@ -20796,11 +20850,7 @@ function App() {
     setCloudBusy(true);
     try {
       const backupJson = collectSaveBackup();
-      const r = await fetch(CLOUD_SAVE.saveUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...reqBody, save: JSON.parse(backupJson) })
-      });
+      const r = await cloudPost(CLOUD_SAVE.saveUrl, { ...reqBody, save: JSON.parse(backupJson) });
       const data = await r.json().catch(() => ({}));
       if (r.status === 200 && data.ok) {
         sfx?.playCash?.();
@@ -20830,11 +20880,7 @@ function App() {
     if (!reqBody) return;
     setCloudBusy(true);
     try {
-      const r = await fetch(CLOUD_SAVE.loadUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(reqBody)
-      });
+      const r = await cloudPost(CLOUD_SAVE.loadUrl, reqBody);
       const data = await r.json().catch(() => ({}));
       if (r.status === 401) {
         showPush("\u0421\u0435\u0441\u0441\u0438\u044F \u0438\u0441\u0442\u0435\u043A\u043B\u0430", "\u0412\u043E\u0439\u0434\u0438\u0442\u0435 \u0432 \u043E\u0431\u043B\u0430\u043A\u043E \u0437\u0430\u043D\u043E\u0432\u043E.");
@@ -20842,7 +20888,7 @@ function App() {
         return;
       }
       if (r.status !== 200 || !data.ok) {
-        showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u043E\u0431\u043B\u0430\u043A\u0430", "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435.");
+        showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u043E\u0431\u043B\u0430\u043A\u0430", "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435." + (data && data.error ? " (" + data.error + ")" : ""));
         return;
       }
       if (!data.save) {

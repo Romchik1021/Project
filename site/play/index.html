@@ -24241,6 +24241,9 @@
           try {
             if (e.data && e.data.type === 'baryga-tg-auth' && e.data.user && e.data.user.hash) {
               window.__onTelegramAuth(e.data.user);
+            } else if (e.data && e.data.type === 'baryga-ya-auth' && e.data.token) {
+              // Popup-мост Яндекса с основного домена (для зеркала)
+              window.__onYandexAuth(e.data.token);
             }
           } catch (_) { }
         };
@@ -24252,13 +24255,36 @@
       if (!window.__barygaYaHashHandled && typeof window !== 'undefined' && window.location && (window.location.hash || '').indexOf('access_token=') !== -1) {
         window.__barygaYaHashHandled = true;
         const m = window.location.hash.match(/access_token=([^&]+)/);
-        if (m && window.__onYandexAuth) {
-          window.__onYandexAuth(decodeURIComponent(m[1]));
-          // Вход открылся в popup-окне: закрываем его — основное окно подхватит auth через событие storage
-          try { if (window.opener) window.close(); } catch (_) { }
+        const yaPopupMode = (() => { try { return sessionStorage.getItem('baryga_ya_popup') === '1'; } catch (_) { return false; } })();
+        if (m) {
+          const yaToken = decodeURIComponent(m[1]);
+          if (yaPopupMode) {
+            // Popup-мост для зеркала: не сохраняем здесь, а передаём токен открывшему нас окну (другой origin)
+            try { sessionStorage.removeItem('baryga_ya_popup'); } catch (_) { }
+            try { if (window.opener) window.opener.postMessage({ type: 'baryga-ya-auth', token: yaToken }, '*'); } catch (_) { }
+            try { window.close(); } catch (_) { }
+          } else if (window.__onYandexAuth) {
+            window.__onYandexAuth(yaToken);
+            // Вход открылся в popup-окне: закрываем его — основное окно подхватит auth через событие storage
+            try { if (window.opener) window.close(); } catch (_) { }
+          }
         }
         try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (_) { window.location.hash = ''; }
       }
+
+      // Старт popup-моста Яндекса (?yaoauth=1): страница на основном домене (romchik1021.github.io,
+      // он прописан в Callback URL Яндекса) перенаправляет себя на OAuth, а токен возвращает opener'у.
+      // Нужен для зеркала Яндекс.Облака — его URI в Callback URL Яндекса не прописан (после логина был бы 400).
+      try {
+        if (!window.__barygaYaPopupStarted && new URLSearchParams(window.location.search).get('yaoauth') === '1'
+            && (window.location.hash || '').indexOf('access_token=') === -1) {
+          window.__barygaYaPopupStarted = true;
+          sessionStorage.setItem('baryga_ya_popup', '1');
+          const cb = window.location.origin + window.location.pathname;
+          window.location.replace('https://oauth.yandex.ru/authorize?response_type=token&client_id='
+            + encodeURIComponent(CLOUD_SAVE.yandexClientId) + '&redirect_uri=' + encodeURIComponent(cb));
+        }
+      } catch (_) { }
 
       // Основное окно сайта: подхватывает авторизацию, записанную popup-окном OAuth (localStorage общий)
       useEffect(() => {
@@ -24289,6 +24315,13 @@
           return;
         }
         const redirectUri = window.location.origin + window.location.pathname;
+        if (window.location.host.indexOf('yandexcloud') !== -1) {
+          // Мост для зеркала: URI зеркала не прописан в Callback URL Яндекса (после логина был бы 400),
+          // поэтому входим через popup на основном домене (?yaoauth=1) — токен вернётся через postMessage.
+          window.open('https://romchik1021.github.io/play/?yaoauth=1', '_blank');
+          showPush('Авторизация', 'Подтвердите вход в Яндекс во всплывшем окне — игра подождёт.');
+          return;
+        }
         const url = `https://oauth.yandex.ru/authorize?response_type=token&client_id=${encodeURIComponent(CLOUD_SAVE.yandexClientId)}&redirect_uri=${encodeURIComponent(redirectUri)}`;
         window.open(url, '_blank', 'noopener');
       };
@@ -24339,6 +24372,22 @@
         if (tgLoginBridgeMode) setTelegramWidgetNonce(Date.now());
       }, [tgLoginBridgeMode]);
 
+      // Один повтор при сбое: IAM-токен/Storage изредка таймаутят (функции serverless, холодный старт)
+      const cloudPost = async (url, payload) => {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const r = await fetch(url, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            if (r.status < 500) return r;
+          } catch (e) {
+            if (attempt === 1) throw e;
+          }
+          await new Promise((res) => setTimeout(res, 1500));
+        }
+      };
+
       const cloudRequestBody = () => {
         if (!cloudAuth) return null;
         if (cloudAuth.provider === 'telegram') return { provider: 'telegram', authData: cloudAuth.authData };
@@ -24352,10 +24401,7 @@
         setCloudBusy(true);
         try {
           const backupJson = collectSaveBackup();
-          const r = await fetch(CLOUD_SAVE.saveUrl, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...reqBody, save: JSON.parse(backupJson) }),
-          });
+          const r = await cloudPost(CLOUD_SAVE.saveUrl, { ...reqBody, save: JSON.parse(backupJson) });
           const data = await r.json().catch(() => ({}));
           if (r.status === 200 && data.ok) {
             sfx?.playCash?.();
@@ -24385,10 +24431,7 @@
         if (!reqBody) return;
         setCloudBusy(true);
         try {
-          const r = await fetch(CLOUD_SAVE.loadUrl, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(reqBody),
-          });
+          const r = await cloudPost(CLOUD_SAVE.loadUrl, reqBody);
           const data = await r.json().catch(() => ({}));
           if (r.status === 401) {
             showPush('Сессия истекла', 'Войдите в облако заново.');
@@ -24396,7 +24439,7 @@
             return;
           }
           if (r.status !== 200 || !data.ok) {
-            showPush('Ошибка облака', 'Не удалось загрузить сохранение.');
+            showPush('Ошибка облака', 'Не удалось загрузить сохранение.' + (data && data.error ? ' (' + data.error + ')' : ''));
             return;
           }
           if (!data.save) {
