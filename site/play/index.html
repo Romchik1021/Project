@@ -24204,10 +24204,31 @@
       };
       window.__onTelegramAuth = (user) => {
         if (!user || !user.hash) return;
+        // Режим «моста» (открыт из другого сайта/зеркала): возвращаем auth родительскому окну и закрываемся
+        try {
+          if (new URLSearchParams(window.location.search).get('tglogin') === '1' && window.opener) {
+            window.opener.postMessage({ type: 'baryga-tg-auth', user }, '*');
+            window.close();
+            return;
+          }
+        } catch (_) { }
         const name = [user.first_name, user.last_name].filter(Boolean).join(' ') || ('id ' + user.id);
         persistCloudAuth({ provider: 'telegram', authData: user, label: 'Telegram: ' + name });
         showPush('Облако подключено', 'Вход через Telegram выполнен. Теперь можно сохранять прогресс в облако.');
       };
+
+      // Основное окно: принимает auth из popup-моста (другой сайт, другой origin — только так: домен Telegram один)
+      useEffect(() => {
+        const onMessage = (e) => {
+          try {
+            if (e.data && e.data.type === 'baryga-tg-auth' && e.data.user && e.data.user.hash) {
+              window.__onTelegramAuth(e.data.user);
+            }
+          } catch (_) { }
+        };
+        window.addEventListener('message', onMessage);
+        return () => window.removeEventListener('message', onMessage);
+      }, []);
 
       // Обработка редиректа Яндекс OAuth на сайте (в приложении — deep link baryga://oauth/yandex)
       if (!window.__barygaYaHashHandled && typeof window !== 'undefined' && window.location && (window.location.hash || '').indexOf('access_token=') !== -1) {
@@ -24257,6 +24278,13 @@
           return;
         }
         sfx?.playTap?.();
+        // Мост для зеркала (Яндекс.Облако): у Telegram один домен на бота, поэтому вход открываем
+        // на основном домене, а авторизация возвращается сюда через postMessage (см. __onTelegramAuth).
+        if (window.location.host.indexOf('yandexcloud') !== -1) {
+          window.open('https://romchik1021.github.io/play/?tglogin=1', '_blank');
+          showPush('Авторизация', 'Подтвердите вход в Telegram во всплывшем окне — игра подождёт.');
+          return;
+        }
         if (nativeSaveBridgeAvailable()) {
           // В приложении: вход через oauth.telegram.org во внешнем браузере, return_to — deep link.
           // WebView-блокирует popup'ы виджета, поэтому виджет используем только на сайте.
@@ -24282,6 +24310,12 @@
         s.async = true;
         mount.appendChild(s);
       }, [telegramWidgetNonce]);
+
+      // Режим «моста» (?tglogin=1): страница открыта как popup из зеркала — показываем только виджет входа.
+      const [tgLoginBridgeMode] = useState(() => new URLSearchParams(window.location.search).get('tglogin') === '1');
+      useEffect(() => {
+        if (tgLoginBridgeMode) setTelegramWidgetNonce(Date.now());
+      }, [tgLoginBridgeMode]);
 
       const cloudRequestBody = () => {
         if (!cloudAuth) return null;
@@ -25129,6 +25163,15 @@
                   onComplete={handleCompleteRegistration}
                 />
               </div>
+            </div>
+          )}
+
+          {/* СЛОЙ МОСТА TELEGRAM (?tglogin=1): popup-страница входа для зеркала */}
+          {tgLoginBridgeMode && (
+            <div className="fixed inset-0 z-[120] bg-slate-950/95 flex flex-col items-center justify-center gap-4 p-4">
+              <p className="text-sm font-bold text-slate-200">Войдите через Telegram</p>
+              <div id="tg-login-widget-mount" className="flex justify-center"></div>
+              <p className="text-[10px] text-slate-500">После входа окно закроется автоматически</p>
             </div>
           )}
 
