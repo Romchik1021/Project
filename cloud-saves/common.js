@@ -101,6 +101,27 @@ async function authenticate(body) {
   return null;
 }
 
-const json = (code, obj) => ({ statusCode: code, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
+// CORS: ответы должны быть доступны из WebView (origin null) и с любого сайта игры.
+// Куки/сессии не используются — авторизация в теле запроса, поэтому '*' безопасен.
+const json = (code, obj) => ({
+  statusCode: code,
+  headers: {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  },
+  body: JSON.stringify(obj),
+});
 
-module.exports = { s3Request, authenticate, json, MAX_SAVE_BYTES, BUCKET, PREFIX };
+const corsPreflight = () => ({
+  statusCode: 200,
+  headers: {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  },
+  body: '',
+});
+
+module.exports = { s3Request, authenticate, json, corsPreflight, MAX_SAVE_BYTES, BUCKET, PREFIX };

@@ -1,8 +1,9 @@
 // POST {provider, authData|accessToken} → {ok, save} — выгрузить сейв
-const { s3Request, authenticate, json } = require('./common');
+const { s3Request, authenticate, json, corsPreflight } = require('./common');
 
 module.exports.handler = async (event) => {
   try {
+    if (event.httpMethod === 'OPTIONS') return corsPreflight();
     let body = event.body;
     if (typeof body === 'string') body = JSON.parse(body || '{}');
     if (!body || typeof body !== 'object') return json(400, { ok: false, error: 'bad_request' });
