@@ -68,8 +68,8 @@ function verifyTelegram(authData) {
   const calc = crypto.createHmac('sha256', secret).update(checkString).digest('hex');
   // защита от timing-атак
   if (calc.length !== hash.length || !crypto.timingSafeEqual(Buffer.from(calc), Buffer.from(hash))) return null;
-  // свежесть: не старше 1 суток
-  if (!authData.auth_date || Date.now() / 1000 - Number(authData.auth_date) > 86400) return null;
+  // свежесть: не старше 30 суток (сессия не должна протухать через день)
+  if (!authData.auth_date || Date.now() / 1000 - Number(authData.auth_date) > 2592000) return null;
   return `tg_${authData.id}`;
 }
 

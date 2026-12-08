@@ -24197,6 +24197,8 @@
         try { return JSON.parse(localStorage.getItem(CLOUD_SAVE.authStorageKey) || 'null'); } catch (_) { return null; }
       });
       const [cloudBusy, setCloudBusy] = useState(false);
+      // Конфликт версий при загрузке из облака: даём игроку выбрать, чей сейв главнее.
+      const [cloudConflict, setCloudConflict] = useState(null);
       const [telegramWidgetNonce, setTelegramWidgetNonce] = useState(0);
 
       {/* Модалка выбора хранилища сейва: после регистрации, до старта обучения.
@@ -24350,6 +24352,12 @@
         // Маркер переживает редирект и копируется в popup: мост поймёт, что вернуть
         // токен нужно в игру, а не deep link'ом в приложение.
         try { sessionStorage.setItem('baryga_ya_site', '1'); } catch (_) { }
+        // На телефоне не открываем popup (браузер может его прибить, пока вводите пароль) —
+        // идём в этой же вкладке, мост вернёт /play/#access_token.
+        if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')) {
+          window.location.href = url;
+          return;
+        }
         const popup = window.open(url, '_blank');
         if (!popup) {
           window.location.href = url;
@@ -24456,6 +24464,13 @@
         } catch (_) { return 0; }
       };
 
+      const applyCloudSavePayload = async (save) => {
+        const copy = { ...(save || {}) };
+        delete copy.cloudSavedAt;
+        const code = bytesToBase64(new TextEncoder().encode(JSON.stringify(copy)));
+        await applyImportedSaveText(code, 'cloud');
+      };
+
       const handleCloudLoad = async () => {
         const reqBody = cloudRequestBody();
         if (!reqBody) return;
@@ -24476,7 +24491,7 @@
             showPush('Облако пустое', 'В облаке пока нет сохранения. Сначала сохраните прогресс.');
             return;
           }
-          // Облако новее локального — иначе не перезаписываем прогресс
+          // Сравниваем версии; при расхождении не решаем за игрока, а показываем выбор.
           let cloudSavedAt = 0;
           try {
             const cloudMain = typeof data.save[SAVE_KEY] === 'string' ? JSON.parse(data.save[SAVE_KEY]) : data.save[SAVE_KEY];
@@ -24484,12 +24499,10 @@
           } catch (_) { }
           const localSavedAt = readLocalSavedAt();
           if (localSavedAt > cloudSavedAt && cloudSavedAt !== 0) {
-            showPush('Локальное сохранение новее', 'Облачный сейв старше вашего текущего прогресса — загрузка отменена, чтобы ничего не потерять. Сначала сохранитесь в облако.');
+            setCloudConflict({ save: data.save, cloudAt: cloudSavedAt, localAt: localSavedAt });
             return;
           }
-          delete data.save.cloudSavedAt;
-          const code = bytesToBase64(new TextEncoder().encode(JSON.stringify(data.save)));
-          await applyImportedSaveText(code, 'cloud');
+          await applyCloudSavePayload(data.save);
         } catch (_) {
           showPush('Ошибка облака', 'Нет соединения с сервером сохранений (network).');
         } finally {
@@ -33936,6 +33949,51 @@
               </div>
             )}
 
+
+            {/* ВЫБОР СЕЙВА: облако старше локального — решает игрок */}
+            {cloudConflict && (
+              <div className="fixed inset-0 z-[400] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+                <div className="bg-slate-900 border border-sky-500/40 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+                  <div className="text-center space-y-1.5">
+                    <h3 className="text-sm font-black text-white uppercase tracking-wider">Какое сохранение загрузить?</h3>
+                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                      Облачный сейв старше локального. Загрузка перезапишет прогресс на этом устройстве.
+                    </p>
+                  </div>
+                  <div className="text-[11px] font-mono space-y-1 bg-slate-950 border border-slate-800 rounded-xl p-3">
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">В облаке</span>
+                      <span className="text-sky-300">{cloudConflict.cloudAt ? new Date(cloudConflict.cloudAt).toLocaleString('ru-RU') : '—'}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">На устройстве</span>
+                      <span className="text-emerald-300">{cloudConflict.localAt ? new Date(cloudConflict.localAt).toLocaleString('ru-RU') : '—'}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => { const c = cloudConflict; setCloudConflict(null); await applyCloudSavePayload(c.save); }}
+                    className="w-full py-3 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-sm font-black transition active:scale-95"
+                  >
+                    Загрузить из облака (перезаписать)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setCloudConflict(null); handleCloudSave(); }}
+                    className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-xl text-xs font-bold transition active:scale-95"
+                  >
+                    Сохранить локальное в облако
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCloudConflict(null)}
+                    className="w-full py-2 text-xs font-bold text-slate-400 hover:text-white transition"
+                  >
+                    Отмена
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* МОДАЛЬНОЕ ОКНО: ВЫКЛЮЧЕНИЕ ТЕЛЕФОНА */}
             {isExitGameModalOpen && (
