@@ -53,12 +53,20 @@
         statusEl.className = 'status' + (kind ? ' ' + kind : '');
       }
 
+      function getHashParam(name) {
+        try {
+          var h = String(location.hash || '').replace(/^#/, '');
+          if (!h) return '';
+          return new URLSearchParams(h).get(name) || '';
+        } catch (e) { return ''; }
+      }
+
       function getStartCode() {
         try {
           if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) return String(tg.initDataUnsafe.start_param);
         } catch (e) { }
         var q = new URLSearchParams(location.search);
-        return q.get('code') || q.get('startapp') || '';
+        return q.get('code') || q.get('startapp') || getHashParam('tgWebAppStartParam') || getHashParam('startapp') || '';
       }
 
       async function confirm(code) {
@@ -98,15 +106,32 @@
       goBtn.addEventListener('click', function () { confirm(codeInput.value); });
       codeInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') confirm(codeInput.value); });
 
-      var start = getStartCode();
-      if (start) {
+      var started = false;
+      var inputShown = false;
+
+      function autoStart() {
+        if (started) return;
+        var start = getStartCode();
+        if (!start) return;
+        started = true;
+        formWrap.style.display = 'none';
         lead.textContent = 'Подтверждаем вход в «Барыга: Автоимперия»…';
         confirm(start);
-      } else {
+      }
+
+      function showInputOnce() {
+        if (started || inputShown) return;
+        inputShown = true;
         lead.textContent = 'Введите код из игры — он показан в пуше после нажатия «Через Telegram».';
         formWrap.style.display = 'block';
         if (!tg || !tg.initData) setStatus('Страница должна быть открыта внутри Telegram.', 'err');
       }
+
+      autoStart();
+      showInputOnce();
+      // Иногда Telegram заполняет initDataUnsafe.start_param чуть позже загрузки скрипта.
+      setTimeout(autoStart, 500);
+      setTimeout(autoStart, 1500);
     })();
   </script>
 </body>
