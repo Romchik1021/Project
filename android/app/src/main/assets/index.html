@@ -8641,7 +8641,15 @@ const BARGAIN_CUT_KEYS = ["vinCut", "cut", "towerCut"];
 const BARGAIN_LEGAL_KEYS = ["legal", "pledge", "rsa_claim", "antifraud_vin", "vin_mismatch", "fake_seller", "duplicate_title", "twisted_odo"];
 const BARGAIN_OBD_KEYS = ["obd", "erased_errors", "masked_srs", "fuel_system", "injectors", "carb_jets", "mechanical_defect"];
 const BARGAIN_ENGINE_KEYS = ["rod_knock", "engine_audio", "cylinder_scoring", "smoke", "emulsion", "valves_slack", "burnt_valve", "carbon_deposit", "chain", "bearing", "lifters", "engine_swap"];
-const BARGAIN_MINOR_KEYS = ["salon_wear", "interior_wear", "suspension", "suspension_knock", "bumper_scratch", "small_dent", "corrosion", "scratches", "dents", "bodykit", "trim"];
+const BARGAIN_MINOR_KEYS = ["salon_wear", "interior_wear", "suspension", "suspension_knock", "bodykit", "trim"];
+const BARGAIN_BODY_EXTRA_KEYS = ["bumper_scratch", "small_dent", "corrosion", "scratches", "dents"];
+const BARGAIN_BODY_EXTRA_TITLES = {
+  bumper_scratch: "\u041F\u0440\u0438\u0442\u0451\u0440\u0442\u043E\u0441\u0442\u044C \u0431\u0430\u043C\u043F\u0435\u0440\u0430",
+  small_dent: "\u041C\u0435\u043B\u043A\u0430\u044F \u0432\u043C\u044F\u0442\u0438\u043D\u0430",
+  corrosion: "\u041A\u043E\u0440\u0440\u043E\u0437\u0438\u044F",
+  scratches: "\u0426\u0430\u0440\u0430\u043F\u0438\u043D\u044B",
+  dents: "\u0412\u043C\u044F\u0442\u0438\u043D\u044B"
+};
 const BARGAIN_MINOR_TITLES = {
   salon_wear: "\u0421\u0430\u043B\u043E\u043D: \u043F\u043E\u0442\u0451\u0440\u0442\u043E\u0441\u0442\u0438",
   interior_wear: "\u0421\u0430\u043B\u043E\u043D: \u0438\u0437\u043D\u043E\u0441",
@@ -8661,12 +8669,14 @@ function getBargainDefectCategory(key) {
   if (BARGAIN_ENGINE_KEYS.includes(key)) return "engine";
   if (BARGAIN_OBD_KEYS.includes(key)) return "obd";
   if (key === "hidden_foam") return "body";
+  if (BARGAIN_BODY_EXTRA_KEYS.includes(key)) return "body";
   if (BODY_ZONE_LABELS[key] || key.startsWith("door_") || key.startsWith("fender_") || key.startsWith("bumper_") || key === "hood" || key === "roof" || key === "trunk" || key === "pillar_l" || key === "pillar_r") return "body";
   if (BARGAIN_MINOR_KEYS.includes(key)) return "minor";
   return "minor";
 }
 function getBodyDefectText(key, car) {
-  const part = BODY_ZONE_LABELS[key] || key;
+  const part = BODY_ZONE_LABELS[key] || BARGAIN_BODY_EXTRA_TITLES[key] || key;
+  if (BARGAIN_BODY_EXTRA_TITLES[key]) return BARGAIN_BODY_EXTRA_TITLES[key];
   const val = Number(car?.paint?.[key]) || 0;
   if (val > 1e3) return `${part}: \u0440\u0430\u0441\u043F\u0438\u043B / \u0432\u0440\u0435\u0437\u043A\u0430`;
   if (val > 400) return `${part}: \u0448\u043F\u0430\u0442\u043B\u0451\u0432\u043A\u0430 ${val} \u043C\u043A\u043C`;

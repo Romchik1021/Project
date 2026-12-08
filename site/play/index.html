@@ -9731,7 +9731,15 @@
     const BARGAIN_LEGAL_KEYS = ['legal', 'pledge', 'rsa_claim', 'antifraud_vin', 'vin_mismatch', 'fake_seller', 'duplicate_title', 'twisted_odo'];
     const BARGAIN_OBD_KEYS = ['obd', 'erased_errors', 'masked_srs', 'fuel_system', 'injectors', 'carb_jets', 'mechanical_defect'];
     const BARGAIN_ENGINE_KEYS = ['rod_knock', 'engine_audio', 'cylinder_scoring', 'smoke', 'emulsion', 'valves_slack', 'burnt_valve', 'carbon_deposit', 'chain', 'bearing', 'lifters', 'engine_swap'];
-    const BARGAIN_MINOR_KEYS = ['salon_wear', 'interior_wear', 'suspension', 'suspension_knock', 'bumper_scratch', 'small_dent', 'corrosion', 'scratches', 'dents', 'bodykit', 'trim'];
+    const BARGAIN_MINOR_KEYS = ['salon_wear', 'interior_wear', 'suspension', 'suspension_knock', 'bodykit', 'trim'];
+    const BARGAIN_BODY_EXTRA_KEYS = ['bumper_scratch', 'small_dent', 'corrosion', 'scratches', 'dents'];
+    const BARGAIN_BODY_EXTRA_TITLES = {
+      bumper_scratch: 'Притёртость бампера',
+      small_dent: 'Мелкая вмятина',
+      corrosion: 'Коррозия',
+      scratches: 'Царапины',
+      dents: 'Вмятины',
+    };
     const BARGAIN_MINOR_TITLES = {
       salon_wear: 'Салон: потёртости',
       interior_wear: 'Салон: износ',
@@ -9752,13 +9760,15 @@
       if (BARGAIN_ENGINE_KEYS.includes(key)) return 'engine';
       if (BARGAIN_OBD_KEYS.includes(key)) return 'obd';
       if (key === 'hidden_foam') return 'body';
+      if (BARGAIN_BODY_EXTRA_KEYS.includes(key)) return 'body';
       if (BODY_ZONE_LABELS[key] || key.startsWith('door_') || key.startsWith('fender_') || key.startsWith('bumper_') || key === 'hood' || key === 'roof' || key === 'trunk' || key === 'pillar_l' || key === 'pillar_r') return 'body';
       if (BARGAIN_MINOR_KEYS.includes(key)) return 'minor';
       return 'minor';
     }
 
     function getBodyDefectText(key, car) {
-      const part = BODY_ZONE_LABELS[key] || key;
+      const part = BODY_ZONE_LABELS[key] || BARGAIN_BODY_EXTRA_TITLES[key] || key;
+      if (BARGAIN_BODY_EXTRA_TITLES[key]) return BARGAIN_BODY_EXTRA_TITLES[key];
       const val = Number(car?.paint?.[key]) || 0;
       if (val > 1000) return `${part}: распил / врезка`;
       if (val > 400) return `${part}: шпатлёвка ${val} мкм`;
