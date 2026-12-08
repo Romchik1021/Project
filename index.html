@@ -3912,45 +3912,61 @@
     };
     const WEB_AD_ID_RE = /^R-A-\d+-\d+$/;
     let webAdsSdkRequested = false;
+    let webAdsSdkPromise = null;
 
     function isWebAdsEnvironment() {
       return !window.ReactNativeWebView && typeof document !== 'undefined';
     }
 
-    function isWebAdsConfigured() {
-      return isWebAdsEnvironment() && Object.values(WEB_AD_BLOCKS).every(id => WEB_AD_ID_RE.test(id));
+    function isWebAdsConfigured(placement) {
+      if (!isWebAdsEnvironment()) return false;
+      if (placement) {
+        const id = WEB_AD_BLOCKS[placement];
+        return !!id && WEB_AD_ID_RE.test(id);
+      }
+      return Object.values(WEB_AD_BLOCKS).some((id) => WEB_AD_ID_RE.test(id));
     }
 
     // Ленивая подгрузка SDK РСЯ: один раз, только в браузере, только при реальной нужде в рекламе.
-    // Игра остаётся оффлайн: без сети/без SDK срабатывает рублёвый фоллбэк.
+    // Возвращает промис: клик по «энергетику» не должен падать в фоллбэк, пока SDK ещё грузится.
     function ensureWebAdsSdk() {
-      if (!isWebAdsEnvironment()) return false;
-      if (typeof Ya !== 'undefined' && Ya.Context && Ya.Context.AdvManager) return true;
-      if (!webAdsSdkRequested) {
-        webAdsSdkRequested = true;
+      if (!isWebAdsEnvironment()) return Promise.resolve(false);
+      if (typeof Ya !== 'undefined' && Ya.Context && Ya.Context.AdvManager) return Promise.resolve(true);
+      if (webAdsSdkPromise) return webAdsSdkPromise;
+      webAdsSdkPromise = new Promise((resolve) => {
+        let settled = false;
+        const finish = (ok) => { if (settled) return; settled = true; resolve(ok); };
+        const started = Date.now();
+        const check = () => {
+          if (typeof Ya !== 'undefined' && Ya.Context && Ya.Context.AdvManager) { finish(true); return; }
+          if (Date.now() - started > 12000) { finish(false); return; }
+          setTimeout(check, 150);
+        };
         try {
           window.yaContextCb = window.yaContextCb || [];
           const s = document.createElement('script');
           s.async = true;
           s.src = 'https://yandex.ru/ads/system/context.js';
-          s.onerror = () => { webAdsSdkRequested = false; };
+          s.onerror = () => { webAdsSdkRequested = false; webAdsSdkPromise = null; finish(false); };
           document.head.appendChild(s);
-        } catch (_) { webAdsSdkRequested = false; }
-      }
-      return false;
+        } catch (_) {
+          webAdsSdkRequested = false;
+          webAdsSdkPromise = null;
+          finish(false);
+        }
+        check();
+      });
+      return webAdsSdkPromise;
     }
 
-    function showWebRewardedAd(placement) {
+    async function showWebRewardedAd(placement) {
+      const blockId = WEB_AD_BLOCKS[placement];
+      if (!blockId || !WEB_AD_ID_RE.test(blockId)) throw new Error('no_native_ads');
+      const ready = await ensureWebAdsSdk();
+      if (!ready || typeof Ya === 'undefined' || !Ya.Context || !Ya.Context.AdvManager) {
+        throw new Error('no_native_ads');
+      }
       return new Promise((resolve, reject) => {
-        const blockId = WEB_AD_BLOCKS[placement];
-        if (!blockId || !WEB_AD_ID_RE.test(blockId)) {
-          reject(new Error('no_native_ads')); // блоки не настроены — общий путь фоллбэка
-          return;
-        }
-        if (typeof Ya === 'undefined' || !Ya.Context || !Ya.Context.AdvManager) {
-          reject(new Error('no_native_ads')); // SDK не загрузился (оффлайн/блокировщик)
-          return;
-        }
         let settled = false;
         const done = (fn, v) => { if (!settled) { settled = true; fn(v); } };
         try {
@@ -16784,7 +16800,7 @@
       const requestRewardedAd = (placement) => new Promise((resolve, reject) => {
         if (!window.ReactNativeWebView) {
           // Веб-ветка (сайт/PWA на iPhone): rewarded-блоки РСЯ для сайтов
-          if (!isWebAdsConfigured()) {
+          if (!isWebAdsConfigured(placement)) {
             reject(new Error('no_native_ads'));
             return;
           }
@@ -16819,7 +16835,7 @@
       const preloadRewardedAd = (placement) => {
         if (!window.ReactNativeWebView) {
           // В браузере «предзагрузка» — это прогрев SDK РСЯ, сам блок рендерится по клику
-          if (isWebAdsConfigured()) ensureWebAdsSdk();
+          if (isWebAdsConfigured(placement)) ensureWebAdsSdk();
           return;
         }
         try {

@@ -3710,17 +3710,41 @@ const WEB_AD_BLOCKS = {
 };
 const WEB_AD_ID_RE = /^R-A-\d+-\d+$/;
 let webAdsSdkRequested = false;
+let webAdsSdkPromise = null;
 function isWebAdsEnvironment() {
   return !window.ReactNativeWebView && typeof document !== "undefined";
 }
-function isWebAdsConfigured() {
-  return isWebAdsEnvironment() && Object.values(WEB_AD_BLOCKS).every((id) => WEB_AD_ID_RE.test(id));
+function isWebAdsConfigured(placement) {
+  if (!isWebAdsEnvironment()) return false;
+  if (placement) {
+    const id = WEB_AD_BLOCKS[placement];
+    return !!id && WEB_AD_ID_RE.test(id);
+  }
+  return Object.values(WEB_AD_BLOCKS).some((id) => WEB_AD_ID_RE.test(id));
 }
 function ensureWebAdsSdk() {
-  if (!isWebAdsEnvironment()) return false;
-  if (typeof Ya !== "undefined" && Ya.Context && Ya.Context.AdvManager) return true;
-  if (!webAdsSdkRequested) {
-    webAdsSdkRequested = true;
+  if (!isWebAdsEnvironment()) return Promise.resolve(false);
+  if (typeof Ya !== "undefined" && Ya.Context && Ya.Context.AdvManager) return Promise.resolve(true);
+  if (webAdsSdkPromise) return webAdsSdkPromise;
+  webAdsSdkPromise = new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      resolve(ok);
+    };
+    const started = Date.now();
+    const check = () => {
+      if (typeof Ya !== "undefined" && Ya.Context && Ya.Context.AdvManager) {
+        finish(true);
+        return;
+      }
+      if (Date.now() - started > 12e3) {
+        finish(false);
+        return;
+      }
+      setTimeout(check, 150);
+    };
     try {
       window.yaContextCb = window.yaContextCb || [];
       const s = document.createElement("script");
@@ -3728,25 +3752,27 @@ function ensureWebAdsSdk() {
       s.src = "https://yandex.ru/ads/system/context.js";
       s.onerror = () => {
         webAdsSdkRequested = false;
+        webAdsSdkPromise = null;
+        finish(false);
       };
       document.head.appendChild(s);
     } catch (_) {
       webAdsSdkRequested = false;
+      webAdsSdkPromise = null;
+      finish(false);
     }
-  }
-  return false;
+    check();
+  });
+  return webAdsSdkPromise;
 }
-function showWebRewardedAd(placement) {
+async function showWebRewardedAd(placement) {
+  const blockId = WEB_AD_BLOCKS[placement];
+  if (!blockId || !WEB_AD_ID_RE.test(blockId)) throw new Error("no_native_ads");
+  const ready = await ensureWebAdsSdk();
+  if (!ready || typeof Ya === "undefined" || !Ya.Context || !Ya.Context.AdvManager) {
+    throw new Error("no_native_ads");
+  }
   return new Promise((resolve, reject) => {
-    const blockId = WEB_AD_BLOCKS[placement];
-    if (!blockId || !WEB_AD_ID_RE.test(blockId)) {
-      reject(new Error("no_native_ads"));
-      return;
-    }
-    if (typeof Ya === "undefined" || !Ya.Context || !Ya.Context.AdvManager) {
-      reject(new Error("no_native_ads"));
-      return;
-    }
     let settled = false;
     const done = (fn, v) => {
       if (!settled) {
@@ -14253,7 +14279,7 @@ function App() {
   }, []);
   const requestRewardedAd = (placement) => new Promise((resolve, reject) => {
     if (!window.ReactNativeWebView) {
-      if (!isWebAdsConfigured()) {
+      if (!isWebAdsConfigured(placement)) {
         reject(new Error("no_native_ads"));
         return;
       }
@@ -14292,7 +14318,7 @@ function App() {
   });
   const preloadRewardedAd = (placement) => {
     if (!window.ReactNativeWebView) {
-      if (isWebAdsConfigured()) ensureWebAdsSdk();
+      if (isWebAdsConfigured(placement)) ensureWebAdsSdk();
       return;
     }
     try {
