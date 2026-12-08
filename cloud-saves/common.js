@@ -8,7 +8,7 @@ const https = require('https');
 
 const BUCKET = process.env.BUCKET || 'baryga-game';
 const PREFIX = 'saves';
-const MAX_SAVE_BYTES = 512 * 1024; // сейв-файл ~5–50 КБ, 512 КБ с запасом
+const MAX_SAVE_BYTES = 3670016; // ровно лимит платформы на тело запроса (~3.5 МБ)
 
 // ── Yandex Object Storage (S3), подпись V4 через IAM-токен функции ──
 // ВАЖНО: сервис метаданных Yandex Cloud доступен по HTTP (порт 80), не HTTPS.
