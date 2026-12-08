@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Вход через Telegram — Барыга: Автоимперия</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #070e18; color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif; padding: 20px; }
+    .card { width: 100%; max-width: 360px; background: #0f172a; border: 1px solid #1e293b; border-radius: 24px; padding: 24px; text-align: center; }
+    .logo { width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 18px; background: #0ea5e9; display: flex; align-items: center; justify-content: center; font-size: 28px; }
+    h1 { font-size: 16px; margin: 0 0 6px; font-weight: 800; }
+    p { font-size: 12px; line-height: 1.5; color: #94a3b8; margin: 0 0 16px; }
+    input { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid #334155; background: #020617; color: #f8fafc; font-size: 20px; letter-spacing: 8px; text-align: center; font-family: monospace; outline: none; }
+    button { width: 100%; margin-top: 10px; padding: 13px; border: 0; border-radius: 12px; background: #0ea5e9; color: #fff; font-size: 14px; font-weight: 800; }
+    button:disabled { opacity: .5; }
+    .status { margin-top: 14px; font-size: 12px; min-height: 18px; }
+    .ok { color: #34d399; }
+    .err { color: #fb7185; }
+    .hint { margin-top: 14px; font-size: 10px; color: #475569; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">✈️</div>
+    <h1>Вход через Telegram</h1>
+    <p id="lead">Подтверждаем вход в «Барыга: Автоимперия». Код придёт автоматически, если открыть из игры.</p>
+
+    <div id="formWrap" style="display:none">
+      <input id="code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" />
+      <button id="go">Подтвердить</button>
+    </div>
+
+    <div id="status" class="status"></div>
+    <div class="hint">Закройте это окно и вернитесь в игру — она подхватит вход сама.</div>
+  </div>
+
+  <script src="vendor/telegram-web-app.js"></script>
+  <script>
+    (function () {
+      var AUTH = 'https://functions.yandexcloud.net/d4e3sqf0sjr549kp296r';
+      var tg = window.Telegram && window.Telegram.WebApp;
+      try { if (tg) { tg.ready(); tg.expand(); } } catch (e) { }
+
+      var statusEl = document.getElementById('status');
+      var formWrap = document.getElementById('formWrap');
+      var codeInput = document.getElementById('code');
+      var goBtn = document.getElementById('go');
+      var lead = document.getElementById('lead');
+
+      function setStatus(text, kind) {
+        statusEl.textContent = text;
+        statusEl.className = 'status' + (kind ? ' ' + kind : '');
+      }
+
+      function getStartCode() {
+        try {
+          if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) return String(tg.initDataUnsafe.start_param);
+        } catch (e) { }
+        var q = new URLSearchParams(location.search);
+        return q.get('code') || q.get('startapp') || '';
+      }
+
+      async function confirm(code) {
+        code = String(code || '').replace(/\D/g, '').slice(0, 6);
+        if (code.length !== 6) { setStatus('Введите 6-значный код из игры.', 'err'); return; }
+        var initData = (tg && tg.initData) || '';
+        if (!initData) {
+          setStatus('Откройте эту страницу через Telegram: бот @Baryga_autoBot → кнопка «Войти».', 'err');
+          return;
+        }
+        goBtn.disabled = true;
+        setStatus('Проверяем…');
+        try {
+          var res = await fetch(AUTH, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'confirm', code: code, initData: initData }),
+          });
+          var data = await res.json().catch(function () { return {}; });
+          if (data && data.ok) {
+            setStatus('Готово! Возвращайтесь в игру — облако подключится само.', 'ok');
+            try { if (tg) setTimeout(function () { try { tg.close(); } catch (e) { } }, 1400); } catch (e) { }
+          } else if (data && data.error === 'expired') {
+            setStatus('Код истёк. Нажмите «Через Telegram» в игре ещё раз.', 'err');
+          } else if (data && data.error === 'auth') {
+            setStatus('Telegram не подтвердил подпись. Откройте страницу из бота.', 'err');
+          } else {
+            setStatus('Не удалось подтвердить. Попробуйте ещё раз.', 'err');
+          }
+        } catch (e) {
+          setStatus('Нет связи с сервером. Попробуйте ещё раз.', 'err');
+        } finally {
+          goBtn.disabled = false;
+        }
+      }
+
+      goBtn.addEventListener('click', function () { confirm(codeInput.value); });
+      codeInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') confirm(codeInput.value); });
+
+      var start = getStartCode();
+      if (start) {
+        lead.textContent = 'Подтверждаем вход в «Барыга: Автоимперия»…';
+        confirm(start);
+      } else {
+        lead.textContent = 'Введите код из игры — он показан в пуше после нажатия «Через Telegram».';
+        formWrap.style.display = 'block';
+        if (!tg || !tg.initData) setStatus('Страница должна быть открыта внутри Telegram.', 'err');
+      }
+    })();
+  </script>
+</body>
+</html>

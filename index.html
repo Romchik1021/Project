@@ -24434,7 +24434,7 @@
             showPush('Ошибка', 'Не удалось начать вход через Telegram. Попробуйте позже.');
             return;
           }
-          showPush('Вход через Telegram', 'Откройте Telegram, нажмите «Start» у @Baryga_autoBot и вернитесь в игру — вход подтвердится сам.');
+          showPush('Вход через Telegram', 'Код: ' + d.code + '. Подтвердите вход в Telegram у @Baryga_autoBot (Mini App «Войти»). Если окно не открылось — введите код вручную.');
           if (isNative) {
             window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'OPEN_OAUTH', url: d.link }));
           } else if (popup) {

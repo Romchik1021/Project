@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- feat(cloud): Telegram Mini App (tgapp.html) — вход через initData с проверкой подписи, без webhook и oauth.telegram.org
 - feat(cloud): вход через Telegram по коду бота @Baryga_autoBot (t.me) — работает без oauth.telegram.org и внешнего браузера, подтверждение приходит в Telegram, игра опрашивает статус
 - fix(cloud): Telegram-вход в приложении открывается во встроенном WebView (внешний браузер закрывался через секунду), с кнопкой «В браузере» на случай блокировки
 - feat(cloud): при загрузке облачного сейва — выбор «облако / локальное / отмена» вместо молчаливого отказа

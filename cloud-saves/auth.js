@@ -12,6 +12,32 @@ function sign(id, ts) {
   return crypto.createHmac('sha256', BOT).update(`tg_bot:${id}:${ts}`).digest('hex');
 }
 
+// Подпись initData из Telegram Mini App: секрет = HMAC_SHA256("WebAppData", bot_token),
+// затем HMAC_SHA256(секрет, отсортированная строка key=value без hash).
+function verifyInitData(initData) {
+  try {
+    const params = new URLSearchParams(String(initData || ''));
+    const hash = params.get('hash') || '';
+    params.delete('hash');
+    if (!hash) return null;
+    const dataCheck = Array.from(params.entries())
+      .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+      .map(([k, v]) => `${k}=${v}`)
+      .join('\n');
+    const secret = crypto.createHmac('sha256', 'WebAppData').update(BOT).digest();
+    const calc = crypto.createHmac('sha256', secret).update(dataCheck).digest('hex');
+    if (calc.length !== hash.length || !crypto.timingSafeEqual(Buffer.from(calc), Buffer.from(hash))) return null;
+    const authDate = Number(params.get('auth_date') || 0);
+    if (!authDate || Date.now() / 1000 - authDate > 2592000) return null;
+    let user;
+    try { user = JSON.parse(params.get('user') || '{}'); } catch (e) { return null; }
+    if (!user || !user.id) return null;
+    return user;
+  } catch (e) {
+    return null;
+  }
+}
+
 exports.handler = async (event) => {
   try {
     if (event.httpMethod === 'OPTIONS') return corsPreflight();
@@ -21,15 +47,42 @@ exports.handler = async (event) => {
 
     if (body.action === 'start') {
       if (!BOT) return json(500, { ok: false, error: 'internal' });
-      const code = crypto.randomBytes(8).toString('hex');
+      const code = String(crypto.randomInt(100000, 1000000));
       const r = await s3Request('PUT', KEY(code), JSON.stringify({ status: 'pending', createdAt: Date.now() }));
       if (r.status !== 200) return json(502, { ok: false, error: 'storage' });
       return json(200, {
         ok: true,
         code,
-        link: `https://t.me/Baryga_autoBot?start=${code}`,
+        link: `https://t.me/Baryga_autoBot/app?startapp=${code}`,
         expiresIn: Math.floor(TTL_MS / 1000),
       });
+    }
+
+    if (body.action === 'confirm' && body.code && body.initData) {
+      const user = verifyInitData(body.initData);
+      if (!user) return json(401, { ok: false, error: 'auth' });
+      const code = String(body.code).replace(/[^a-z0-9]/gi, '');
+      if (!code) return json(400, { ok: false, error: 'bad_request' });
+      const r = await s3Request('GET', KEY(code));
+      if (r.status === 404) return json(404, { ok: false, error: 'expired' });
+      if (r.status !== 200) return json(502, { ok: false, error: 'storage' });
+      let data;
+      try { data = JSON.parse(r.body); } catch (e) { return json(502, { ok: false, error: 'corrupt' }); }
+      if (Date.now() - Number(data.createdAt || 0) > TTL_MS) {
+        await s3Request('DELETE', KEY(code));
+        return json(404, { ok: false, error: 'expired' });
+      }
+      const payload = JSON.stringify({
+        status: 'confirmed',
+        createdAt: data.createdAt,
+        confirmedAt: Date.now(),
+        id: user.id,
+        first_name: user.first_name || '',
+        username: user.username || '',
+      });
+      const w = await s3Request('PUT', KEY(code), payload);
+      if (w.status !== 200) return json(502, { ok: false, error: 'storage' });
+      return json(200, { ok: true });
     }
 
     if (body.action === 'status' && body.code) {
