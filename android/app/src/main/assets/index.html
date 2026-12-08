@@ -8637,45 +8637,176 @@ const MarketSearchBar = React.memo(function MarketSearchBar2({ initialValue = ""
     /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-xmark" })
   ));
 });
-function getDefectChipData(defectKey, car) {
-  const name = typeof formatDefectName === "function" ? formatDefectName(defectKey, car) : defectKey;
-  let rubleDiscount = 5e3;
-  let badgeColor = "bg-rose-950 text-rose-300 border-rose-800";
-  if (BODY_ZONE_LABELS[defectKey] || defectKey.startsWith("door_") || defectKey.startsWith("fender_") || defectKey === "hood" || defectKey === "roof" || defectKey === "trunk") {
-    const val = car?.paint?.[defectKey] || 0;
-    if (val > 400) {
-      rubleDiscount = 12e3;
-      badgeColor = "bg-rose-950 text-rose-300 border-rose-800";
-    } else if (val > 160) {
-      rubleDiscount = 6e3;
-      badgeColor = "bg-amber-950 text-amber-300 border-amber-800";
-    } else {
-      rubleDiscount = 4e3;
-      badgeColor = "bg-indigo-950 text-indigo-300 border-indigo-800";
-    }
-  } else if (defectKey === "rod_knock" || defectKey === "engine_audio") {
-    rubleDiscount = 25e3;
-    badgeColor = "bg-rose-950 text-rose-300 border-rose-800";
-  } else if (defectKey === "cylinder_scoring" || defectKey === "smoke" || defectKey === "emulsion") {
-    rubleDiscount = 18e3;
-    badgeColor = "bg-rose-950 text-rose-300 border-rose-800";
-  } else if (defectKey === "valves_slack" || defectKey === "burnt_valve") {
-    rubleDiscount = 9e3;
-    badgeColor = "bg-amber-950 text-amber-300 border-amber-800";
-  } else if (defectKey === "obd" || defectKey === "carb_jets") {
-    rubleDiscount = 7e3;
-    badgeColor = "bg-purple-950 text-purple-300 border-purple-800";
-  } else if (defectKey === "vinCut" || defectKey === "cut" || defectKey === "fake_seller" || defectKey === "pledge") {
-    rubleDiscount = 35e3;
-    badgeColor = "bg-rose-950 text-rose-300 border-rose-800";
+const BARGAIN_CUT_KEYS = ["vinCut", "cut", "towerCut"];
+const BARGAIN_LEGAL_KEYS = ["legal", "pledge", "rsa_claim", "antifraud_vin", "vin_mismatch", "fake_seller", "duplicate_title", "twisted_odo"];
+const BARGAIN_OBD_KEYS = ["obd", "erased_errors", "masked_srs", "fuel_system", "injectors", "carb_jets", "mechanical_defect"];
+const BARGAIN_ENGINE_KEYS = ["rod_knock", "engine_audio", "cylinder_scoring", "smoke", "emulsion", "valves_slack", "burnt_valve", "carbon_deposit", "chain", "bearing", "lifters", "engine_swap"];
+const BARGAIN_MINOR_KEYS = ["salon_wear", "interior_wear", "suspension", "suspension_knock", "bumper_scratch", "small_dent", "corrosion", "scratches", "dents", "bodykit", "trim"];
+const BARGAIN_MINOR_TITLES = {
+  salon_wear: "\u0421\u0430\u043B\u043E\u043D: \u043F\u043E\u0442\u0451\u0440\u0442\u043E\u0441\u0442\u0438",
+  interior_wear: "\u0421\u0430\u043B\u043E\u043D: \u0438\u0437\u043D\u043E\u0441",
+  suspension: "\u0425\u043E\u0434\u043E\u0432\u0430\u044F: \u0441\u0442\u0443\u043A\u0438",
+  suspension_knock: "\u0425\u043E\u0434\u043E\u0432\u0430\u044F: \u0441\u0442\u0443\u043A",
+  bumper_scratch: "\u041E\u0431\u0432\u0435\u0441: \u0446\u0430\u0440\u0430\u043F\u0438\u043D\u044B",
+  small_dent: "\u041C\u0435\u043B\u043A\u0430\u044F \u0432\u043C\u044F\u0442\u0438\u043D\u0430",
+  corrosion: "\u041A\u043E\u0440\u0440\u043E\u0437\u0438\u044F",
+  scratches: "\u0426\u0430\u0440\u0430\u043F\u0438\u043D\u044B",
+  dents: "\u0412\u043C\u044F\u0442\u0438\u043D\u044B",
+  bodykit: "\u041E\u0431\u0432\u0435\u0441",
+  trim: "\u041D\u0430\u0432\u0435\u0441\u043D\u043E\u0435 \u043E\u0431\u043E\u0440\u0443\u0434\u043E\u0432\u0430\u043D\u0438\u0435"
+};
+function getBargainDefectCategory(key) {
+  if (BARGAIN_CUT_KEYS.includes(key)) return "cut";
+  if (BARGAIN_LEGAL_KEYS.includes(key)) return "legal";
+  if (BARGAIN_ENGINE_KEYS.includes(key)) return "engine";
+  if (BARGAIN_OBD_KEYS.includes(key)) return "obd";
+  if (key === "hidden_foam") return "body";
+  if (BODY_ZONE_LABELS[key] || key.startsWith("door_") || key.startsWith("fender_") || key.startsWith("bumper_") || key === "hood" || key === "roof" || key === "trunk" || key === "pillar_l" || key === "pillar_r") return "body";
+  if (BARGAIN_MINOR_KEYS.includes(key)) return "minor";
+  return "minor";
+}
+function getBodyDefectText(key, car) {
+  const part = BODY_ZONE_LABELS[key] || key;
+  const val = Number(car?.paint?.[key]) || 0;
+  if (val > 1e3) return `${part}: \u0440\u0430\u0441\u043F\u0438\u043B / \u0432\u0440\u0435\u0437\u043A\u0430`;
+  if (val > 400) return `${part}: \u0448\u043F\u0430\u0442\u043B\u0451\u0432\u043A\u0430 ${val} \u043C\u043A\u043C`;
+  if (val > 180) return `${part}: \u0432\u0442\u043E\u0440\u0438\u0447\u043D\u044B\u0439 \u043E\u043A\u0440\u0430\u0441 ${val} \u043C\u043A\u043C`;
+  return typeof formatDefectName === "function" ? formatDefectName(key, car) : part;
+}
+function getDefectGroupText(key, car) {
+  if (key === "vinCut") return "\u0412\u0432\u0430\u0440\u0435\u043D \u0441\u0442\u0430\u043A\u0430\u043D / \u043F\u043B\u0430\u043D\u043A\u0430 VIN";
+  if (key === "cut") return "\u0420\u0430\u0441\u043F\u0438\u043B / \u0432\u0440\u0435\u0437\u043A\u0430 \u043A\u0443\u0437\u043E\u0432\u0430";
+  if (key === "towerCut") return "\u0412\u0440\u0435\u0437\u043A\u0430 \u0441\u0442\u0430\u043A\u0430\u043D\u0430";
+  if (BARGAIN_MINOR_TITLES[key]) return BARGAIN_MINOR_TITLES[key];
+  return typeof formatDefectName === "function" ? formatDefectName(key, car) : key;
+}
+function buildBargainArgumentGroups(car) {
+  const known = typeof getAllKnownDefects === "function" ? getAllKnownDefects(car) : car?.knownDefects || [];
+  const buckets = { cut: [], legal: [], engine: [], obd: [], body: [], minor: [] };
+  known.forEach((key) => {
+    buckets[getBargainDefectCategory(key)].push(key);
+  });
+  const groups = [];
+  if (buckets.cut.length) {
+    groups.push({
+      key: "cut",
+      name: "\u0420\u0430\u0441\u043F\u0438\u043B / \u0432\u0440\u0435\u0437\u043A\u0430 \u2014 \u0442\u044F\u0436\u0451\u043B\u044B\u0439 \u0434\u0435\u0444\u0435\u043A\u0442",
+      detail: buckets.cut.map((k) => getDefectGroupText(k, car)).join("; "),
+      defects: buckets.cut
+    });
   }
-  return {
-    key: defectKey,
-    name,
-    rubleDiscount,
-    badgeColor,
-    label: `${name} (-${rubleDiscount.toLocaleString()} \u20BD)`
-  };
+  if (buckets.legal.length) {
+    groups.push({
+      key: "legal",
+      name: "\u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B / \u044E\u0440\u0438\u0434\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u0447\u0438\u0441\u0442\u043E\u0442\u0430",
+      detail: buckets.legal.map((k) => getDefectGroupText(k, car)).join("; "),
+      defects: buckets.legal
+    });
+  }
+  if (buckets.engine.length) {
+    groups.push({
+      key: "engine",
+      name: "\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C / \u041A\u041F\u041F \u2014 \u043A\u0440\u0443\u043F\u043D\u0430\u044F \u043D\u0435\u0438\u0441\u043F\u0440\u0430\u0432\u043D\u043E\u0441\u0442\u044C",
+      detail: buckets.engine.map((k) => getDefectGroupText(k, car)).join("; "),
+      defects: buckets.engine
+    });
+  }
+  if (buckets.obd.length) {
+    const codes = (car?.obdErrors || []).filter((e) => e && e.code).map((e) => `${e.code}${e.name ? ": " + e.name : ""}`);
+    const extra = buckets.obd.filter((k) => k !== "obd").map((k) => getDefectGroupText(k, car));
+    groups.push({
+      key: "obd",
+      name: "\u0414\u0438\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u043A\u0430 OBD / \u044D\u043B\u0435\u043A\u0442\u0440\u0438\u043A\u0430",
+      detail: [...codes, ...extra].join("; ") || "\u041E\u0448\u0438\u0431\u043A\u0438 \u042D\u0411\u0423",
+      defects: buckets.obd
+    });
+  }
+  if (buckets.body.length) {
+    const issues = buckets.body.map((k) => getBodyDefectText(k, car));
+    groups.push({
+      key: "body",
+      name: `\u041A\u0443\u0437\u043E\u0432: \u043E\u043A\u0440\u0430\u0441 / \u0448\u043F\u0430\u0442\u043B\u0451\u0432\u043A\u0430 / \u043F\u0440\u0438\u0442\u0451\u0440\u0442\u043E\u0441\u0442\u0438 (${buckets.body.length})`,
+      detail: issues.join("; "),
+      defects: buckets.body
+    });
+  }
+  if (buckets.minor.length) {
+    const issues = buckets.minor.map((k) => getDefectGroupText(k, car));
+    groups.push({
+      key: "minor",
+      name: "\u041C\u0435\u043B\u043E\u0447\u0438: \u0441\u0430\u043B\u043E\u043D / \u043E\u0431\u0432\u0435\u0441 / \u0445\u043E\u0434\u043E\u0432\u0430\u044F",
+      detail: issues.join("; "),
+      defects: buckets.minor
+    });
+  }
+  return groups;
+}
+function getBargainGroupPct(group, car, player) {
+  const lvl = Math.max(0, Math.min(5, Number(player?.perks?.bargain) || 0));
+  const lawyer = Math.max(0, Math.min(5, Number(player?.perks?.lawyer) || 0));
+  const n = Math.max(1, (group.defects || []).length);
+  switch (group.key) {
+    case "cut":
+      return 0.12 + lvl * 0.04;
+    case "legal":
+      return 0.09 + lvl * 0.05 + lawyer * 0.03;
+    case "engine":
+      return 0.085 + lvl * 0.05 + Math.min(0.02, 0.01 * (n - 1));
+    case "obd":
+      return 0.085 + lvl * 0.05 + Math.min(0.02, 5e-3 * Math.max(0, Math.max(n, (car?.obdErrors || []).length || 1) - 1));
+    case "body":
+      return 0.04 + lvl * 0.05 + Math.min(0.03, 0.01 * (n - 1));
+    default:
+      return 0.03 + lvl * 0.03;
+  }
+}
+function getBodyGroupFactor(group, car, player) {
+  let factor = 1;
+  const gauge = Number(player?.equipment?.gaugeTier || 0) >= 1;
+  if (gauge && (group.defects || []).some((k) => car?.probedProofs?.[k])) factor *= 1.5;
+  const uncertain = (group.defects || []).filter((k) => car?.probedUncertain?.[k]).length;
+  if (uncertain > 0) factor *= uncertain === (group.defects || []).length ? 0.5 : 0.8;
+  return factor;
+}
+function getBargainArgumentHints(car, player) {
+  const groups = buildBargainArgumentGroups(car);
+  const asking = Number(car?.askingPrice) || 0;
+  if (!groups.length || !asking) return groups.map((g) => ({ ...g, discount: 0, discountLabel: "\u0421\u043A\u0438\u0434\u043A\u0430 \u2248 0 \u20BD" }));
+  const stubbornness = Number(car?.seller?.stubbornness ?? 50);
+  const archFactor = Math.max(0.85, Math.min(1.2, 1.12 - stubbornness * 15e-4));
+  const agreed = Number(car?.agreedPrice) || asking;
+  const alreadyTaken = Math.max(0, asking - agreed);
+  const remainingCap = Math.max(0, asking * 0.3 - alreadyTaken);
+  const raw = groups.map((g) => {
+    let amount = asking * getBargainGroupPct(g, car, player) * archFactor;
+    if (g.key === "body") amount *= getBodyGroupFactor(g, car, player);
+    return { ...g, _raw: Math.max(0, amount) };
+  });
+  const usedArgs = car?.usedDefectArgs || [];
+  const isGroupUsed = (g) => usedArgs.includes(g.key) || (g.defects || []).every((d) => usedArgs.includes(d));
+  const remainingRaw = raw.filter((g) => !isGroupUsed(g)).reduce((sum, g) => sum + g._raw, 0);
+  const scale = remainingRaw > remainingCap && remainingRaw > 0 ? remainingCap / remainingRaw : 1;
+  const level = Math.max(0, Math.min(5, Number(player?.perks?.bargain) || 0));
+  return raw.map((g) => {
+    let amount = g._raw * scale;
+    if (remainingCap < 500) amount = 0;
+    else if (amount > 0 && amount < 500) amount = 500;
+    amount = Math.round(amount / 500) * 500;
+    if (amount > remainingCap) amount = Math.floor(remainingCap / 500) * 500;
+    let discountLabel;
+    if (amount <= 0) {
+      discountLabel = "\u0421\u043A\u0438\u0434\u043A\u0430 \u2248 0 \u20BD";
+    } else if (level >= 3) {
+      discountLabel = `\u0421\u043A\u0438\u0434\u043A\u0430 \u2248 ${amount.toLocaleString()} \u20BD`;
+    } else {
+      const spread = level <= 1 ? 0.25 : 0.15;
+      const low = Math.max(500, Math.floor(amount * (1 - spread) / 500) * 500);
+      let high = Math.max(low + 500, Math.round(amount * (1 + spread) / 500) * 500);
+      if (high > remainingCap) high = Math.max(low, Math.floor(remainingCap / 500) * 500);
+      discountLabel = `\u0421\u043A\u0438\u0434\u043A\u0430 \u2248 ${low.toLocaleString()}\u2013${high.toLocaleString()} \u20BD`;
+    }
+    return { ...g, discount: amount, discountLabel };
+  });
 }
 function EquipBuyButton({ player, minLvl, price, colorClass, label, onClick }) {
   const locked = (player?.level || 1) < minLvl;
@@ -8691,7 +8822,7 @@ function EquipBuyButton({ player, minLvl, price, colorClass, label, onClick }) {
     locked ? `\u0423\u0440. ${minLvl}` : `${Number(price).toLocaleString()} \u20BD`
   );
 }
-const ChatInputBar = React.memo(function ChatInputBar2({ car, isBlocked, onSendMessage, onBuyCar, currentPrice, tutorialStep }) {
+const ChatInputBar = React.memo(function ChatInputBar2({ car, player, isBlocked, onSendMessage, onBuyCar, currentPrice, tutorialStep }) {
   const [text, setText] = useState("");
   const [argsOpen, setArgsOpen] = useState(false);
   const discountPlaceholder = currentPrice ? Math.floor(currentPrice * 0.9) : 55e3;
@@ -8704,9 +8835,9 @@ const ChatInputBar = React.memo(function ChatInputBar2({ car, isBlocked, onSendM
     onSendMessage(trimmed);
     setText("");
   };
-  const knownDefects = typeof getAllKnownDefects === "function" ? getAllKnownDefects(car) : car?.knownDefects || [];
+  const argHints = typeof getBargainArgumentHints === "function" ? getBargainArgumentHints(car, player) : [];
   const usedArgs = car?.usedDefectArgs || [];
-  const unusedDefects = knownDefects.filter((d) => !usedArgs.includes(d));
+  const unusedDefects = argHints.filter((g) => !usedArgs.includes(g.key) && !(g.defects || []).every((d) => usedArgs.includes(d)));
   return /* @__PURE__ */ React.createElement("div", { className: "p-2.5 sm:p-3 bg-slate-900 border-t border-slate-800 flex flex-col gap-2 shrink-0" }, !isBlocked && currentPrice > 0 && /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-3 gap-1.5 text-[10px] font-bold" }, /* @__PURE__ */ React.createElement(
     "button",
     {
@@ -8747,22 +8878,23 @@ const ChatInputBar = React.memo(function ChatInputBar2({ car, isBlocked, onSendM
     /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-triangle-exclamation" }),
     /* @__PURE__ */ React.createElement("span", null, "\u0410\u0440\u0433\u0443\u043C\u0435\u043D\u0442\u044B \u0434\u0435\u0444\u0435\u043A\u0442\u043E\u0432 \xB7 ", unusedDefects.length),
     /* @__PURE__ */ React.createElement("span", null, argsOpen ? "\u25B4" : "\u25BE")
-  ), argsOpen && /* @__PURE__ */ React.createElement("div", { className: "absolute bottom-full left-0 right-0 mb-1 max-h-44 overflow-y-auto bg-slate-900 border border-slate-700 rounded-xl p-1.5 space-y-1 z-30 shadow-2xl" }, unusedDefects.map((dKey) => {
-    const chip = getDefectChipData(dKey, car);
+  ), argsOpen && /* @__PURE__ */ React.createElement("div", { className: "absolute bottom-full left-0 right-0 mb-1 max-h-44 overflow-y-auto bg-slate-900 border border-slate-700 rounded-xl p-1.5 space-y-1 z-30 shadow-2xl" }, unusedDefects.map((g) => {
+    const badgeColor = g.key === "cut" || g.key === "engine" ? "bg-rose-950 text-rose-300 border-rose-800" : g.key === "legal" ? "bg-amber-950 text-amber-300 border-amber-800" : g.key === "obd" ? "bg-purple-950 text-purple-300 border-purple-800" : "bg-indigo-950 text-indigo-300 border-indigo-800";
     return /* @__PURE__ */ React.createElement(
       "button",
       {
-        key: dKey,
+        key: g.key,
         type: "button",
-        "data-ftue-target": dKey === "fender_rr" ? "chat-arg-defect" : void 0,
+        "data-ftue-target": (g.defects || []).includes("fender_rr") ? "chat-arg-defect" : void 0,
         onClick: () => {
-          onSendMessage(`\u0421\u043A\u0438\u043D\u044C\u0442\u0435 \u0437\u0430 \u0434\u0435\u0444\u0435\u043A\u0442 (${chip.name}), \u0442\u0443\u0442 \u0441\u043A\u0438\u0434\u043A\u0430 \u043C\u0438\u043D\u0438\u043C\u0443\u043C ${chip.rubleDiscount.toLocaleString()} \u20BD!`, dKey);
+          onSendMessage(`\u0421\u043A\u0438\u043D\u044C\u0442\u0435 \u0437\u0430 \u0434\u0435\u0444\u0435\u043A\u0442 (${g.name}), \u0442\u0443\u0442 \u0441\u043A\u0438\u0434\u043A\u0430 \u043C\u0438\u043D\u0438\u043C\u0443\u043C ${g.discount.toLocaleString()} \u20BD!`, g.key);
           setArgsOpen(false);
         },
-        className: `w-full text-left px-2 py-1.5 rounded-lg text-[10px] font-bold border active:scale-95 transition ${chip.badgeColor}`
+        className: `w-full text-left px-2 py-1.5 rounded-lg text-[10px] font-bold border active:scale-95 transition ${badgeColor}`
       },
-      /* @__PURE__ */ React.createElement("div", { className: "truncate" }, chip.name),
-      /* @__PURE__ */ React.createElement("div", { className: "text-[9px] font-normal opacity-80" }, "\u0421\u043A\u0438\u0434\u043A\u0430 \u2248 ", chip.rubleDiscount.toLocaleString(), " \u20BD")
+      /* @__PURE__ */ React.createElement("div", { className: "truncate" }, g.name),
+      /* @__PURE__ */ React.createElement("div", { className: "text-[8px] font-normal opacity-70 truncate" }, g.detail),
+      /* @__PURE__ */ React.createElement("div", { className: "text-[9px] font-normal opacity-80" }, g.discountLabel)
     );
   }))), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 w-full" }, /* @__PURE__ */ React.createElement(
     "input",
@@ -9015,8 +9147,8 @@ const TUTORIAL_STEPS = {
   STEP_4_ARGUMENT: {
     id: "STEP_4_ARGUMENT",
     title: "\u0428\u0430\u0433 4: \u0410\u0440\u0433\u0443\u043C\u0435\u043D\u0442 \u043F\u043E \u043A\u0443\u0437\u043E\u0432\u0443",
-    text: "\xAB\u041F\u0440\u0435\u0434\u044A\u044F\u0432\u0438 \u0434\u0435\u0434\u0443 \u043D\u0430\u0439\u0434\u0435\u043D\u043D\u0443\u044E \u0448\u043F\u0430\u0442\u043B\u0451\u0432\u043A\u0443! \u0416\u043C\u0438 \u043A\u0440\u0430\u0441\u043D\u044B\u0439 \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442 \xAB\u0417\u0430\u0434\u043D\u0435\u0435 \u043F\u0440\u0430\u0432\u043E\u0435 \u043A\u0440\u044B\u043B\u043E\xBB \u2014 \u043F\u0443\u0441\u0442\u044C \u0432\u0438\u0434\u0438\u0442, \u0447\u0442\u043E \u043F\u0435\u0440\u0435\u0434 \u043D\u0438\u043C \u043F\u0440\u043E\u0444\u0438!\xBB",
-    hint: "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442 \xAB\u0417\u0430\u0434\u043D\u0435\u0435 \u043F\u0440\u0430\u0432\u043E\u0435 \u043A\u0440\u044B\u043B\u043E: \u0421\u043B\u043E\u0439 \u0448\u043F\u0430\u0442\u043B\u0451\u0432\u043A\u0438 (580 \u043C\u043A\u043C)\xBB",
+    text: "\xAB\u041F\u0440\u0435\u0434\u044A\u044F\u0432\u0438 \u0434\u0435\u0434\u0443 \u043D\u0430\u0439\u0434\u0435\u043D\u043D\u0443\u044E \u0448\u043F\u0430\u0442\u043B\u0451\u0432\u043A\u0443! \u0416\u043C\u0438 \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442 \u043F\u043E \u043A\u0443\u0437\u043E\u0432\u0443 \u2014 \u043F\u0443\u0441\u0442\u044C \u0432\u0438\u0434\u0438\u0442, \u0447\u0442\u043E \u043F\u0435\u0440\u0435\u0434 \u043D\u0438\u043C \u043F\u0440\u043E\u0444\u0438!\xBB",
+    hint: "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442 \xAB\u041A\u0443\u0437\u043E\u0432: \u043E\u043A\u0440\u0430\u0441 / \u0448\u043F\u0430\u0442\u043B\u0451\u0432\u043A\u0430 / \u043F\u0440\u0438\u0442\u0451\u0440\u0442\u043E\u0441\u0442\u0438\xBB (\u0442\u0430\u043C \u0448\u043F\u0430\u0442\u043B\u0451\u0432\u043A\u0430 \u043D\u0430 \u0437\u0430\u0434\u043D\u0435\u043C \u043F\u0440\u0430\u0432\u043E\u043C \u043A\u0440\u044B\u043B\u0435)",
     targetSelector: '[data-ftue-target="chat-arg-defect"]',
     contextSelector: '[data-ftue-context="chat-container"]',
     dialogPos: "top"
@@ -19441,7 +19573,9 @@ function App() {
     if (!text || !activeCar || activeCar.isBlocked) return;
     sfx.playTap();
     const newMsgs = [...activeCar.chatMessages || [], { sender: "user", text, time: `${player.hour}:${String(player.minute).padStart(2, "0")}` }];
-    const updatedUsedArgs = defectArgKey ? [...activeCar.usedDefectArgs || [], defectArgKey] : activeCar.usedDefectArgs || [];
+    const argGroup = defectArgKey && typeof buildBargainArgumentGroups === "function" ? buildBargainArgumentGroups(activeCar).find((g) => g.key === defectArgKey) : null;
+    const usedAdd = argGroup ? [argGroup.key, ...argGroup.defects || []] : defectArgKey ? [defectArgKey] : [];
+    const updatedUsedArgs = Array.from(/* @__PURE__ */ new Set([...activeCar.usedDefectArgs || [], ...usedAdd]));
     setMarketCars((prev) => prev.map((c) => c.id === activeCar.id ? { ...c, chatMessages: newMsgs, usedDefectArgs: updatedUsedArgs } : c));
     setIsSellerTyping(true);
     setSellerPresence("\u043F\u0435\u0447\u0430\u0442\u0430\u0435\u0442... \u{1F4AC}");
@@ -19500,6 +19634,8 @@ function App() {
         isRefusal = true;
         reply = `\u042F \u0432\u0438\u0436\u0443 \u044D\u0442\u043E\u0442 \u0434\u0435\u0444\u0435\u043A\u0442, \u043D\u043E \u0441 \u0443\u0447\u0451\u0442\u043E\u043C \u0432\u0441\u0435\u0445 \u043A\u043E\u0441\u044F\u043A\u043E\u0432 \u0446\u0435\u043D\u0430 \u0443\u0436\u0435 \u043D\u0430 \u0441\u0430\u043C\u043E\u043C \u0434\u043D\u0435 (${updatedAgreedPrice.toLocaleString()} \u20BD). \u0414\u0435\u0448\u0435\u0432\u043B\u0435 \u043D\u0435 \u0443\u0441\u0442\u0443\u043F\u043B\u044E, \u0438\u0437\u0432\u0438\u043D\u0438\u0442\u0435!`;
       } else if (defectArgKey) {
+        const defectGroup = typeof buildBargainArgumentGroups === "function" ? buildBargainArgumentGroups(activeCar).find((g) => g.key === defectArgKey) : null;
+        const isCut = defectArgKey === "cut";
         const isLegal = [
           "legal",
           "pledge",
@@ -19516,11 +19652,31 @@ function App() {
           "masked_srs",
           "engine_swap",
           "cylinder_scoring",
-          "engine_audio"
+          "engine_audio",
+          "engine"
         ].includes(defectArgKey);
         const isOdo = defectArgKey === "twisted_odo";
         const isFoam = defectArgKey === "hidden_foam";
-        if (isLegal) {
+        const isMinor = defectArgKey === "minor";
+        if (isCut) {
+          const cutDiscountPct = 0.12 + player.perks.bargain * 0.04;
+          const discountAmount = roundPrice(Math.round(activeCar.askingPrice * cutDiscountPct * sellerConcessionFactor));
+          const flexibleFloor = roundPrice(Math.max(absoluteFloor, currentFloor * 0.85));
+          if (updatedAgreedPrice - discountAmount >= flexibleFloor) {
+            updatedAgreedPrice = roundPrice(updatedAgreedPrice - discountAmount);
+            currentFloor = Math.min(currentFloor, updatedAgreedPrice);
+            reply = `\u0420\u0430\u0441\u043F\u0438\u043B \u0438\u043B\u0438 \u0432\u0440\u0435\u0437\u043A\u0430 \u2014 \u044D\u0442\u043E \u0443\u0436\u0435 \u043D\u0435 \u043A\u043E\u0441\u043C\u0435\u0442\u0438\u043A\u0430, \u0430 \u043A\u0440\u0438\u043C\u0438\u043D\u0430\u043B \u043F\u043E \u043A\u0443\u0437\u043E\u0432\u0443. \u0421\u043A\u0438\u043D\u0443 ${discountAmount.toLocaleString()} \u20BD, \u043D\u043E \u0437\u0430\u0431\u0438\u0440\u0430\u0442\u044C \u0442\u043E\u043B\u044C\u043A\u043E \u0441 \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435\u043C. \u0426\u0435\u043D\u0430: ${updatedAgreedPrice.toLocaleString()} \u20BD.`;
+          } else if (updatedAgreedPrice > flexibleFloor) {
+            updatedAgreedPrice = roundPrice(flexibleFloor);
+            currentFloor = flexibleFloor;
+            reply = `\u041F\u043E \u0440\u0430\u0441\u043F\u0438\u043B\u0443 \u0441\u043A\u0438\u043D\u0443\u043B \u043C\u0430\u043A\u0441\u0438\u043C\u0430\u043B\u044C\u043D\u043E \u0434\u043E ${flexibleFloor.toLocaleString()} \u20BD \u2014 \u0434\u0430\u043B\u044C\u0448\u0435 \u0443\u0436\u0435 \u043D\u0435\u043A\u0443\u0434\u0430.`;
+          } else {
+            newPatience -= 1;
+            const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
+            updatedAgreedPrice = displayFloor;
+            reply = `\u0420\u0430\u0441\u043F\u0438\u043B \u0432\u0438\u0436\u0443, \u043D\u043E \u0434\u0435\u0448\u0435\u0432\u043B\u0435 ${displayFloor.toLocaleString()} \u20BD \u043C\u0430\u0448\u0438\u043D\u0430 \u043D\u0435 \u043E\u0442\u0434\u0430\u0451\u0442\u0441\u044F.`;
+          }
+        } else if (isLegal) {
           const legalDiscountPct = 0.09 + player.perks.bargain * 0.05 + player.perks.lawyer * 0.03;
           const discountAmount = roundPrice(Math.round(activeCar.askingPrice * legalDiscountPct * sellerConcessionFactor));
           const flexibleFloor = roundPrice(Math.max(absoluteFloor, currentFloor * 0.88));
@@ -19537,6 +19693,8 @@ function App() {
               reply = `\u041F\u043E \u0437\u0430\u043B\u043E\u0433\u0443 \u0432 \u0431\u0430\u043D\u043A\u0435 \u0432\u0441\u0451 \u0440\u0435\u0448\u0438\u043C \u043F\u0440\u0438 \u0437\u0430\u043A\u0440\u044B\u0442\u0438\u0438 \u0441\u0434\u0435\u043B\u043A\u0438, \u043A\u0440\u0435\u0434\u0438\u0442 \u0433\u0430\u0448\u0443. \u0421\u043A\u0438\u043D\u0443 ${discountAmount.toLocaleString()} \u20BD \u0432 \u0437\u0430\u0447\u0451\u0442! \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${updatedAgreedPrice.toLocaleString()} \u20BD.`;
             } else if (defectArgKey === "rsa_claim") {
               reply = `\u041F\u043E \u0414\u0422\u041F \u0431\u044B\u043B\u043E \u043B\u0451\u0433\u043A\u043E\u0435 \u043A\u0430\u0441\u0430\u0442\u0435\u043B\u044C\u043D\u043E\u0435 \u0441\u0442\u043E\u043B\u043A\u043D\u043E\u0432\u0435\u043D\u0438\u0435, \u043D\u0430\u0432\u0435\u0441\u043D\u043E\u0435 \u0430\u043A\u043A\u0443\u0440\u0430\u0442\u043D\u043E \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u043B\u0438. \u0421\u043A\u0438\u043D\u0443 ${discountAmount.toLocaleString()} \u20BD \u043D\u0430 \u043F\u043E\u043B\u0438\u0440\u043E\u0432\u043A\u0443 \u0438 \u0433\u0435\u043E\u043C\u0435\u0442\u0440\u0438\u044E! \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${updatedAgreedPrice.toLocaleString()} \u20BD.`;
+            } else if (defectArgKey === "legal") {
+              reply = `\u041F\u043E \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430\u043C \u0438 \u044E\u0440\u0438\u0434\u0438\u0447\u0435\u0441\u043A\u043E\u0439 \u0447\u0438\u0441\u0442\u043E\u0442\u0435 \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432 \u0445\u0432\u0430\u0442\u0430\u0435\u0442: ${defectGroup ? defectGroup.detail : "\u0435\u0441\u0442\u044C \u043E\u0433\u0440\u0430\u043D\u0438\u0447\u0435\u043D\u0438\u044F"}. \u0421\u043A\u0438\u043D\u0443 ${discountAmount.toLocaleString()} \u20BD \u043D\u0430 \u0438\u0445 \u0437\u0430\u043A\u0440\u044B\u0442\u0438\u0435. \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${updatedAgreedPrice.toLocaleString()} \u20BD.`;
             } else {
               reply = `\u0414\u0430 \u0442\u0430\u043C \u043A\u043E\u043F\u0435\u0435\u0447\u043D\u044B\u0435 \u0448\u0442\u0440\u0430\u0444\u044B \u0443 \u043F\u0440\u0438\u0441\u0442\u0430\u0432\u043E\u0432 \u0432\u0438\u0441\u044F\u0442, \u043D\u0430 \u0434\u043D\u044F\u0445 \u043E\u043F\u043B\u0430\u0447\u0443! \u0421\u043A\u0438\u043D\u0443 ${discountAmount.toLocaleString()} \u20BD \u043D\u0430 \u0437\u0430\u043A\u0440\u044B\u0442\u0438\u0435 \u0434\u043E\u043B\u0433\u043E\u0432. \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${updatedAgreedPrice.toLocaleString()} \u20BD.`;
             }
@@ -19551,7 +19709,13 @@ function App() {
             reply = `\u042F \u0438 \u0442\u0430\u043A \u043C\u0430\u043A\u0441\u0438\u043C\u0430\u043B\u044C\u043D\u043E \u0443\u0441\u0442\u0443\u043F\u0438\u043B \u043F\u043E \u0431\u0430\u0437\u0430\u043C \u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430\u043C! \u041C\u0435\u043D\u044C\u0448\u0435 ${displayFloor.toLocaleString()} \u20BD \u043D\u0435 \u043E\u0442\u0434\u0430\u043C.`;
           }
         } else if (isTech) {
-          const techDiscountPct = 0.085 + player.perks.bargain * 0.05;
+          let techDiscountPct = 0.085 + player.perks.bargain * 0.05;
+          if (defectArgKey === "engine" && defectGroup) {
+            techDiscountPct += Math.min(0.02, 0.01 * ((defectGroup.defects || []).length - 1));
+          }
+          if (defectArgKey === "obd") {
+            techDiscountPct += Math.min(0.02, 5e-3 * Math.max(0, ((activeCar.obdErrors || []).length || 1) - 1));
+          }
           const discountAmount = roundPrice(Math.round(activeCar.askingPrice * techDiscountPct * sellerConcessionFactor));
           const flexibleFloor = roundPrice(Math.max(absoluteFloor, currentFloor * 0.9));
           if (updatedAgreedPrice - discountAmount >= flexibleFloor) {
@@ -19567,6 +19731,8 @@ function App() {
               reply = `\u041F\u043E \u043F\u043E\u0434\u0443\u0448\u043A\u0430\u043C \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438 \u0441\u043E\u0433\u043B\u0430\u0441\u0435\u043D, \u043A\u043E\u0441\u044F\u043A \u0441\u0435\u0440\u044C\u0451\u0437\u043D\u044B\u0439. \u0421\u043A\u0438\u043D\u0443 ${discountAmount.toLocaleString()} \u20BD \u043D\u0430 \u043D\u043E\u0432\u044B\u0435 \u043C\u043E\u0434\u0443\u043B\u0438 SRS! \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${updatedAgreedPrice.toLocaleString()} \u20BD.`;
             } else if (defectArgKey === "erased_errors") {
               reply = `\u042D\u0445, \u0434\u0443\u043C\u0430\u043B \u0441\u043A\u0430\u043D\u0435\u0440\u043E\u043C \u0441\u0431\u0440\u043E\u0441\u0438\u043B \u0447\u0435\u043A \u0438 \u043F\u0440\u043E\u043D\u0435\u0441\u0451\u0442... \u041B\u0430\u0434\u043D\u043E, \u0441\u043A\u0438\u043D\u0443 ${discountAmount.toLocaleString()} \u20BD \u043D\u0430 \u0433\u043B\u0443\u0431\u043E\u043A\u0443\u044E \u0434\u0438\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u043A\u0443. \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${updatedAgreedPrice.toLocaleString()} \u20BD.`;
+            } else if (defectArgKey === "engine") {
+              reply = `\u041F\u043E \u043C\u043E\u0442\u043E\u0440\u0443 \u0438 \u043A\u043E\u0440\u043E\u0431\u043A\u0435 \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432 \u043C\u043D\u043E\u0433\u043E: ${defectGroup ? defectGroup.detail : "\u0435\u0441\u0442\u044C \u043D\u0435\u0438\u0441\u043F\u0440\u0430\u0432\u043D\u043E\u0441\u0442\u0438"}. \u0421\u043A\u0438\u043D\u0443 ${discountAmount.toLocaleString()} \u20BD \u043D\u0430 \u0440\u0435\u043C\u043E\u043D\u0442 \u0430\u0433\u0440\u0435\u0433\u0430\u0442\u043E\u0432! \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${updatedAgreedPrice.toLocaleString()} \u20BD.`;
             } else {
               reply = `\u0421 \u0442\u0435\u0445\u043D\u0438\u0447\u0435\u0441\u043A\u043E\u0439 \u0447\u0430\u0441\u0442\u044C\u044E (\u043C\u043E\u0442\u043E\u0440/\u043A\u043E\u0440\u043E\u0431\u043A\u0430/\u042D\u0411\u0423) \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0442\u0435\u043B\u044C\u043D\u043E \u043F\u043E\u043F\u0430\u0434\u043E\u0441. \u0421\u043A\u0438\u0434\u044B\u0432\u0430\u044E ${discountAmount.toLocaleString()} \u20BD \u043D\u0430 \u0440\u0435\u043C\u043E\u043D\u0442 \u0430\u0433\u0440\u0435\u0433\u0430\u0442\u043E\u0432! \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${updatedAgreedPrice.toLocaleString()} \u20BD.`;
             }
@@ -19616,16 +19782,41 @@ function App() {
             updatedAgreedPrice = displayFloor;
             reply = `\u041F\u043E \u043A\u0443\u0437\u043E\u0432\u0443 \u043D\u0438\u0436\u0435 ${displayFloor.toLocaleString()} \u20BD \u043D\u0435 \u0443\u0441\u0442\u0443\u043F\u043B\u044E!`;
           }
+        } else if (isMinor) {
+          const minorDiscountPct = 0.03 + player.perks.bargain * 0.03;
+          const discountAmount = roundPrice(Math.round(activeCar.askingPrice * minorDiscountPct * sellerConcessionFactor));
+          const flexibleFloor = roundPrice(Math.max(absoluteFloor, currentFloor * 0.92));
+          if (updatedAgreedPrice - discountAmount >= flexibleFloor) {
+            updatedAgreedPrice = roundPrice(updatedAgreedPrice - discountAmount);
+            currentFloor = Math.min(currentFloor, updatedAgreedPrice);
+            reply = `\u041F\u043E \u043C\u0435\u043B\u043E\u0447\u0430\u043C (\u0441\u0430\u043B\u043E\u043D, \u043E\u0431\u0432\u0435\u0441, \u0445\u043E\u0434\u043E\u0432\u0430\u044F) \u0441\u043E\u0433\u043B\u0430\u0441\u0435\u043D: ${defectGroup ? defectGroup.detail : "\u0435\u0441\u0442\u044C \u0437\u0430\u043C\u0435\u0447\u0430\u043D\u0438\u044F"}. \u0421\u043A\u0438\u043D\u0443 ${discountAmount.toLocaleString()} \u20BD. \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${updatedAgreedPrice.toLocaleString()} \u20BD.`;
+          } else if (updatedAgreedPrice > flexibleFloor) {
+            updatedAgreedPrice = roundPrice(flexibleFloor);
+            currentFloor = flexibleFloor;
+            reply = `\u041F\u043E \u043C\u0435\u043B\u043E\u0447\u0430\u043C \u0441\u043A\u0438\u043D\u0443\u043B \u043C\u0430\u043A\u0441\u0438\u043C\u0443\u043C \u0434\u043E ${flexibleFloor.toLocaleString()} \u20BD.`;
+          } else {
+            newPatience -= 1;
+            const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
+            updatedAgreedPrice = displayFloor;
+            reply = `\u041C\u0435\u043B\u043E\u0447\u0438 \u2014 \u043D\u0435 \u043F\u043E\u0432\u043E\u0434 \u043B\u043E\u043C\u0430\u0442\u044C \u0446\u0435\u043D\u0443, \u043C\u043E\u0439 \u043A\u0440\u0430\u0439 ${displayFloor.toLocaleString()} \u20BD.`;
+          }
         } else {
           newPatience -= 1;
-          const isProof = Boolean(activeCar.probedProofs?.[defectArgKey]);
+          const groupIsBody = defectGroup && defectGroup.key === "body";
+          const isProof = groupIsBody ? (defectGroup.defects || []).some((k) => Boolean(activeCar.probedProofs?.[k])) : Boolean(activeCar.probedProofs?.[defectArgKey]);
           const gaugeTier = player.equipment?.gaugeTier || 0;
           const hasGauge = gaugeTier >= 1;
           const proofBonus = hasGauge && isProof ? 1.5 : 1;
-          const isUncertainArg = Boolean(activeCar.probedUncertain?.[defectArgKey]);
-          const realPaint = getPaintThickness(activeCar, defectArgKey);
-          const isFalseAlarm = isUncertainArg && (realPaint === void 0 || Number(realPaint) <= 180);
-          const discountAmount = roundPrice(Math.round(activeCar.askingPrice * (0.04 + player.perks.bargain * 0.05) * sellerConcessionFactor * proofBonus * (isUncertainArg ? 0.5 : 1)));
+          const isUncertainArg = groupIsBody ? (defectGroup.defects || []).some((k) => Boolean(activeCar.probedUncertain?.[k])) : Boolean(activeCar.probedUncertain?.[defectArgKey]);
+          const realPaint = groupIsBody ? void 0 : getPaintThickness(activeCar, defectArgKey);
+          const isFalseAlarm = !groupIsBody && isUncertainArg && (realPaint === void 0 || Number(realPaint) <= 180);
+          let bodyPct = 0.04 + player.perks.bargain * 0.05;
+          let bodyFactor = proofBonus * (isUncertainArg ? 0.5 : 1);
+          if (groupIsBody) {
+            bodyPct += Math.min(0.03, 0.01 * ((defectGroup.defects || []).length - 1));
+            bodyFactor = getBodyGroupFactor(defectGroup, activeCar, player);
+          }
+          const discountAmount = roundPrice(Math.round(activeCar.askingPrice * bodyPct * sellerConcessionFactor * bodyFactor));
           if (isFalseAlarm) {
             newPatience -= 1;
             const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
@@ -19634,7 +19825,9 @@ function App() {
           } else if (updatedAgreedPrice - discountAmount >= currentFloor) {
             updatedAgreedPrice = roundPrice(updatedAgreedPrice - discountAmount);
             currentFloor = Math.min(currentFloor, updatedAgreedPrice);
-            if (hasGauge && isProof) {
+            if (groupIsBody) {
+              reply = `\u041F\u043E \u043A\u0443\u0437\u043E\u0432\u0443 \u0440\u0435\u0430\u043B\u044C\u043D\u043E \u043D\u0430\u0431\u0440\u0430\u043B\u043E\u0441\u044C: ${defectGroup.detail}. \u0421\u043A\u0438\u043D\u0443 ${discountAmount.toLocaleString()} \u20BD \u043D\u0430 \u043C\u0430\u043B\u044F\u0440\u043A\u0443 \u0438 \u043A\u043E\u0441\u043C\u0435\u0442\u0438\u043A\u0443. \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${updatedAgreedPrice.toLocaleString()} \u20BD.`;
+            } else if (hasGauge && isProof) {
               reply = `\u041F\u0440\u043E\u0442\u0438\u0432 \u0442\u0432\u043E\u0435\u0433\u043E \u0442\u043E\u043B\u0449\u0438\u043D\u043E\u043C\u0435\u0440\u0430 \u0441 \u0437\u0430\u043C\u0435\u0440\u043E\u043C \u0432 \u044F\u0431\u043B\u043E\u0447\u043A\u043E \u043D\u0435 \u043F\u043E\u043F\u0440\u0451\u0448\u044C... \u0421\u043A\u0438\u043D\u0443\u043B ${discountAmount.toLocaleString()} \u20BD \u043D\u0430 \u043C\u0430\u043B\u044F\u0440\u043A\u0443 (+50% \u0437\u0430 \u043F\u0440\u0443\u0444)! \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${updatedAgreedPrice.toLocaleString()} \u20BD.`;
             } else if (!hasGauge) {
               reply = isUncertainArg ? `\u041D\u0430 \u0433\u043B\u0430\u0437 \u2014 \u044D\u0442\u043E \u043D\u0435 \u0434\u043E\u043A\u0430\u0437\u0430\u0442\u0435\u043B\u044C\u0441\u0442\u0432\u043E, \u043D\u043E \u0434\u0435\u0444\u0435\u043A\u0442 \u0432\u0438\u0436\u0443. \u0421\u043A\u0438\u043D\u0443 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u0443: ${discountAmount.toLocaleString()} \u20BD. \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${updatedAgreedPrice.toLocaleString()} \u20BD.` : `\u0414\u0430, \u043D\u0430 \u0433\u043B\u0430\u0437 \u0440\u0430\u0437\u043D\u043E\u0442\u043E\u043D \u0438 \u0434\u0435\u0444\u0435\u043A\u0442\u044B \u0432\u0438\u0434\u043D\u044B, \u043E\u0442\u043F\u0438\u0440\u0430\u0442\u044C\u0441\u044F \u043D\u0435 \u0431\u0443\u0434\u0443. \u0421\u043A\u0438\u043D\u0443 ${discountAmount.toLocaleString()} \u20BD \u043D\u0430 \u043A\u0443\u0437\u043E\u0432\u0449\u0438\u043D\u0443. \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${updatedAgreedPrice.toLocaleString()} \u20BD.`;
@@ -22934,6 +23127,7 @@ function App() {
       ChatInputBar,
       {
         car: activeCar,
+        player,
         isBlocked: activeCar.isBlocked,
         onSendMessage: sendChatMessage,
         onBuyCar: buyCarFinal,
