@@ -24187,6 +24187,7 @@
       const CLOUD_SAVE = {
         saveUrl: 'https://functions.yandexcloud.net/d4etoecmad2llsgscqa8',
         loadUrl: 'https://functions.yandexcloud.net/d4e94jevqkpkgl71bdib',
+        authUrl: 'https://functions.yandexcloud.net/d4e3sqf0sjr549kp296r',
         yandexClientId: '67c6f44164af4c1d993834741a292a5b',
         telegramBotName: 'Baryga_autoBot',
         telegramBotId: '9009405896',
@@ -24364,29 +24365,88 @@
         }
       };
 
-      const handleCloudLoginTelegram = () => {
-        if (!CLOUD_SAVE.telegramBotName || CLOUD_SAVE.telegramBotName.indexOf('TODO') === 0) {
-          showPush('Скоро', 'Вход через Telegram появится в следующем обновлении.');
-          return;
-        }
+      const tgPollRef = useRef(null);
+
+      const stopTgBotPoll = () => {
+        const p = tgPollRef.current;
+        if (!p) return;
+        if (p.timer) clearInterval(p.timer);
+        if (p.onVis) document.removeEventListener('visibilitychange', p.onVis);
+        tgPollRef.current = null;
+      };
+
+      const startTgBotPoll = (code) => {
+        stopTgBotPoll();
+        const state = { code, until: Date.now() + 180000, timer: null, onVis: null };
+        const tick = async () => {
+          if (!tgPollRef.current || tgPollRef.current.code !== code) return;
+          if (Date.now() > state.until) {
+            stopTgBotPoll();
+            showPush('Вход не завершён', 'Код истёк — нажмите «Через Telegram» ещё раз.');
+            return;
+          }
+          try {
+            const r = await fetch(CLOUD_SAVE.authUrl, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'status', code }),
+            });
+            const d = await r.json().catch(() => ({}));
+            if (d && d.status === 'confirmed' && d.auth) {
+              stopTgBotPoll();
+              persistCloudAuth({
+                provider: 'telegram_bot',
+                authData: d.auth,
+                label: 'Telegram: ' + (d.auth.first_name || d.auth.username || d.auth.id),
+              });
+              sfx?.playCash?.();
+              showPush('Облако подключено', 'Вход через Telegram выполнен. Теперь можно сохранять прогресс в облако.');
+              return;
+            }
+            if (d && d.status === 'expired') {
+              stopTgBotPoll();
+              showPush('Код истёк', 'Нажмите «Через Telegram» ещё раз.');
+            }
+          } catch (_) { }
+        };
+        state.timer = setInterval(tick, 2500);
+        state.onVis = () => { if (document.visibilityState === 'visible') tick(); };
+        document.addEventListener('visibilitychange', state.onVis);
+        tgPollRef.current = state;
+        tick();
+      };
+
+      useEffect(() => () => stopTgBotPoll(), []);
+
+      const handleCloudLoginTelegram = async () => {
         sfx?.playTap?.();
-        // Мост для зеркала (Яндекс.Облако): у Telegram один домен на бота, поэтому вход открываем
-        // на основном домене, а авторизация возвращается сюда через postMessage (см. __onTelegramAuth).
-        if (window.location.host.indexOf('yandexcloud') !== -1) {
-          window.open('https://romchik1021.github.io/play/?tglogin=1', '_blank');
-          showPush('Авторизация', 'Подтвердите вход в Telegram во всплывшем окне — игра подождёт.');
-          return;
+        const isNative = nativeSaveBridgeAvailable();
+        // Пустое окно открываем сразу в обработчике клика — иначе браузер заблокирует popup
+        // после await fetch, а навигация в этой же вкладке потеряет игру и опрос статуса.
+        const popup = isNative ? null : window.open('', '_blank');
+        try {
+          const r = await fetch(CLOUD_SAVE.authUrl, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'start' }),
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok || !d.ok || !d.link) {
+            if (popup) popup.close();
+            showPush('Ошибка', 'Не удалось начать вход через Telegram. Попробуйте позже.');
+            return;
+          }
+          showPush('Вход через Telegram', 'Откройте Telegram, нажмите «Start» у @Baryga_autoBot и вернитесь в игру — вход подтвердится сам.');
+          if (isNative) {
+            window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'OPEN_OAUTH', url: d.link }));
+          } else if (popup) {
+            popup.location.href = d.link;
+          } else {
+            window.location.href = d.link;
+          }
+          startTgBotPoll(d.code);
+        } catch (e) {
+          if (popup) popup.close();
+          showPush('Ошибка сети', 'Не удалось связаться с сервером входа Telegram.');
         }
-        if (nativeSaveBridgeAvailable()) {
-          // В приложении: вход через oauth.telegram.org во внешнем браузере.
-          // WebView-блокирует popup'ы виджета, поэтому виджет используем только на сайте.
-          // Возврат — через oauth-bridge.html: кастомная схема baryga:// как return_to у TG не срабатывает.
-          const tgUrl = `https://oauth.telegram.org/auth?bot_id=${encodeURIComponent(CLOUD_SAVE.telegramBotId)}&origin=${encodeURIComponent('https://romchik1021.github.io')}&embed=1&request_access=write&return_to=${encodeURIComponent('https://romchik1021.github.io/play/oauth-bridge.html')}`;
-          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'OPEN_OAUTH', url: tgUrl }));
-          showPush('Авторизация', 'Подтвердите вход в Telegram в открывшемся браузере. Если страница пустая — Telegram недоступен у вас в сети, войдите через Яндекс.');
-          return;
-        }
-        setTelegramWidgetNonce(Date.now());
       };
 
       useEffect(() => {
@@ -24429,6 +24489,7 @@
       const cloudRequestBody = () => {
         if (!cloudAuth) return null;
         if (cloudAuth.provider === 'telegram') return { provider: 'telegram', authData: cloudAuth.authData };
+        if (cloudAuth.provider === 'telegram_bot') return { provider: 'telegram_bot', authData: cloudAuth.authData };
         if (cloudAuth.provider === 'yandex') return { provider: 'yandex', accessToken: cloudAuth.accessToken };
         return null;
       };

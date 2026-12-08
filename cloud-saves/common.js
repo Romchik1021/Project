@@ -96,10 +96,25 @@ function verifyYandexToken(accessToken) {
   });
 }
 
+// ── Вход через Telegram-бота (без oauth.telegram.org) ──
+// Игра получает код, бот подтверждает его в чате, сервер подписывает {id, auth_date}
+// ключом бота. Подпись живёт 30 дней, как и Login Widget.
+function verifyBotSignature(authData) {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (!botToken || !authData || !authData.id || !authData.auth_date || !authData.signature) return null;
+  const check = `tg_bot:${authData.id}:${authData.auth_date}`;
+  const calc = crypto.createHmac('sha256', botToken).update(check).digest('hex');
+  const sig = String(authData.signature);
+  if (calc.length !== sig.length || !crypto.timingSafeEqual(Buffer.from(calc), Buffer.from(sig))) return null;
+  if (Date.now() / 1000 - Number(authData.auth_date) > 2592000) return null;
+  return `tg_${authData.id}`;
+}
+
 // Единая точка: из запроса → userKey или 401-ответ
 async function authenticate(body) {
   const p = (body && body.provider) || '';
   if (p === 'telegram') return verifyTelegram(body.authData);
+  if (p === 'telegram_bot') return verifyBotSignature(body.authData);
   if (p === 'yandex') return verifyYandexToken(body.accessToken);
   return null;
 }

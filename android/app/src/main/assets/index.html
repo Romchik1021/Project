@@ -20641,6 +20641,7 @@ function App() {
   const CLOUD_SAVE = {
     saveUrl: "https://functions.yandexcloud.net/d4etoecmad2llsgscqa8",
     loadUrl: "https://functions.yandexcloud.net/d4e94jevqkpkgl71bdib",
+    authUrl: "https://functions.yandexcloud.net/d4e3sqf0sjr549kp296r",
     yandexClientId: "67c6f44164af4c1d993834741a292a5b",
     telegramBotName: "Baryga_autoBot",
     telegramBotId: "9009405896",
@@ -20825,24 +20826,87 @@ function App() {
       window.location.href = url;
     }
   };
-  const handleCloudLoginTelegram = () => {
-    if (!CLOUD_SAVE.telegramBotName || CLOUD_SAVE.telegramBotName.indexOf("TODO") === 0) {
-      showPush("\u0421\u043A\u043E\u0440\u043E", "\u0412\u0445\u043E\u0434 \u0447\u0435\u0440\u0435\u0437 Telegram \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u0432 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u043C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0438.");
-      return;
-    }
+  const tgPollRef = useRef(null);
+  const stopTgBotPoll = () => {
+    const p = tgPollRef.current;
+    if (!p) return;
+    if (p.timer) clearInterval(p.timer);
+    if (p.onVis) document.removeEventListener("visibilitychange", p.onVis);
+    tgPollRef.current = null;
+  };
+  const startTgBotPoll = (code) => {
+    stopTgBotPoll();
+    const state = { code, until: Date.now() + 18e4, timer: null, onVis: null };
+    const tick = async () => {
+      if (!tgPollRef.current || tgPollRef.current.code !== code) return;
+      if (Date.now() > state.until) {
+        stopTgBotPoll();
+        showPush("\u0412\u0445\u043E\u0434 \u043D\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D", "\u041A\u043E\u0434 \u0438\u0441\u0442\u0451\u043A \u2014 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0427\u0435\u0440\u0435\u0437 Telegram\xBB \u0435\u0449\u0451 \u0440\u0430\u0437.");
+        return;
+      }
+      try {
+        const r = await fetch(CLOUD_SAVE.authUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "status", code })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (d && d.status === "confirmed" && d.auth) {
+          stopTgBotPoll();
+          persistCloudAuth({
+            provider: "telegram_bot",
+            authData: d.auth,
+            label: "Telegram: " + (d.auth.first_name || d.auth.username || d.auth.id)
+          });
+          sfx?.playCash?.();
+          showPush("\u041E\u0431\u043B\u0430\u043A\u043E \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u043E", "\u0412\u0445\u043E\u0434 \u0447\u0435\u0440\u0435\u0437 Telegram \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D. \u0422\u0435\u043F\u0435\u0440\u044C \u043C\u043E\u0436\u043D\u043E \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0442\u044C \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441 \u0432 \u043E\u0431\u043B\u0430\u043A\u043E.");
+          return;
+        }
+        if (d && d.status === "expired") {
+          stopTgBotPoll();
+          showPush("\u041A\u043E\u0434 \u0438\u0441\u0442\u0451\u043A", "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0427\u0435\u0440\u0435\u0437 Telegram\xBB \u0435\u0449\u0451 \u0440\u0430\u0437.");
+        }
+      } catch (_) {
+      }
+    };
+    state.timer = setInterval(tick, 2500);
+    state.onVis = () => {
+      if (document.visibilityState === "visible") tick();
+    };
+    document.addEventListener("visibilitychange", state.onVis);
+    tgPollRef.current = state;
+    tick();
+  };
+  useEffect(() => () => stopTgBotPoll(), []);
+  const handleCloudLoginTelegram = async () => {
     sfx?.playTap?.();
-    if (window.location.host.indexOf("yandexcloud") !== -1) {
-      window.open("https://romchik1021.github.io/play/?tglogin=1", "_blank");
-      showPush("\u0410\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u044F", "\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0435 \u0432\u0445\u043E\u0434 \u0432 Telegram \u0432\u043E \u0432\u0441\u043F\u043B\u044B\u0432\u0448\u0435\u043C \u043E\u043A\u043D\u0435 \u2014 \u0438\u0433\u0440\u0430 \u043F\u043E\u0434\u043E\u0436\u0434\u0451\u0442.");
-      return;
+    const isNative = nativeSaveBridgeAvailable();
+    const popup = isNative ? null : window.open("", "_blank");
+    try {
+      const r = await fetch(CLOUD_SAVE.authUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "start" })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok || !d.link) {
+        if (popup) popup.close();
+        showPush("\u041E\u0448\u0438\u0431\u043A\u0430", "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043D\u0430\u0447\u0430\u0442\u044C \u0432\u0445\u043E\u0434 \u0447\u0435\u0440\u0435\u0437 Telegram. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u043F\u043E\u0437\u0436\u0435.");
+        return;
+      }
+      showPush("\u0412\u0445\u043E\u0434 \u0447\u0435\u0440\u0435\u0437 Telegram", "\u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 Telegram, \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xABStart\xBB \u0443 @Baryga_autoBot \u0438 \u0432\u0435\u0440\u043D\u0438\u0442\u0435\u0441\u044C \u0432 \u0438\u0433\u0440\u0443 \u2014 \u0432\u0445\u043E\u0434 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0441\u044F \u0441\u0430\u043C.");
+      if (isNative) {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: "OPEN_OAUTH", url: d.link }));
+      } else if (popup) {
+        popup.location.href = d.link;
+      } else {
+        window.location.href = d.link;
+      }
+      startTgBotPoll(d.code);
+    } catch (e) {
+      if (popup) popup.close();
+      showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u0435\u0442\u0438", "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u0432\u044F\u0437\u0430\u0442\u044C\u0441\u044F \u0441 \u0441\u0435\u0440\u0432\u0435\u0440\u043E\u043C \u0432\u0445\u043E\u0434\u0430 Telegram.");
     }
-    if (nativeSaveBridgeAvailable()) {
-      const tgUrl = `https://oauth.telegram.org/auth?bot_id=${encodeURIComponent(CLOUD_SAVE.telegramBotId)}&origin=${encodeURIComponent("https://romchik1021.github.io")}&embed=1&request_access=write&return_to=${encodeURIComponent("https://romchik1021.github.io/play/oauth-bridge.html")}`;
-      window.ReactNativeWebView.postMessage(JSON.stringify({ type: "OPEN_OAUTH", url: tgUrl }));
-      showPush("\u0410\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u044F", "\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0435 \u0432\u0445\u043E\u0434 \u0432 Telegram \u0432 \u043E\u0442\u043A\u0440\u044B\u0432\u0448\u0435\u043C\u0441\u044F \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435. \u0415\u0441\u043B\u0438 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0430 \u043F\u0443\u0441\u0442\u0430\u044F \u2014 Telegram \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0443 \u0432\u0430\u0441 \u0432 \u0441\u0435\u0442\u0438, \u0432\u043E\u0439\u0434\u0438\u0442\u0435 \u0447\u0435\u0440\u0435\u0437 \u042F\u043D\u0434\u0435\u043A\u0441.");
-      return;
-    }
-    setTelegramWidgetNonce(Date.now());
   };
   useEffect(() => {
     if (!telegramWidgetNonce) return;
@@ -20880,6 +20944,7 @@ function App() {
   const cloudRequestBody = () => {
     if (!cloudAuth) return null;
     if (cloudAuth.provider === "telegram") return { provider: "telegram", authData: cloudAuth.authData };
+    if (cloudAuth.provider === "telegram_bot") return { provider: "telegram_bot", authData: cloudAuth.authData };
     if (cloudAuth.provider === "yandex") return { provider: "yandex", accessToken: cloudAuth.accessToken };
     return null;
   };
