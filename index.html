@@ -24498,7 +24498,8 @@
             cloudSavedAt = Number(cloudMain && cloudMain.savedAt) || Number(data.save.cloudSavedAt) || 0;
           } catch (_) { }
           const localSavedAt = readLocalSavedAt();
-          if (localSavedAt > cloudSavedAt && cloudSavedAt !== 0) {
+          // Всегда даём выбор, если есть оба сейва: облако может быть и новее, и старше.
+          if (localSavedAt > 0 || cloudSavedAt > 0) {
             setCloudConflict({ save: data.save, cloudAt: cloudSavedAt, localAt: localSavedAt });
             return;
           }
@@ -33957,7 +33958,7 @@
                   <div className="text-center space-y-1.5">
                     <h3 className="text-sm font-black text-white uppercase tracking-wider">Какое сохранение загрузить?</h3>
                     <p className="text-[11px] text-slate-400 leading-relaxed">
-                      Облачный сейв старше локального. Загрузка перезапишет прогресс на этом устройстве.
+                      Выберите, какой сейв использовать. Загрузка из облака перезапишет прогресс на этом устройстве.
                     </p>
                   </div>
                   <div className="text-[11px] font-mono space-y-1 bg-slate-950 border border-slate-800 rounded-xl p-3">
