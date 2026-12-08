@@ -3,6 +3,7 @@
 // Никакой телеметрии: только сейв (JSON) + служебные поля savedAt/updatedAt.
 
 const crypto = require('crypto');
+const http = require('http');
 const https = require('https');
 
 const BUCKET = process.env.BUCKET || 'baryga-game';
@@ -10,9 +11,11 @@ const PREFIX = 'saves';
 const MAX_SAVE_BYTES = 512 * 1024; // сейв-файл ~5–50 КБ, 512 КБ с запасом
 
 // ── Yandex Object Storage (S3), подпись V4 через IAM-токен функции ──
+// ВАЖНО: сервис метаданных Yandex Cloud доступен по HTTP (порт 80), не HTTPS.
+// Раньше здесь был https.request → ECONNREFUSED 169.254.169.254:443 и 500 internal.
 function iamToken() {
   return new Promise((resolve, reject) => {
-    const req = https.request({
+    const req = http.request({
       host: '169.254.169.254', path: '/computeMetadata/v1/instance/service-accounts/default/token',
       headers: { 'Metadata-Flavor': 'Google' }, timeout: 3000,
     }, (res) => {

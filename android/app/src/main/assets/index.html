@@ -2328,6 +2328,14 @@
       if (!splash) return;
       const statusEl = document.getElementById('splash-status-text');
       const barEl = document.getElementById('splash-progress-bar');
+
+      // Мост OAuth (?tglogin=1 / ?yaoauth=1): заставка не нужна — сразу показываем вход.
+      try {
+        const __bridgeQs = new URLSearchParams(window.location.search);
+        if (__bridgeQs.get('tglogin') === '1' || __bridgeQs.get('yaoauth') === '1') {
+          splash.style.display = 'none';
+        }
+      } catch (e) { }
       const phrases = [
         'Калибруем толщиномер...',
         'Сверяем VIN с базами...',
@@ -21451,7 +21459,7 @@ function App() {
         onComplete: handleCompleteRegistration
       }
     ))),
-    tgLoginBridgeMode && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[120] bg-slate-950/95 flex flex-col items-center justify-center gap-4 p-4" }, /* @__PURE__ */ React.createElement("p", { className: "text-sm font-bold text-slate-200" }, "\u0412\u043E\u0439\u0434\u0438\u0442\u0435 \u0447\u0435\u0440\u0435\u0437 Telegram"), /* @__PURE__ */ React.createElement("div", { id: "tg-login-widget-mount", className: "flex justify-center" }), /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-slate-500" }, "\u041F\u043E\u0441\u043B\u0435 \u0432\u0445\u043E\u0434\u0430 \u043E\u043A\u043D\u043E \u0437\u0430\u043A\u0440\u043E\u0435\u0442\u0441\u044F \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u0438")),
+    tgLoginBridgeMode && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[99999999] bg-slate-950/95 flex flex-col items-center justify-center gap-4 p-4" }, /* @__PURE__ */ React.createElement("p", { className: "text-sm font-bold text-slate-200" }, "\u0412\u043E\u0439\u0434\u0438\u0442\u0435 \u0447\u0435\u0440\u0435\u0437 Telegram"), /* @__PURE__ */ React.createElement("div", { id: "tg-login-widget-mount", className: "flex justify-center" }), /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-slate-500" }, "\u041F\u043E\u0441\u043B\u0435 \u0432\u0445\u043E\u0434\u0430 \u043E\u043A\u043D\u043E \u0437\u0430\u043A\u0440\u043E\u0435\u0442\u0441\u044F \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u0438")),
     player.hasCompletedIntro && !storageAsked && tutorialStep && tutorialStep !== "COMPLETED" && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[100] bg-slate-950/95 overlay-solid p-4 flex justify-center items-center overflow-y-auto" }, /* @__PURE__ */ React.createElement("div", { className: "w-full max-w-md my-auto bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl space-y-4", "data-ftue-context": "storage-ask-modal" }, /* @__PURE__ */ React.createElement("div", { className: "text-center space-y-1.5" }, /* @__PURE__ */ React.createElement("div", { className: "w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 flex items-center justify-center text-2xl mx-auto" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-cloud" })), /* @__PURE__ */ React.createElement("h3", { className: "text-lg font-black text-white" }, "\u0413\u0434\u0435 \u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435?"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-400 leading-relaxed" }, "\xAB", player.name, "\xBB, \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441 \u043C\u043E\u0436\u043D\u043E \u0434\u0435\u0440\u0436\u0430\u0442\u044C \u0442\u043E\u043B\u044C\u043A\u043E \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435 \u0438\u043B\u0438 \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0441 \u0441\u0430\u0439\u0442\u043E\u043C \u0438 \u0434\u0440\u0443\u0433\u0438\u043C \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u043E\u043C \u0447\u0435\u0440\u0435\u0437 \u043E\u0431\u043B\u0430\u043A\u043E. \u042D\u0442\u043E \u043D\u0435\u043E\u0431\u044F\u0437\u0430\u0442\u0435\u043B\u044C\u043D\u043E \u2014 \u0440\u0435\u0448\u0438\u0442\u044C \u043C\u043E\u0436\u043D\u043E \u0438 \u043F\u043E\u0437\u0436\u0435 \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445.")), /* @__PURE__ */ React.createElement("div", { className: "space-y-2" }, /* @__PURE__ */ React.createElement(
       "button",
       {

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- fix(cloud): IAM-токен метаданных берётся по HTTP (порт 80) — сохранение/загрузка в облако снова работают (был ECONNREFUSED 169.254.169.254:443 → 500 internal)
+- fix(cloud): TG-мост без заставки и поверх игры (z-index) — вход в поп-апе виден сразу
 - fix(cloud): Яндекс-вход на сайте через oauth-bridge.html — устранён 400 redirect_uri (было /play/); мост отдаёт токен opener'у, при блокировке попапа возвращает в /play/#access_token
 - fix(ui): iPhone/Dynamic Island — safe-area перенесена в шапку (без пустой полосы над игрой и двойного статус-бара в standalone), индикатор офлайна сохранён
 - fix(ui): двойной отступ сверху на Android убран — safe-area (верх/низ) теперь только для iOS через @supports (-webkit-touch-callout: none); Android WebView при viewport-fit=cover возвращает в env() высоту статус-бара, а игра и так ниже него
