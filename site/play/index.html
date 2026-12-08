@@ -9881,7 +9881,15 @@
       const archFactor = Math.max(0.85, Math.min(1.2, 1.12 - stubbornness * 0.0015));
       const agreed = Number(car?.agreedPrice) || asking;
       const alreadyTaken = Math.max(0, asking - agreed);
-      const remainingCap = Math.max(0, asking * 0.30 - alreadyTaken);
+      // Реальный запас до дна продавца важнее теоретических 30%: если он уже
+      // упёрся в currentFloor/absoluteFloor, подсказка обязана показывать 0.
+      const sellerFloor = Math.max(
+        Number(car?.currentFloor) || 0,
+        Number(car?.absoluteFloor) || 0,
+        Number(car?.minFloorPrice) || 0
+      );
+      const roomToFloor = sellerFloor > 0 ? Math.max(0, agreed - sellerFloor) : Number.POSITIVE_INFINITY;
+      const remainingCap = Math.max(0, Math.min(asking * 0.30 - alreadyTaken, roomToFloor));
 
       const raw = groups.map((g) => {
         let amount = asking * getBargainGroupPct(g, car, player) * archFactor;
@@ -9903,7 +9911,7 @@
 
         let discountLabel;
         if (amount <= 0) {
-          discountLabel = 'Скидка ≈ 0 ₽';
+          discountLabel = roomToFloor < 500 ? 'Торг исчерпан — продавец на дне' : 'Скидка ≈ 0 ₽';
         } else if (level >= 3) {
           discountLabel = `Скидка ≈ ${amount.toLocaleString()} ₽`;
         } else {
@@ -10015,12 +10023,14 @@
                       <button
                         key={g.key}
                         type="button"
+                        disabled={g.discount <= 0}
                         data-ftue-target={(g.defects || []).includes('fender_rr') ? 'chat-arg-defect' : undefined}
                         onClick={() => {
+                          if (g.discount <= 0) return;
                           onSendMessage(`Скиньте за дефект (${g.name}), тут скидка минимум ${g.discount.toLocaleString()} ₽!`, g.key);
                           setArgsOpen(false);
                         }}
-                        className={`w-full text-left px-2 py-1.5 rounded-lg text-[10px] font-bold border active:scale-95 transition ${badgeColor}`}
+                        className={`w-full text-left px-2 py-1.5 rounded-lg text-[10px] font-bold border transition ${g.discount <= 0 ? 'opacity-60 cursor-not-allowed bg-slate-900 text-slate-500 border-slate-700' : `active:scale-95 ${badgeColor}`}`}
                       >
                         <div className="truncate">{g.name}</div>
                         <div className="text-[8px] font-normal opacity-70 truncate">{g.detail}</div>

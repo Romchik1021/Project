@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- fix(trade): подсказка скидки учитывает currentFloor/absoluteFloor — если продавец на дне, аргументы показывают «Торг исчерпан» и не дают отправить бесполезный ход
 - feat(trade): сводные аргументы дефектов (кузов одним, распил отдельно, OBD одним, мелочи одним) и честная подсказка скидки от askingPrice с потолком 30%, архетипом, округлением 500 ₽ и вилкой на низком навыке
 - feat(cloud): Telegram Mini App (tgapp.html) — вход через initData с проверкой подписи, без webhook и oauth.telegram.org
 - feat(cloud): вход через Telegram по коду бота @Baryga_autoBot (t.me) — работает без oauth.telegram.org и внешнего браузера, подтверждение приходит в Telegram, игра опрашивает статус

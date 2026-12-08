@@ -8786,7 +8786,13 @@ function getBargainArgumentHints(car, player) {
   const archFactor = Math.max(0.85, Math.min(1.2, 1.12 - stubbornness * 15e-4));
   const agreed = Number(car?.agreedPrice) || asking;
   const alreadyTaken = Math.max(0, asking - agreed);
-  const remainingCap = Math.max(0, asking * 0.3 - alreadyTaken);
+  const sellerFloor = Math.max(
+    Number(car?.currentFloor) || 0,
+    Number(car?.absoluteFloor) || 0,
+    Number(car?.minFloorPrice) || 0
+  );
+  const roomToFloor = sellerFloor > 0 ? Math.max(0, agreed - sellerFloor) : Number.POSITIVE_INFINITY;
+  const remainingCap = Math.max(0, Math.min(asking * 0.3 - alreadyTaken, roomToFloor));
   const raw = groups.map((g) => {
     let amount = asking * getBargainGroupPct(g, car, player) * archFactor;
     if (g.key === "body") amount *= getBodyGroupFactor(g, car, player);
@@ -8805,7 +8811,7 @@ function getBargainArgumentHints(car, player) {
     if (amount > remainingCap) amount = Math.floor(remainingCap / 500) * 500;
     let discountLabel;
     if (amount <= 0) {
-      discountLabel = "\u0421\u043A\u0438\u0434\u043A\u0430 \u2248 0 \u20BD";
+      discountLabel = roomToFloor < 500 ? "\u0422\u043E\u0440\u0433 \u0438\u0441\u0447\u0435\u0440\u043F\u0430\u043D \u2014 \u043F\u0440\u043E\u0434\u0430\u0432\u0435\u0446 \u043D\u0430 \u0434\u043D\u0435" : "\u0421\u043A\u0438\u0434\u043A\u0430 \u2248 0 \u20BD";
     } else if (level >= 3) {
       discountLabel = `\u0421\u043A\u0438\u0434\u043A\u0430 \u2248 ${amount.toLocaleString()} \u20BD`;
     } else {
@@ -8895,12 +8901,14 @@ const ChatInputBar = React.memo(function ChatInputBar2({ car, player, isBlocked,
       {
         key: g.key,
         type: "button",
+        disabled: g.discount <= 0,
         "data-ftue-target": (g.defects || []).includes("fender_rr") ? "chat-arg-defect" : void 0,
         onClick: () => {
+          if (g.discount <= 0) return;
           onSendMessage(`\u0421\u043A\u0438\u043D\u044C\u0442\u0435 \u0437\u0430 \u0434\u0435\u0444\u0435\u043A\u0442 (${g.name}), \u0442\u0443\u0442 \u0441\u043A\u0438\u0434\u043A\u0430 \u043C\u0438\u043D\u0438\u043C\u0443\u043C ${g.discount.toLocaleString()} \u20BD!`, g.key);
           setArgsOpen(false);
         },
-        className: `w-full text-left px-2 py-1.5 rounded-lg text-[10px] font-bold border active:scale-95 transition ${badgeColor}`
+        className: `w-full text-left px-2 py-1.5 rounded-lg text-[10px] font-bold border transition ${g.discount <= 0 ? "opacity-60 cursor-not-allowed bg-slate-900 text-slate-500 border-slate-700" : `active:scale-95 ${badgeColor}`}`
       },
       /* @__PURE__ */ React.createElement("div", { className: "truncate" }, g.name),
       /* @__PURE__ */ React.createElement("div", { className: "text-[8px] font-normal opacity-70 truncate" }, g.detail),
