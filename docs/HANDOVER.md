@@ -1,53 +1,69 @@
 # HANDOVER — передача проекта «Барыга: Автоимперия»
 
-Дата снимка: 2026-12-06. Ветка: `main`. Версия: `versionCode 119`, `versionName 1.0.7` (сборка не поднималась — правки не релизные).
+Дата снимка: **2026-12-09**. Ветка: `main`. Версия: **`versionCode 121`, `versionName 1.0.8`**. Последний APK — 00:22; AAB от 23:50 **устарел** (в нём нет фикса «Торг исчерпан» и веб-рекламы), перед RuStore нужен новый `bundleRelease`.
 
 ## Что это за проект
 
 - React Native (Expo bare) + HTML5-игра в `WebView` (`App.tsx`), Android `com.baryga.game`, релиз в RuStore (AAB).
-- **Корневой `index.html` — источник правды** HTML-игры. Производные: `site/play/index.html` (веб-витрина), `android/app/src/main/assets/index.html` и `src/assets/htmlContent.ts` (генерируются `scratch/sync_assets.js`).
-- Сейвы: `.baryga` (JSON → base64/gzip), ключ `baryga_ultimate_v18_save`, только локально, миграции только вверх.
+- **Корневой `index.html` — источник правды** HTML-игры. Производные: `site/play/index.html`, `android/app/src/main/assets/index.html`, `src/assets/htmlContent.ts` (собираются `scratch/sync_assets.js`, зеркало сайта — вручную).
+- Сейвы: `.baryga` (JSON → base64/gzip), ключ `baryga_ultimate_v18_save`; локально + опционально облако.
 - Нативный слой: `YandexAds` (rewarded), `SaveTransfer` (SAF export/import).
 
-## Команды
+## Облачные сохранения
 
-```powershell
-node scratch/sync_assets.js                                  # пересборка производных (esbuild + V8-check)
-cd android; .\gradlew.bat assembleRelease                    # APK для теста
-cd android; .\gradlew.bat bundleRelease                      # AAB для RuStore
-```
+- Yandex Cloud Functions: `baryga-save` (`d4etoecmad2llsgscqa8`), `baryga-load` (`d4e94jevqkpkgl71bdib`), `baryga-auth` (`d4e3sqf0sjr549kp296r`), `baryga-bot` (`d4e3js6vdh9j4fojc112`); бакет `baryga-game`, SA `aje9k7t2hpaed5v1aua1`.
+- Ключи: `saves/<userKey>.json`; коды входа `saves/auth/codes/<6 digits>.json` (TTL 10 минут). Лимит сейва `MAX_SAVE_BYTES = 3670016`.
+- Провайдеры: `telegram` (Login Widget), `telegram_bot` (Mini App/HMAC, 30 дней), `yandex` (`login.yandex.ru/info`). Клиентские ошибки: `auth`, `storage`, `internal`, `too_large`, `network`.
+- Загрузка при наличии обоих сейвов показывает `cloudConflict`: «облако / локальное / отмена».
+- **Telegram:** кнопка создаёт 6-значный код, открывает `https://t.me/Baryga_autoBot/app?startapp=<code>`; страница `site/play/tgapp.html` подтверждает `initData` через `baryga-auth.confirm`. Webhook бота не работает (Telegram → Yandex Cloud timeout), поэтому `/start`-сценарий не основной; код входа виден в настройках.
+- **Яндекс:** `site/play/oauth-bridge.html`; на мобильном сайте — в той же вкладке, в приложении — внешний браузер + `baryga://oauth/yandex`.
+- Внешняя настройка Telegram: в @BotFather для @Baryga_autoBot должен быть указан Mini App URL `https://romchik1021.github.io/play/tgapp.html` (short name `app`).
 
-Сайт: статика из `site/` деплоится в отдельный репозиторий `Romchik1021.github.io` (скопировать содержимое `site/` в корень того репо, commit+push). Push в `Project` витрину не обновляет — проверять `Last-Modified` на https://romchik1021.github.io/play/. По состоянию на 2026-12-06 витрина отстаёт (деплой от 2026-12-03), т.е. iOS/навигационные фиксы ещё не опубликованы.
+## Торг
+
+- `buildBargainArgumentGroups(car)` — сводные аргументы: `cut` (распил/врезка), `legal` (документы), `engine` (мотор/КПП), `obd` (диагностика), `body` (кузов: окрас/шпатлёвка/притёртости/коррозия), `minor` (салон/обвес/ходовая). Распил не смешивается с кузовом.
+- `getBargainArgumentHints(car, player)` — от `askingPrice`, потолок 30%, учёт `agreedPrice`, `currentFloor`/`absoluteFloor`, `seller.stubbornness`, округление до 500 ₽; навык `perks.bargain` 0–2 даёт вилку, 3+ — точное значение; на дне — «Торг исчерпан», аргументы disabled.
+- Продавец понимает ключи групп: `cut` — тяжёлая скидка, `body` — по числу деталей/пруфу, `obd` — по числу ошибок, `minor` — щадящая, `legal`/`engine` — отдельные ветки. Группа списывает одно терпение и помечает все входящие дефекты использованными.
+
+## Реклама
+
+- Android: нативные блоки `R-M-20514138-1/-2`, `AD_COOLDOWN_MS = 2.5 мин`.
+- Веб/PWA: `WEB_AD_BLOCKS` (Rewarded `R-A-…`), `isWebAdsConfigured(placement)`, `ensureWebAdsSdk()` ждёт SDK до 12 секунд, `showWebRewardedAd` с `onRewarded`. Сейчас в `WEB_AD_BLOCKS` заглушки `R-A-XXXXXX-1/2` — на сайте рекламы нет, работает рублёвый фоллбэк.
+- `ads.txt` лежит в корне GitHub Pages и в корне бакета `baryga-game`; сайты РСЯ: `romchik1021.github.io` (ID 20601157), `baryga-game.website.yandexcloud.net` (ID 20601807). Формат Rewarded для веба включается только поддержкой РСЯ; после включения нужны два блока на сайт (Mobile) и их ID.
 
 ## Что сделано (последние задачи)
 
-- `fix(bridge)`: ошибка `SAVE_FILE_IMPORT` маршрутизируется в `__onSaveFileImported('', 'baryga-save.baryga', msg)`; HTML показывает ошибку и не применяет импорт.
-- `fix(ios)`: полноэкранные слои (гараж, «Доп. доход», шторка) уважают `env(safe-area-inset-*)`; верстак гаража закрывается свайпом/назад.
-- `fix(nav)`: инварианты A/Б/В — `closeTopLayer` закрывает только по `data-back-close`, точному «Назад»/«Закрыть»/«✕» в шапке и whitelist иконок; `suppressClickUntil` гасит клик после свайпа; онбординг и дно истории — NO-OP.
-- Интерфейсные SFX (Kenney CC0) вшиты base64, загружены в `index.html` и производные.
+- `fix(cloud)`: IAM-метаданные по HTTP (порт 80), сохранение/загрузка ожили; лимит сейва поднят до 3.5 МБ; в пуше виден код ошибки.
+- `feat(cloud)`: выбор сейва при загрузке, 30-дневная Telegram-сессия, Mini App `tgapp.html`, вход по 6-значному коду, `ads.txt` на обоих доменах.
+- `feat(trade)`: сводные аргументы дефектов и подсказки скидки; `fix(trade)`: учёт дна продавца.
+- `fix(ads)`: веб-ветка ждёт SDK и проверяет блок по placement.
+- Ранее: инварианты навигации A/Б/В, safe-area iOS, исправление импорта сейва, exit-модалка, лимит рекламы.
 
 ## Открытые задачи
 
-1. **App.tsx, аппаратный Back**: `onBackPress` вызывает `window.navigateBack()` только при `navHistory.length > 1` или `activeApp !== 'home'`. На главной экране открытая шторка/модалка по Back не закрывается. Нужно: всегда звать `navigateBack()` (он вернёт `false`, если ничего не сделал), при `false` — открывать exit-модалку (`window.__openExitModal`).
-2. **Реклама**: нет лимита «rewarded не чаще 1 раза в 2–3 минуты» ни в HTML, ни в `YandexAdsModule.kt`; проверить боевой `adUnitId` и переpreload после показа.
-3. **Релиз**: поднять `versionCode` 119→120, `versionName` 1.0.8; синхронизировать `app.json` (`versionCode: 115` ≠ gradle 119); подготовить `RUSTORE_UPDATE_NOTES_120.md` (notes 116–119 в репо отсутствуют).
-4. **Витрина/скриншоты**: `assets/promo/` пуст; при изменении UI обновить скриншоты RuStore.
-5. **Проверка на устройстве**: экспорт/импорт SAF (включая отмену и gzip), оффлайн, Back на онбординге/главной/гараже, свайп на слоях, звук после первого тапа.
+1. **Собрать свежий AAB** (`cd android; .\gradlew.bat bundleRelease`) — текущий от 23:50 не содержит последних торговых/рекламных правок; APK 00:22 свежий.
+2. **BotFather**: указать Mini App URL `https://romchik1021.github.io/play/tgapp.html` (short name `app`), иначе Telegram-вход не откроется автоматически.
+3. **РСЯ Rewarded**: получить доступ через поддержку, создать два Mobile-блока на каждый сайт, прислать `R-A-…` ID; вставить в `WEB_AD_BLOCKS` (при двух доменах — выбор по `location.hostname`).
+4. **Сквозной тест облака** «телефон ↔ сайт» живым аккаунтом (Яндекс/Telegram) — синтетические проверки проходили, но реальный кросс-девайс не подтверждён.
+5. **RuStore**: залить 1.0.8 (121), проверить notes; `assets/promo/` отсутствует — обновить скриншоты.
+6. **B5**: сузить доступы WebView в `App.tsx` (`originWhitelist`, file/universal access, mixedContent) перед релизом.
+7. **`docs/HANDOVER.md`** обновлён этим файлом; `docs/BUG_AUDIT_2026-12-06.md` — исторический, не переписывать.
 
 ## Тесты, которые уже прогонялись
 
-- Headless Edge + CDP: онбординг → `navigateBack()` = `false`; клик сразу после свайпа гасится, через 900 мс проходит; X в шапке закрывает; X вне шапки и «Отмена» в шапке не кликаются; `data-back-close` кликается; пустая история — NO-OP.
-- V8-парсинг android-ассета и `htmlContent.ts`, TS-транспиляция JSX `site/play` — без ошибок; идентичность `closeTopLayer`/`navigateBack` во всех 4 копиях после нормализации.
+- Headless Edge + CDP: группировка аргументов, потолок 30%, вилка/точное значение, «Торг исчерпан» на `currentFloor`; ранее — навигация/свайп/Back.
+- V8/esbuild-парсинг android-ассета и `htmlContent.ts`; хэши корня/сайта/GitHub/Яндекса совпадали (`7b08d50a…` на момент снимка); APK 00:22 содержит `roomToFloor` и `webAdsSdkPromise`, AAB 23:50 — нет.
+- Облако: синтетические Telegram/Яндекс-сессии, `save → 200`, `load → 200`, `too_large`/`auth` обрабатываются.
 
 ## Правила, которые нельзя ломать
 
-- Не трогать `release.keystore`, `keystore.properties`, разрешения `AndroidManifest.xml` (только `INTERNET`, `VIBRATE`), не подключать CDN — игра оффлайн.
-- Любая правка корневого `index.html` → `sync_assets.js` → проверка идентичности копий.
+- Не трогать `release.keystore`, `keystore.properties`, разрешения `AndroidManifest.xml` (только `INTERNET`, `VIBRATE`), не подключать CDN (кроме ленивого РСЯ `context.js`).
+- Любая правка корневого `index.html` → `node scratch/sync_assets.js` → зеркало `site/play/index.html` → проверка идентичности.
 - Схема сейва меняется только с миграцией; `SAVE_KEY`/`settings.*` не переименовывать.
-- `versionCode` не трогать для нерелизных патчей.
+- `versionCode` не трогать для нерелизных патчей; перед RuStore — `bundleRelease`.
+- Веб-реклама без реальных `R-A-…` ID не показывается; не выдавать заглушки за рабочие.
 
 ## Переход на другой AI-инструмент
 
-- `AGENTS.md` читают и DeepSeek Harness, и Kimi Code CLI (корень и вложенные каталоги) — правила не зависят от инструмента.
-- Kimi Code: установка `irm https://code.kimi.com/kimi-code/install.ps1 | iex`, нужен Git for Windows; запуск `kimi` из `F:\Project`.
-- Контекст этой сессии не переносится — этот файл + `AGENTS.md` + `CHANGELOG.md` заменяют историю.
+- `AGENTS.md` (v7) читают DeepSeek Harness и Kimi Code CLI — правила не зависят от инструмента.
+- Контекст сессии не переносится: этот файл + `AGENTS.md` + `CHANGELOG.md` заменяют историю.

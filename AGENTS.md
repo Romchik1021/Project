@@ -1,4 +1,4 @@
-# AGENTS.md — правила проекта (v6)
+# AGENTS.md — правила проекта (v7)
 
 Этот файл читают AI-агенты (DeepSeek Harness, Kimi Code и др.) — из корня и вложенных каталогов. Следуй правилам без уточнений, чтобы экономить токены.
 
@@ -10,9 +10,10 @@
 - **Нативные модули (Kotlin):**
   - `YandexAds` — показ rewarded-рекламы.
   - `SaveTransfer` — экспорт/импорт сохранений через Android SAF.
-- **Данные:** Оффлайн, хранение через MMKV / localStorage.
+- **Данные:** Оффлайн, хранение через MMKV / localStorage. Опционально — облачный сейв в Yandex Object Storage (только по кнопке игрока).
 - **Релиз:** Android App Bundle (.aab) для RuStore.
-- **Веб-витрина:** `site/play` + деплой на `romchik1021.github.io` (проверяется модерацией RuStore).
+- **Веб-витрина:** `site/play` + деплой на `romchik1021.github.io` (проверяется модерацией RuStore); зеркало — `baryga-game.website.yandexcloud.net/play/`.
+- **Облако:** Yandex Cloud Functions (`baryga-save`, `baryga-load`, `baryga-auth`, `baryga-bot`) + Object Storage `baryga-game`.
 
 ## Структура проекта
 
@@ -22,6 +23,9 @@ F:\Project/
 ├── index.html              # КОРНЕВОЙ источник правды HTML-игры
 ├── src/assets/htmlContent  # Строковый литерал htmlContent, инжектится в WebView (производное)
 ├── site/play/index.html    # Веб-демо (производное, зеркало корня)
+├── site/play/tgapp.html    # Telegram Mini App: вход по initData (без webhook)
+├── site/play/oauth-bridge.html # Мост Яндекс-OAuth для сайта/приложения
+├── cloud-saves/            # Исходники облачных функций (common/save/load/auth/bot)
 ├── android/                # Нативный слой (Gradle, Kotlin)
 │   ├── app/build.gradle    # Версии, signingConfigs, зависимости
 │   ├── app/release.keystore# Релизный ключ
@@ -80,6 +84,19 @@ F:\Project/
 | Safe-area для полноэкранных слоёв | корневой `index.html` | `env(safe-area-inset-top)` |
 | Аппаратный Back (RN) | `App.tsx` | `BackHandler` / `window.navigateBack` |
 
+### Облако, торг и веб-реклама (маркеры)
+
+| Что ищу | Где живёт | Маркер для поиска |
+|---|---|---|
+| Конфиг облака (URL функций, redirect) | корневой `index.html` | `const CLOUD_SAVE = {` |
+| Сохранение/загрузка в облако | корневой `index.html` | `const handleCloudSave` / `const handleCloudLoad` |
+| Выбор сейва при конфликте | корневой `index.html` | `cloudConflict` |
+| Вход через Telegram (бот/Mini App) | корневой `index.html` | `const handleCloudLoginTelegram` / `startTgBotPoll` |
+| Страница Telegram Mini App | `site/play/tgapp.html` | `initData` / `action: 'confirm'` |
+| Сводные аргументы дефектов | корневой `index.html` | `buildBargainArgumentGroups` |
+| Подсказка «Скидка ≈ …» | корневой `index.html` | `getBargainArgumentHints` |
+| Веб-реклама РСЯ | корневой `index.html` | `WEB_AD_BLOCKS` / `ensureWebAdsSdk` |
+
 **Производные копии `index.html`** (правятся ТОЛЬКО синхронизацией с корнем, см. следующий раздел):
 - `android/app/src/main/assets/index.html`
 - `site/play/index.html`
@@ -109,6 +126,8 @@ F:\Project/
 Правила: одна задача = одна строка; scope в скобках обязателен; описание согласованным временем; при релизе блок `[Unreleased]` переносится в заголовок версии.
 
 ## Версионирование (КРИТИЧНО для RuStore)
+
+Текущая версия: **1.0.8, `versionCode 121`** (2026-12-09). Перед заливкой всегда пересобирать `bundleRelease`: APK может быть новее AAB.
 
 При любом изменении, требующем новой сборки `.aab` / `.apk`:
 
@@ -153,7 +172,7 @@ cd android
 
 ## Факты из кода (справочник — читать отсюда, НЕ перечитывать index.html ради справки)
 
-> Снимок состояния кода на 2026-12-05. При изменении схемы сейва, bridge или навигации — ОБЯЗАН обновить соответствующий подраздел этого блока тем же коммитом.
+> Снимок состояния кода на 2026-12-09. При изменении схемы сейва, bridge, навигации, облака, торга или рекламы — ОБЯЗАН обновить соответствующий подраздел этого блока тем же коммитом.
 
 ### Схема сейва (.baryga, ключ `baryga_ultimate_v18_save`)
 
@@ -167,7 +186,28 @@ cd android
 - Импорт: base64 или gzip (`SAVE_CODE_GZIP_PREFIX`) → JSON → `ensureLogisticsSchema` → в localStorage пишутся только строковые значения → `setBranches`/`setDeliveries` → reload.
 - `SAVE_KEY` и `settings.*` не переименовывать без миграции.
 - Любое изменение схемы сейва — с миграцией; старые сейвы открываются без потерь.
-- Сейвы никуда не отправляются в сеть (приватность, 152-ФЗ, оффлайн-режим).
+- Сейвы никуда не отправляются в сеть автоматически (приватность, 152-ФЗ, оффлайн-режим). Облачная синхронизация — только по явной кнопке игрока и только при подключённом аккаунте.
+
+### Облачные сохранения (опционально)
+
+- Клиент: `CLOUD_SAVE` в `index.html`; `saveUrl`, `loadUrl`, `authUrl`, `yandexClientId`, `yandexRedirectUri`.
+- Функции Yandex Cloud Functions: `baryga-save` (`d4etoecmad2llsgscqa8`), `baryga-load` (`d4e94jevqkpkgl71bdib`), `baryga-auth` (`d4e3sqf0sjr549kp296r`), `baryga-bot` (`d4e3js6vdh9j4fojc112`); бакет `baryga-game`, SA `aje9k7t2hpaed5v1aua1`.
+- Ключи: `saves/<userKey>.json`; коды входа — `saves/auth/codes/<6 digits>.json` (TTL 10 минут).
+- Провайдеры: `telegram` (Login Widget, `authData.hash`), `telegram_bot` (подпись Mini App/bot HMAC, 30 дней), `yandex` (`login.yandex.ru/info`).
+- Лимит сейва: `MAX_SAVE_BYTES = 3670016` (потолок платформы на тело запроса); больше — `413`/фоллбэк.
+- `handleCloudLoad` при наличии обоих сейвов открывает `cloudConflict` с выбором «облако / локальное / отмена»; в облако пишется только после явного выбора.
+- Telegram: кнопка создаёт 6-значный код, открывает `t.me/Baryga_autoBot/app?startapp=<code>`; Mini App `site/play/tgapp.html` подтверждает `initData` через `baryga-auth.confirm`. Webhook бота не используется (Telegram → Yandex Cloud недоступен), поэтому `/start`-бот-сценарий не основной.
+- Яндекс: OAuth через `site/play/oauth-bridge.html`; на мобильном сайте — в той же вкладке, в приложении — внешний браузер + deep link `baryga://oauth/yandex`.
+- Ошибки клиенту: `auth`, `storage`, `internal`, `too_large`, `network`, `http_<code>`.
+
+### Торг: сводные аргументы и подсказки
+
+- `buildBargainArgumentGroups(car)` группирует дефекты: `cut` (распил/врезка), `legal` (документы/юр. чистота), `engine` (мотор/КПП), `obd` (диагностика/электрика), `body` (кузов: окрас/шпатлёвка/притёртости/коррозия), `minor` (салон/обвес/ходовая).
+- `body` включает зоны `BODY_ZONE_LABELS`, `hidden_foam`, `bumper_scratch`, `small_dent`, `corrosion`, `scratches`, `dents`; `cut` не смешивается с кузовом.
+- `getBargainArgumentHints(car, player)` считает от `askingPrice`, общий потолок 30%, учитывает `agreedPrice`, `currentFloor`/`absoluteFloor`, `seller.stubbornness` (фактор `1.12 - stubbornness * 0.0015`, зажат 0.85–1.2), округление до 500 ₽.
+- Навык `perks.bargain`: 0–2 — вилка `X–Y ₽`, 3+ — точное `X ₽`; если `currentFloor` достигнут — «Торг исчерпан — продавец на дне» и аргумент disabled.
+- Продавец в `sendChatMessage` понимает ключи групп: `cut` — тяжёлая скидка, `body` — по числу деталей/пруфу, `obd` — по числу ошибок, `minor` — щадящая, `legal`/`engine` — свои ветки.
+- При отправке группы в `usedDefectArgs` пишутся и ключ группы, и все входящие дефекты (одно терпение на группу).
 
 ### Реестр bridge (HTML → RN), обработчик `App.tsx`, отправка `index.html`
 
@@ -179,7 +219,7 @@ cd android
 | `SAVE_FILE_IMPORT` | — | `__onSaveFileImported(base64, filename[, error])` |
 | `EXIT_APP` | — | — |
 | `OPEN_REVIEW` | — | открывает страницу игры в RuStore системным интентом (App.tsx → `Linking`); веб-ветка открывает вкладку сама |
-| `OPEN_OAUTH` | `url` | открывает OAuth (Яндекс/Telegram) во внешнем браузере (App.tsx → `Linking.openURL`); возврат в игру через deep link `baryga://oauth/<provider>#…` — перехват `Linking` в App.tsx (`handleOAuthDeepLink`), токен/данные инжектятся в `__onYandexAuth(token)` / `__onTelegramAuth(user)`. WebView НИКОГДА не уходит на OAuth-страницу напрямую — игра выгружается из WebView. Требует intent-filter `baryga://oauth` в AndroidManifest (есть) |
+| `OPEN_OAUTH` | `url` | В приложении открывает ссылку через `Linking.openURL`. Яндекс — внешний браузер + возврат `baryga://oauth/yandex#…`; Telegram — `https://t.me/Baryga_autoBot/app?startapp=<code>` (Mini App `tgapp.html`), без oauth/webhook. WebView не должен грузить OAuth-страницу. |
 
 - Ветка ошибки импорта обязана звать `__onSaveFileImported` (НЕ `__onSaveFileExported`); пустой `base64` = сигнал «импорт не удался», третий аргумент — текст ошибки.
 - Success-ветка импорта передаёт `(base64, filename)` как строки; base64 летит строкой, не объектом.
@@ -204,6 +244,8 @@ Headless Edge + CDP + V8-парсинг всех сборок + TS-трансп�
 - Показ не чаще 1 раза в 2–3 минуты игровой сессии.
 - В релизных сборках не оставлять тестовые ключи рекламы.
 - Две среды показа: нативный мост (Android, блоки `R-M-20514138-1/-2`) и веб-ветка РСЯ для сайта/PWA (`WEB_AD_BLOCKS`, блоки `R-A-…`, формат Rewarded «Мобильная»; доступ к формату выдаёт поддержка РСЯ). Веб-ветка активна только когда заполнены реальные ID блоков; раннее закрытие ролика (`reward_not_earned`) не отключает рекламу на сессию.
+- Веб-код: `isWebAdsConfigured(placement)` проверяет блок конкретного placement, `ensureWebAdsSdk()` возвращает промис и ждёт `context.js` до 12 секунд, `showWebRewardedAd` рендерит с `onRewarded`. Сейчас в `WEB_AD_BLOCKS` стоят заглушки `R-A-XXXXXX-1/2` — без реальных ID реклама на сайте не показывается.
+- `ads.txt` лежит в корне GitHub Pages и в корне бакета `baryga-game`; сайты РСЯ: `romchik1021.github.io` (ID 20601157) и `baryga-game.website.yandexcloud.net` (ID 20601807). Rewarded для веба включается только поддержкой РСЯ, по умолчанию его нет в списке типов блоков.
 
 ## Git
 
@@ -212,6 +254,7 @@ Headless Edge + CDP + V8-парсинг всех сборок + TS-трансп�
 - НЕ коммитить: `android/build/`, `node_modules/`, `*.keystore`, `keystore.properties`, `*.log`, артефакты APK/AAB.
 - `main` = всегда релиз-готов: не оставлять сломанную сборку в main.
 - Витрина `romchik1021.github.io` деплоится из отдельного репозитория `Romchik1021.github.io` (папка `site/` копируется туда вручную/скриптом). Push в `Project` витрину НЕ обновляет — проверяй `Last-Modified` на `https://romchik1021.github.io/play/`.
+- `ads.txt` лежит в корне репозитория витрины `Romchik1021.github.io` и в корне бакета `baryga-game` (не в `site/play/`).
 
 ## Ассеты и размер APK
 
@@ -273,4 +316,4 @@ Headless Edge + CDP + V8-парсинг всех сборок + TS-трансп�
 Инструмент и модель под задачу выбирает разработчик; правила этого файла одинаковы для любого из них.
 
 ---
-*Версия 6. Обновлено: 2026-12-06. Подготовлено для Романа Суркова.*
+*Версия 7. Обновлено: 2026-12-09. Подготовлено для Романа Суркова.*
