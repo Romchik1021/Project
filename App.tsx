@@ -370,6 +370,18 @@ export default function App() {
               javaScriptEnabled={true}
               domStorageEnabled={true}
               setSupportMultipleWindows={false}
+              onError={() => {
+                setOauthUrl(null);
+                injectToGame(
+                  `window.__gameToast && window.__gameToast('Telegram не открылся: сеть блокирует oauth.telegram.org. Войдите через Яндекс или включите VPN.', 'warning');`
+                );
+              }}
+              onHttpError={() => {
+                setOauthUrl(null);
+                injectToGame(
+                  `window.__gameToast && window.__gameToast('Telegram вернул ошибку. Войдите через Яндекс или включите VPN.', 'warning');`
+                );
+              }}
               onShouldStartLoadWithRequest={(req) => {
                 const u = req?.url || '';
                 if (u.indexOf('baryga://oauth/') === 0) {
