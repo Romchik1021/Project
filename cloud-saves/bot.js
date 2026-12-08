@@ -16,6 +16,7 @@ function sendMessage(chatId, text) {
       host: 'api.telegram.org',
       path: `/bot${BOT}/sendMessage`,
       method: 'POST',
+      family: 4,
       headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
       timeout: 5000,
     }, (res) => { res.on('data', () => { }); res.on('end', resolve); });
@@ -34,6 +35,7 @@ function callBotApi(method, payload) {
       host: 'api.telegram.org',
       path: `/bot${BOT}/${method}`,
       method: 'POST',
+      family: 4,
       headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
       timeout: 8000,
     }, (res) => {
@@ -77,7 +79,7 @@ exports.handler = async (event) => {
     const text = String(msg.text).trim();
     const m = text.match(/^\/start(?:@\w+)?(?:\s+([a-z0-9]+))?/i);
     if (!m || !m[1]) {
-      await sendMessage(msg.chat.id, 'Откройте игру «Барыга: Автоимперия» и нажмите «Через Telegram» — я пришлю код сюда.');
+      sendMessage(msg.chat.id, 'Откройте игру «Барыга: Автоимперия» и нажмите «Через Telegram» — я пришлю код сюда.');
       return { statusCode: 200, body: 'ok' };
     }
 
@@ -85,18 +87,18 @@ exports.handler = async (event) => {
     const key = KEY(code);
     const r = await s3Request('GET', key);
     if (r.status !== 200) {
-      await sendMessage(msg.chat.id, 'Код не найден или истёк. Вернитесь в игру и нажмите «Через Telegram» заново.');
+      sendMessage(msg.chat.id, 'Код не найден или истёк. Вернитесь в игру и нажмите «Через Telegram» заново.');
       return { statusCode: 200, body: 'ok' };
     }
 
     let data;
     try { data = JSON.parse(r.body); } catch (e) { data = {}; }
     if (data.id) {
-      await sendMessage(msg.chat.id, 'Этот код уже использован. Вернитесь в игру.');
+      sendMessage(msg.chat.id, 'Этот код уже использован. Вернитесь в игру.');
       return { statusCode: 200, body: 'ok' };
     }
     if (Date.now() - Number(data.createdAt || 0) > TTL_MS) {
-      await sendMessage(msg.chat.id, 'Код истёк (10 минут). Нажмите «Через Telegram» в игре ещё раз.');
+      sendMessage(msg.chat.id, 'Код истёк (10 минут). Нажмите «Через Telegram» в игре ещё раз.');
       return { statusCode: 200, body: 'ok' };
     }
 
@@ -111,11 +113,11 @@ exports.handler = async (event) => {
     });
     const w = await s3Request('PUT', key, payload);
     if (w.status !== 200) {
-      await sendMessage(msg.chat.id, 'Не удалось подтвердить вход. Попробуйте ещё раз через минуту.');
+      sendMessage(msg.chat.id, 'Не удалось подтвердить вход. Попробуйте ещё раз через минуту.');
       return { statusCode: 200, body: 'ok' };
     }
 
-    await sendMessage(msg.chat.id, '✅ Вход подтверждён. Вернитесь в игру — облачное сохранение уже доступно.');
+    sendMessage(msg.chat.id, '✅ Вход подтверждён. Вернитесь в игру — облачное сохранение уже доступно.');
     return { statusCode: 200, body: 'ok' };
   } catch (e) {
     return { statusCode: 200, body: 'ok' };
