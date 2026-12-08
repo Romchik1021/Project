@@ -24200,6 +24200,9 @@
       const [cloudBusy, setCloudBusy] = useState(false);
       // Конфликт версий при загрузке из облака: даём игроку выбрать, чей сейв главнее.
       const [cloudConflict, setCloudConflict] = useState(null);
+      // Код входа через Telegram-бота: держим на экране, чтобы его можно было ввести в Mini App,
+      // даже если пуш уже закрыт.
+      const [tgLoginCode, setTgLoginCode] = useState('');
       const [telegramWidgetNonce, setTelegramWidgetNonce] = useState(0);
 
       {/* Модалка выбора хранилища сейва: после регистрации, до старта обучения.
@@ -24382,6 +24385,7 @@
           if (!tgPollRef.current || tgPollRef.current.code !== code) return;
           if (Date.now() > state.until) {
             stopTgBotPoll();
+            setTgLoginCode('');
             showPush('Вход не завершён', 'Код истёк — нажмите «Через Telegram» ещё раз.');
             return;
           }
@@ -24393,6 +24397,7 @@
             const d = await r.json().catch(() => ({}));
             if (d && d.status === 'confirmed' && d.auth) {
               stopTgBotPoll();
+              setTgLoginCode('');
               persistCloudAuth({
                 provider: 'telegram_bot',
                 authData: d.auth,
@@ -24404,6 +24409,7 @@
             }
             if (d && d.status === 'expired') {
               stopTgBotPoll();
+              setTgLoginCode('');
               showPush('Код истёк', 'Нажмите «Через Telegram» ещё раз.');
             }
           } catch (_) { }
@@ -24435,6 +24441,7 @@
             return;
           }
           showPush('Вход через Telegram', 'Код: ' + d.code + '. Подтвердите вход в Telegram у @Baryga_autoBot (Mini App «Войти»). Если окно не открылось — введите код вручную.');
+          setTgLoginCode(String(d.code));
           if (isNative) {
             window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'OPEN_OAUTH', url: d.link }));
           } else if (popup) {
@@ -33811,6 +33818,27 @@
                         </div>
                         {telegramWidgetNonce > 0 && (
                           <div id="tg-login-widget-mount" className="pt-1 flex justify-center"></div>
+                        )}
+                        {tgLoginCode && (
+                          <div className="p-2.5 rounded-xl bg-sky-950/60 border border-sky-500/40 text-center space-y-1">
+                            <div className="text-[10px] font-black uppercase tracking-wider text-sky-300">Код для входа в Telegram</div>
+                            <div className="text-xl font-black font-mono tracking-[0.3em] text-white">{tgLoginCode}</div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                try {
+                                  navigator.clipboard.writeText(tgLoginCode);
+                                  showPush('Скопировано', 'Код скопирован — вставьте его в Mini App бота.');
+                                } catch (_) { }
+                              }}
+                              className="text-[10px] font-bold text-sky-400 underline"
+                            >
+                              Скопировать
+                            </button>
+                            <div className="text-[9px] text-slate-500 leading-snug">
+                              Введите код в Mini App бота, если он не подтвердил вход автоматически. Код живёт 10 минут.
+                            </div>
+                          </div>
                         )}
                         <p className="text-[9px] text-slate-500 leading-snug">
                           Сохраняется только игровой прогресс, без персональных данных. Хранение — Яндекс.Облако (РФ).

@@ -20657,6 +20657,7 @@ function App() {
   });
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudConflict, setCloudConflict] = useState(null);
+  const [tgLoginCode, setTgLoginCode] = useState("");
   const [telegramWidgetNonce, setTelegramWidgetNonce] = useState(0);
   {
   }
@@ -20841,6 +20842,7 @@ function App() {
       if (!tgPollRef.current || tgPollRef.current.code !== code) return;
       if (Date.now() > state.until) {
         stopTgBotPoll();
+        setTgLoginCode("");
         showPush("\u0412\u0445\u043E\u0434 \u043D\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D", "\u041A\u043E\u0434 \u0438\u0441\u0442\u0451\u043A \u2014 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0427\u0435\u0440\u0435\u0437 Telegram\xBB \u0435\u0449\u0451 \u0440\u0430\u0437.");
         return;
       }
@@ -20853,6 +20855,7 @@ function App() {
         const d = await r.json().catch(() => ({}));
         if (d && d.status === "confirmed" && d.auth) {
           stopTgBotPoll();
+          setTgLoginCode("");
           persistCloudAuth({
             provider: "telegram_bot",
             authData: d.auth,
@@ -20864,6 +20867,7 @@ function App() {
         }
         if (d && d.status === "expired") {
           stopTgBotPoll();
+          setTgLoginCode("");
           showPush("\u041A\u043E\u0434 \u0438\u0441\u0442\u0451\u043A", "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0427\u0435\u0440\u0435\u0437 Telegram\xBB \u0435\u0449\u0451 \u0440\u0430\u0437.");
         }
       } catch (_) {
@@ -20895,6 +20899,7 @@ function App() {
         return;
       }
       showPush("\u0412\u0445\u043E\u0434 \u0447\u0435\u0440\u0435\u0437 Telegram", "\u041A\u043E\u0434: " + d.code + ". \u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0435 \u0432\u0445\u043E\u0434 \u0432 Telegram \u0443 @Baryga_autoBot (Mini App \xAB\u0412\u043E\u0439\u0442\u0438\xBB). \u0415\u0441\u043B\u0438 \u043E\u043A\u043D\u043E \u043D\u0435 \u043E\u0442\u043A\u0440\u044B\u043B\u043E\u0441\u044C \u2014 \u0432\u0432\u0435\u0434\u0438\u0442\u0435 \u043A\u043E\u0434 \u0432\u0440\u0443\u0447\u043D\u0443\u044E.");
+      setTgLoginCode(String(d.code));
       if (isNative) {
         window.ReactNativeWebView.postMessage(JSON.stringify({ type: "OPEN_OAUTH", url: d.link }));
       } else if (popup) {
@@ -24829,7 +24834,21 @@ function App() {
       },
       /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-y" }),
       /* @__PURE__ */ React.createElement("span", null, "\u0427\u0435\u0440\u0435\u0437 \u042F\u043D\u0434\u0435\u043A\u0441")
-    )), telegramWidgetNonce > 0 && /* @__PURE__ */ React.createElement("div", { id: "tg-login-widget-mount", className: "pt-1 flex justify-center" }), /* @__PURE__ */ React.createElement("p", { className: "text-[9px] text-slate-500 leading-snug" }, "\u0421\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u0438\u0433\u0440\u043E\u0432\u043E\u0439 \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441, \u0431\u0435\u0437 \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u043B\u044C\u043D\u044B\u0445 \u0434\u0430\u043D\u043D\u044B\u0445. \u0425\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u2014 \u042F\u043D\u0434\u0435\u043A\u0441.\u041E\u0431\u043B\u0430\u043A\u043E (\u0420\u0424).")) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-slate-400 leading-relaxed" }, "\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u043E: ", /* @__PURE__ */ React.createElement("span", { className: "text-indigo-300 font-bold" }, cloudAuth.label || cloudAuth.provider)), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2 pt-1" }, /* @__PURE__ */ React.createElement(
+    )), telegramWidgetNonce > 0 && /* @__PURE__ */ React.createElement("div", { id: "tg-login-widget-mount", className: "pt-1 flex justify-center" }), tgLoginCode && /* @__PURE__ */ React.createElement("div", { className: "p-2.5 rounded-xl bg-sky-950/60 border border-sky-500/40 text-center space-y-1" }, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] font-black uppercase tracking-wider text-sky-300" }, "\u041A\u043E\u0434 \u0434\u043B\u044F \u0432\u0445\u043E\u0434\u0430 \u0432 Telegram"), /* @__PURE__ */ React.createElement("div", { className: "text-xl font-black font-mono tracking-[0.3em] text-white" }, tgLoginCode), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        onClick: () => {
+          try {
+            navigator.clipboard.writeText(tgLoginCode);
+            showPush("\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u043E", "\u041A\u043E\u0434 \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D \u2014 \u0432\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u0435\u0433\u043E \u0432 Mini App \u0431\u043E\u0442\u0430.");
+          } catch (_) {
+          }
+        },
+        className: "text-[10px] font-bold text-sky-400 underline"
+      },
+      "\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C"
+    ), /* @__PURE__ */ React.createElement("div", { className: "text-[9px] text-slate-500 leading-snug" }, "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043A\u043E\u0434 \u0432 Mini App \u0431\u043E\u0442\u0430, \u0435\u0441\u043B\u0438 \u043E\u043D \u043D\u0435 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u043B \u0432\u0445\u043E\u0434 \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u0438. \u041A\u043E\u0434 \u0436\u0438\u0432\u0451\u0442 10 \u043C\u0438\u043D\u0443\u0442.")), /* @__PURE__ */ React.createElement("p", { className: "text-[9px] text-slate-500 leading-snug" }, "\u0421\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u0438\u0433\u0440\u043E\u0432\u043E\u0439 \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441, \u0431\u0435\u0437 \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u043B\u044C\u043D\u044B\u0445 \u0434\u0430\u043D\u043D\u044B\u0445. \u0425\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u2014 \u042F\u043D\u0434\u0435\u043A\u0441.\u041E\u0431\u043B\u0430\u043A\u043E (\u0420\u0424).")) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-slate-400 leading-relaxed" }, "\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u043E: ", /* @__PURE__ */ React.createElement("span", { className: "text-indigo-300 font-bold" }, cloudAuth.label || cloudAuth.provider)), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2 pt-1" }, /* @__PURE__ */ React.createElement(
       "button",
       {
         type: "button",
