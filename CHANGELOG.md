@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- chore(release): 1.0.8 (122) — versionCode 122 для повторной заливки после 121, notes 122
 - fix(privacy): в политике явно раскрыто облачное сохранение и отвязка аккаунта
 - docs: тексты карточки RuStore 1.0.8 (описание, notes, комментарий модератору), рейтинг 6+, обновлён HANDOVER
 - docs: AGENTS.md v7 и HANDOVER — облачные сейвы, Telegram Mini App, сводные аргументы торга, веб-реклама РСЯ, текущие открытые задачи
@@ -23,7 +24,7 @@
 - fix(cloud): OAuth в приложении через внешний браузер + deep link baryga://oauth/... (новый bridge OPEN_OAUTH, intent-filter в AndroidManifest, обработка Linking в App.tsx) — WebView больше не покидает игру, что чинило «бесконечную загрузку» у Яндекса и мёртвую кнопку Telegram (WebView режет popup виджета); на сайте popup-вход сам закрывается, основное окно подхватывает auth через событие storage
 - feat(cloud): облачные сейвы (опционально) — вход через Telegram / Яндекс, синк прогресса телефон ↔ сайт; бэкенд Yandex Cloud Functions (save/load) + бакет baryga-game/saves, верификация токена на сервере, загрузка только если облако новее локального; перехват baryga://oauth/yandex в App.tsx; PRIVACY_POLICY.md v2.1.0
 - fix(ui): шапка мобильной модалки верстака гаража (назад / деньги / энергия) прибита к верху экрана — вынесена из скролл-контейнера в flex-макет модалки (sticky во flex-цепочке деградировал в Android WebView, шапка сползала вниз и съедала высоту экрана)
-- chore(release): фича отзыва уходит в существующую 1.0.8 (121) (в RuStore ещё не заливалась), RUSTORE_UPDATE_NOTES_121.md дополнен; откат бампа 122/1.0.9
+- chore(release): 1.0.8 (122) — versionCode поднят с 121 для повторной заливки в RuStore, RUSTORE_UPDATE_NOTES_122.md
 - feat(review): модалка «Оценить в RuStore» после чека дня на уровнях 3–6; награда +20 000 ₽ и +1 очко навыков строго 1 раз на сейв (флаг `reviewAskState`), новый тип bridge `OPEN_REVIEW` (App.tsx → Linking, веб — window.open)
 - chore(deploy): витрина romchik1021.github.io обновлена до 1.0.8 (коммит 37f5784 в репо витрины) — на сайте прокачка, география, регистрация, стетоскоп и iOS-фиксы; веб-реклама отложена до выдачи доступа к Rewarded
 
@@ -67,3 +68,4 @@
 - fix(cloud): Telegram-вход на iPhone/Safari — страница перезагружается с #tgAuthResult, декодируем auth сами, а не ждём виджет (стейт сбрасывается)
 - fix(cloud): app-вход Яндекс/TG через промежуточную oauth-bridge.html (кастомная схема baryga:// у OAuth-провайдеров не принимается — был 400) + очередь deep link в App.tsx, если WebView ещё не готов
 - fix(cloud): Яндекс-вход на зеркале через popup-мост основного домена (?yaoauth=1, postMessage) — URI зеркала не прописан в Callback URL; повтор при сбое save/load; код ошибки в пуше; bridge всегда с кнопкой «Открыть игру»
+
