@@ -24375,7 +24375,7 @@
           // Возврат — через oauth-bridge.html: кастомная схема baryga:// как return_to у TG не срабатывает.
           const tgUrl = `https://oauth.telegram.org/auth?bot_id=${encodeURIComponent(CLOUD_SAVE.telegramBotId)}&origin=${encodeURIComponent('https://romchik1021.github.io')}&embed=1&request_access=write&return_to=${encodeURIComponent('https://romchik1021.github.io/play/oauth-bridge.html')}`;
           window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'OPEN_OAUTH', url: tgUrl }));
-          showPush('Авторизация', 'Подтвердите вход в Telegram в открывшемся браузере — игра подождёт.');
+          showPush('Авторизация', 'Подтвердите вход в Telegram в открывшемся браузере. Если страница пустая — Telegram недоступен у вас в сети, войдите через Яндекс.');
           return;
         }
         setTelegramWidgetNonce(Date.now());
@@ -24440,10 +24440,10 @@
             showPush('Сессия истекла', 'Войдите в облако заново.');
             persistCloudAuth(null);
           } else {
-            showPush('Ошибка облака', 'Не удалось сохранить. Проверьте интернет и попробуйте позже.');
+            showPush('Ошибка облака', 'Не удалось сохранить (' + ((data && data.error) || ('http_' + r.status)) + '). Проверьте интернет и попробуйте позже.');
           }
         } catch (_) {
-          showPush('Ошибка облака', 'Нет соединения с сервером сохранений.');
+          showPush('Ошибка облака', 'Нет соединения с сервером сохранений (network).');
         } finally {
           setCloudBusy(false);
         }
@@ -24491,7 +24491,7 @@
           const code = bytesToBase64(new TextEncoder().encode(JSON.stringify(data.save)));
           await applyImportedSaveText(code, 'cloud');
         } catch (_) {
-          showPush('Ошибка облака', 'Нет соединения с сервером сохранений.');
+          showPush('Ошибка облака', 'Нет соединения с сервером сохранений (network).');
         } finally {
           setCloudBusy(false);
         }
