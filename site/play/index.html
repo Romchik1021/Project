@@ -1903,14 +1903,27 @@
       padding-right: var(--sar);
     }
 
-    /* iOS-only: верхняя/нижняя шапка и полноэкранные слои-страницы (верстак гаража, хаб «Доп. доход»,
-       шторка уведомлений) не должны уходить под вырез/индикатор iPhone.
-       ВАЖНО: только для iOS! Android WebView при viewport-fit=cover возвращает в env() высоту
-       статус-бара, а игра и так ниже него — без @supports тут был двойной отступ сверху. */
+    /* iOS-only: вырез/ Dynamic Island.
+       Верхнюю safe-area забирает сама шапка (время/уведомления), а не пустая полоса
+       над всей игрой; низ — под home-индикатор. Android WebView не трогаем. */
     @supports (-webkit-touch-callout: none) {
       .app-root-shell {
-        padding-top: var(--sat);
         padding-bottom: var(--sab);
+      }
+      div.phone-status-bar {
+        padding-top: calc(env(safe-area-inset-top, 0px) + 4px);
+      }
+      /* В standalone статус-бар рисует iOS: дубли времени/сети/батареи убираем,
+         оставляем только функциональную кнопку уведомлений справа. */
+      @media (display-mode: standalone) {
+        .phone-status-bar .psb-clock,
+        .phone-status-bar .psb-net,
+        .phone-status-bar .psb-batt {
+          display: none;
+        }
+        .phone-status-bar {
+          justify-content: flex-end;
+        }
       }
       [class~="fixed"][class~="inset-0"][class~="flex-col"]:not([class~="items-center"]) {
         padding-top: env(safe-area-inset-top, 0px);
@@ -10776,8 +10789,8 @@
       }, []);
 
       return (
-        <div className="bg-transparent px-5 py-2 flex justify-between items-center text-xs mono select-none z-30 shrink-0">
-          <div className="font-bold text-xs tracking-tight text-white flex items-center gap-1">
+        <div className="phone-status-bar bg-transparent px-5 py-2 flex justify-between items-center text-xs mono select-none z-30 shrink-0">
+          <div className="psb-clock font-bold text-xs tracking-tight text-white flex items-center gap-1">
             <span>{phoneTime}</span>
           </div>
 
@@ -10797,18 +10810,18 @@
               <i className="fa-solid fa-chevron-down text-[8px] text-slate-500"></i>
             )}
           </button>
-          <div className="flex items-center gap-2.5 text-xs">
+          <div className="psb-signal flex items-center gap-2.5 text-xs">
             {phoneOnline ? (
-              <span className="flex items-center gap-1 text-slate-300">
+              <span className="psb-net flex items-center gap-1 text-slate-300">
                 <i className="fa-solid fa-wifi text-[10px]"></i>
                 <span className="text-[10px] font-bold">5G</span>
               </span>
             ) : (
-              <span className="text-[10px] text-rose-400 font-bold flex items-center gap-1">
+              <span className="psb-offline text-[10px] text-rose-400 font-bold flex items-center gap-1">
                 <i className="fa-solid fa-plane text-[10px]"></i> Офлайн
               </span>
             )}
-            <div className="flex items-center gap-1 text-slate-200 font-mono">
+            <div className="psb-batt flex items-center gap-1 text-slate-200 font-mono">
               <span className="text-[10px] font-bold">{phoneBattery.level}%</span>
               <span className="flex items-center">
                 {phoneBattery.charging ? (

@@ -1902,14 +1902,27 @@
       padding-right: var(--sar);
     }
 
-    /* iOS-only: верхняя/нижняя шапка и полноэкранные слои-страницы (верстак гаража, хаб «Доп. доход»,
-       шторка уведомлений) не должны уходить под вырез/индикатор iPhone.
-       ВАЖНО: только для iOS! Android WebView при viewport-fit=cover возвращает в env() высоту
-       статус-бара, а игра и так ниже него — без @supports тут был двойной отступ сверху. */
+    /* iOS-only: вырез/ Dynamic Island.
+       Верхнюю safe-area забирает сама шапка (время/уведомления), а не пустая полоса
+       над всей игрой; низ — под home-индикатор. Android WebView не трогаем. */
     @supports (-webkit-touch-callout: none) {
       .app-root-shell {
-        padding-top: var(--sat);
         padding-bottom: var(--sab);
+      }
+      div.phone-status-bar {
+        padding-top: calc(env(safe-area-inset-top, 0px) + 4px);
+      }
+      /* В standalone статус-бар рисует iOS: дубли времени/сети/батареи убираем,
+         оставляем только функциональную кнопку уведомлений справа. */
+      @media (display-mode: standalone) {
+        .phone-status-bar .psb-clock,
+        .phone-status-bar .psb-net,
+        .phone-status-bar .psb-batt {
+          display: none;
+        }
+        .phone-status-bar {
+          justify-content: flex-end;
+        }
       }
       [class~="fixed"][class~="inset-0"][class~="flex-col"]:not([class~="items-center"]) {
         padding-top: env(safe-area-inset-top, 0px);
@@ -9480,7 +9493,7 @@ const PhoneStatusBar = React.memo(function PhoneStatusBar2({ unreadCount = 0, on
       }
     };
   }, []);
-  return /* @__PURE__ */ React.createElement("div", { className: "bg-transparent px-5 py-2 flex justify-between items-center text-xs mono select-none z-30 shrink-0" }, /* @__PURE__ */ React.createElement("div", { className: "font-bold text-xs tracking-tight text-white flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", null, phoneTime)), /* @__PURE__ */ React.createElement(
+  return /* @__PURE__ */ React.createElement("div", { className: "phone-status-bar bg-transparent px-5 py-2 flex justify-between items-center text-xs mono select-none z-30 shrink-0" }, /* @__PURE__ */ React.createElement("div", { className: "psb-clock font-bold text-xs tracking-tight text-white flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", null, phoneTime)), /* @__PURE__ */ React.createElement(
     "button",
     {
       type: "button",
@@ -9491,7 +9504,7 @@ const PhoneStatusBar = React.memo(function PhoneStatusBar2({ unreadCount = 0, on
     /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-bell text-[9px] text-amber-400" }),
     /* @__PURE__ */ React.createElement("span", { className: "font-semibold" }, "\u0423\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F"),
     unreadCount > 0 ? /* @__PURE__ */ React.createElement("span", { className: "px-1.5 py-0.2 bg-amber-500 text-slate-950 font-black text-[9px] rounded-full leading-tight animate-pulse" }, unreadCount) : /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-chevron-down text-[8px] text-slate-500" })
-  ), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5 text-xs" }, phoneOnline ? /* @__PURE__ */ React.createElement("span", { className: "flex items-center gap-1 text-slate-300" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-wifi text-[10px]" }), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-bold" }, "5G")) : /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-rose-400 font-bold flex items-center gap-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-plane text-[10px]" }), " \u041E\u0444\u043B\u0430\u0439\u043D"), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1 text-slate-200 font-mono" }, /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-bold" }, phoneBattery.level, "%"), /* @__PURE__ */ React.createElement("span", { className: "flex items-center" }, phoneBattery.charging ? /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-bolt text-amber-400 text-[11px]" }) : phoneBattery.level <= 20 ? /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-battery-quarter text-rose-400 text-xs" }) : phoneBattery.level <= 60 ? /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-battery-half text-amber-400 text-xs" }) : /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-battery-full text-emerald-400 text-xs" })))));
+  ), /* @__PURE__ */ React.createElement("div", { className: "psb-signal flex items-center gap-2.5 text-xs" }, phoneOnline ? /* @__PURE__ */ React.createElement("span", { className: "psb-net flex items-center gap-1 text-slate-300" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-wifi text-[10px]" }), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-bold" }, "5G")) : /* @__PURE__ */ React.createElement("span", { className: "psb-offline text-[10px] text-rose-400 font-bold flex items-center gap-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-plane text-[10px]" }), " \u041E\u0444\u043B\u0430\u0439\u043D"), /* @__PURE__ */ React.createElement("div", { className: "psb-batt flex items-center gap-1 text-slate-200 font-mono" }, /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-bold" }, phoneBattery.level, "%"), /* @__PURE__ */ React.createElement("span", { className: "flex items-center" }, phoneBattery.charging ? /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-bolt text-amber-400 text-[11px]" }) : phoneBattery.level <= 20 ? /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-battery-quarter text-rose-400 text-xs" }) : phoneBattery.level <= 60 ? /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-battery-half text-amber-400 text-xs" }) : /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-battery-full text-emerald-400 text-xs" })))));
 });
 const CONTAINER_THEMES = [
   { code: "MAER", color: "bg-blue-600", border: "border-blue-500", name: "Maersk Line" },

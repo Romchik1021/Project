@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- fix(ui): iPhone/Dynamic Island — safe-area перенесена в шапку (без пустой полосы над игрой и двойного статус-бара в standalone), индикатор офлайна сохранён
 - fix(ui): двойной отступ сверху на Android убран — safe-area (верх/низ) теперь только для iOS через @supports (-webkit-touch-callout: none); Android WebView при viewport-fit=cover возвращает в env() высоту статус-бара, а игра и так ниже него
 - fix(cloud): OAuth в приложении через внешний браузер + deep link baryga://oauth/... (новый bridge OPEN_OAUTH, intent-filter в AndroidManifest, обработка Linking в App.tsx) — WebView больше не покидает игру, что чинило «бесконечную загрузку» у Яндекса и мёртвую кнопку Telegram (WebView режет popup виджета); на сайте popup-вход сам закрывается, основное окно подхватывает auth через событие storage
 - feat(cloud): облачные сейвы (опционально) — вход через Telegram / Яндекс, синк прогресса телефон ↔ сайт; бэкенд Yandex Cloud Functions (save/load) + бакет baryga-game/saves, верификация токена на сервере, загрузка только если облако новее локального; перехват baryga://oauth/yandex в App.tsx; PRIVACY_POLICY.md v2.1.0
