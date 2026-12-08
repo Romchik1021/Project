@@ -1901,15 +1901,17 @@
     .app-root-shell {
       padding-left: var(--sal);
       padding-right: var(--sar);
-      /* Верхняя/нижняя шапка основного экрана не должна уходить под вырез/индикатор iPhone.
-         В Android WebView и на десктопе env() = 0 — поведение не меняется. */
-      padding-top: var(--sat);
-      padding-bottom: var(--sab);
     }
 
-    /* iOS: полноэкранные слои-страницы (верстак гаража, хаб «Доп. доход», шторка уведомлений)
-       не должны уходить под статус-бар/вырез. В Android WebView и на десктопе env() = 0. */
-    @supports (padding: env(safe-area-inset-top)) {
+    /* iOS-only: верхняя/нижняя шапка и полноэкранные слои-страницы (верстак гаража, хаб «Доп. доход»,
+       шторка уведомлений) не должны уходить под вырез/индикатор iPhone.
+       ВАЖНО: только для iOS! Android WebView при viewport-fit=cover возвращает в env() высоту
+       статус-бара, а игра и так ниже него — без @supports тут был двойной отступ сверху. */
+    @supports (-webkit-touch-callout: none) {
+      .app-root-shell {
+        padding-top: var(--sat);
+        padding-bottom: var(--sab);
+      }
       [class~="fixed"][class~="inset-0"][class~="flex-col"]:not([class~="items-center"]) {
         padding-top: env(safe-area-inset-top, 0px);
         padding-bottom: env(safe-area-inset-bottom, 0px);
