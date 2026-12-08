@@ -11,6 +11,8 @@ import {
   StatusBar,
   BackHandler,
   Linking,
+  Modal,
+  Pressable,
   Image,
   Text,
   Animated,
@@ -118,6 +120,9 @@ function NativeWheelLoader() {
 export default function App() {
   const webViewRef = useRef<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // Telegram-вход держим во встроенном WebView: внешний браузер на части телефонов
+  // открывается на секунду и сразу возвращает в игру, не давая войти.
+  const [oauthUrl, setOauthUrl] = useState<string | null>(null);
 
   const injectToGame = (script: string) => {
     webViewRef.current?.injectJavaScript(`${script}\ntrue;`);
@@ -276,9 +281,14 @@ export default function App() {
           }
 
           if (data?.type === 'OPEN_OAUTH' && data.url) {
-            // OAuth открываем во внешнем браузере: WebView не покидает игру,
-            // возврат — через deep link baryga://oauth/... (см. handleOAuthDeepLink)
-            try { await Linking.openURL(String(data.url)); } catch (_) { }
+            const oauthTarget = String(data.url);
+            // Telegram открываем внутри приложения: внешний браузер у части устройств
+            // закрывается через секунду. Яндекс по-прежнему во внешнем браузере.
+            if (oauthTarget.indexOf('oauth.telegram.org') !== -1) {
+              setOauthUrl(oauthTarget);
+            } else {
+              try { await Linking.openURL(oauthTarget); } catch (_) { }
+            }
             return;
           }
 
@@ -339,6 +349,46 @@ export default function App() {
           
         </View>
       )}
+
+      {/* Вход через Telegram: встроенный WebView вместо внешнего браузера */}
+      <Modal visible={!!oauthUrl} animationType="slide" onRequestClose={() => setOauthUrl(null)}>
+        <View style={styles.oauthScreen}>
+          <View style={styles.oauthHeader}>
+            <Text style={styles.oauthTitle}>Вход через Telegram</Text>
+            <View style={styles.oauthHeaderActions}>
+              <Pressable onPress={() => { if (oauthUrl) { Linking.openURL(oauthUrl).catch(() => { }); } setOauthUrl(null); }}>
+                <Text style={styles.oauthFallback}>В браузере</Text>
+              </Pressable>
+              <Pressable onPress={() => setOauthUrl(null)}>
+                <Text style={styles.oauthClose}>Закрыть</Text>
+              </Pressable>
+            </View>
+          </View>
+          {oauthUrl ? (
+            <WebView
+              source={{ uri: oauthUrl }}
+              javaScriptEnabled={true}
+              domStorageEnabled={true}
+              setSupportMultipleWindows={false}
+              onShouldStartLoadWithRequest={(req) => {
+                const u = req?.url || '';
+                if (u.indexOf('baryga://oauth/') === 0) {
+                  handleOAuthDeepLink(u, webViewRef);
+                  setOauthUrl(null);
+                  return false;
+                }
+                if (u.indexOf('tg://') === 0 || u.indexOf('intent://') === 0) {
+                  Linking.openURL(u).catch(() => { });
+                  setOauthUrl(null);
+                  return false;
+                }
+                return true;
+              }}
+              style={styles.oauthWebView}
+            />
+          ) : null}
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -418,5 +468,44 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     position: 'absolute',
+  },
+  oauthScreen: {
+    flex: 1,
+    backgroundColor: '#0b1220',
+  },
+  oauthHeader: {
+    paddingTop: 24,
+    paddingBottom: 12,
+    paddingHorizontal: 16,
+    backgroundColor: '#0f172a',
+    borderBottomWidth: 1,
+    borderBottomColor: '#1e293b',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  oauthTitle: {
+    color: '#e2e8f0',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  oauthHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 18,
+  },
+  oauthFallback: {
+    color: '#38bdf8',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  oauthClose: {
+    color: '#94a3b8',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  oauthWebView: {
+    flex: 1,
+    backgroundColor: '#ffffff',
   },
 });
