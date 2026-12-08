@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- fix(cloud): Яндекс-вход на сайте через oauth-bridge.html — устранён 400 redirect_uri (было /play/); мост отдаёт токен opener'у, при блокировке попапа возвращает в /play/#access_token
 - fix(ui): iPhone/Dynamic Island — safe-area перенесена в шапку (без пустой полосы над игрой и двойного статус-бара в standalone), индикатор офлайна сохранён
 - fix(ui): двойной отступ сверху на Android убран — safe-area (верх/низ) теперь только для iOS через @supports (-webkit-touch-callout: none); Android WebView при viewport-fit=cover возвращает в env() высоту статус-бара, а игра и так ниже него
 - fix(cloud): OAuth в приложении через внешний браузер + deep link baryga://oauth/... (новый bridge OPEN_OAUTH, intent-filter в AndroidManifest, обработка Linking в App.tsx) — WebView больше не покидает игру, что чинило «бесконечную загрузку» у Яндекса и мёртвую кнопку Telegram (WebView режет popup виджета); на сайте popup-вход сам закрывается, основное окно подхватывает auth через событие storage
