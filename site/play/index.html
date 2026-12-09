@@ -6884,6 +6884,54 @@
       return cost;
     }
 
+    function getCylinderRepairCost(car, player) {
+      const base = car?.tier === 'budget' ? 22000 : (car?.tier === 'comfort' ? 32000 : 45000);
+      const discount = Math.max(0.4, 1 - (player?.perks?.mechanic || 0) * 0.05);
+      const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
+      return Math.max(8000, Math.round(base * discount * (1 - parts)));
+    }
+
+    function getGbcRepairCost(car, player) {
+      const base = car?.tier === 'budget' ? 14000 : (car?.tier === 'comfort' ? 22000 : (car?.tier === 'business' ? 32000 : 48000));
+      const discount = Math.max(0.4, 1 - (player?.perks?.mechanic || 0) * 0.05);
+      const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
+      return Math.max(6000, Math.round(base * discount * (1 - parts)));
+    }
+
+    function getValveRepairCost(car, player) {
+      const base = car?.tier === 'budget' ? 4500 : (car?.tier === 'comfort' ? 12000 : 26000);
+      const discount = Math.max(0.4, 1 - (player?.perks?.mechanic || 0) * 0.05);
+      const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
+      let cost = Math.max(2500, Math.round(base * discount * (1 - parts)));
+      if ((player?.equipment?.garageTier || 0) < 3) cost = Math.round(cost * 1.40);
+      return cost;
+    }
+
+    function getRodKnockRepairCost(car, player) {
+      const base = car?.tier === 'budget' ? 16000 : (car?.tier === 'comfort' ? 24000 : 38000);
+      const discount = Math.max(0.4, 1 - (player?.perks?.mechanic || 0) * 0.05);
+      const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
+      let cost = Math.max(5000, Math.round(base * discount * (1 - parts)));
+      if ((player?.equipment?.garageTier || 0) < 2) cost = Math.round(cost * 1.35);
+      return cost;
+    }
+
+    function getFuelInjectionRepairCost(car, player, isUltrasound = false) {
+      const base = isUltrasound ? 6500 : 2800;
+      const discount = Math.max(0.5, 1 - (player?.perks?.mechanic || 0) * 0.05);
+      const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
+      let cost = Math.round(base * discount * (1 - parts));
+      if ((player?.equipment?.garageTier || 0) === 0) cost = Math.round(cost * 1.40);
+      return cost;
+    }
+
+    function getCarbRepairCost(car, player, isOriginal = false) {
+      const def = (car?.mechanicalDefect && typeof car.mechanicalDefect === 'object') ? car.mechanicalDefect : { cost: 4200 };
+      const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
+      let cost = isOriginal ? (def?.cost || 4200) : Math.round((def?.cost || 4200) * 0.7);
+      return Math.round(cost * (1 - parts));
+    }
+
     // «Живой» симптом скрытых дефектов ДВС: короткая улика в карточке лота до покупки,
     // чтобы находка в СТО логично подтверждала замеченное, а не появлялась из ниоткуда.
     function getCarSymptomHint(car) {
@@ -20504,10 +20552,7 @@
           showPush('Требуется цех!', '🔒 Капитальный ремонт ЦПГ своими силами заблокирован до покупки «Моторный кран + сварка» (Тир 3).');
           return;
         }
-        const baseCost = car.tier === 'budget' ? 22000 : (car.tier === 'comfort' ? 32000 : 45000);
-        const discount = 1 - (player.perks.mechanic * 0.05);
-        const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
-        const cost = Math.max(8000, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
+        const cost = getCylinderRepairCost(car, player);
 
         if (player.cash < cost) {
           showPush('Недостаточно денег', `На гильзовку блока ЦПГ требуется ${cost.toLocaleString()} ₽.`);
@@ -20545,7 +20590,9 @@
                 cylinderScoring: [false, false, false, false]
               }
             };
-            return syncCarPriceAfterRepair(updated, player.level);
+            const diagnosed = syncCarDiagnostics(updated);
+            diagnosed.knownDefects = (diagnosed.knownDefects || []).filter(d => d !== 'cylinder_scoring');
+            return syncCarPriceAfterRepair(diagnosed, player.level);
           }));
           showPush('ЦПГ восстановлена!', 'Задиры гильз устранены. Блок загильзован, мотор шепчет!');
         });
@@ -20562,9 +20609,7 @@
           return;
         }
         const baseCost = car.tier === 'budget' ? 14000 : (car.tier === 'comfort' ? 22000 : (car.tier === 'business' ? 32000 : 48000));
-        const discount = 1 - (player.perks.mechanic * 0.05);
-        const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
-        const cost = Math.max(6000, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
+        const cost = getGbcRepairCost(car, player);
 
         if (player.cash < cost) {
           showPush('Недостаточно денег', `На ремонт ГБЦ и устранение эмульсии требуется ${cost.toLocaleString()} ₽.`);
@@ -20626,13 +20671,7 @@
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'repair', travelStateRef.current || travelState);
         if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
         const isOutsourced = (player.equipment?.garageTier || 0) < 3;
-        const baseCost = car.tier === 'budget' ? 4500 : (car.tier === 'comfort' ? 12000 : 26000);
-        const discount = 1 - (player.perks.mechanic * 0.05);
-        const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
-        let cost = Math.max(2500, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
-        if (isOutsourced) {
-          cost = Math.round(cost * 1.40); // Наценка +40% стороннего СТО в пустом гараже
-        }
+        const cost = getValveRepairCost(car, player);
 
         if (player.cash < cost) {
           showPush('Недостаточно денег', `На переборку ГБЦ и регулировку клапанов требуется ${cost.toLocaleString()} ₽.`);
@@ -20691,13 +20730,7 @@
         if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
 
         const baseCost = car.tier === 'budget' ? 16000 : (car.tier === 'comfort' ? 24000 : 38000);
-        const discount = 1 - (player.perks.mechanic * 0.05);
-        const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
-        const isOutsourced = (player.equipment?.garageTier || 0) < 2;
-        let cost = Math.max(5000, Math.round(baseCost * Math.max(0.4, discount) * (1 - partsDiscount)));
-        if (isOutsourced) {
-          cost = Math.round(cost * 1.35);
-        }
+        const cost = getRodKnockRepairCost(car, player);
 
         if (player.cash < cost) {
           showPush('Недостаточно денег', `На замену шатунных вкладышей и полировку КВ требуется ${cost.toLocaleString()} ₽.`);
@@ -20926,13 +20959,7 @@
         if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
 
         const isOutsourced = (player.equipment?.garageTier || 0) === 0;
-        const baseCost = isUltrasound ? 6500 : 2800;
-        const discount = 1 - (player.perks.mechanic * 0.05);
-        const partsDiscount = BALANCE_CONFIG.getRepairPartsDiscount(player.mastery);
-        let cost = Math.round(baseCost * Math.max(0.5, discount) * (1 - partsDiscount));
-        if (isOutsourced) {
-          cost = Math.round(cost * 1.40); // Наценка +40% стороннего СТО в пустом гараже
-        }
+        const cost = getFuelInjectionRepairCost(car, player, isUltrasound);
 
         if (player.cash < cost) {
           showPush('Недостаточно денег', `На обслуживание топливной системы требуется ${cost.toLocaleString()} ₽.`);
@@ -21061,8 +21088,13 @@
         const isCarbRepair = Boolean(car.mechanicalDefect);
         if (!isCarbRepair && (!car.obdErrors || car.obdErrors.length === 0)) return;
         const mechFault = resolveEngineFault(car);
+        const hasScoring = Boolean(car.hasCylinderScuffs || car.hidden?.cylinderScoring?.some?.(Boolean));
         if (!isCarbRepair && (mechFault === 'chain' || mechFault === 'bearing')) {
           showPush('Нужен механический ремонт', 'Замена лампы не устранит причину: сначала замените цепь ГРМ или навесной подшипник.');
+          return;
+        }
+        if (!isCarbRepair && (mechFault === 'rod_knock' || hasScoring)) {
+          showPush('Нужен механический ремонт', 'Замена лампы не устранит причину: сначала отремонтируйте КШМ или задиры ЦПГ.');
           return;
         }
 
@@ -21074,8 +21106,7 @@
         if (isCarbRepair) {
           const def = (car.mechanicalDefect && typeof car.mechanicalDefect === 'object') ? car.mechanicalDefect : { cost: 4200 };
           defectName = def.name || 'Засор жиклёров карбюратора';
-          cost = isOriginal ? (def?.cost || 4200) : Math.round((def?.cost || 4200) * 0.7);
-          cost = Math.round(cost * (1 - partsDiscount));
+          cost = getCarbRepairCost(car, player, isOriginal);
         } else {
           const rawErr = car.obdErrors && car.obdErrors[0];
           const err = (rawErr && typeof rawErr === 'object') ? rawErr : { code: 'P0000', name: 'Check Engine', cost: 7500 };
@@ -30313,7 +30344,31 @@
                               <div className="grid grid-cols-2 gap-2 text-xs">
                                 {(() => {
                                   const hasP0016 = (targetCar.obdErrors || []).some(e => e && e.code === 'P0016');
+                                  const hasP0300 = (targetCar.obdErrors || []).some(e => e && e.code === 'P0300');
                                   const timingFault = targetCar.hidden?.engineFault;
+                                  const hasScoring = Boolean(targetCar.hasCylinderScuffs || targetCar.hidden?.cylinderScoring?.some?.(Boolean));
+                                  const rodFault = targetCar.hasRodKnock || targetCar.engineDefect === 'rod_knock' || timingFault === 'rod_knock';
+                                  if (hasP0300 && (hasScoring || rodFault)) {
+                                    if (hasScoring) {
+                                      return (
+                                        <button
+                                          disabled={(player.equipment?.garageTier || 0) < 3}
+                                          onClick={() => repairCylinderScoring(targetCar.id)}
+                                          className={`col-span-2 p-2 border rounded-xl text-xs font-bold transition ${(player.equipment?.garageTier || 0) < 3 ? 'bg-slate-900 border-slate-800 text-slate-500 cursor-not-allowed' : 'bg-rose-950 hover:bg-rose-900/80 border-rose-500/50 text-rose-300 active:scale-95'}`}
+                                        >
+                                          {(player.equipment?.garageTier || 0) < 3 ? '🔒 Нужен Цех Тир 3' : 'Капремонт ЦПГ'} (~{getCylinderRepairCost(targetCar, player).toLocaleString()} ₽)
+                                        </button>
+                                      );
+                                    }
+                                    return (
+                                      <button
+                                        onClick={() => repairRodKnock(targetCar.id)}
+                                        className="col-span-2 p-2 bg-rose-950 hover:bg-rose-900/80 border border-rose-500/50 text-rose-300 font-bold rounded-xl text-xs active:scale-95 transition"
+                                      >
+                                        Капремонт КШМ (~{getRodKnockRepairCost(targetCar, player).toLocaleString()} ₽)
+                                      </button>
+                                    );
+                                  }
                                   if (hasP0016 && (timingFault === 'chain' || timingFault === 'bearing')) {
                                     return (
                                       <button
@@ -30451,7 +30506,7 @@
                                   className="w-full py-2 bg-slate-900 border border-slate-800 text-slate-500 font-bold rounded-xl text-xs cursor-not-allowed flex items-center justify-center gap-1.5"
                                 >
                                   <i className="fa-solid fa-lock text-rose-400"></i>
-                                  <span>Капремонт ЦПГ (~{targetCar.tier === 'budget' ? '22 000' : '32 000'} ₽)</span>
+                                  <span>Капремонт ЦПГ (~{getCylinderRepairCost(targetCar, player).toLocaleString()} ₽)</span>
                                 </button>
                                 <div className="text-[10px] text-rose-400 font-bold flex items-center justify-center gap-1">
                                   <span>🔒 Требуется «Моторный кран + сварка» (Цех Тир 3)</span>
@@ -30463,7 +30518,7 @@
                                 className="w-full py-2 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-bold rounded-xl text-xs active:scale-95 transition shadow-lg shadow-rose-950/40 flex items-center justify-center gap-1.5"
                               >
                                 <i className="fa-solid fa-wrench"></i>
-                                <span>Капремонт ЦПГ: гильзовка блока (~{targetCar.tier === 'budget' ? '22 000' : '32 000'} ₽)</span>
+                                <span>Капремонт ЦПГ: гильзовка блока (~{getCylinderRepairCost(targetCar, player).toLocaleString()} ₽)</span>
                               </button>
                             )}
                           </div>
@@ -30519,7 +30574,7 @@
                                 className="w-full py-2 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-bold rounded-xl text-xs active:scale-95 transition shadow-lg shadow-rose-950/40 flex items-center justify-center gap-1.5"
                               >
                                 <i className="fa-solid fa-wrench"></i>
-                                <span>Ремонт ГБЦ: замена прокладки и шлифовка (~{targetCar.tier === 'budget' ? '14 000' : '22 000'} ₽)</span>
+                                <span>Ремонт ГБЦ: замена прокладки и шлифовка (~{getGbcRepairCost(targetCar, player).toLocaleString()} ₽)</span>
                               </button>
                             )}
                           </div>
@@ -30561,7 +30616,7 @@
                               className="w-full py-2 bg-amber-600 hover:bg-amber-500 text-slate-950 font-black rounded-xl text-xs active:scale-95 transition shadow-lg shadow-amber-950/40 flex items-center justify-center gap-1.5"
                             >
                               <i className="fa-solid fa-screwdriver-wrench"></i>
-                              <span>Ремонт ГБЦ: притирка и регулировка клапанов (~{targetCar.tier === 'budget' ? '12 000' : '18 000'} ₽)</span>
+                              <span>Ремонт ГБЦ: притирка и регулировка клапанов (~{getValveRepairCost(targetCar, player).toLocaleString()} ₽)</span>
                             </button>
                           </div>
                         ) : (targetCar.hasRodKnock || targetCar.engineDefect === 'rod_knock' || (targetCar.engineDefect && targetCar.engineDefect !== 'lifters') || (targetCar.engineHealth !== undefined && targetCar.engineHealth < 100)) ? (
@@ -30583,7 +30638,7 @@
                               className="w-full py-2 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-bold rounded-xl text-xs active:scale-95 transition shadow-lg shadow-rose-950/40 flex items-center justify-center gap-1.5"
                             >
                               <i className="fa-solid fa-wrench"></i>
-                              <span>Капремонт КШМ: замена вкладышей и полировка КВ (~{targetCar.tier === 'budget' ? '16 000' : (targetCar.tier === 'comfort' ? '24 000' : '38 000')} ₽{(player.equipment?.garageTier || 0) < 2 ? ', на стороне +35%' : ''})</span>
+                              <span>Капремонт КШМ: замена вкладышей и полировка КВ (~{getRodKnockRepairCost(targetCar, player).toLocaleString()} ₽)</span>
                             </button>
                           </div>
                         ) : (!targetCar.engineChecked && (targetCar.hidden?.valveDefects?.some(Boolean) || targetCar.hidden?.engineFault === 'lifters')) ? (
@@ -30624,13 +30679,13 @@
                                 onClick={() => repairCheckEngine(targetCar.id, false)}
                                 className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 font-bold rounded-xl text-xs active:scale-95 transition"
                               >
-                                Настройка в гараже (~{Math.round((targetCar.mechanicalDefect?.cost || 4200) * 0.7)} ₽)
+                                Настройка в гараже (~{getCarbRepairCost(targetCar, player, false).toLocaleString()} ₽)
                               </button>
                               <button
                                 onClick={() => repairCheckEngine(targetCar.id, true)}
                                 className="p-2 bg-emerald-950 hover:bg-emerald-900/80 border border-emerald-500/50 text-emerald-300 font-bold rounded-xl text-xs active:scale-95 transition"
                               >
-                                Ремкомплект жиклёров ({targetCar.mechanicalDefect?.cost || 4500} ₽)
+                                Ремкомплект жиклёров ({getCarbRepairCost(targetCar, player, true).toLocaleString()} ₽)
                               </button>
                             </div>
                           </div>
@@ -30651,13 +30706,13 @@
                                 onClick={() => repairFuelInjection(targetCar.id, false)}
                                 className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 font-bold rounded-xl text-xs active:scale-95 transition"
                               >
-                                Промывка дросселя (2 800 ₽)
+                                Промывка дросселя ({getFuelInjectionRepairCost(targetCar, player, false).toLocaleString()} ₽)
                               </button>
                               <button
                                 onClick={() => repairFuelInjection(targetCar.id, true)}
                                 className="p-2 bg-emerald-950 hover:bg-emerald-900/80 border border-emerald-500/50 text-emerald-300 font-bold rounded-xl text-xs active:scale-95 transition"
                               >
-                                Ультразвук на стенде (6 500 ₽)
+                                Ультразвук на стенде ({getFuelInjectionRepairCost(targetCar, player, true).toLocaleString()} ₽)
                               </button>
                             </div>
                           </div>
