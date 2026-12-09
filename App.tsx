@@ -178,7 +178,7 @@ export default function App() {
             handleOAuthDeepLink(url, webViewRef);
           }
         }}
-        originWhitelist={['*']}
+        originWhitelist={['file://*', 'https://romchik1021.github.io', 'https://baryga-game.website.yandexcloud.net']}
         source={{ html: htmlContent, baseUrl: 'file:///android_asset/' }}
         injectedJavaScriptBeforeContentLoaded="window.__DSH_NATIVE_ADS__ = true; true;"
         javaScriptEnabled={true}
@@ -188,7 +188,7 @@ export default function App() {
         allowUniversalAccessFromFileURLs={true}
         allowsInlineMediaPlayback={true}
         mediaPlaybackRequiresUserAction={false}
-        mixedContentMode="always"
+        mixedContentMode="never"
         style={styles.webview}
         scalesPageToFit={false}
         showsVerticalScrollIndicator={false}
@@ -210,6 +210,15 @@ export default function App() {
             webViewRef.current?.injectJavaScript(
               `window.__onYandexAuth && window.__onYandexAuth(${JSON.stringify(token)}); true;`
             );
+            return false;
+          }
+          const isAllowedHost =
+            url.startsWith('file://') ||
+            url.startsWith('about:') ||
+            url.startsWith('https://romchik1021.github.io') ||
+            url.startsWith('https://baryga-game.website.yandexcloud.net');
+          if (/^(https?:|tg:)/i.test(url) && !isAllowedHost) {
+            Linking.openURL(url).catch(() => { });
             return false;
           }
           return true;

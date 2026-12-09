@@ -1922,7 +1922,13 @@
           display: none;
         }
         .phone-status-bar {
-          justify-content: flex-end;
+          justify-content: flex-end !important;
+        }
+        .phone-status-bar .status-bar-notif-btn {
+          background-color: #0f172a !important;
+          border-color: #334155 !important;
+          color: #e2e8f0 !important;
+          font-size: 11px !important;
         }
       }
       [class~="fixed"][class~="inset-0"][class~="flex-col"]:not([class~="items-center"]) {
@@ -6838,6 +6844,46 @@
       );
     }
 
+    const CHECK_ENGINE_TIER_MULT = {
+      budget: 0.8,
+      comfort: 1.3,
+      business: 2.2,
+      premium: 3.5,
+      sport: 5.0,
+      luxury: 6.0
+    };
+
+    function getCheckEngineRepairCost(car, player, isOriginal = false) {
+      const garageTier = player?.equipment?.garageTier || 0;
+      let discount = Math.max(0.2, 1 - (player?.perks?.mechanic || 0) * 0.05);
+      if (garageTier === 1) discount *= 0.75;
+      if (garageTier >= 2) discount *= 0.50;
+      const err = (Array.isArray(car?.obdErrors) ? car.obdErrors[0] : null) || { cost: 7500 };
+      const multiplier = CHECK_ENGINE_TIER_MULT[car?.tier] || 1.0;
+      const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
+      let cost = Math.round((err?.cost || 7500) * multiplier * discount * (1 - parts));
+      if (isOriginal) cost = Math.round(cost * 1.35);
+      if (garageTier === 0) cost = Math.round(cost * 1.40);
+      return cost;
+    }
+
+    function getTimingRepairCost(car, player) {
+      const baseByTier = {
+        budget: 18000,
+        comfort: 26000,
+        business: 38000,
+        premium: 50000,
+        sport: 55000,
+        luxury: 60000
+      };
+      const base = baseByTier[car?.tier] || 18000;
+      const discount = Math.max(0.4, 1 - (player?.perks?.mechanic || 0) * 0.05);
+      const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
+      let cost = Math.max(6000, Math.round(base * discount * (1 - parts)));
+      if ((player?.equipment?.garageTier || 0) < 2) cost = Math.round(cost * 1.35);
+      return cost;
+    }
+
     // «Живой» симптом скрытых дефектов ДВС: короткая улика в карточке лота до покупки,
     // чтобы находка в СТО логично подтверждала замеченное, а не появлялась из ниоткуда.
     function getCarSymptomHint(car) {
@@ -6980,8 +7026,9 @@
         const obdErrors = Array.isArray(car.obdErrors) ? car.obdErrors : [];
         obdErrors.forEach(err => {
           const repairCost = Number(getDefectBaseRepairCost('obd', car, err)) || 0;
-          const minRub = (cfg.OBD_ERROR_PENALTY_MIN_PCT || 0.002) * baseMarket;
-          const maxRub = (cfg.OBD_ERROR_PENALTY_MAX_PCT || 0.02) * baseMarket;
+          const isMechCode = err && err.code === 'P0016';
+          const minRub = (isMechCode ? (cfg.MECHANICAL_PENALTY_MIN_PCT || 0.01) : (cfg.OBD_ERROR_PENALTY_MIN_PCT || 0.002)) * baseMarket;
+          const maxRub = (isMechCode ? (cfg.MECHANICAL_PENALTY_MAX_PCT || 0.08) : (cfg.OBD_ERROR_PENALTY_MAX_PCT || 0.02)) * baseMarket;
           const penaltyRub = clamp(repairCost * penaltyMult, minRub, maxRub);
           const penaltyPct = penaltyRub / baseMarket;
           totalPenalty += penaltyPct;
@@ -10039,14 +10086,13 @@
                       <button
                         key={g.key}
                         type="button"
-                        disabled={g.discount <= 0}
                         data-ftue-target={(g.defects || []).includes('fender_rr') ? 'chat-arg-defect' : undefined}
                         onClick={() => {
-                          if (g.discount <= 0) return;
-                          onSendMessage(`Скиньте за дефект (${g.name}), тут скидка минимум ${g.discount.toLocaleString()} ₽!`, g.key);
+                          const discountPart = g.discount > 0 ? `, тут скидка минимум ${g.discount.toLocaleString()} ₽` : '';
+                          onSendMessage(`Скиньте за дефект (${g.name})${discountPart}!`, g.key);
                           setArgsOpen(false);
                         }}
-                        className={`w-full text-left px-2 py-1.5 rounded-lg text-[10px] font-bold border transition ${g.discount <= 0 ? 'opacity-60 cursor-not-allowed bg-slate-900 text-slate-500 border-slate-700' : `active:scale-95 ${badgeColor}`}`}
+                        className={`w-full text-left px-2 py-1.5 rounded-lg text-[10px] font-bold border active:scale-95 transition ${badgeColor}`}
                       >
                         <div className="truncate">{g.name}</div>
                         <div className="text-[8px] font-normal opacity-70 truncate">{g.detail}</div>
@@ -20702,6 +20748,72 @@
         });
       };
 
+      const repairTimingDrive = (carId) => {
+        if (!tryAcquireActionLock(600)) return;
+        if (!ensureRepairWorkshop()) return;
+        const car = (garageRef.current || garage).find(c => c.id === carId);
+        if (!car) return;
+        const actionCheck = canPerformCarAction(car, playerRef.current || player, 'repair', travelStateRef.current || travelState);
+        if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
+
+        const fault = resolveEngineFault(car);
+        if (fault !== 'chain' && fault !== 'bearing') {
+          showPush('Не требуется', 'Механической неисправности привода ГРМ сейчас нет.');
+          return;
+        }
+
+        const isChain = fault === 'chain';
+        const cost = getTimingRepairCost(car, player);
+        if (player.cash < cost) {
+          showPush('Недостаточно денег', `На ${isChain ? 'замену цепи ГРМ' : 'замену подшипника навесного'} требуется ${cost.toLocaleString()} ₽.`);
+          return;
+        }
+
+        performAction('REPAIR_PART', () => {
+          setPlayer(p => ({
+            ...p,
+            cash: p.cash - cost,
+            repairsCount: (p.repairsCount || 0) + 1,
+            mastery: {
+              ...(p.mastery || { inspectionsCount: 0, bargainsCount: 0, repairsCount: 0 }),
+              repairsCount: ((p.mastery && p.mastery.repairsCount) || 0) + 1
+            },
+            rep: Math.min(5.0, p.rep + 0.15)
+          }));
+          setDailyStats(prev => ({ ...prev, repairCosts: prev.repairCosts + cost }));
+          addBankRecord('expense', `${isChain ? 'Замена цепи ГРМ' : 'Замена подшипника навесного'}: ${car.fullName}`, cost, 'repair');
+          addXP(55);
+          if (car.fromAuction || car.isAuctionCar) checkAchievements('auction_restorer');
+          sfx.playCash();
+
+          setGarage(prev => prev.map(c => {
+            if (c.id !== carId) return c;
+            const updated = {
+              hasRealRepair: true,
+              ...c,
+              engineDefect: null,
+              engineIssue: null,
+              detectedEngineIssue: null,
+              engineHealth: 100,
+              engineChecked: true,
+              repairSpent: (c.repairSpent || 0) + cost,
+              knownDefects: (c.knownDefects || []).filter(d => d !== 'chain' && d !== 'bearing' && d !== 'engine_audio'),
+              hidden: {
+                ...(c.hidden || {}),
+                engineFault: 'normal'
+              }
+            };
+            const diagnosed = syncCarDiagnostics(updated);
+            diagnosed.knownDefects = (diagnosed.knownDefects || []).filter(d => d !== 'chain' && d !== 'bearing' && d !== 'engine_audio');
+            return syncCarPriceAfterRepair(diagnosed, player.level);
+          }));
+          showPush(
+            isChain ? 'Цепь ГРМ заменена!' : 'Подшипник заменён!',
+            isChain ? 'Цепь, натяжитель и успокоители новые. Дребезг и P0016 устранены.' : 'Навесной подшипник заменён, гул и P0016 устранены.'
+          );
+        });
+      };
+
       const repairBodyPaint = (carId, targetPartId = null) => {
         if (!tryAcquireActionLock(700)) return;
         if (!ensureRepairWorkshop()) return;
@@ -20948,6 +21060,11 @@
 
         const isCarbRepair = Boolean(car.mechanicalDefect);
         if (!isCarbRepair && (!car.obdErrors || car.obdErrors.length === 0)) return;
+        const mechFault = resolveEngineFault(car);
+        if (!isCarbRepair && (mechFault === 'chain' || mechFault === 'bearing')) {
+          showPush('Нужен механический ремонт', 'Замена лампы не устранит причину: сначала замените цепь ГРМ или навесной подшипник.');
+          return;
+        }
 
         let cost = 0;
         let defectName = '';
@@ -20963,27 +21080,7 @@
           const rawErr = car.obdErrors && car.obdErrors[0];
           const err = (rawErr && typeof rawErr === 'object') ? rawErr : { code: 'P0000', name: 'Check Engine', cost: 7500 };
           defectName = `[${err.code}] ${err.name || 'Check Engine'}`;
-
-          const garageTier = player.equipment?.garageTier || 0;
-          let discount = 1 - (player.perks.mechanic * 0.05);
-          if (garageTier === 1) discount *= 0.75;
-          if (garageTier >= 2) discount *= 0.50;
-
-          const tierMultipliers = {
-            budget: 0.8,
-            comfort: 1.3,
-            business: 2.2,
-            premium: 3.5,
-            sport: 5.0,
-            luxury: 6.0
-          };
-          const multiplier = tierMultipliers[car.tier] || 1.0;
-
-          cost = Math.round((err?.cost || 7500) * multiplier * Math.max(0.2, discount) * (1 - partsDiscount));
-          if (isOriginal) cost = Math.round(cost * 1.35);
-        }
-        if ((player.equipment?.garageTier || 0) === 0) {
-          cost = Math.round(cost * 1.40); // Наценка +40% стороннего сервиса при пустом гараже
+          cost = getCheckEngineRepairCost(car, player, isOriginal);
         }
 
         if (player.cash < cost) {
@@ -29557,6 +29654,8 @@
 
                 const probedCount = getMeasuredBodyZones(targetCar).length;
                 const hasErrors = targetCar.obdErrors && targetCar.obdErrors.length > 0;
+                const hasP0016 = (targetCar.obdErrors || []).some(e => e && e.code === 'P0016');
+                const timingFault = targetCar.hidden?.engineFault;
                 const isDublikat = targetCar.hidden?.isDuplicateTitle || targetCar.hidden?.hasDublikatPTS;
                 const isPtsChecked = Boolean((targetCar.legalCheckedTiers && targetCar.legalCheckedTiers.includes(1)) || (targetCar.legalCheckedTier || 0) >= 1);
                 const scrapValue = Math.max(8000, Math.round((targetCar.currentValue || targetCar.marketValue || targetCar.govPrice || 50000) * 0.30));
@@ -29583,7 +29682,9 @@
                   targetCar.knownDefects?.includes('valves_slack') ||
                   targetCar.knownDefects?.includes('carb_jets') ||
                   targetCar.knownDefects?.includes('rod_knock') ||
-                  targetCar.knownDefects?.includes('engine_audio')
+                  targetCar.knownDefects?.includes('engine_audio') ||
+                  timingFault === 'chain' ||
+                  timingFault === 'bearing'
                 );
 
                 return (
@@ -29895,6 +29996,19 @@
                         );
                       })()}
 
+                      {/* Предупреждение: вложения уже выше потолка продажи */}
+                      {baseCost > analysis.maxAllowedRub && (
+                        <div className="p-3 rounded-2xl bg-rose-950/50 border border-rose-500/50 text-rose-200 flex items-start gap-2.5">
+                          <i className="fa-solid fa-triangle-exclamation text-rose-400 mt-0.5"></i>
+                          <div className="text-[11px] leading-snug">
+                            <div className="font-black">Сделка уйдёт в минус</div>
+                            <div className="text-rose-300/90 mt-0.5">
+                              Вложено {baseCost.toLocaleString()} ₽, потолок продажи {analysis.maxAllowedRub.toLocaleString()} ₽. При любой цене ниже вложений вы потеряете деньги.
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
                       {/* Панель быстрой наценки и инпут цены */}
                       <div className="p-3.5 sm:p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-2.5">
                         <div className="flex flex-col gap-2">
@@ -30197,18 +30311,36 @@
                                 <span className="text-[10px] text-rose-400/80 font-mono">Check Engine</span>
                               </div>
                               <div className="grid grid-cols-2 gap-2 text-xs">
-                                <button
-                                  onClick={() => repairCheckEngine(targetCar.id, false)}
-                                  className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-bold rounded-xl text-xs active:scale-95 transition"
-                                >
-                                  Ремонт дубликатом
-                                </button>
-                                <button
-                                  onClick={() => repairCheckEngine(targetCar.id, true)}
-                                  className="p-2 bg-emerald-950 hover:bg-emerald-900/80 border border-emerald-500/50 text-emerald-300 font-bold rounded-xl text-xs active:scale-95 transition"
-                                >
-                                  Оригинал + чеки (+реп)
-                                </button>
+                                {(() => {
+                                  const hasP0016 = (targetCar.obdErrors || []).some(e => e && e.code === 'P0016');
+                                  const timingFault = targetCar.hidden?.engineFault;
+                                  if (hasP0016 && (timingFault === 'chain' || timingFault === 'bearing')) {
+                                    return (
+                                      <button
+                                        onClick={() => repairTimingDrive(targetCar.id)}
+                                        className="col-span-2 p-2 bg-sky-950 hover:bg-sky-900/80 border border-sky-500/50 text-sky-300 font-bold rounded-xl text-xs active:scale-95 transition"
+                                      >
+                                        {timingFault === 'chain' ? 'Замена цепи ГРМ' : 'Замена подшипника навесного'} (~{getTimingRepairCost(targetCar, player).toLocaleString()} ₽)
+                                      </button>
+                                    );
+                                  }
+                                  return (
+                                    <>
+                                      <button
+                                        onClick={() => repairCheckEngine(targetCar.id, false)}
+                                        className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-bold rounded-xl text-xs active:scale-95 transition"
+                                      >
+                                        Ремонт дубликатом (~{getCheckEngineRepairCost(targetCar, player, false).toLocaleString()} ₽)
+                                      </button>
+                                      <button
+                                        onClick={() => repairCheckEngine(targetCar.id, true)}
+                                        className="p-2 bg-emerald-950 hover:bg-emerald-900/80 border border-emerald-500/50 text-emerald-300 font-bold rounded-xl text-xs active:scale-95 transition"
+                                      >
+                                        Оригинал + чеки (~{getCheckEngineRepairCost(targetCar, player, true).toLocaleString()} ₽)
+                                      </button>
+                                    </>
+                                  );
+                                })()}
                                 <button
                                   onClick={() => tapeCheckEngine(targetCar.id)}
                                   className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 font-bold rounded-xl text-xs active:scale-95 transition"
@@ -30267,6 +30399,35 @@
                             </div>
                           )}
                         </div>
+
+                        {timingFault && timingFault !== 'normal' && !hasP0016 && (
+                          <div className="bg-sky-950/40 border border-sky-500/40 p-3 rounded-2xl space-y-2">
+                            <div className="flex justify-between items-center gap-2">
+                              <span className="text-xs font-bold text-sky-300 flex items-center gap-1.5">
+                                <i className="fa-solid fa-link text-sky-400"></i>
+                                <span>{timingFault === 'chain' ? 'Растянута цепь ГРМ' : 'Изношен подшипник навесного'}</span>
+                              </span>
+                              <span className="text-[10px] text-sky-400/80 font-mono">Механика</span>
+                            </div>
+                            <div className="text-[10px] text-slate-400">
+                              {timingFault === 'chain'
+                                ? 'Цепь и натяжитель под замену. После ремонта P0016 не вернётся.'
+                                : 'Подшипник навесного оборудования под замену. После ремонта P0016 не вернётся.'}
+                            </div>
+                            {(player.equipment?.garageTier || 0) < 1 ? (
+                              <button disabled className="w-full py-2 bg-slate-900 border border-slate-800 text-slate-500 font-bold rounded-xl text-xs cursor-not-allowed">
+                                🔒 Нужен «Подъёмник и стапель» (Цех Тир 1)
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => repairTimingDrive(targetCar.id)}
+                                className="w-full py-2 bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-500 hover:to-cyan-500 text-white font-bold rounded-xl text-xs active:scale-95 transition"
+                              >
+                                {timingFault === 'chain' ? 'Замена цепи ГРМ' : 'Замена подшипника'} (~{getTimingRepairCost(targetCar, player).toLocaleString()} ₽)
+                              </button>
+                            )}
+                          </div>
+                        )}
 
                         {/* 3. БЛОКИ РЕМОНТА СТРОГО ПО НАЛИЧИЮ ДЕФЕКТОВ */}
 
