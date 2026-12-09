@@ -26,7 +26,7 @@
     },
     "android": {
       "package": "com.baryga.game",
-      "versionCode": 122,
+      "versionCode": 123,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#030712"
