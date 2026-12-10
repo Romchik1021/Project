@@ -1,5 +1,9 @@
 # Changelog — «Барыга: Автоимперия»
 
+## [1.0.8] — 2026-12-10 (124)
+
+- chore(release): versionCode 124 — Yandex Mobile Ads SDK обновлён с 8.7.0 до 8.8.0.
+
 ## [1.0.8] — 2026-12-10 (123)
 
 - chore(release): versionCode 123 — новая сборка после публикации 122 на сайте.
@@ -87,6 +91,7 @@
 - fix(cloud): Telegram-вход на iPhone/Safari — страница перезагружается с #tgAuthResult, декодируем auth сами, а не ждём виджет (стейт сбрасывается)
 - fix(cloud): app-вход Яндекс/TG через промежуточную oauth-bridge.html (кастомная схема baryga:// у OAuth-провайдеров не принимается — был 400) + очередь deep link в App.tsx, если WebView ещё не готов
 - fix(cloud): Яндекс-вход на зеркале через popup-мост основного домена (?yaoauth=1, postMessage) — URI зеркала не прописан в Callback URL; повтор при сбое save/load; код ошибки в пуше; bridge всегда с кнопкой «Открыть игру»
+
 
 
 
