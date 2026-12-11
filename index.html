@@ -4015,6 +4015,7 @@
         MAKE_DEAL: { id: 'deal', baseEnergy: 8, floorEnergy: 4, label: 'Торг и оформление' },
         FREELANCE_ORDER: { id: 'freelance', baseEnergy: 14, floorEnergy: 8, label: 'Выездной подбор' },
         REPAIR_PART: { id: 'repair', baseEnergy: 12, floorEnergy: 7, label: 'Ремонт узла' },
+        PRO_CODING: { id: 'pro_coding', baseEnergy: 10, floorEnergy: 5, label: 'Кодирование ЭБУ' },
         DETAILING: { id: 'detailing', baseEnergy: 5, floorEnergy: 2, label: 'Мойка и полировка' },
         AUCTION_BOX: { id: 'auction', baseEnergy: 18, floorEnergy: 10, label: 'Вскрытие бокса' }
       },
@@ -4061,7 +4062,7 @@
         OBD_ERROR_PENALTY_MAX_PCT: 0.02,  // Защитный потолок: 2.0% от рынка
         MIN_FACTOR: 0.70,             // итог не ниже 0.70
         DETAILING_BONUS: 0.06,        // +6% детейлинг (флаг car.isDetailed)
-        PRO_CODING_BONUS: 0.08,       // +8% кодирование блоков ЭБУ (car.isCodedExtra)
+        PRO_CODING_BONUS: 0.05,       // +5% к кодированию блоков ЭБУ (car.isCodedExtra), IT-бонус сверху до +15%
         ORIGINAL_HISTORY_BONUS: 0.04  // +4% белая история запчастей (car.isOriginalServiced)
       },
 
@@ -4639,7 +4640,7 @@
       { key: 'bargain', title: 'Красноречие', desc: '+5% за ранг к скидке за каждый аргумент в торге (до +25% на 5-м ранге)', maxLevel: 5 },
       { key: 'logistics', title: 'Логист', desc: 'Скидка на билеты между городами (-10% за ур., до -50%)', maxLevel: 5 },
       { key: 'media', title: 'Медиа-гуру', desc: '+25% к приросту подписчиков в блоге', maxLevel: 5 },
-      { key: 'it_diagnostic', title: 'IT-Диагност', desc: '+15% точности сканера ELM 327 и +15% навара с кодирования PROS', maxLevel: 5 },
+      { key: 'it_diagnostic', title: 'IT-Диагност', desc: '+15% точности сканера ELM 327 и +3% за ранг к бонусу кодирования PROS', maxLevel: 5 },
       { key: 'lawyer', title: 'Юрист / Безопасник', desc: 'Скидка -10% за ранг на платные базы (ГИБДД, РСА, Антифрод), до -50%', maxLevel: 5 },
       { key: 'dismantle', title: 'Король Разборок', desc: '+20% к выручке от продажи снятых ништяков', maxLevel: 5 },
       { key: 'garage_boss', title: 'Шеф Гаража', desc: '+15% за ранг к оплате сервисных заказов и -1 ⚡ за ранг на ремонт', maxLevel: 5 },
@@ -6992,7 +6993,7 @@
           OBD_ERROR_PENALTY_MAX_PCT: 0.02,
           MIN_FACTOR: 0.70,
           DETAILING_BONUS: 0.06,
-          PRO_CODING_BONUS: 0.08,
+          PRO_CODING_BONUS: 0.05,
           ORIGINAL_HISTORY_BONUS: 0.04
         };
 
@@ -7098,12 +7099,14 @@
         breakdown.push(`Детейлинг и зеркальный глянец +${(cfg.DETAILING_BONUS * 100).toFixed(1).replace('.0', '')}%`);
       }
       if (car.isCodedExtra) {
-        bonusMultiplier += (cfg.PRO_CODING_BONUS || 0.08);
-        breakdown.push(`PROS адаптация ЭБУ +${((cfg.PRO_CODING_BONUS || 0.08) * 100).toFixed(1).replace('.0', '')}%`);
-      }
-      if (Number(car.prosItBoost) > 1) {
-        bonusMultiplier *= Number(car.prosItBoost);
-        breakdown.push(`IT-Диагност +${Math.round((Number(car.prosItBoost) - 1) * 100)}%`);
+        const codingBonus = cfg.PRO_CODING_BONUS || 0.05;
+        bonusMultiplier += codingBonus;
+        breakdown.push(`PROS адаптация ЭБУ +${(codingBonus * 100).toFixed(1).replace('.0', '')}%`);
+        const prosMult = Math.min(1.15, Math.max(1, Number(car.prosItBoost) || 1));
+        if (prosMult > 1) {
+          bonusMultiplier *= prosMult;
+          breakdown.push(`IT-Диагност +${Math.round((prosMult - 1) * 100)}%`);
+        }
       }
       if (car.isOriginalServiced) {
         bonusMultiplier += (cfg.ORIGINAL_HISTORY_BONUS || 0.04);
@@ -21340,6 +21343,28 @@
           showPush('Уже выполнено', 'ЭБУ этого автомобиля уже адаптирован и закодирован.');
           return;
         }
+        const codingEnergy = BALANCE_CONFIG.getActionEnergyCost('PRO_CODING', player.mastery);
+        if ((player.energy || 0) < codingEnergy) {
+          if (sfx?.playBuzzer) sfx.playBuzzer();
+          setExhaustionModal({
+            isOpen: true,
+            requiredEnergy: codingEnergy,
+            actionName: BALANCE_CONFIG.ACTIONS.PRO_CODING.label
+          });
+          return;
+        }
+        setPlayer(p => ({ ...p, energy: Math.max(0, (p.energy || 0) - codingEnergy) }));
+        if (codingEnergy > 0) {
+          setEnergyLossEffect({ cost: codingEnergy, timestamp: Date.now() });
+          logEnergyTransaction({
+            type: 'expense',
+            category: 'repair',
+            actionName: 'Кодирование блоков Launch PROS',
+            target: targetCar.fullName,
+            amount: codingEnergy
+          });
+        }
+        setDailyStats(prev => ({ ...prev, energySpent: prev.energySpent + codingEnergy }));
         sfx.playAiChime();
         const itLevel = Math.max(0, Math.min(5, Number(player.perks?.it_diagnostic) || 0));
         setGarage(prev => prev.map(c => {
@@ -21348,7 +21373,7 @@
               ...c,
               isCodedExtra: true,
               hasProCertificate: true,
-              prosItBoost: 1 + itLevel * 0.15
+              prosItBoost: 1 + itLevel * 0.03
             };
             return syncCarPriceAfterRepair(updated, player.level);
           }
@@ -30863,7 +30888,7 @@
                               )}
                             </span>
                             <span className="text-[10px] text-slate-400">
-                              {targetCar.isCodedExtra ? '+8..15% к цене' : 'Скрытые опции'}
+                              {targetCar.isCodedExtra ? '+5..20% к цене' : 'Скрытые опции'}
                             </span>
                           </div>
 
@@ -30880,7 +30905,7 @@
                           ) : targetCar.isCodedExtra ? (
                             <div className="w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 flex items-center justify-center gap-1.5 cursor-default">
                               <i className="fa-solid fa-check"></i>
-                              <span>✓ Закодировано (Сертификат прикреплен: +12% к цене)</span>
+                              <span>✓ Закодировано (Сертификат прикреплен: +5..20% к цене)</span>
                             </div>
                           ) : (player.equipment?.obdTier || 0) < 3 ? (
                             <div className="space-y-1.5">
@@ -30889,7 +30914,7 @@
                                 className="w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-slate-900 border border-slate-800 text-slate-500 cursor-not-allowed flex items-center justify-center gap-1.5"
                               >
                                 <i className="fa-solid fa-lock text-amber-400"></i>
-                                <span>Кодировать ЭБУ (+8..15% к цене)</span>
+                                <span>Кодировать ЭБУ (+5..20% к цене)</span>
                               </button>
                               <div className="text-[10px] text-amber-400/90 font-medium flex items-center gap-1">
                                 <i className="fa-solid fa-triangle-exclamation shrink-0"></i>
@@ -30903,7 +30928,7 @@
                               className="w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/20 active:scale-95 transition flex items-center justify-center gap-1.5 disabled:opacity-40"
                             >
                               <i className="fa-solid fa-bolt"></i>
-                              <span>Кодировать ЭБУ (+8..15% к цене)</span>
+                              <span>Кодировать ЭБУ (+5..20% к цене · {BALANCE_CONFIG.getActionEnergyCost('PRO_CODING', player.mastery)}⚡)</span>
                             </button>
                           )}
                         </div>
