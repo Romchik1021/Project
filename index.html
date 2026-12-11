@@ -18230,11 +18230,6 @@
         if (overnight.rent > 0) {
           addBankRecord('expense', `Аренда гаража (${player.garageTier || 'бокс'})`, overnight.rent, 'other');
         }
-        const isRentDebt = (player.cash + overnight.netFlow) < 0;
-        if (isRentDebt) {
-          const debtDays = (player.rentDebtDays || 0) + 1;
-          showPush('⚠️ Задолженность по аренде', `Внимание! Накопилась задолженность за ${debtDays} дн.! Срочно пополните баланс в П-Банке.`);
-        }
         if (overnight.remoteBranchesRent > 0) {
           addBankRecord('expense', 'Аренда филиалов', overnight.remoteBranchesRent, 'other');
         }
@@ -18277,14 +18272,28 @@
 
         // Обновление состояния игрока
         const finalNetFlow = overnight.netFlow + (transitResult.cashDelta || 0) - (detailingResult.totalCost || 0);
-        setPlayer(prev => ({
-          ...prev,
-          cash: Math.max(0, prev.cash + finalNetFlow),
-          rentDebtDays: isRentDebt ? (Number(prev.rentDebtDays) || 0) + 1 : 0,
-          energy: BALANCE_CONFIG.ENERGY.BASE_MAX,
-          coffeeCountToday: 0,
-          energyDrinksToday: 0
-        }));
+        const cashAfterNight = (Number(playerRef.current?.cash ?? player.cash) || 0) + finalNetFlow;
+        const nightShortfall = Math.max(0, -cashAfterNight);
+        if (nightShortfall > 0) {
+          showPush(
+            '⚠️ Ночная задолженность',
+            `Расходы превысили баланс на ${nightShortfall.toLocaleString()} ₽. Сумма добавлена в долг — погасите её в П-Банке.`
+          );
+        }
+        setPlayer(prev => {
+          const prevCash = Number(prev.cash) || 0;
+          const cashAfter = prevCash + finalNetFlow;
+          const shortfall = Math.max(0, -cashAfter);
+          return {
+            ...prev,
+            cash: Math.max(0, cashAfter),
+            debt: (Number(prev.debt) || 0) + shortfall,
+            rentDebtDays: shortfall > 0 ? (Number(prev.rentDebtDays) || 0) + 1 : 0,
+            energy: BALANCE_CONFIG.ENERGY.BASE_MAX,
+            coffeeCountToday: 0,
+            energyDrinksToday: 0
+          };
+        });
 
         // 1. Обновление гаража (разгрузка прибывших авто, повреждения ЛКП, ночной детейлинг и переоценка)
         const syncedGarage = detailingResult.updatedGarage.map(car => {
