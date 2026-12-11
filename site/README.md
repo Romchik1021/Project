@@ -36,6 +36,13 @@ https://romchik1021.github.io/app-ads.txt
 
 Не добавляй сети, с которыми не работаешь.
 
+## Wiki перекупа
+
+- GitHub Pages: `https://romchik1021.github.io/wiki.html`
+- Зеркало Яндекс: `https://baryga-game.website.yandexcloud.net/wiki.html`
+
+Страница `wiki.html` — словарь сокращений, автомобильного сленга, дефектов, аукционов и формул. При обновлении сайта загружать её вместе с `index.html`, `guide.html` и `sitemap.xml`.
+
 ## RuStore
 
 В карточке приложения укажи сайт разработчика:
