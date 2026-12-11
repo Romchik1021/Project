@@ -51,7 +51,7 @@
 ## Тесты, которые уже прогонялись
 
 - Headless Edge + CDP: группировка аргументов, потолок 30%, вилка/точное значение, «Торг исчерпан» на `currentFloor`; ранее — навигация/свайп/Back.
-- V8/esbuild-парсинг android-ассета и `htmlContent.ts`; хэши корня/сайта/GitHub/Яндекса совпадали (`0056d23c…` на момент снимка); APK 20:44 содержит `roomToFloor` и `webAdsSdkPromise`.
+- V8/esbuild-парсинг android-ассета и `htmlContent.ts`: 0 ошибок; merged manifest AAB 125 — `versionCode="125"`, `versionName="1.0.8"`; AAB SHA-256 `5756E5FC…`.
 - Облако: синтетические Telegram/Яндекс-сессии, `save → 200`, `load → 200`, `too_large`/`auth` обрабатываются.
 
 ## Правила, которые нельзя ломать
