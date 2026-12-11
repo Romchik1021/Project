@@ -6158,9 +6158,14 @@ const CHECK_ENGINE_TIER_MULT = {
   sport: 5,
   luxury: 6
 };
+function getRepairSpecMultiplier(player) {
+  const value = Math.max(0, Math.min(0.5, Number(player?.repairDiscount) || 0));
+  return 1 - value;
+}
 function getCheckEngineRepairCost(car, player, isOriginal = false) {
   const garageTier = player?.equipment?.garageTier || 0;
   let discount = Math.max(0.2, 1 - (player?.perks?.mechanic || 0) * 0.05);
+  discount = Math.min(discount, getRepairSpecMultiplier(player));
   if (garageTier === 1) discount *= 0.75;
   if (garageTier >= 2) discount *= 0.5;
   const err = (Array.isArray(car?.obdErrors) ? car.obdErrors[0] : null) || { cost: 7500 };
@@ -6181,7 +6186,7 @@ function getTimingRepairCost(car, player) {
     luxury: 6e4
   };
   const base = baseByTier[car?.tier] || 18e3;
-  const discount = Math.max(0.4, 1 - (player?.perks?.mechanic || 0) * 0.05);
+  const discount = Math.min(Math.max(0.4, 1 - (player?.perks?.mechanic || 0) * 0.05), getRepairSpecMultiplier(player));
   const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
   let cost = Math.max(6e3, Math.round(base * discount * (1 - parts)));
   if ((player?.equipment?.garageTier || 0) < 2) cost = Math.round(cost * 1.35);
@@ -6189,19 +6194,19 @@ function getTimingRepairCost(car, player) {
 }
 function getCylinderRepairCost(car, player) {
   const base = car?.tier === "budget" ? 22e3 : car?.tier === "comfort" ? 32e3 : 45e3;
-  const discount = Math.max(0.4, 1 - (player?.perks?.mechanic || 0) * 0.05);
+  const discount = Math.min(Math.max(0.4, 1 - (player?.perks?.mechanic || 0) * 0.05), getRepairSpecMultiplier(player));
   const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
   return Math.max(8e3, Math.round(base * discount * (1 - parts)));
 }
 function getGbcRepairCost(car, player) {
   const base = car?.tier === "budget" ? 14e3 : car?.tier === "comfort" ? 22e3 : car?.tier === "business" ? 32e3 : 48e3;
-  const discount = Math.max(0.4, 1 - (player?.perks?.mechanic || 0) * 0.05);
+  const discount = Math.min(Math.max(0.4, 1 - (player?.perks?.mechanic || 0) * 0.05), getRepairSpecMultiplier(player));
   const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
   return Math.max(6e3, Math.round(base * discount * (1 - parts)));
 }
 function getValveRepairCost(car, player) {
   const base = car?.tier === "budget" ? 4500 : car?.tier === "comfort" ? 12e3 : 26e3;
-  const discount = Math.max(0.4, 1 - (player?.perks?.mechanic || 0) * 0.05);
+  const discount = Math.min(Math.max(0.4, 1 - (player?.perks?.mechanic || 0) * 0.05), getRepairSpecMultiplier(player));
   const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
   let cost = Math.max(2500, Math.round(base * discount * (1 - parts)));
   if ((player?.equipment?.garageTier || 0) < 3) cost = Math.round(cost * 1.4);
@@ -6209,7 +6214,7 @@ function getValveRepairCost(car, player) {
 }
 function getRodKnockRepairCost(car, player) {
   const base = car?.tier === "budget" ? 16e3 : car?.tier === "comfort" ? 24e3 : 38e3;
-  const discount = Math.max(0.4, 1 - (player?.perks?.mechanic || 0) * 0.05);
+  const discount = Math.min(Math.max(0.4, 1 - (player?.perks?.mechanic || 0) * 0.05), getRepairSpecMultiplier(player));
   const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
   let cost = Math.max(5e3, Math.round(base * discount * (1 - parts)));
   if ((player?.equipment?.garageTier || 0) < 2) cost = Math.round(cost * 1.35);
@@ -6217,7 +6222,7 @@ function getRodKnockRepairCost(car, player) {
 }
 function getFuelInjectionRepairCost(car, player, isUltrasound = false) {
   const base = isUltrasound ? 6500 : 2800;
-  const discount = Math.max(0.5, 1 - (player?.perks?.mechanic || 0) * 0.05);
+  const discount = Math.min(Math.max(0.5, 1 - (player?.perks?.mechanic || 0) * 0.05), getRepairSpecMultiplier(player));
   const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
   let cost = Math.round(base * discount * (1 - parts));
   if ((player?.equipment?.garageTier || 0) === 0) cost = Math.round(cost * 1.4);
@@ -6227,7 +6232,7 @@ function getCarbRepairCost(car, player, isOriginal = false) {
   const def = car?.mechanicalDefect && typeof car.mechanicalDefect === "object" ? car.mechanicalDefect : { cost: 4200 };
   const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
   let cost = isOriginal ? def?.cost || 4200 : Math.round((def?.cost || 4200) * 0.7);
-  return Math.round(cost * (1 - parts));
+  return Math.round(cost * (1 - parts) * getRepairSpecMultiplier(player));
 }
 function getCarSymptomHint(car) {
   if (!car || car.isEV || typeof getCarSpecs === "function" && car.engineType === "electric") return null;
@@ -11909,7 +11914,7 @@ function App() {
             skillPoints: finalSkillPoints,
             containerCooldownUntilDay: p.containerCooldownUntilDay || 0,
             patienceBonus: p.patienceBonus !== void 0 ? p.patienceBonus : loadedSpec === "bargainer" ? 1 : 0,
-            repairDiscount: p.repairDiscount !== void 0 ? p.repairDiscount : loadedSpec === "mechanic" ? 0.05 : 0,
+            repairDiscount: p.repairDiscount !== void 0 ? p.repairDiscount : loadedSpec === "mechanic" ? 0.2 : 0,
             garageSlots: p.garageSlots || p.garageCapacity || 2,
             garageCapacity: p.garageCapacity || p.garageSlots || 2,
             perks: loadedPerks,
