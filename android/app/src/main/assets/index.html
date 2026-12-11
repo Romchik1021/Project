@@ -4175,7 +4175,7 @@ function getFarmFatigue(cityName) {
 }
 const EQUIP_PRICES = {
   gaugeTier: { 1: 25e3, 2: 7e4 },
-  obdTier: { 1: 18e3, 2: 85e3, 3: 25e4 },
+  obdTier: { 1: 18e3, 2: 6e4, 3: 3e5 },
   garageTier: { 1: 11e4, 2: 18e4, 3: 4e5 }
 };
 const MARKET_TIPS = [
@@ -18384,7 +18384,7 @@ function App() {
     }
     const hasLaunchPro = (player.equipment?.obdTier || 0) >= 3;
     if (!hasLaunchPro) {
-      showPush("\u041D\u0435\u0442 \u043E\u0431\u043E\u0440\u0443\u0434\u043E\u0432\u0430\u043D\u0438\u044F!", "\u{1F512} \u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u0441\u043A\u0430\u043D\u0435\u0440 LAUNCH X431 PROS (\u041A\u0443\u043F\u0438\u0442\u0435 \u0432 \xAB\u041E\u0441\u043D\u0430\u0449\u0435\u043D\u0438\u0435 \u0438 \u0446\u0435\u0445\xBB \u0437\u0430 250 000 \u20BD).");
+      showPush("\u041D\u0435\u0442 \u043E\u0431\u043E\u0440\u0443\u0434\u043E\u0432\u0430\u043D\u0438\u044F!", "\u{1F512} \u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u0441\u043A\u0430\u043D\u0435\u0440 LAUNCH X431 PROS (\u041A\u0443\u043F\u0438\u0442\u0435 \u0432 \xAB\u041E\u0441\u043D\u0430\u0449\u0435\u043D\u0438\u0435 \u0438 \u0446\u0435\u0445\xBB \u0437\u0430 300 000 \u20BD).");
       return;
     }
     const diagInfo = getCarDiagInfo(targetCar);
@@ -23954,7 +23954,7 @@ function App() {
           },
           /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-lock text-amber-400" }),
           /* @__PURE__ */ React.createElement("span", null, "\u041A\u043E\u0434\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u042D\u0411\u0423 (+5..20% \u043A \u0446\u0435\u043D\u0435)")
-        ), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-amber-400/90 font-medium flex items-center gap-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-triangle-exclamation shrink-0" }), /* @__PURE__ */ React.createElement("span", null, "\u{1F512} \u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u0441\u043A\u0430\u043D\u0435\u0440 LAUNCH X431 PROS (\u041A\u0443\u043F\u0438\u0442\u0435 \u0432 \xAB\u041E\u0441\u043D\u0430\u0449\u0435\u043D\u0438\u0435 \u0438 \u0446\u0435\u0445\xBB \u0437\u0430 250 000 \u20BD)."))) : /* @__PURE__ */ React.createElement(
+        ), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-amber-400/90 font-medium flex items-center gap-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-triangle-exclamation shrink-0" }), /* @__PURE__ */ React.createElement("span", null, "\u{1F512} \u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u0441\u043A\u0430\u043D\u0435\u0440 LAUNCH X431 PROS (\u041A\u0443\u043F\u0438\u0442\u0435 \u0432 \xAB\u041E\u0441\u043D\u0430\u0449\u0435\u043D\u0438\u0435 \u0438 \u0446\u0435\u0445\xBB \u0437\u0430 300 000 \u20BD)."))) : /* @__PURE__ */ React.createElement(
           "button",
           {
             onClick: () => applyProCoding(targetCar.id),

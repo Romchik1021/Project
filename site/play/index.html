@@ -4331,7 +4331,7 @@
 
     const EQUIP_PRICES = {
       gaugeTier: { 1: 25000, 2: 70000 },
-      obdTier: { 1: 18000, 2: 85000, 3: 250000 },
+      obdTier: { 1: 18000, 2: 60000, 3: 300000 },
       garageTier: { 1: 110000, 2: 180000, 3: 400000 }
     };
 
@@ -21355,7 +21355,7 @@
         if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
         const hasLaunchPro = (player.equipment?.obdTier || 0) >= 3;
         if (!hasLaunchPro) {
-          showPush('Нет оборудования!', '🔒 Требуется сканер LAUNCH X431 PROS (Купите в «Оснащение и цех» за 250 000 ₽).');
+          showPush('Нет оборудования!', '🔒 Требуется сканер LAUNCH X431 PROS (Купите в «Оснащение и цех» за 300 000 ₽).');
           return;
         }
 
@@ -30959,7 +30959,7 @@
                               </button>
                               <div className="text-[10px] text-amber-400/90 font-medium flex items-center gap-1">
                                 <i className="fa-solid fa-triangle-exclamation shrink-0"></i>
-                                <span>🔒 Требуется сканер LAUNCH X431 PROS (Купите в «Оснащение и цех» за 250 000 ₽).</span>
+                                <span>🔒 Требуется сканер LAUNCH X431 PROS (Купите в «Оснащение и цех» за 300 000 ₽).</span>
                               </div>
                             </div>
                           ) : (
