@@ -22951,6 +22951,10 @@
         }
         const cityObj = CITIES_DB.find(c => c.name === targetCityName);
         if (!cityObj) return;
+        if ((player.level || 1) < (cityObj.minLvl || 1)) {
+          showPush('Город закрыт', `Для поездки в г. ${cityObj.name} нужен ${cityObj.minLvl} уровень.`);
+          return;
+        }
 
         const maxAllowedDist = getMaxTravelDistByLevel(player.level);
         const dist = getDistance(player.currentCity, cityObj.name);
@@ -23217,7 +23221,7 @@
       const sortedCitiesForTravel = useMemo(() => {
         return CITIES_DB.filter(c => c.name !== player.currentCity).map(city => {
           const dist = getDistance(player.currentCity, city.name);
-          const isLocked = dist > getMaxTravelDistByLevel(player.level);
+          const isLocked = dist > getMaxTravelDistByLevel(player.level) || (player.level || 1) < (city.minLvl || 1);
           const logDiscount = Math.max(0.40, 1 - ((player.perks.logistics || 0) * 0.10));
           const hasFlight = dist >= 200;
           const planeCost = hasFlight ? Math.max(1500, Math.round((5000 + dist * 4.8) * logDiscount)) : 0;

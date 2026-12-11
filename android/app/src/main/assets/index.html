@@ -19537,6 +19537,10 @@ function App() {
     }
     const cityObj = CITIES_DB.find((c) => c.name === targetCityName);
     if (!cityObj) return;
+    if ((player.level || 1) < (cityObj.minLvl || 1)) {
+      showPush("\u0413\u043E\u0440\u043E\u0434 \u0437\u0430\u043A\u0440\u044B\u0442", `\u0414\u043B\u044F \u043F\u043E\u0435\u0437\u0434\u043A\u0438 \u0432 \u0433. ${cityObj.name} \u043D\u0443\u0436\u0435\u043D ${cityObj.minLvl} \u0443\u0440\u043E\u0432\u0435\u043D\u044C.`);
+      return;
+    }
     const maxAllowedDist = getMaxTravelDistByLevel(player.level);
     const dist = getDistance(player.currentCity, cityObj.name);
     if (dist > maxAllowedDist) {
@@ -19765,7 +19769,7 @@ function App() {
   const sortedCitiesForTravel = useMemo(() => {
     return CITIES_DB.filter((c) => c.name !== player.currentCity).map((city) => {
       const dist = getDistance(player.currentCity, city.name);
-      const isLocked = dist > getMaxTravelDistByLevel(player.level);
+      const isLocked = dist > getMaxTravelDistByLevel(player.level) || (player.level || 1) < (city.minLvl || 1);
       const logDiscount = Math.max(0.4, 1 - (player.perks.logistics || 0) * 0.1);
       const hasFlight = dist >= 200;
       const planeCost = hasFlight ? Math.max(1500, Math.round((5e3 + dist * 4.8) * logDiscount)) : 0;
