@@ -9905,6 +9905,13 @@
       const buckets = { cut: [], legal: [], engine: [], obd: [], body: [], minor: [] };
       known.forEach((key) => { buckets[getBargainDefectCategory(key)].push(key); });
 
+      // Врезка/распил определяется замером толщиномера, но в knownDefects пишется
+      // ключ кузовной зоны. Добавляем тяжёлую группу, иначе аргумент «распил» недостижим.
+      if (!buckets.cut.length && car?.probedParts) {
+        const hasCutMeasurement = Object.values(car.probedParts).some((value) => /врезк|распил/i.test(String(value || '')));
+        if (hasCutMeasurement) buckets.cut.push('cut');
+      }
+
       const groups = [];
       if (buckets.cut.length) {
         groups.push({
@@ -19541,6 +19548,7 @@
                 const proofs = { ...(c.probedProofs || {}), [zoneKey]: true };
                 const defects = [...(c.knownDefects || [])];
                 if ((isCut || isPutty || isPainted) && !defects.includes(zoneKey)) defects.push(zoneKey);
+                if (isCut && !defects.includes('cut')) defects.push('cut');
                 if ((zoneKey === 'pillar_l' || zoneKey === 'pillar_r') && (c.hidden?.hasFoamInSills || c.hidden?.hasHiddenFoam) && !defects.includes('hidden_foam')) {
                   defects.push('hidden_foam');
                   showPush('УЗ-Дефектоскоп!', '⚠️ «Коршун» выявил скрытую монтажную пену в порогах!');
@@ -19741,6 +19749,7 @@
             if (isDefect && !defects.includes(zoneKey)) {
               defects.push(zoneKey);
             }
+            if (isCut && !defects.includes('cut')) defects.push('cut');
             // Свежий чистый вердикт снимает старую ошибку осмотра, чтобы не висел фантом
             if (!isDefect) {
               const staleIdx = defects.indexOf(zoneKey);

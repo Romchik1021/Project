@@ -8813,6 +8813,10 @@ function buildBargainArgumentGroups(car) {
   known.forEach((key) => {
     buckets[getBargainDefectCategory(key)].push(key);
   });
+  if (!buckets.cut.length && car?.probedParts) {
+    const hasCutMeasurement = Object.values(car.probedParts).some((value) => /врезк|распил/i.test(String(value || "")));
+    if (hasCutMeasurement) buckets.cut.push("cut");
+  }
   const groups = [];
   if (buckets.cut.length) {
     groups.push({
@@ -16732,6 +16736,7 @@ function App() {
             const proofs = { ...c.probedProofs || {}, [zoneKey]: true };
             const defects = [...c.knownDefects || []];
             if ((isCut || isPutty || isPainted) && !defects.includes(zoneKey)) defects.push(zoneKey);
+            if (isCut && !defects.includes("cut")) defects.push("cut");
             if ((zoneKey === "pillar_l" || zoneKey === "pillar_r") && (c.hidden?.hasFoamInSills || c.hidden?.hasHiddenFoam) && !defects.includes("hidden_foam")) {
               defects.push("hidden_foam");
               showPush("\u0423\u0417-\u0414\u0435\u0444\u0435\u043A\u0442\u043E\u0441\u043A\u043E\u043F!", "\u26A0\uFE0F \xAB\u041A\u043E\u0440\u0448\u0443\u043D\xBB \u0432\u044B\u044F\u0432\u0438\u043B \u0441\u043A\u0440\u044B\u0442\u0443\u044E \u043C\u043E\u043D\u0442\u0430\u0436\u043D\u0443\u044E \u043F\u0435\u043D\u0443 \u0432 \u043F\u043E\u0440\u043E\u0433\u0430\u0445!");
@@ -16891,6 +16896,7 @@ function App() {
         if (isDefect && !defects.includes(zoneKey)) {
           defects.push(zoneKey);
         }
+        if (isCut && !defects.includes("cut")) defects.push("cut");
         if (!isDefect) {
           const staleIdx = defects.indexOf(zoneKey);
           if (staleIdx >= 0) defects.splice(staleIdx, 1);
