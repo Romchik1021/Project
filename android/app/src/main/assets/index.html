@@ -6861,7 +6861,6 @@ function generateCarLot(index = 1, forceCity = null, forceCategory = null, playe
       if (!coolPlateObj) coolPlateObj = eligiblePlates[0];
     }
   }
-  const plateExtra = coolPlateObj ? roundPrice(coolPlateObj.value * 0.75) : 0;
   const partialCar = {
     tier: tmpl.category,
     category: tmpl.category,
@@ -6886,7 +6885,6 @@ function generateCarLot(index = 1, forceCity = null, forceCategory = null, playe
   const markupRange = pricingCfg.ARCHETYPE_MARKUP?.[archKey] || [0.93, 0.98];
   const markupFactor = markupRange[0] + Math.random() * (markupRange[1] - markupRange[0]);
   let baseAsking = Math.round(sellerView.estimate * markupFactor / 5e3) * 5e3;
-  baseAsking += plateExtra;
   const regionBuyMod = getCityBuyMod(city, tmpl.category);
   const farmMarkup = 1 + getFarmFatigue(city) * 0.02;
   if (regionBuyMod !== 1 || farmMarkup !== 1) {
@@ -15743,7 +15741,7 @@ function App() {
             expiresDay: nextDayVal + 2
           };
           const hsCopy = hotSpot;
-          setTimeout(() => showPush("\u{1F525} \u0413\u043E\u0440\u044F\u0447\u0430\u044F \u0442\u043E\u0447\u043A\u0430!", `\u0412 \u0433\u043E\u0440\u043E\u0434\u0435 ${hsCopy.cityName} \u0430\u0436\u0438\u043E\u0442: \u0441\u043F\u0440\u043E\u0441 +${hsCopy.bonusPct}% (${tierLabels[hsCopy.tier]}). \u041F\u0440\u0438\u0432\u043E\u0437\u0438\u0442\u0435 \u2014 \u0440\u0430\u0437\u0431\u0435\u0440\u0443\u0442 \u0431\u044B\u0441\u0442\u0440\u043E!`), 600);
+          setTimeout(() => showPush("\u{1F525} \u0413\u043E\u0440\u044F\u0447\u0430\u044F \u0442\u043E\u0447\u043A\u0430!", `\u0412 \u0433\u043E\u0440\u043E\u0434\u0435 ${hsCopy.cityName} \u0430\u0436\u0438\u043E\u0442\u0430\u0436: \u043F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u0438 \u0430\u043A\u0442\u0438\u0432\u043D\u0435\u0435 \u043D\u0430 ${hsCopy.bonusPct}% (${tierLabels[hsCopy.tier]}). \u041F\u0440\u0438\u0432\u043E\u0437\u0438\u0442\u0435 \u2014 \u0437\u0432\u043E\u043D\u043A\u0438 \u043F\u043E\u0439\u0434\u0443\u0442 \u0431\u044B\u0441\u0442\u0440\u0435\u0435!`), 600);
         }
       }
       const curCityName = p.currentCity || "\u041C\u043E\u0441\u043A\u0432\u0430";

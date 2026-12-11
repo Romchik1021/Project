@@ -7674,7 +7674,8 @@
         }
       }
 
-      const plateExtra = coolPlateObj ? roundPrice(coolPlateObj.value * 0.75) : 0;
+      // Номер уже учтён в sellerView.estimate через plateBonus; отдельная наценка
+      // plateExtra давала двойной учёт стоимости номера в asking.
 
       // Цена продавца: sellerView с учетом видимых кузовных дефектов, скрытые дефекты продавец НЕ учитывает
       const partialCar = {
@@ -7704,7 +7705,6 @@
       const markupRange = pricingCfg.ARCHETYPE_MARKUP?.[archKey] || [0.93, 0.98];
       const markupFactor = markupRange[0] + Math.random() * (markupRange[1] - markupRange[0]);
       let baseAsking = Math.round((sellerView.estimate * markupFactor) / 5000) * 5000;
-      baseAsking += plateExtra;
 
       // Региональный арбитраж: профильный регион продаёт дешевле, «вычерпанный» рынок — дороже
       const regionBuyMod = getCityBuyMod(city, tmpl.category);
@@ -18412,7 +18412,7 @@
                 expiresDay: nextDayVal + 2
               };
               const hsCopy = hotSpot;
-              setTimeout(() => showPush('🔥 Горячая точка!', `В городе ${hsCopy.cityName} ажиот: спрос +${hsCopy.bonusPct}% (${tierLabels[hsCopy.tier]}). Привозите — разберут быстро!`), 600);
+              setTimeout(() => showPush('🔥 Горячая точка!', `В городе ${hsCopy.cityName} ажиотаж: покупатели активнее на ${hsCopy.bonusPct}% (${tierLabels[hsCopy.tier]}). Привозите — звонки пойдут быстрее!`), 600);
             }
           }
 
