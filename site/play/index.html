@@ -3737,6 +3737,20 @@
       return Math.round((Number(value) || 0) / 500) * 500;
     }
 
+    // Списание с уходом в долг: нельзя «потерять» расход из-за нулевого кэша.
+    function chargeCashOrDebt(player, amount) {
+      const cost = Math.max(0, Number(amount) || 0);
+      const cash = Number(player?.cash) || 0;
+      const after = cash - cost;
+      const shortfall = Math.max(0, -after);
+      return {
+        ...(player || {}),
+        cash: Math.max(0, after),
+        balance: Math.max(0, after),
+        debt: (Number(player?.debt) || 0) + shortfall
+      };
+    }
+
     function formatCompactNumber(value) {
       return new Intl.NumberFormat('ru-RU', {
         notation: 'compact',
@@ -4061,7 +4075,7 @@
         OBD_ERROR_PENALTY_MIN_PCT: 0.002, // Защитный пол: 0.2% от рынка
         OBD_ERROR_PENALTY_MAX_PCT: 0.02,  // Защитный потолок: 2.0% от рынка
         MIN_FACTOR: 0.70,             // итог не ниже 0.70
-        DETAILING_BONUS: 0.06,        // +6% детейлинг (флаг car.isDetailed)
+        DETAILING_BONUS: 0.03,        // +3% детейлинг (флаг car.isDetailed)
         PRO_CODING_BONUS: 0.05,       // +5% к кодированию блоков ЭБУ (car.isCodedExtra), IT-бонус сверху до +15%
         ORIGINAL_HISTORY_BONUS: 0.04  // +4% белая история запчастей (car.isOriginalServiced)
       },
@@ -7007,7 +7021,7 @@
           OBD_ERROR_PENALTY_MIN_PCT: 0.002,
           OBD_ERROR_PENALTY_MAX_PCT: 0.02,
           MIN_FACTOR: 0.70,
-          DETAILING_BONUS: 0.06,
+          DETAILING_BONUS: 0.03,
           PRO_CODING_BONUS: 0.05,
           ORIGINAL_HISTORY_BONUS: 0.04
         };
@@ -8496,6 +8510,15 @@
         return { allowed: true, reason: null };
       }
 
+      // Машина под задатком не может быть продана по контракту, разобрана или утилизирована:
+      // иначе игрок получает задаток и полную цену/детали, а покупатель — «голое» авто.
+      if (car.reservedDeposit && ['contract_deal', 'part_out', 'scrap'].includes(actionType)) {
+        return {
+          allowed: false,
+          reason: 'Автомобиль забронирован задатком. Дождитесь выкупа, отмените бронь или верните задаток.'
+        };
+      }
+
       // 2. Машина в пути (доставка) - запрещено всё, кроме просмотра
       const isCarInTransit = Boolean(
         car.deliveryId ||
@@ -9048,10 +9071,20 @@
           const scratchedPartKey = Object.keys(parts).find(k => parts[k]?.status === 'scratch');
 
           if (scratchedPartKey) {
-            if (currentCash >= detailingCfg.costPerCar) {
+            const carValue = Math.max(10000,
+              Number(car.currentValue) ||
+              Number(car.marketValue) ||
+              Number(car.buyPrice) ||
+              50000
+            );
+            const jobCost = Math.max(
+              Number(detailingCfg.costPerCar) || 20000,
+              roundPrice(Math.round(carValue * 0.015))
+            );
+            if (currentCash >= jobCost) {
               // Списание средств строго по факту работы
-              currentCash -= detailingCfg.costPerCar;
-              totalCost += detailingCfg.costPerCar;
+              currentCash -= jobCost;
+              totalCost += jobCost;
 
               const carTitle = car.fullName || car.model || 'Автомобиль';
               const partTitle = (typeof BODY_ZONE_LABELS !== 'undefined' && BODY_ZONE_LABELS[scratchedPartKey]) || scratchedPartKey;
@@ -9059,7 +9092,7 @@
               bankRecords.push({
                 type: 'expense',
                 desc: `Предпродажка и полировка: ${carTitle} (г. ${branch.cityName})`,
-                amount: detailingCfg.costPerCar,
+                amount: jobCost,
                 category: 'repairs'
               });
 
@@ -9093,7 +9126,7 @@
                 carName: carTitle,
                 partKey: scratchedPartKey,
                 partName: partTitle,
-                cost: detailingCfg.costPerCar
+                cost: jobCost
               });
             }
             break; // Максимум 1 машина на филиал за ночь
@@ -15918,6 +15951,10 @@
 
       const handleInstantSellToWholesale = (car) => {
         if (isInstantSelling || isInstantSellingRef.current || !car || car.isSold) return;
+        if (car.reservedDeposit) {
+          showPush('Бронь', 'Автомобиль под задатком: сдача перекупам недоступна до выкупа или отмены брони.');
+          return;
+        }
         setIsInstantSelling(true);
         isInstantSellingRef.current = true;
         car.isSold = true;
@@ -18572,10 +18609,7 @@
         // 2.7. Списание аренды СВХ в порту (3 000 ₽ / день за каждое авто на складе)
         if (player.svhStorage && player.svhStorage.length > 0) {
           const svhDailyCost = player.svhStorage.length * 3000;
-          setPlayer(p => ({
-            ...p,
-            cash: Math.max(0, p.cash - svhDailyCost)
-          }));
+          setPlayer(p => chargeCashOrDebt(p, svhDailyCost));
           addBankRecord('expense', `Аренда СВХ в порту (${player.svhStorage.length} авто)`, svhDailyCost, 'other');
           showPush('📦 Аренда СВХ в порту', `Списано -${svhDailyCost.toLocaleString()} ₽ за хранение ${player.svhStorage.length} авто в порту.`);
         }
@@ -18726,8 +18760,7 @@
               }
 
           setPlayer(p => ({
-            ...p,
-            cash: Math.max(0, p.cash - fine),
+            ...chargeCashOrDebt(p, fine),
             rep: Math.max(1.0, p.rep - repDrop)
           }));
           addBankRecord('expense', `Штраф / претензия: ${scandal.carName}`, fine, 'other');
@@ -22223,11 +22256,12 @@
       const confirmScrapCar = () => {
         const car = scrapTargetCar;
         if (!car) return;
-        const scrapPrice = Math.max(8000, Math.round(car.currentValue * 0.30));
-
         if (car.reservedDeposit) {
-          setPlayer(p => ({ ...p, rep: Math.max(1.0, p.rep - 0.8) }));
+          setScrapTargetCar(null);
+          showPush('Бронь', 'Автомобиль под задатком нельзя сдать на разборку: сначала выкупите бронь или отмените её.');
+          return;
         }
+        const scrapPrice = Math.max(8000, Math.round(car.currentValue * 0.30));
 
         sfx.playCash();
         setPlayer(p => ({
@@ -22691,7 +22725,7 @@
           if (!b) return prev;
           const nextVal = !b.autoDetailing;
           const msg = nextVal
-            ? `Авто-детейлинг включён в г. ${b.cityName} (20 000 ₽ по факту работы)`
+            ? `Авто-детейлинг включён в г. ${b.cityName} (1,5% от стоимости авто, минимум 20 000 ₽)`
             : `Авто-детейлинг отключён в г. ${b.cityName}`;
           showToast(nextVal ? 'Детейлинг включён' : 'Детейлинг отключён', msg, nextVal ? 'success' : 'info');
           return {
@@ -22783,7 +22817,7 @@
               text: 'Сотрудники ДПС остановили попутку за превышение скорости и просроченную страховку. Чтобы не куковать на обочине, пассажиры скинулись водителю на штраф и бензин (-1 500 ₽).',
               actionLabel: 'Скинуться на штраф (-1 500 ₽)',
               onAction: () => {
-                setPlayer(p => ({ ...p, cash: Math.max(0, p.cash - 1500) }));
+                setPlayer(p => chargeCashOrDebt(p, 1500));
                 addBankRecord('expense', 'Засада ДПС на трассе (штраф и бензин)', 1500, 'tickets');
                 sfx.playTap?.();
                 showPush('Оплата штрафа', 'Списано 1 500 ₽ через П-Банк.');
@@ -24235,7 +24269,14 @@
           showPush('Уже в блеске', 'Автомобиль уже прошел детейлинг-полировку кузова!');
           return;
         }
-        const detailingPrice = 2500;
+        const carValue = Math.max(10000,
+          Number(car.currentValue) ||
+          Number(car.marketValue) ||
+          Number(car.buyPrice) ||
+          50000
+        );
+        // Детейлинг — процент от стоимости, а не фикс 2 500 ₽ на любую машину.
+        const detailingPrice = Math.max(2500, roundPrice(Math.round(carValue * 0.015)));
         if (player.cash < detailingPrice) {
           showPush('Недостаточно денег', `На детейлинг требуется ${detailingPrice.toLocaleString()} ₽.`);
           return;
@@ -24255,7 +24296,7 @@
           }));
           addBankRecord('expense', `Детейлинг и полировка: ${car.fullName}`, detailingPrice, 'repair');
           setDailyStats(prev => ({ ...prev, repairCosts: prev.repairCosts + detailingPrice }));
-          showPush('✨ Детейлинг завершен!', `${car.fullName} отполирован до зеркального блеска (+6% к оценке)!`);
+          showPush('✨ Детейлинг завершен!', `${car.fullName} отполирован до зеркального блеска (+3% к оценке)!`);
         });
       };
 
@@ -31037,8 +31078,8 @@
                             <i className={`fa-solid ${targetCar.isDetailed ? 'fa-check' : 'fa-spray-can-sparkles'}`}></i>
                             <span>
                               {targetCar.isDetailed
-                                ? '✓ Автомобиль отполирован (+6% к оценке)'
-                                : `Сделать детейлинг-полировку (+6% к цене, ${BALANCE_CONFIG.ACTIONS.DETAILING.baseEnergy}⚡)`}
+                                ? '✓ Автомобиль отполирован (+3% к оценке)'
+                                : `Сделать детейлинг-полировку (+3% к цене, ${BALANCE_CONFIG.ACTIONS.DETAILING.baseEnergy}⚡)`}
                             </span>
                           </button>
                         </div>

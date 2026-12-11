@@ -3569,6 +3569,18 @@ function getRequiredXP(lvl) {
 function roundPrice(value) {
   return Math.round((Number(value) || 0) / 500) * 500;
 }
+function chargeCashOrDebt(player, amount) {
+  const cost = Math.max(0, Number(amount) || 0);
+  const cash = Number(player?.cash) || 0;
+  const after = cash - cost;
+  const shortfall = Math.max(0, -after);
+  return {
+    ...player || {},
+    cash: Math.max(0, after),
+    balance: Math.max(0, after),
+    debt: (Number(player?.debt) || 0) + shortfall
+  };
+}
 function formatCompactNumber(value) {
   return new Intl.NumberFormat("ru-RU", {
     notation: "compact",
@@ -3896,8 +3908,8 @@ const BALANCE_CONFIG = {
     // Защитный потолок: 2.0% от рынка
     MIN_FACTOR: 0.7,
     // итог не ниже 0.70
-    DETAILING_BONUS: 0.06,
-    // +6% детейлинг (флаг car.isDetailed)
+    DETAILING_BONUS: 0.03,
+    // +3% детейлинг (флаг car.isDetailed)
     PRO_CODING_BONUS: 0.05,
     // +5% к кодированию блоков ЭБУ (car.isCodedExtra), IT-бонус сверху до +15%
     ORIGINAL_HISTORY_BONUS: 0.04
@@ -6288,7 +6300,7 @@ function getCarMarketEstimate(car, options = {}) {
     OBD_ERROR_PENALTY_MIN_PCT: 2e-3,
     OBD_ERROR_PENALTY_MAX_PCT: 0.02,
     MIN_FACTOR: 0.7,
-    DETAILING_BONUS: 0.06,
+    DETAILING_BONUS: 0.03,
     PRO_CODING_BONUS: 0.05,
     ORIGINAL_HISTORY_BONUS: 0.04
   };
@@ -7620,6 +7632,12 @@ function canPerformCarAction(car, player, actionType, travelState = null) {
   if (actionType === "view") {
     return { allowed: true, reason: null };
   }
+  if (car.reservedDeposit && ["contract_deal", "part_out", "scrap"].includes(actionType)) {
+    return {
+      allowed: false,
+      reason: "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0437\u0430\u0431\u0440\u043E\u043D\u0438\u0440\u043E\u0432\u0430\u043D \u0437\u0430\u0434\u0430\u0442\u043A\u043E\u043C. \u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u0432\u044B\u043A\u0443\u043F\u0430, \u043E\u0442\u043C\u0435\u043D\u0438\u0442\u0435 \u0431\u0440\u043E\u043D\u044C \u0438\u043B\u0438 \u0432\u0435\u0440\u043D\u0438\u0442\u0435 \u0437\u0430\u0434\u0430\u0442\u043E\u043A."
+    };
+  }
   const isCarInTransit = Boolean(
     car.deliveryId || car.lockedReason === "in_transit" || typeof car.lockedReason === "string" && (car.lockedReason.startsWith("in_") || car.lockedReason.includes("delivery")) || car.logisticsStatus === "in_transit" || typeof car.logisticsStatus === "string" && (car.logisticsStatus.startsWith("in_") || car.logisticsStatus.includes("delivery"))
   );
@@ -8072,15 +8090,23 @@ function processBranchDetailingNight(branches, garage, player) {
       const parts = car.bodyParts || (typeof getCarBodyParts === "function" ? getCarBodyParts(car) : {});
       const scratchedPartKey = Object.keys(parts).find((k) => parts[k]?.status === "scratch");
       if (scratchedPartKey) {
-        if (currentCash >= detailingCfg.costPerCar) {
-          currentCash -= detailingCfg.costPerCar;
-          totalCost += detailingCfg.costPerCar;
+        const carValue = Math.max(
+          1e4,
+          Number(car.currentValue) || Number(car.marketValue) || Number(car.buyPrice) || 5e4
+        );
+        const jobCost = Math.max(
+          Number(detailingCfg.costPerCar) || 2e4,
+          roundPrice(Math.round(carValue * 0.015))
+        );
+        if (currentCash >= jobCost) {
+          currentCash -= jobCost;
+          totalCost += jobCost;
           const carTitle = car.fullName || car.model || "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C";
           const partTitle = typeof BODY_ZONE_LABELS !== "undefined" && BODY_ZONE_LABELS[scratchedPartKey] || scratchedPartKey;
           bankRecords.push({
             type: "expense",
             desc: `\u041F\u0440\u0435\u0434\u043F\u0440\u043E\u0434\u0430\u0436\u043A\u0430 \u0438 \u043F\u043E\u043B\u0438\u0440\u043E\u0432\u043A\u0430: ${carTitle} (\u0433. ${branch.cityName})`,
-            amount: detailingCfg.costPerCar,
+            amount: jobCost,
             category: "repairs"
           });
           if (!car.bodyParts && typeof getCarBodyParts === "function") {
@@ -8110,7 +8136,7 @@ function processBranchDetailingNight(branches, garage, player) {
             carName: carTitle,
             partKey: scratchedPartKey,
             partName: partTitle,
-            cost: detailingCfg.costPerCar
+            cost: jobCost
           });
         }
         break;
@@ -13533,6 +13559,10 @@ function App() {
   const isInstantSellingRef = useRef(false);
   const handleInstantSellToWholesale = (car) => {
     if (isInstantSelling || isInstantSellingRef.current || !car || car.isSold) return;
+    if (car.reservedDeposit) {
+      showPush("\u0411\u0440\u043E\u043D\u044C", "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043F\u043E\u0434 \u0437\u0430\u0434\u0430\u0442\u043A\u043E\u043C: \u0441\u0434\u0430\u0447\u0430 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430\u043C \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0434\u043E \u0432\u044B\u043A\u0443\u043F\u0430 \u0438\u043B\u0438 \u043E\u0442\u043C\u0435\u043D\u044B \u0431\u0440\u043E\u043D\u0438.");
+      return;
+    }
     setIsInstantSelling(true);
     isInstantSellingRef.current = true;
     car.isSold = true;
@@ -15866,10 +15896,7 @@ function App() {
     }
     if (player.svhStorage && player.svhStorage.length > 0) {
       const svhDailyCost = player.svhStorage.length * 3e3;
-      setPlayer((p) => ({
-        ...p,
-        cash: Math.max(0, p.cash - svhDailyCost)
-      }));
+      setPlayer((p) => chargeCashOrDebt(p, svhDailyCost));
       addBankRecord("expense", `\u0410\u0440\u0435\u043D\u0434\u0430 \u0421\u0412\u0425 \u0432 \u043F\u043E\u0440\u0442\u0443 (${player.svhStorage.length} \u0430\u0432\u0442\u043E)`, svhDailyCost, "other");
       showPush("\u{1F4E6} \u0410\u0440\u0435\u043D\u0434\u0430 \u0421\u0412\u0425 \u0432 \u043F\u043E\u0440\u0442\u0443", `\u0421\u043F\u0438\u0441\u0430\u043D\u043E -${svhDailyCost.toLocaleString()} \u20BD \u0437\u0430 \u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 ${player.svhStorage.length} \u0430\u0432\u0442\u043E \u0432 \u043F\u043E\u0440\u0442\u0443.`);
     }
@@ -16003,8 +16030,7 @@ function App() {
         msg = `\u26A0\uFE0F \u041F\u0420\u0415\u0422\u0415\u041D\u0417\u0418\u042F \u041E\u0422 \u041F\u041E\u041A\u0423\u041F\u0410\u0422\u0415\u041B\u042F! \u0423 \xAB${scandal.carName}\xBB \u0441\u0433\u043E\u0440\u0435\u043B \u043C\u043E\u0442\u043E\u0440. ${scandal.buyerName} \u043D\u0430\u0448\u0451\u043B${gEnd} \u043E\u0431\u043C\u0430\u043D\u043A\u0443 \u043F\u0440\u0438\u0431\u043E\u0440\u043A\u0438 \u0438 \u0433\u0440\u043E\u0437\u0438\u0442 \u0441\u0443\u0434\u043E\u043C. \u0412\u044B\u043F\u043B\u0430\u0447\u0435\u043D\u0430 \u043A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0446\u0438\u044F -${fine.toLocaleString()} \u20BD, \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${repDrop.toFixed(1)}!`;
       }
       setPlayer((p) => ({
-        ...p,
-        cash: Math.max(0, p.cash - fine),
+        ...chargeCashOrDebt(p, fine),
         rep: Math.max(1, p.rep - repDrop)
       }));
       addBankRecord("expense", `\u0428\u0442\u0440\u0430\u0444 / \u043F\u0440\u0435\u0442\u0435\u043D\u0437\u0438\u044F: ${scandal.carName}`, fine, "other");
@@ -18891,10 +18917,12 @@ function App() {
   const confirmScrapCar = () => {
     const car = scrapTargetCar;
     if (!car) return;
-    const scrapPrice = Math.max(8e3, Math.round(car.currentValue * 0.3));
     if (car.reservedDeposit) {
-      setPlayer((p) => ({ ...p, rep: Math.max(1, p.rep - 0.8) }));
+      setScrapTargetCar(null);
+      showPush("\u0411\u0440\u043E\u043D\u044C", "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043F\u043E\u0434 \u0437\u0430\u0434\u0430\u0442\u043A\u043E\u043C \u043D\u0435\u043B\u044C\u0437\u044F \u0441\u0434\u0430\u0442\u044C \u043D\u0430 \u0440\u0430\u0437\u0431\u043E\u0440\u043A\u0443: \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u043A\u0443\u043F\u0438\u0442\u0435 \u0431\u0440\u043E\u043D\u044C \u0438\u043B\u0438 \u043E\u0442\u043C\u0435\u043D\u0438\u0442\u0435 \u0435\u0451.");
+      return;
     }
+    const scrapPrice = Math.max(8e3, Math.round(car.currentValue * 0.3));
     sfx.playCash();
     setPlayer((p) => ({
       ...p,
@@ -19283,7 +19311,7 @@ function App() {
       const b = prev[branchId];
       if (!b) return prev;
       const nextVal = !b.autoDetailing;
-      const msg = nextVal ? `\u0410\u0432\u0442\u043E-\u0434\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433 \u0432\u043A\u043B\u044E\u0447\u0451\u043D \u0432 \u0433. ${b.cityName} (20 000 \u20BD \u043F\u043E \u0444\u0430\u043A\u0442\u0443 \u0440\u0430\u0431\u043E\u0442\u044B)` : `\u0410\u0432\u0442\u043E-\u0434\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433 \u043E\u0442\u043A\u043B\u044E\u0447\u0451\u043D \u0432 \u0433. ${b.cityName}`;
+      const msg = nextVal ? `\u0410\u0432\u0442\u043E-\u0434\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433 \u0432\u043A\u043B\u044E\u0447\u0451\u043D \u0432 \u0433. ${b.cityName} (1,5% \u043E\u0442 \u0441\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u0438 \u0430\u0432\u0442\u043E, \u043C\u0438\u043D\u0438\u043C\u0443\u043C 20 000 \u20BD)` : `\u0410\u0432\u0442\u043E-\u0434\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433 \u043E\u0442\u043A\u043B\u044E\u0447\u0451\u043D \u0432 \u0433. ${b.cityName}`;
       showToast(nextVal ? "\u0414\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433 \u0432\u043A\u043B\u044E\u0447\u0451\u043D" : "\u0414\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433 \u043E\u0442\u043A\u043B\u044E\u0447\u0451\u043D", msg, nextVal ? "success" : "info");
       return {
         ...prev,
@@ -19368,7 +19396,7 @@ function App() {
           text: "\u0421\u043E\u0442\u0440\u0443\u0434\u043D\u0438\u043A\u0438 \u0414\u041F\u0421 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u043B\u0438 \u043F\u043E\u043F\u0443\u0442\u043A\u0443 \u0437\u0430 \u043F\u0440\u0435\u0432\u044B\u0448\u0435\u043D\u0438\u0435 \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u0438 \u0438 \u043F\u0440\u043E\u0441\u0440\u043E\u0447\u0435\u043D\u043D\u0443\u044E \u0441\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0443. \u0427\u0442\u043E\u0431\u044B \u043D\u0435 \u043A\u0443\u043A\u043E\u0432\u0430\u0442\u044C \u043D\u0430 \u043E\u0431\u043E\u0447\u0438\u043D\u0435, \u043F\u0430\u0441\u0441\u0430\u0436\u0438\u0440\u044B \u0441\u043A\u0438\u043D\u0443\u043B\u0438\u0441\u044C \u0432\u043E\u0434\u0438\u0442\u0435\u043B\u044E \u043D\u0430 \u0448\u0442\u0440\u0430\u0444 \u0438 \u0431\u0435\u043D\u0437\u0438\u043D (-1 500 \u20BD).",
           actionLabel: "\u0421\u043A\u0438\u043D\u0443\u0442\u044C\u0441\u044F \u043D\u0430 \u0448\u0442\u0440\u0430\u0444 (-1 500 \u20BD)",
           onAction: () => {
-            setPlayer((p) => ({ ...p, cash: Math.max(0, p.cash - 1500) }));
+            setPlayer((p) => chargeCashOrDebt(p, 1500));
             addBankRecord("expense", "\u0417\u0430\u0441\u0430\u0434\u0430 \u0414\u041F\u0421 \u043D\u0430 \u0442\u0440\u0430\u0441\u0441\u0435 (\u0448\u0442\u0440\u0430\u0444 \u0438 \u0431\u0435\u043D\u0437\u0438\u043D)", 1500, "tickets");
             sfx.playTap?.();
             showPush("\u041E\u043F\u043B\u0430\u0442\u0430 \u0448\u0442\u0440\u0430\u0444\u0430", "\u0421\u043F\u0438\u0441\u0430\u043D\u043E 1 500 \u20BD \u0447\u0435\u0440\u0435\u0437 \u041F-\u0411\u0430\u043D\u043A.");
@@ -20673,7 +20701,11 @@ function App() {
       showPush("\u0423\u0436\u0435 \u0432 \u0431\u043B\u0435\u0441\u043A\u0435", "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0443\u0436\u0435 \u043F\u0440\u043E\u0448\u0435\u043B \u0434\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433-\u043F\u043E\u043B\u0438\u0440\u043E\u0432\u043A\u0443 \u043A\u0443\u0437\u043E\u0432\u0430!");
       return;
     }
-    const detailingPrice = 2500;
+    const carValue = Math.max(
+      1e4,
+      Number(car.currentValue) || Number(car.marketValue) || Number(car.buyPrice) || 5e4
+    );
+    const detailingPrice = Math.max(2500, roundPrice(Math.round(carValue * 0.015)));
     if (player.cash < detailingPrice) {
       showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0434\u0435\u043D\u0435\u0433", `\u041D\u0430 \u0434\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433 \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F ${detailingPrice.toLocaleString()} \u20BD.`);
       return;
@@ -20692,7 +20724,7 @@ function App() {
       }));
       addBankRecord("expense", `\u0414\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433 \u0438 \u043F\u043E\u043B\u0438\u0440\u043E\u0432\u043A\u0430: ${car.fullName}`, detailingPrice, "repair");
       setDailyStats((prev) => ({ ...prev, repairCosts: prev.repairCosts + detailingPrice }));
-      showPush("\u2728 \u0414\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D!", `${car.fullName} \u043E\u0442\u043F\u043E\u043B\u0438\u0440\u043E\u0432\u0430\u043D \u0434\u043E \u0437\u0435\u0440\u043A\u0430\u043B\u044C\u043D\u043E\u0433\u043E \u0431\u043B\u0435\u0441\u043A\u0430 (+6% \u043A \u043E\u0446\u0435\u043D\u043A\u0435)!`);
+      showPush("\u2728 \u0414\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D!", `${car.fullName} \u043E\u0442\u043F\u043E\u043B\u0438\u0440\u043E\u0432\u0430\u043D \u0434\u043E \u0437\u0435\u0440\u043A\u0430\u043B\u044C\u043D\u043E\u0433\u043E \u0431\u043B\u0435\u0441\u043A\u0430 (+3% \u043A \u043E\u0446\u0435\u043D\u043A\u0435)!`);
     });
   };
   const recordBlogVideo = () => recordBlogVideoTheme("vlog");
@@ -24043,7 +24075,7 @@ function App() {
             className: `w-full py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${targetCar.isDetailed ? "bg-amber-950/60 border border-amber-500/40 text-amber-300 cursor-default" : "bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white shadow-lg shadow-amber-950/30 active:scale-95"}`
           },
           /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${targetCar.isDetailed ? "fa-check" : "fa-spray-can-sparkles"}` }),
-          /* @__PURE__ */ React.createElement("span", null, targetCar.isDetailed ? "\u2713 \u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043E\u0442\u043F\u043E\u043B\u0438\u0440\u043E\u0432\u0430\u043D (+6% \u043A \u043E\u0446\u0435\u043D\u043A\u0435)" : `\u0421\u0434\u0435\u043B\u0430\u0442\u044C \u0434\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433-\u043F\u043E\u043B\u0438\u0440\u043E\u0432\u043A\u0443 (+6% \u043A \u0446\u0435\u043D\u0435, ${BALANCE_CONFIG.ACTIONS.DETAILING.baseEnergy}\u26A1)`)
+          /* @__PURE__ */ React.createElement("span", null, targetCar.isDetailed ? "\u2713 \u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043E\u0442\u043F\u043E\u043B\u0438\u0440\u043E\u0432\u0430\u043D (+3% \u043A \u043E\u0446\u0435\u043D\u043A\u0435)" : `\u0421\u0434\u0435\u043B\u0430\u0442\u044C \u0434\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433-\u043F\u043E\u043B\u0438\u0440\u043E\u0432\u043A\u0443 (+3% \u043A \u0446\u0435\u043D\u0435, ${BALANCE_CONFIG.ACTIONS.DETAILING.baseEnergy}\u26A1)`)
         )), /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950 border border-slate-800 rounded-2xl space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-white flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-microchip text-indigo-400" }), /* @__PURE__ */ React.createElement("span", null, "\u041A\u043E\u0434\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u0435 \u0431\u043B\u043E\u043A\u043E\u0432 Launch PROS"), targetCar.isCodedExtra && /* @__PURE__ */ React.createElement("span", { className: "text-[9px] bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 px-1.5 py-0.5 rounded font-mono font-bold" }, "PROS")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-400" }, targetCar.isCodedExtra ? "+5..20% \u043A \u0446\u0435\u043D\u0435" : "\u0421\u043A\u0440\u044B\u0442\u044B\u0435 \u043E\u043F\u0446\u0438\u0438")), diagInfo.generation === 1 ? /* @__PURE__ */ React.createElement("div", { className: "py-2.5 px-3 bg-slate-900/60 border border-slate-800 rounded-xl text-slate-400 text-xs flex items-center gap-2" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-ban text-rose-400 shrink-0" }), /* @__PURE__ */ React.createElement("span", null, "\u041A\u043E\u0434\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u0435 \u0431\u043B\u043E\u043A\u043E\u0432 Launch PROS \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E (\u043D\u0430 \u0430\u0432\u0442\u043E \u043D\u0435\u0442 \u0448\u0438\u043D\u044B CAN)")) : diagInfo.generation === 2 ? /* @__PURE__ */ React.createElement("div", { className: "py-2.5 px-3 bg-slate-900/60 border border-slate-800 rounded-xl text-slate-400 text-xs flex items-center gap-2" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-ban text-amber-400 shrink-0" }), /* @__PURE__ */ React.createElement("span", null, "\u041A\u043E\u0434\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u0435 Launch PROS \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E (K-Line \u043F\u0440\u043E\u0442\u043E\u043A\u043E\u043B, \u043D\u0435\u0442 \u044D\u043B\u0435\u043A\u0442\u0440\u043E\u043D\u043D\u044B\u0445 \u0431\u043B\u043E\u043A\u043E\u0432 BCM)")) : targetCar.isCodedExtra ? /* @__PURE__ */ React.createElement("div", { className: "w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 flex items-center justify-center gap-1.5 cursor-default" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-check" }), /* @__PURE__ */ React.createElement("span", null, "\u2713 \u0417\u0430\u043A\u043E\u0434\u0438\u0440\u043E\u0432\u0430\u043D\u043E (\u0421\u0435\u0440\u0442\u0438\u0444\u0438\u043A\u0430\u0442 \u043F\u0440\u0438\u043A\u0440\u0435\u043F\u043B\u0435\u043D: +5..20% \u043A \u0446\u0435\u043D\u0435)")) : (player.equipment?.obdTier || 0) < 3 ? /* @__PURE__ */ React.createElement("div", { className: "space-y-1.5" }, /* @__PURE__ */ React.createElement(
           "button",
           {
