@@ -14088,7 +14088,7 @@
                 containerCooldownUntilDay: p.containerCooldownUntilDay || 0,
                 patienceBonus: p.patienceBonus !== undefined ? p.patienceBonus : (loadedSpec === 'bargainer' ? 1 : 0),
                 repairDiscount: p.repairDiscount !== undefined ? p.repairDiscount : (loadedSpec === 'mechanic' ? 0.20 : 0),
-                garageSlots: p.garageSlots || p.garageCapacity || 2,
+                garageSlots: p.garageCapacity || p.garageSlots || 2,
                 garageCapacity: p.garageCapacity || p.garageSlots || 2,
                 perks: loadedPerks,
                 equipment: { ...defaultPlayer.equipment, ...(p.equipment || {}) },
@@ -17229,6 +17229,7 @@
           setPlayer(p => ({
             ...p,
             garageCapacity: newCapacity,
+            garageSlots: newCapacity,
             hasClaimedFreeGarageExpansion: true
           }));
           setBranches(prev => {
@@ -17270,6 +17271,7 @@
           ...p,
           cash: p.cash - cost,
           garageCapacity: newCapacity,
+          garageSlots: newCapacity,
           paidGarageExpansionsCount: (p.paidGarageExpansionsCount || 0) + 1
         }));
         addBankRecord('expense', 'Расширение бокса (+1 место)', cost, 'other');
@@ -23097,6 +23099,13 @@
           return;
         }
         const cost = (city.id && BALANCE_CONFIG.BRANCHES?.COSTS?.[city.id]) || BALANCE_CONFIG.BRANCHES?.DEFAULT_COST || 150000;
+        const livePlayer = playerRef.current || player;
+        const distanceKm = getDistance(livePlayer?.currentCity || 'Москва', city.name);
+        const maxDistanceKm = getMaxTravelDistByLevel(livePlayer?.level || 1);
+        if (distanceKm > maxDistanceKm) {
+          showPush('Филиал далеко', `Ваш уровень (${livePlayer?.level || 1}) позволяет открывать филиалы до ${maxDistanceKm} км. До г. ${city.name} — ${distanceKm} км.`);
+          return;
+        }
         const currentCash = playerRef.current?.cash ?? player.cash;
         if (currentCash < cost) {
           showPush('Недостаточно средств', `Для аренды бокса в г. ${city.name} требуется ${cost.toLocaleString()} ₽.`);
