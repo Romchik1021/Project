@@ -7116,6 +7116,7 @@ function generateTimeCapsuleCar(cityName) {
     { make: "Obey", model: "80 B4 1996", year: 1989, ask: 19e4, val: 38e4, color: "#334155", engine: "1.8 \u041C\u0422 (90 \u043B.\u0441.)" }
   ];
   const choice = retroModels[Math.floor(Math.random() * retroModels.length)];
+  const askPrice = Math.round(choice.val * 0.85 / 1e3) * 1e3;
   const carId = `capsule_${Date.now()}_${Math.floor(Math.random() * 1e3)}`;
   const capsulePlate = generateRandomPlateNumber(cityName);
   const capsuleCar = {
@@ -7130,8 +7131,8 @@ function generateTimeCapsuleCar(cityName) {
     pricingModel: 2,
     color: choice.color,
     engine: choice.engine,
-    askingPrice: choice.ask,
-    agreedPrice: choice.ask,
+    askingPrice: askPrice,
+    agreedPrice: askPrice,
     marketValue: choice.val,
     govPrice: choice.val,
     city: cityName,
@@ -7190,6 +7191,7 @@ function generateAviationLuxuryCar(cityName) {
     { make: "Benefactor", model: "ASG P-One", year: 2022, ask: 82e5, val: 126e5, color: "#94a3b8", engine: "4.0 V8 Biturbo (585 \u043B.\u0441.)" }
   ];
   const choice = vipModels[Math.floor(Math.random() * vipModels.length)];
+  const askPrice = Math.round(choice.val * 0.92 / 1e3) * 1e3;
   const carId = `vip_${Date.now()}_${Math.floor(Math.random() * 1e3)}`;
   const aviationCar = {
     id: carId,
@@ -7203,8 +7205,8 @@ function generateAviationLuxuryCar(cityName) {
     pricingModel: 2,
     color: choice.color,
     engine: choice.engine,
-    askingPrice: choice.ask,
-    agreedPrice: choice.ask,
+    askingPrice: askPrice,
+    agreedPrice: askPrice,
     marketValue: choice.val,
     govPrice: choice.val,
     city: cityName,
@@ -14228,6 +14230,7 @@ function App() {
   const [flightTerminalOpen, setFlightTerminalOpen] = useState(false);
   const [travelBuff, setTravelBuff] = useState(null);
   const [activeTravelEvent, setActiveTravelEvent] = useState(null);
+  const travelEventSeenRef = useRef(/* @__PURE__ */ new Set());
   const [travelArrivalSummary, setTravelArrivalSummary] = useState(null);
   const touchStartCoords = useRef({ x: 0, y: 0 });
   const touchStartTarget = useRef(null);
@@ -19185,6 +19188,18 @@ function App() {
     showPush("\u041F\u0440\u043E\u0434\u0432\u0438\u0436\u0435\u043D\u0438\u0435 \u0430\u043A\u0442\u0438\u0432\u043D\u043E", msg);
   };
   const triggerRoadEvent = (mode, targetCity, focusCarId) => {
+    const eventPlayer = playerRef.current || player;
+    const eventOrigin = eventPlayer?.currentCity || "\u041C\u043E\u0441\u043A\u0432\u0430";
+    const eventKey = `${Number(eventPlayer?.day) || 1}|${eventOrigin}|${targetCity}`;
+    const savedEventKeys = Array.isArray(eventPlayer?.travelEventKeys) ? eventPlayer.travelEventKeys : [];
+    if (savedEventKeys.includes(eventKey) || travelEventSeenRef.current.has(eventKey)) {
+      return;
+    }
+    travelEventSeenRef.current.add(eventKey);
+    setPlayer((p) => ({
+      ...p,
+      travelEventKeys: [...Array.isArray(p.travelEventKeys) ? p.travelEventKeys : [], eventKey].slice(-100)
+    }));
     if (mode === "poputka") {
       const roll = Math.random();
       if (roll < 0.35) {

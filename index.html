@@ -7925,6 +7925,7 @@
         { make: 'Obey', model: '80 B4 1996', year: 1989, ask: 190000, val: 380000, color: '#334155', engine: '1.8 МТ (90 л.с.)' }
       ];
       const choice = retroModels[Math.floor(Math.random() * retroModels.length)];
+      const askPrice = Math.round((choice.val * 0.85) / 1000) * 1000;
       const carId = `capsule_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
       const capsulePlate = generateRandomPlateNumber(cityName);
 
@@ -7940,8 +7941,8 @@
         pricingModel: 2,
         color: choice.color,
         engine: choice.engine,
-        askingPrice: choice.ask,
-        agreedPrice: choice.ask,
+        askingPrice: askPrice,
+        agreedPrice: askPrice,
         marketValue: choice.val,
         govPrice: choice.val,
         city: cityName,
@@ -7988,6 +7989,7 @@
         { make: 'Benefactor', model: 'ASG P-One', year: 2022, ask: 8200000, val: 12600000, color: '#94a3b8', engine: '4.0 V8 Biturbo (585 л.с.)' }
       ];
       const choice = vipModels[Math.floor(Math.random() * vipModels.length)];
+      const askPrice = Math.round((choice.val * 0.92) / 1000) * 1000;
       const carId = `vip_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
 
       const aviationCar = {
@@ -8002,8 +8004,8 @@
         pricingModel: 2,
         color: choice.color,
         engine: choice.engine,
-        askingPrice: choice.ask,
-        agreedPrice: choice.ask,
+        askingPrice: askPrice,
+        agreedPrice: askPrice,
         marketValue: choice.val,
         govPrice: choice.val,
         city: cityName,
@@ -16744,6 +16746,7 @@
       const [flightTerminalOpen, setFlightTerminalOpen] = useState(false);
       const [travelBuff, setTravelBuff] = useState(null);
       const [activeTravelEvent, setActiveTravelEvent] = useState(null);
+      const travelEventSeenRef = useRef(new Set());
       const [travelArrivalSummary, setTravelArrivalSummary] = useState(null);
 
       const touchStartCoords = useRef({ x: 0, y: 0 });
@@ -22567,6 +22570,20 @@
       };
 
       const triggerRoadEvent = (mode, targetCity, focusCarId) => {
+        // Один дорожный эффект на маршрут в игровой день.
+        const eventPlayer = playerRef.current || player;
+        const eventOrigin = eventPlayer?.currentCity || 'Москва';
+        const eventKey = `${Number(eventPlayer?.day) || 1}|${eventOrigin}|${targetCity}`;
+        const savedEventKeys = Array.isArray(eventPlayer?.travelEventKeys) ? eventPlayer.travelEventKeys : [];
+        if (savedEventKeys.includes(eventKey) || travelEventSeenRef.current.has(eventKey)) {
+          return;
+        }
+        travelEventSeenRef.current.add(eventKey);
+        setPlayer(p => ({
+          ...p,
+          travelEventKeys: [...(Array.isArray(p.travelEventKeys) ? p.travelEventKeys : []), eventKey].slice(-100)
+        }));
+
         if (mode === 'poputka') {
           const roll = Math.random();
           if (roll < 0.35) {
