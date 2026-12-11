@@ -4634,7 +4634,7 @@
     }
 
     const SKILLS_DB = [
-      { key: 'eye', title: 'Глаз-алмаз', desc: '+25% к шансу выявить скрытую шпаклёвку органолептически', maxLevel: 5 },
+      { key: 'eye', title: 'Глаз-алмаз', desc: '+3% за ранг к ширине зоны замера и +15% за ранг к шансу заметить дефект при промахе', maxLevel: 5 },
       { key: 'psychologist', title: 'Психолог', desc: '+1 ход терпения за каждые 2 ранга (до +3 ходов на 5-м ранге)', maxLevel: 5 },
       { key: 'mechanic', title: 'Механик', desc: '-5% за ранг на обслуживание и запчасти (до -25% на 5-м ранге)', maxLevel: 5 },
       { key: 'bargain', title: 'Красноречие', desc: '+5% за ранг к скидке за каждый аргумент в торге (до +25% на 5-м ранге)', maxLevel: 5 },
@@ -14685,7 +14685,7 @@
           'Кооператив «Металлист»', 'Кооператив «Жигули»', 'Кооператив «Радуга»', 'Кооператив «Электрон»', 'Кооператив «Шинник»'
         ];
         const gsk = gskNames[Math.floor(Math.random() * gskNames.length)];
-        const startPrice = 100000 + Math.floor(Math.random() * 4) * 10000;
+        const startPrice = 180000 + Math.floor(Math.random() * 5) * 10000;
         const allRivals = [
           { name: 'Михалыч со стапеля', maxBudget: startPrice + 15000 + Math.floor(Math.random() * 20000), aggression: 0.65 },
           { name: 'Вася «Ломбард»', maxBudget: startPrice + 20000 + Math.floor(Math.random() * 25000), aggression: 0.60 },
@@ -19585,7 +19585,7 @@
               });
               if (!alreadyProbed) {
                 paintProbeRewardedRef.current.add(rewardKey);
-                addXP(15);
+                addXP(25);
               }
               if (tutorialActive && (tutorialStep === 'STEP_3_PROBE' || tutorialStep === 'STEP_3_INSPECT' || tutorialStep === 3 || tutorialStep === 'sto_probe')) {
                 setTutorialStep('STEP_3_GOTO_CHAT');
@@ -24283,15 +24283,23 @@
           showPush('Недостаточно средств', `Переобучение у наставника стоит ${resetCost.toLocaleString()} ₽.`);
           return;
         }
+        const starterPerkAllocated = (
+          (Number(player.perks?.mechanic) || 0) > 0 ||
+          (Number(player.perks?.psychologist) || 0) > 0 ||
+          (Number(player.perks?.it_diagnostic) || 0) > 0 ||
+          (Number(player.perks?.bargain) || 0) > 0 ||
+          (Number(player.perks?.eye) || 0) > 0
+        ) ? 1 : 0;
+        const refundSP = Math.max(0, spent - starterPerkAllocated);
         sfx.playCash();
         setPlayer(p => ({
           ...p,
           cash: p.cash - resetCost,
-          skillPoints: (p.skillPoints || 0) + getSpentSkillPoints(p.perks || {}),
+          skillPoints: (p.skillPoints || 0) + refundSP,
           perks: Object.fromEntries(Object.keys(p.perks || {}).map(key => [key, 0]))
         }));
         addBankRecord('expense', 'Переобучение навыков (сброс перков)', resetCost, 'other');
-        showPush('Навыки сброшены!', `Возвращено ${spent} очк. навыков за ${resetCost.toLocaleString()} ₽. Распределите их заново.`);
+        showPush('Навыки сброшены!', `Возвращено ${refundSP} очк. навыков за ${resetCost.toLocaleString()} ₽. Распределите их заново.`);
       };
 
       const currentTheme = settings.theme === 'neon' ? 'theme-neon bg-[#07111f] border-pink-500/40 text-pink-50' :
@@ -28605,7 +28613,7 @@
                           </div>
                           <div>
                             <div className="text-xs font-bold text-white">{activeCar?.seller?.name || (activeCar?.isContainerCar ? 'Таможенный конфискат' : 'Частный продавец')}</div>
-                            <div className="text-[10px] text-slate-400">{activeCar?.seller?.type || 'Конфискат'} • Терпение: <span className="text-amber-400">{'★'.repeat(Math.max(0, Math.min(5, activeCar?.patience || 0)))}{'☆'.repeat(Math.max(0, 5 - Math.min(5, Math.max(0, activeCar?.patience || 0))))}</span></div>
+                            <div className="text-[10px] text-slate-400">{activeCar?.seller?.type || 'Конфискат'} • Терпение: <span className="text-amber-400">{'★'.repeat(Math.max(0, Math.min(5, activeCar?.patience ?? activeCar?.seller?.maxPatience ?? 0)))}{'☆'.repeat(Math.max(0, 5 - Math.min(5, Math.max(0, activeCar?.patience ?? activeCar?.seller?.maxPatience ?? 0))))}</span></div>
                           </div>
                         </div>
                         <button
@@ -29601,8 +29609,8 @@
                     <div className="text-right">
                       <div className="text-[9px] text-slate-400 font-medium">Терпение продавца:</div>
                       <div className="text-amber-400 font-bold text-xs tracking-widest">
-                        {'★'.repeat(Math.max(0, Math.min(5, activeCar?.patience ?? 0)))}
-                        {'☆'.repeat(Math.max(0, 5 - Math.min(5, Math.max(0, activeCar?.patience ?? 0))))}
+                        {'★'.repeat(Math.max(0, Math.min(5, activeCar?.patience ?? activeCar?.seller?.maxPatience ?? 0)))}
+                        {'☆'.repeat(Math.max(0, 5 - Math.min(5, Math.max(0, activeCar?.patience ?? activeCar?.seller?.maxPatience ?? 0))))}
                       </div>
                     </div>
                   </div>
@@ -35227,7 +35235,7 @@
                                       </span>
                                     ) : (
                                       <span className={`text-[9px] px-2 py-0.5 rounded-full font-mono font-bold ${settings.theme === 'light' ? 'bg-amber-100/80 border-amber-300 text-amber-950' : 'bg-slate-900 border-slate-800 text-slate-300'} border`}>
-                                        Лимит: {todayBarnCount}/2
+                                        Лимит: {todayBarnCount}/1
                                       </span>
                                     )}
                                   </div>
