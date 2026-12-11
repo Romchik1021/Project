@@ -4368,7 +4368,7 @@
       { id: 'stripped_car', title: 'Голый кузов', desc: 'Снять с одного автомобиля сразу все 3 типа ништяков на продажу', reward: 60000, xp: 100, icon: 'fa-scissors' },
       { id: 'white_history', title: 'Белая история', desc: 'Отремонтировать 3 автомобиля оригинальными запчастями с чеками', reward: 60000, xp: 300, icon: 'fa-file-circle-check' },
       { id: 'phoenix_car', title: 'Восставший из пепла', desc: 'Восстановить авто с чеком и продать с наваром от +35%', reward: 15000, xp: 250, icon: 'fa-fire' },
-      { id: 'accountant', title: 'Педантичный бухгалтер', desc: 'Воспользоваться выпиской истории операций в П-Банке', reward: 10000, xp: 30, icon: 'fa-calendar-days' },
+      { id: 'accountant', title: 'Педантичный бухгалтер', desc: 'Воспользоваться выпиской истории операций в П-Банке', reward: 1500, xp: 30, icon: 'fa-calendar-days' },
       { id: 'fed_network', title: 'Федеральная сеть', desc: 'Приобрести автомобили минимум в 4 разных городах РФ', reward: 120000, xp: 600, icon: 'fa-map-location-dot' },
       { id: 'guild_master', title: 'Подборщик высшей гильдии', desc: 'Выполнить 5 клиентских заказов на автоподбор под ключ', reward: 60000, xp: 300, icon: 'fa-award' },
       { id: 'all_cars_in_garage', title: 'Абсолютный коллекционер', desc: 'Собрать 105 разных моделей автомобилей за всё время игры', reward: 10000000, xp: 5000, icon: 'fa-cubes-stacked' },
@@ -11633,6 +11633,7 @@
         quote: template.quote,
         specialTag: 'Контейнерный конфискат',
         isContainerCar: true,
+      isAuctionCar: true,
         seller: {
           name: 'Таможенный терминал',
           type: 'СВХ / Конфискат',
@@ -14566,6 +14567,7 @@
           make: make,
           model: model,
           fullName: `${make} ${model} [Гаражный аукцион]`,
+          fromAuction: true,
           plateNumber: auctionPlate,
           year: year || (tmpl.years ? tmpl.years[0] : 1995),
           mileage: mileage,
@@ -19454,8 +19456,12 @@
           }
         } else if (tier === 3) {
           if (findings.vinCut) {
-            if (caseData.isTowerCut) verifiedDefects.push('vin_mismatch');
-            else falseAccusations.push('Врезка стакана');
+            if (caseData.isTowerCut) {
+              verifiedDefects.push('vin_mismatch');
+              checkAchievements('gibdd_tears');
+            } else {
+              falseAccusations.push('Врезка стакана');
+            }
           }
           if (findings.engineSwap) {
             if (caseData.isEngineSwapped) verifiedDefects.push('engine_swap');
@@ -21323,7 +21329,8 @@
             if (!strippedList.includes(itemKey)) strippedList.push(itemKey);
 
             if (!newMods.hasSub && !newMods.hasWheels && !newMods.hasCoolPlate) {
-              checkAchievements('stripped_car');
+              const strippedAll = ['sub', 'wheels', 'plate'].every(key => strippedList.includes(key));
+              if (strippedAll) checkAchievements('stripped_car');
             }
 
             const updated = {
@@ -22350,7 +22357,7 @@
           }
         } else if (actionType === 'offer_test_drive') {
           const isNsk = player.currentCity === 'Новосибирск' || player.homeCity === 'Новосибирск';
-          const isOldSUV = (car.bodyType === 'suv' || car.category === 'suv' || (car.fullName || '').toLowerCase().includes('дизель') || (car.fullName || '').toLowerCase().includes('крузак') || (car.fullName || '').toLowerCase().includes('patrol') || (car.fullName || '').toLowerCase().includes('pajero') || (car.fullName || '').toLowerCase().includes('uaz')) && (car.year <= 2012);
+          const isOldSUV = (car.bodyType === 'suv' || car.bodyType === 'Внедорожник' || car.bodyType === 'Кроссовер' || car.category === 'suv' || (car.fullName || '').toLowerCase().includes('дизель') || (car.fullName || '').toLowerCase().includes('крузак') || (car.fullName || '').toLowerCase().includes('patrol') || (car.fullName || '').toLowerCase().includes('pajero') || (car.fullName || '').toLowerCase().includes('uaz')) && (car.year <= 2012);
           if (isNsk && isOldSUV) {
             checkAchievements('cold_start_king');
           }
@@ -33813,7 +33820,7 @@
                         <div className="flex-1 min-w-0">
                           <div className="flex justify-between items-center">
                             <div className="text-xs font-bold text-white truncate">{ach.title}</div>
-                            <span className="text-[10px] font-mono font-bold text-emerald-400">+{ach.reward.toLocaleString()} ₽</span>
+                            <span className="text-[10px] font-mono font-bold text-emerald-400">+{ach.reward.toLocaleString()} ₽ · +{ach.xp} XP</span>
                           </div>
                           <div className="text-[10px] text-slate-400 mt-0.5">{ach.desc}</div>
                         </div>
