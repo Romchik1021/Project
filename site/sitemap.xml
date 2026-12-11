@@ -11,6 +11,11 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://romchik1021.github.io/wiki.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://romchik1021.github.io/guides/start.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
