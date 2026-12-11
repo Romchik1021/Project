@@ -3729,7 +3729,7 @@
     }
 
     function getRequiredXP(lvl) {
-      return Math.round(120 * Math.pow(lvl, 1.22));
+      return Math.round(100 * Math.pow(lvl, 1.15));
     }
 
     // Все денежные величины в игре округляются до 500 ₽: никаких «копеек» в ценах
@@ -4201,7 +4201,7 @@
         BASE_FEE: 7000,           // Базовая подача автовоза
         KM_RATE: 18,              // Рублей за 1 км пути
         VALUE_RATE: 0.0025,       // 0.25% от рыночной стоимости авто (базовый логистический сбор)
-        INSURANCE_RATE: 0.015,    // 1.5% от стоимости авто за полное КАСКО рейса
+        INSURANCE_RATE: 0.0015,   // 0.15% от стоимости авто за полное КАСКО рейса
         EXPRESS_MULTIPLIER: 1.5,  // Срочный тариф (+50% к цене, -1 день к доставке, мин. 1 день)
         SPEED_BRACKETS: [
           { maxKm: 600, days: 1 },       // Пригород / соседний регион (Подольск - Москва)
@@ -4649,7 +4649,7 @@
       { key: 'lawyer', title: 'Юрист / Безопасник', desc: 'Скидка -10% за ранг на платные базы (ГИБДД, РСА, Антифрод), до -50%', maxLevel: 5 },
       { key: 'dismantle', title: 'Король Разборок', desc: '+20% к выручке от продажи снятых ништяков', maxLevel: 5 },
       { key: 'garage_boss', title: 'Шеф Гаража', desc: '+15% за ранг к оплате сервисных заказов и -1 ⚡ за ранг на ремонт', maxLevel: 5 },
-      { key: 'auctioneer', title: 'Аукционист', desc: 'Скидка -5% за ранг на победную ставку в гаражах и взнос в контейнерах (до -25%); в контейнерах — +2% за ранг к шансу джекпота', maxLevel: 5 },
+      { key: 'auctioneer', title: 'Аукционист', desc: 'Скидка -5% за ранг на победную ставку в гаражах и -3% за ранг на взнос в контейнерах (до -15%); в контейнерах — +2% за ранг к шансу джекпота', maxLevel: 5 },
     ];
 
     // Прогрессивная цена рангов навыка: ранги 1-3 по 1 SP, ранг 4 — 2 SP, ранг 5 — 3 SP.
@@ -7188,11 +7188,16 @@
 
     function calcBodyRepairCost(partsToFix, playerObj, isBulk = true) {
       if (!partsToFix || partsToFix.length === 0) return 0;
-      const discount = 1 - ((playerObj?.perks?.mechanic || 0) * 0.05);
+      const garageTier = playerObj?.equipment?.garageTier || 0;
+      let discount = 1 - ((playerObj?.perks?.mechanic || 0) * 0.05);
+      // Специализация «Механик» и оборудование цеха действуют и на кузовные работы.
+      discount = Math.min(discount, getRepairSpecMultiplier(playerObj));
+      if (garageTier === 1) discount *= 0.75;
+      if (garageTier >= 2) discount *= 0.50;
       const partsDiscount = (typeof BALANCE_CONFIG !== 'undefined' && BALANCE_CONFIG.getRepairPartsDiscount)
         ? BALANCE_CONFIG.getRepairPartsDiscount(playerObj?.mastery)
         : 0;
-      const isOutsourced = (playerObj?.equipment?.garageTier || 0) === 0;
+      const isOutsourced = garageTier === 0;
       let cost = Math.max(
         isBulk ? 6000 : 2500,
         Math.round(partsToFix.reduce((acc, p) => acc + (p?.cost || 6000), 0) * Math.max(0.4, discount) * (1 - partsDiscount))
@@ -8609,7 +8614,7 @@
         BASE_FEE: 7000,
         KM_RATE: 18,
         VALUE_RATE: 0.0025,
-        INSURANCE_RATE: 0.015,
+        INSURANCE_RATE: 0.0015,
         EXPRESS_MULTIPLIER: 1.5,
         SPEED_BRACKETS: [
           { maxKm: 600, days: 1 },
@@ -8625,7 +8630,7 @@
       }
 
       const carVal = Number(car.currentValue || car.marketValue || car.buyPrice || 100000);
-      const insuranceCost = isInsured ? Math.round(carVal * (cfg.INSURANCE_RATE || 0.015)) : 0;
+      const insuranceCost = isInsured ? Math.round(carVal * (cfg.INSURANCE_RATE || 0.0015)) : 0;
       // Пакетная скидка: если по этому маршруту уже едет автовоз игрока, попутная подача дешевле на 20%
       const batchDiscount = (Number(batchCount) || 0) >= 1 ? 0.8 : 1;
       const baseFreight = (cfg.BASE_FEE + distanceKm * cfg.KM_RATE + carVal * cfg.VALUE_RATE) * (isExpress ? cfg.EXPRESS_MULTIPLIER : 1) * batchDiscount;
@@ -8790,7 +8795,8 @@
             const partRu = partNamesRu[part] || 'кузова';
 
             if (del.isInsured) {
-              const payout = Number(eventDef.payout) || 7500;
+              const carValue = Number(car?.currentValue || car?.marketValue || car?.buyPrice) || 100000;
+              const payout = Math.max(Number(eventDef.payout) || 7500, Math.round(carValue * 0.005));
               cashDelta += payout;
               bankRecords.push({
                 type: 'income',
@@ -9077,10 +9083,13 @@
               Number(car.buyPrice) ||
               50000
             );
-            const jobCost = Math.max(
+            const baseJobCost = Math.max(
               Number(detailingCfg.costPerCar) || 20000,
               roundPrice(Math.round(carValue * 0.015))
             );
+            const garageTier = player?.equipment?.garageTier || 0;
+            const garageDetailingDiscount = garageTier === 1 ? 0.75 : (garageTier >= 2 ? 0.50 : 1);
+            const jobCost = roundPrice(baseJobCost * garageDetailingDiscount);
             if (currentCash >= jobCost) {
               // Списание средств строго по факту работы
               currentCash -= jobCost;
@@ -10099,10 +10108,9 @@
         let discountLabel;
         if (amount <= 0) {
           discountLabel = roomToFloor < 500 ? 'Торг исчерпан — продавец на дне' : 'Скидка ≈ 0 ₽';
-        } else if (level >= 3) {
-          discountLabel = `Скидка ≈ ${amount.toLocaleString()} ₽`;
         } else {
-          const spread = level <= 1 ? 0.25 : 0.15;
+          // Даже при высоком «Красноречии» ответ продавца случаен — показываем вилку, не «точное» число.
+          const spread = level <= 1 ? 0.25 : (level <= 3 ? 0.15 : 0.10);
           const low = Math.max(500, Math.floor((amount * (1 - spread)) / 500) * 500);
           let high = Math.max(low + 500, Math.round((amount * (1 + spread)) / 500) * 500);
           if (high > remainingCap) high = Math.max(low, Math.floor(remainingCap / 500) * 500);
@@ -11395,7 +11403,7 @@
      * Генератор сбалансированной партии из 10 авто для контейнерного аукциона
      */
     function generateContainerAuctionBatch(manifest, ticketPrice, luckRank = 0) {
-      const maxAllowedPool = ticketPrice * 10 * 1.10; // Жесткий лимит валовой прибыли партии: +10%
+      const maxAllowedPool = ticketPrice * 10 * 1.06; // Жесткий лимит валовой прибыли партии: +6%
 
       // Допустимые пулы строго 1-3 тиров (без luxury и суперкаров > 4.5 млн)
       const allBudget = CONTAINER_AUCTION_CARS_DB.budget;
@@ -11461,7 +11469,7 @@
 
       let batch = [jackpotCar, ...profitCars, ...breakevenCars, ...lossCars];
 
-      // 5. Жесткий математический лимит доходности партии: суммарная цена всех 10 авто <= 110% от общего банка взносов
+      // 5. Жесткий математический лимит доходности партии: суммарная цена всех 10 авто <= 106% от общего банка взносов
       const totalBatchSum = batch.reduce((sum, c) => sum + (c.marketValue || c.currentValue || 0), 0);
       if (totalBatchSum > maxAllowedPool) {
         const scaleFactor = (maxAllowedPool * 0.998) / totalBatchSum;
@@ -11477,7 +11485,7 @@
         });
       }
 
-      // Гарантированная калибровка: суммарный банк 10 авто строго <= 110% от взносов
+      // Гарантированная калибровка: суммарный банк 10 авто строго <= 106% от взносов
       let currentSum = batch.reduce((sum, c) => sum + (c.marketValue || 0), 0);
       if (currentSum > maxAllowedPool) {
         const overage = currentSum - maxAllowedPool;
@@ -11799,7 +11807,7 @@
         title: 'Сыщик',
         icon: 'fa-magnifying-glass',
         bonusTitle: 'Глаз вместо прибора',
-        desc: '+25% шанс вскрыть скрытую шпатлёвку органолептически — экономия на толщиномере'
+        desc: '+3% за ранг к ширине зоны замера и +15% за ранг к шансу заметить дефект при промахе — экономия на толщиномере'
       },
       {
         id: 'diagnostic',
@@ -15233,7 +15241,7 @@
 
         const ticket = containerAuction.ticketPrice;
         const auctioneerRank = player.perks?.auctioneer || 0;
-        const discountPct = auctioneerRank * 0.05; // -5% за ранг
+        const discountPct = auctioneerRank * 0.03; // -3% за ранг на контейнерный взнос
         const finalFee = Math.max(500, roundPrice(ticket * (1 - discountPct)));
 
         if (player.cash < finalFee) {
@@ -19346,6 +19354,10 @@
           return;
         }
         const currentTier = player.equipment?.[lineKey] || 0;
+        if (targetTier <= currentTier) {
+          showPush('Уже установлено', 'Нельзя купить тот же или более низкий тир оборудования — выберите следующий уровень.');
+          return;
+        }
         const currentPrice = currentTier > 0 ? (EQUIP_PRICES[lineKey]?.[currentTier] || 0) : 0;
         const tradeInCredit = Math.round(currentPrice * 0.5);
         const finalCost = Math.max(0, cost - tradeInCredit);
@@ -21704,7 +21716,7 @@
         const baseFee = BALANCE_CONFIG?.CARRIER?.BASE_FEE || 7000;
         const kmRate = BALANCE_CONFIG?.CARRIER?.KM_RATE || 18;
         const valueRate = BALANCE_CONFIG?.CARRIER?.VALUE_RATE || 0.0025;
-        const insuranceRate = BALANCE_CONFIG?.CARRIER?.INSURANCE_RATE || 0.015;
+        const insuranceRate = BALANCE_CONFIG?.CARRIER?.INSURANCE_RATE || 0.0015;
         const logisticsFee = Math.round(carVal * valueRate);
         const kaskoFee = Math.round(carVal * insuranceRate);
         const kmFee = Math.round(distanceKm * kmRate);
@@ -21849,7 +21861,7 @@
                         <span>Страхование рейса (КАСКО):</span>
                       </span>
                       <span className="text-[10px] font-mono text-emerald-400 font-bold">
-                        1.5% • +{kaskoFee.toLocaleString()} ₽
+                        0.15% • +{kaskoFee.toLocaleString()} ₽
                       </span>
                     </label>
 
@@ -21935,7 +21947,7 @@
                           <div className="flex justify-between text-emerald-400 font-bold pt-0.5">
                             <span className="flex items-center gap-1">
                               <i className="fa-solid fa-shield-halved text-[10px]"></i>
-                              <span>КАСКО рейса (1.5%):</span>
+                              <span>КАСКО рейса (0.15%):</span>
                             </span>
                             <span className="font-mono">+{kaskoFee.toLocaleString()} ₽</span>
                           </div>
@@ -22725,7 +22737,7 @@
           if (!b) return prev;
           const nextVal = !b.autoDetailing;
           const msg = nextVal
-            ? `Авто-детейлинг включён в г. ${b.cityName} (1,5% от стоимости авто, минимум 20 000 ₽)`
+            ? `Авто-детейлинг включён в г. ${b.cityName} (1,5% от стоимости, от 20 000 ₽ до скидки цеха)`
             : `Авто-детейлинг отключён в г. ${b.cityName}`;
           showToast(nextVal ? 'Детейлинг включён' : 'Детейлинг отключён', msg, nextVal ? 'success' : 'info');
           return {
@@ -24276,7 +24288,12 @@
           50000
         );
         // Детейлинг — процент от стоимости, а не фикс 2 500 ₽ на любую машину.
-        const detailingPrice = Math.max(2500, roundPrice(Math.round(carValue * 0.015)));
+        const garageTier = player?.equipment?.garageTier || 0;
+        const garageDetailingDiscount = garageTier === 1 ? 0.75 : (garageTier >= 2 ? 0.50 : 1);
+        const detailingPrice = Math.max(
+          roundPrice(2500 * garageDetailingDiscount),
+          roundPrice(Math.round(carValue * 0.015) * garageDetailingDiscount)
+        );
         if (player.cash < detailingPrice) {
           showPush('Недостаточно денег', `На детейлинг требуется ${detailingPrice.toLocaleString()} ₽.`);
           return;
@@ -36079,7 +36096,7 @@
                         <div className="text-[11px] text-slate-400">
                           {player.perks?.auctioneer > 0 ? (
                             <span className="text-emerald-400 font-bold">
-                              Навык «Аукционист» ур.{player.perks.auctioneer}: скидка -{player.perks.auctioneer * 5}% на взнос!
+                              Навык «Аукционист» ур.{player.perks.auctioneer}: скидка -{player.perks.auctioneer * 3}% на взнос!
                             </span>
                           ) : (
                             'Кликните на любой закрытый жетон, чтобы оплатить взнос и вытянуть свой номер.'
@@ -36548,6 +36565,7 @@
                             if (g.some(c => c.id === wonCar.id)) return g;
                             return [...g, carWithLogistics];
                           });
+                          registerCollectedCar(carWithLogistics);
                           setSelectedGarageCarId(wonCar.id);
                           showPush('🎉 Авто в гараже!', `${wonCar.fullName || wonCar.name} успешно припаркован в ваш гараж!`, true);
                           sfx.playSuccess?.();
@@ -36617,6 +36635,7 @@
                               if (g.some(c => c.id === wonCar.id)) return g;
                               return [...g, carWithLogistics];
                             });
+                            registerCollectedCar(carWithLogistics);
                             setSelectedGarageCarId(wonCar.id);
                             showPush('Машина сохранена', `${wonCar.fullName || wonCar.name} отправлена в гараж.`);
                           }
