@@ -17007,6 +17007,7 @@
       const [bankFilter, setBankFilter] = useState('all');
       const [paintGame, setPaintGame] = useState(null);
       const paintCursorPosRef = useRef(0);
+      const paintProbeRewardedRef = useRef(new Set());
       const paintCursorDirRef = useRef(1);
       const paintCursorAnimFrameRef = useRef(null);
       const paintCursorElRef = useRef(null);
@@ -19512,6 +19513,8 @@
             // «Коршун» — премиальный прибор: замер мгновенный, без калибровки бегунком
             const ownedGaugeTier = player?.equipment?.gaugeTier || 0;
             if (ownedGaugeTier >= 2) {
+              const rewardKey = `${activeCar.id}:${zoneKey}`;
+              const alreadyProbed = Boolean(activeCar?.probedParts?.[zoneKey]) || paintProbeRewardedRef.current.has(rewardKey);
               const actualVal = getPaintThickness(activeCar, zoneKey) ?? (110 + Math.floor(Math.random() * 20));
               const isCut = actualVal > 1000;
               const isPutty = actualVal > 400;
@@ -19538,7 +19541,10 @@
                 if (defects.length >= 2 && typeof checkAchievements === 'function') checkAchievements('detective', defects.length);
                 return { ...c, probedParts: probed, probedProofs: proofs, knownDefects: defects };
               });
-              addXP(15);
+              if (!alreadyProbed) {
+                paintProbeRewardedRef.current.add(rewardKey);
+                addXP(15);
+              }
               if (tutorialActive && (tutorialStep === 'STEP_3_PROBE' || tutorialStep === 'STEP_3_INSPECT' || tutorialStep === 3 || tutorialStep === 'sto_probe')) {
                 setTutorialStep('STEP_3_GOTO_CHAT');
               }
@@ -19575,7 +19581,9 @@
               direction: 1,
               target,
               zoneWidth,
-              step
+              step,
+              isRepeatProbe: Boolean(activeCar?.probedParts?.[zoneKey])
+                || paintProbeRewardedRef.current.has(`${activeCar?.id}:${zoneKey}`)
             });
           });
         } catch (err) {
@@ -19745,7 +19753,7 @@
           });
 
           // Последствия промаха «на глаз»: усталость глаз и нервы продавца
-          if (organolepticMiss && !tutorialActiveRef.current) {
+          if (organolepticMiss && !tutorialActiveRef.current && !paintGame.isRepeatProbe) {
             const extraEnergy = Math.random() < 0.5 ? 1 : 2;
             setPlayer(p => ({ ...p, energy: Math.max(0, (p.energy || 0) - extraEnergy) }));
             showPush('👁️ Глаза замылились', `Долго присматривался к детали — глаза устали (−${extraEnergy} ⚡).`);
@@ -19766,14 +19774,20 @@
             showPush('👁️ Глаз-алмаз', `Промах не помешал: дефект на «${zoneLabel}» всё равно замечен (навык ${eyeLevel}/5).`);
           }
           if (isHit) {
-            addXP(hasGauge ? 25 : 15);
+            if (!paintGame.isRepeatProbe) {
+              paintProbeRewardedRef.current.add(`${activeCar.id}:${paintGame.zoneKey}`);
+              addXP(hasGauge ? 25 : 15);
+            }
             if (hasGauge) {
               showPush('🎯 ТОЧНЫЙ ЗАМЕР!', `Деталь «${zoneLabel}» замерена в яблочко! Получен 100% пруф для торга.`);
             } else {
               showPush('👁️ ВНИМАТЕЛЬНЫЙ ВЗГЛЯД!', `Деталь «${zoneLabel}» внимательно осмотрена на глаз.`);
             }
           } else {
-            addXP(5);
+            if (!paintGame.isRepeatProbe) {
+              paintProbeRewardedRef.current.add(`${activeCar.id}:${paintGame.zoneKey}`);
+              addXP(5);
+            }
             if (hasGauge) {
               showPush('⚠️ Погрешность замера', `Показание «${zoneLabel}» зафиксировано с погрешностью.`);
             }
