@@ -4588,9 +4588,9 @@
       } else if (newLevel <= 30) {
         base = 1; // Уровни 11-30: по 1 очку за уровень (20 очков)
       } else {
-        base = (newLevel % 2 === 0) ? 1 : 0; // Уровни 31-50: по 1 очку только на четных уровнях (10 очков)
+        base = 1; // Уровни 31-50: по 1 очку за уровень (20 очков)
       }
-      // Вехи 25/35/45 дают дополнительное очко: к 50-му уровню можно закрыть ~6-7 перков в макс
+      // Вехи 25/35/45 дают дополнительное очко: к 50-му уровню доступно 76 SP
       const milestoneBonus = (newLevel === 25 || newLevel === 35 || newLevel === 45) ? 1 : 0;
       return base + milestoneBonus;
     }
@@ -4648,7 +4648,7 @@
     ];
 
     // Прогрессивная цена рангов навыка: ранги 1-3 по 1 SP, ранг 4 — 2 SP, ранг 5 — 3 SP.
-    // Полная прокачка всех навыков стоит 99 SP при доходе ~65 SP к 50 уровню — билд обязан выбирать.
+    // Полная прокачка всех навыков стоит 88 SP при доходе ~76 SP к 50 уровню — билд обязан выбирать.
     const SKILL_RANK_COSTS = [1, 1, 1, 2, 3];
 
     function getSkillRankCost(nextRank) {
@@ -23951,8 +23951,8 @@
           showPush('🎁 Ништяк продан!', `${car.easterEgg.title} принес +${eggBonus.toLocaleString()} ₽!`);
         }
         addXP((DEAL_XP_BY_TIER[car.tier] || 40)
-          + Math.round((Number(finalPrice) || 0) / 25000)
-          + Math.round(Math.max(0, Number(calculatedProfit) || 0) / 1500)
+          + Math.min(60, Math.round((Number(finalPrice) || 0) / 25000))
+          + Math.min(150, Math.round(Math.max(0, Number(calculatedProfit) || 0) / 1500))
           + (analysis.pct >= 20 ? 10 : 0));
         targetCar.isSold = true;
         setDeliveries(prev => prev.filter(d => d.carId !== targetCarId));
