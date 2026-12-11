@@ -10431,7 +10431,7 @@
         id: 'STEP_4_BUY',
         title: 'Шаг 4: Оформление ДКП',
         text: '«Дед Иван Сергеевич согласился на 49 000 ₽! Жми зеленую кнопку «Купить» — оформляем договор купли-продажи!»',
-        hint: 'Нажмите зеленую кнопку «Купить (49 000 ₽)»',
+        hint: 'Нажмите зеленую кнопку «Купить»',
         targetSelector: '[data-ftue-target="chat-buy-deal"], [data-tutorial-target="buy-deal-btn"]',
         contextSelector: '[data-ftue-context="chat-container"]',
         dialogPos: 'top'
@@ -23346,18 +23346,23 @@
 
           if (activeCar?.id === 'car_tutorial_cheburek') {
             if (tutorialStep === 'STEP_4_ARGUMENT') {
-              updatedAgreedPrice = 55000;
-              reply = '«Ох, сынок... Заметил всё-таки шпаклю на заднем крыле! Было дело, у деда в гараже ворота задел. Ладно, уступлю до 55 000 ₽!»';
-              setTutorialStep('STEP_4_BARGAIN');
+              if (!defectArgKey) {
+                reply = '«Ты сначала дефект покажи, а потом цену проси! Открой аргументы по дефектам и нажми на кузовной косяк.»';
+              } else {
+                updatedAgreedPrice = 55000;
+                reply = '«Ох, сынок... Заметил всё-таки шпаклю на заднем крыле! Было дело, у деда в гараже ворота задел. Ладно, уступлю до 55 000 ₽!»';
+                setTutorialStep('STEP_4_BARGAIN');
+              }
+            } else if (tutorialStep === 'STEP_4_BARGAIN') {
+              updatedAgreedPrice = 49000;
+              reply = 'Ладно, внучок, убедил! Дед Иван не жадный. За 49 000 ₽ по рукам, забирай ласточку!';
+              setTutorialStep('STEP_4_BUY');
             } else {
               updatedAgreedPrice = 49000;
               reply = 'Ладно, внучок, убедил! Дед Иван не жадный. За 49 000 ₽ по рукам, забирай ласточку!';
-              if (tutorialStep === 'STEP_4_BARGAIN') {
-                setTutorialStep('STEP_4_BUY');
-              }
             }
           } else if (isDealAgree) {
-            reply = `Договорились! Финальная цена: ${updatedAgreedPrice.toLocaleString()} ₽. Оформляем ДКП! Жмите кнопку «Купить» вверху.`;
+            reply = `Договорились! Финальная цена: ${updatedAgreedPrice.toLocaleString()} ₽. Оформляем ДКП! Жмите кнопку «Купить».`;
           } else if (defectArgKey && isAtFloor) {
             isRefusal = true;
             newPatience -= 1;
