@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.0.8] — 2026-12-11 (128)
+
+- chore(release): versionCode 128 — P3-чистка данных и мёртвых полей.
+- refactor(cars): удалены неиспользуемые `minLvl` из `CAR_TEMPLATES` (разблокировка по-прежнему по `MARKET_TIER_UNLOCK`).
+- refactor(travel): `calculateTravel` возвращает только энергию; мёртвые `cost`-поля удалены.
+
 ## [1.0.8] — 2026-12-11 (127)
 
 - chore(release): versionCode 127 — P2/P3-остатки аудита 125.
