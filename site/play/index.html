@@ -4643,7 +4643,7 @@
       { key: 'lawyer', title: 'Юрист / Безопасник', desc: 'Скидка -10% за ранг на платные базы (ГИБДД, РСА, Антифрод), до -50%', maxLevel: 5 },
       { key: 'dismantle', title: 'Король Разборок', desc: '+20% к выручке от продажи снятых ништяков', maxLevel: 5 },
       { key: 'garage_boss', title: 'Шеф Гаража', desc: '+15% за ранг к оплате сервисных заказов и -1 ⚡ за ранг на ремонт', maxLevel: 5 },
-      { key: 'auctioneer', title: 'Аукционист', desc: 'Скидка на победную ставку в гаражах (-5% за ранг, до -25%) и шанс +4% за ранг выбить редкий джекпот/капсулу', maxLevel: 5 },
+      { key: 'auctioneer', title: 'Аукционист', desc: 'Скидка -5% за ранг на победную ставку в гаражах и взнос в контейнерах (до -25%); в контейнерах — +4% за ранг к шансу джекпота', maxLevel: 5 },
     ];
 
     // Прогрессивная цена рангов навыка: ранги 1-3 по 1 SP, ранг 4 — 2 SP, ранг 5 — 3 SP.
@@ -14510,7 +14510,7 @@
       const [garageAuctionResult, setGarageAuctionResult] = useState(null);
       const [isActionLocked, setIsActionLocked] = useState(false);
       const [containerReward, setContainerReward] = useState(null);
-      // Ежедневный лимит: { day: number, count: number } — не более 2 гаражей в день
+      // Ежедневный лимит: { day: number, count: number } — не более 1 гаража в день
       const [garageAuctionDaily, setGarageAuctionDaily] = useState({ day: 0, count: 0 });
 
 
@@ -14662,7 +14662,7 @@
           'Кооператив «Металлист»', 'Кооператив «Жигули»', 'Кооператив «Радуга»', 'Кооператив «Электрон»', 'Кооператив «Шинник»'
         ];
         const gsk = gskNames[Math.floor(Math.random() * gskNames.length)];
-        const startPrice = 70000 + Math.floor(Math.random() * 4) * 10000;
+        const startPrice = 100000 + Math.floor(Math.random() * 4) * 10000;
         const allRivals = [
           { name: 'Михалыч со стапеля', maxBudget: startPrice + 15000 + Math.floor(Math.random() * 20000), aggression: 0.65 },
           { name: 'Вася «Ломбард»', maxBudget: startPrice + 20000 + Math.floor(Math.random() * 25000), aggression: 0.60 },
@@ -15519,24 +15519,14 @@
           return;
         }
 
-        // Проверка дневного лимита: не более 2 гаражей в день
+        // Проверка дневного лимита: не более 1 гаража в день
         const todayCount = garageAuctionDaily.day === player.day ? (garageAuctionDaily.count || 0) : 0;
-        if (todayCount >= 2) {
-          showPush('🚫 Дневной лимит', 'Сегодня вы уже вскрыли 2 заброшенных гаража. Возвращайтесь завтра!');
+        if (todayCount >= 1) {
+          showPush('🚫 Дневной лимит', 'Сегодня вы уже вскрыли заброшенный гараж. Возвращайтесь завтра!');
           return;
         }
         if (!garageAuctionBox) {
           const newBox = generateGarageAuctionBox();
-          // Второй гараж за день — цена x1.3
-          if (todayCount === 1) {
-            newBox.startPrice = Math.round(newBox.startPrice * 1.3);
-            newBox.buyoutPrice = Math.round(newBox.buyoutPrice * 1.3);
-            newBox.currentBid = Math.round(newBox.startPrice + 5000);
-            newBox.biddingLog = [
-              `Торги открыты! Стартовая цена (надбавка x1.6): ${newBox.startPrice.toLocaleString()} ₽.`,
-              `🔨 ${newBox.botRivals[0].name} ставит ${newBox.currentBid.toLocaleString()} ₽!`
-            ];
-          }
           setGarageAuctionBox(newBox);
         }
         (setShowExtraIncomeModal(false), typeof setIncomeTab === 'function' && setIncomeTab('freelance'));
@@ -15596,9 +15586,9 @@
         setTimeout(() => {
           const roll = Math.random();
           let outcome = null;
-          const jackpotBonus = auctioneerRank * 0.04; // +4% к джекпоту за ранг (до 30%)
-          const jackpotThreshold = 0.10 + jackpotBonus;
-          const classicThreshold = Math.min(0.70, 0.50 + jackpotBonus / 2);
+          // Джекпот: строго 5%. «Аукционист» даёт скидку на ставку, но не повышает шанс джекпота.
+          // Раньше было 10% + 4%/ранг (до 30%) — это ломало экономику и правило «>50% — не чаще 5%».
+          const jackpotThreshold = 0.05;
 
           if (roll < jackpotThreshold) {
             // JACKPOT: Time capsule / rare JDM / Bavarian / American muscle / Soviet export
@@ -26906,7 +26896,7 @@
               const availableSkillPoints = player?.skillPoints || 0;
               const availableFreelanceOrders = freelanceOrders ? freelanceOrders.filter(o => o.status === 'pending') : [];
               const todayBarnCount = garageAuctionDaily?.day === player.day ? (garageAuctionDaily.count || 0) : 0;
-              const canOpenBarnToday = (player.level || 1) >= 5 && todayBarnCount < 2;
+              const canOpenBarnToday = (player.level || 1) >= 5 && todayBarnCount < 1;
               const isContainerCooldownActive = player.day < (player.containerCooldownUntilDay || 0);
               const isContainerShipArrived = (player.level || 1) >= 12 && containerAuction?.eventActive && (containerAuction.playerOpenedCount || 0) < 2 && !isContainerCooldownActive;
               const freelanceCount = (availableFreelanceOrders?.length || 0) + (canOpenBarnToday ? 1 : 0) + (isContainerShipArrived ? 1 : 0);
@@ -35106,7 +35096,7 @@
                     {incomeTab === 'barn' && (() => {
                       const isGarageLocked = (player.level || 1) < 5;
                       const todayBarnCount = garageAuctionDaily.day === player.day ? (garageAuctionDaily.count || 0) : 0;
-                      const isBarnLimitReached = todayBarnCount >= 2;
+                      const isBarnLimitReached = todayBarnCount >= 1;
                       const freeGarageSlots = Math.max(0, (player.garageSlots || 1) - (garage || []).filter(Boolean).length);
 
                       return (
@@ -35149,7 +35139,7 @@
                             {settings.showHints && (
                               <div className="flex items-start gap-2 p-2.5 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-cyan-200 text-xs shadow-sm select-none animate-fadeIn">
                                 <i className="fa-solid fa-circle-question text-cyan-400 mt-0.5 shrink-0 text-sm"></i>
-                                <span className="leading-snug">Лимит: до 2 боксов в день (второй дороже на 60%). Убедитесь, что в гараже есть свободное место, иначе машину придётся сдать перекупам с дисконтом.</span>
+                                <span className="leading-snug">Лимит: 1 бокс в день. Убедитесь, что в гараже есть свободное место, иначе машину придётся сдать перекупам с дисконтом.</span>
                               </div>
                             )}
                           </div>
@@ -35185,9 +35175,9 @@
                                 <i className="fa-solid fa-clock-rotate-left"></i>
                               </div>
                               <div className="text-xs">
-                                <div className="font-bold text-white">Суточный лимит: 2 бокса</div>
+                                <div className="font-bold text-white">Суточный лимит: 1 бокс</div>
                                 <div className="text-[10px] text-slate-400 mt-0.5 leading-snug">
-                                  На второй бокс в этот же день действует наценка +60% (x1.6 к стартовой ставке).
+                                  Заброшенный гараж можно вскрыть один раз в день. Следующий — на следующий день.
                                 </div>
                               </div>
                             </div>
@@ -35222,7 +35212,7 @@
                               <div className="p-3.5 bg-slate-900/90 border border-slate-800 rounded-2xl text-center space-y-1">
                                 <div className="text-xs font-bold text-amber-400 flex items-center justify-center gap-2">
                                   <i className="fa-solid fa-ban"></i>
-                                  <span>Дневной лимит исчерпан (2/2 бокса)</span>
+                                  <span>Дневной лимит исчерпан (1/1 бокс)</span>
                                 </div>
                                 <div className="text-[10px] text-slate-400">
                                   Председатель закрыл торги на сегодня. Нажмите «След. день» на главном экране.
@@ -35238,7 +35228,7 @@
                                 className="w-full py-3.5 bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black rounded-2xl shadow-xl shadow-amber-500/20 active:scale-[0.98] transition flex items-center justify-center gap-2 text-xs uppercase tracking-wider"
                               >
                                 <i className="fa-solid fa-gavel text-sm"></i>
-                                <span>Начать гаражные торги (Бокс #{todayBarnCount + 1}{todayBarnCount === 1 ? ' • Надбавка x1.6' : ''})</span>
+                                <span>Начать гаражные торги (Бокс #1)</span>
                               </button>
                             )}
                           </div>
