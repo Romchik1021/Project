@@ -15561,7 +15561,17 @@ function App() {
       return { ...p, day: newDay, hour: newH, minute: newM };
     });
   };
+  const canAdvanceDay = () => {
+    const livePlayer = playerRef.current || player;
+    if (tutorialActiveRef.current) return true;
+    if ((travelStateRef.current || travelState)?.inTransit) return false;
+    return (livePlayer?.energy || 0) <= 10;
+  };
   const handleNightTransition = () => {
+    if (!canAdvanceDay()) {
+      showPush("\u0420\u0430\u043D\u043E \u0441\u043F\u0430\u0442\u044C", "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u043E\u0442\u0440\u0430\u0442\u044C\u0442\u0435 \u044D\u043D\u0435\u0440\u0433\u0438\u044E \u043D\u0430 \u0434\u0435\u043B\u0430 \u2014 \u0434\u0435\u043D\u044C \u0437\u0430\u043A\u043E\u043D\u0447\u0438\u0442\u0441\u044F, \u043A\u043E\u0433\u0434\u0430 \u043E\u0441\u0442\u0430\u043D\u0435\u0442\u0441\u044F 10 \u26A1 \u0438\u043B\u0438 \u043C\u0435\u043D\u044C\u0448\u0435.");
+      return;
+    }
     const nowMs = Date.now();
     if (nowMs - nightTransitionLockRef.current < 1500) return;
     nightTransitionLockRef.current = nowMs;
@@ -22440,10 +22450,12 @@ function App() {
         {
           type: "button",
           onClick: handleNightTransition,
-          className: `py-1 px-3 rounded-xl font-black text-xs transition active:scale-95 shadow-md flex items-center gap-1.5 shrink-0 ${(player.energy || 0) === 0 ? "bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 text-white animate-pulse" : "bg-slate-800 hover:bg-slate-750 text-slate-200 border border-slate-700/60"}`
+          disabled: !canAdvanceDay(),
+          title: !canAdvanceDay() ? "\u041F\u043E\u0442\u0440\u0430\u0442\u044C\u0442\u0435 \u044D\u043D\u0435\u0440\u0433\u0438\u044E: \u0441\u043E\u043D \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u043F\u0440\u0438 10 \u26A1 \u0438\u043B\u0438 \u043C\u0435\u043D\u044C\u0448\u0435" : void 0,
+          className: `py-1 px-3 rounded-xl font-black text-xs transition active:scale-95 shadow-md flex items-center gap-1.5 shrink-0 ${!canAdvanceDay() ? "bg-slate-900 text-slate-500 border border-slate-800 cursor-not-allowed opacity-70" : (player.energy || 0) === 0 ? "bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 text-white animate-pulse" : "bg-slate-800 hover:bg-slate-750 text-slate-200 border border-slate-700/60"}`
         },
-        /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${(player.energy || 0) === 0 ? "fa-bed" : "fa-moon"} text-[11px]` }),
-        /* @__PURE__ */ React.createElement("span", null, (player.energy || 0) === 0 ? "\u041B\u0435\u0447\u044C \u0441\u043F\u0430\u0442\u044C \u{1F6CF}" : "\u0421\u043B\u0435\u0434. \u0434\u0435\u043D\u044C \u2192")
+        /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${!canAdvanceDay() ? "fa-battery-half" : (player.energy || 0) === 0 ? "fa-bed" : "fa-moon"} text-[11px]` }),
+        /* @__PURE__ */ React.createElement("span", null, !canAdvanceDay() ? "\u041F\u043E\u0442\u0440\u0430\u0442\u044C\u0442\u0435 \u044D\u043D\u0435\u0440\u0433\u0438\u044E" : (player.energy || 0) === 0 ? "\u041B\u0435\u0447\u044C \u0441\u043F\u0430\u0442\u044C \u{1F6CF}" : "\u0421\u043B\u0435\u0434. \u0434\u0435\u043D\u044C \u2192")
       )))), /* @__PURE__ */ React.createElement("div", { className: "flex-1 w-full pointer-events-none min-h-0" }), /* @__PURE__ */ React.createElement("footer", { className: "w-full max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto space-y-2 shrink-0 pb-1" }, /* @__PURE__ */ React.createElement("nav", { className: "grid grid-cols-4 gap-y-3 gap-x-2 sm:gap-x-6 md:gap-x-10 lg:gap-x-14 w-full justify-items-center items-center" }, /* @__PURE__ */ React.createElement(
         "button",
         {

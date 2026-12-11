@@ -18180,7 +18180,18 @@
 
 
       // Завершение суток (Ночной финансовый аудит «Чек перекупа»)
+      const canAdvanceDay = () => {
+        const livePlayer = playerRef.current || player;
+        if (tutorialActiveRef.current) return true;
+        if ((travelStateRef.current || travelState)?.inTransit) return false;
+        return (livePlayer?.energy || 0) <= 10;
+      };
+
       const handleNightTransition = () => {
+        if (!canAdvanceDay()) {
+          showPush('Рано спать', 'Сначала потратьте энергию на дела — день закончится, когда останется 10 ⚡ или меньше.');
+          return;
+        }
         const nowMs = Date.now();
         if (nowMs - nightTransitionLockRef.current < 1500) return;
         nightTransitionLockRef.current = nowMs;
@@ -27151,13 +27162,17 @@
                           <button
                             type="button"
                             onClick={handleNightTransition}
-                            className={`py-1 px-3 rounded-xl font-black text-xs transition active:scale-95 shadow-md flex items-center gap-1.5 shrink-0 ${(player.energy || 0) === 0
-                              ? 'bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 text-white animate-pulse'
-                              : 'bg-slate-800 hover:bg-slate-750 text-slate-200 border border-slate-700/60'
+                            disabled={!canAdvanceDay()}
+                            title={!canAdvanceDay() ? 'Потратьте энергию: сон доступен при 10 ⚡ или меньше' : undefined}
+                            className={`py-1 px-3 rounded-xl font-black text-xs transition active:scale-95 shadow-md flex items-center gap-1.5 shrink-0 ${!canAdvanceDay()
+                              ? 'bg-slate-900 text-slate-500 border border-slate-800 cursor-not-allowed opacity-70'
+                              : (player.energy || 0) === 0
+                                ? 'bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 text-white animate-pulse'
+                                : 'bg-slate-800 hover:bg-slate-750 text-slate-200 border border-slate-700/60'
                               }`}
                           >
-                            <i className={`fa-solid ${(player.energy || 0) === 0 ? 'fa-bed' : 'fa-moon'} text-[11px]`}></i>
-                            <span>{(player.energy || 0) === 0 ? 'Лечь спать 🛏' : 'След. день →'}</span>
+                            <i className={`fa-solid ${!canAdvanceDay() ? 'fa-battery-half' : ((player.energy || 0) === 0 ? 'fa-bed' : 'fa-moon')} text-[11px]`}></i>
+                            <span>{!canAdvanceDay() ? 'Потратьте энергию' : ((player.energy || 0) === 0 ? 'Лечь спать 🛏' : 'След. день →')}</span>
                           </button>
                         </div>
 
