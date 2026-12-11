@@ -3706,7 +3706,8 @@ function getMaxTravelDistByLevel(lvl) {
   return 99999;
 }
 const APP_VERSION = "1.0.8";
-const APP_VERSION_CODE = 128;
+const APP_VERSION_CODE = 123;
+const DEV_PANEL_ENABLED = false;
 function getAdEnergyReward(usedToday = 0) {
   const rewards = BALANCE_CONFIG.ENERGY.AD_ENERGY_REWARDS || [];
   const index = Math.max(0, Math.min(rewards.length - 1, Math.floor(Number(usedToday) || 0)));
@@ -3719,6 +3720,11 @@ function getTurboFallbackPrice(car) {
 }
 function getRemoteDepositAmount(player) {
   return Math.round(5e3 * (1 - (Number(player?.depositDiscount) || 0)));
+}
+function getContainerAuctionFee(player, ticket) {
+  const rank = Math.max(0, Math.min(5, Number(player?.perks?.auctioneer) || 0));
+  const finalFee = roundPrice((Number(ticket) || 0) * (1 - rank * 0.03));
+  return Math.max(500, finalFee);
 }
 const WEB_AD_BLOCKS = {
   energy: "R-A-XXXXXX-1",
@@ -4214,7 +4220,7 @@ const ACHIEVEMENTS_DB = [
   { id: "white_history", title: "\u0411\u0435\u043B\u0430\u044F \u0438\u0441\u0442\u043E\u0440\u0438\u044F", desc: "\u041E\u0442\u0440\u0435\u043C\u043E\u043D\u0442\u0438\u0440\u043E\u0432\u0430\u0442\u044C 3 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u044C\u043D\u044B\u043C\u0438 \u0437\u0430\u043F\u0447\u0430\u0441\u0442\u044F\u043C\u0438 \u0441 \u0447\u0435\u043A\u0430\u043C\u0438", reward: 6e4, xp: 300, icon: "fa-file-circle-check" },
   { id: "phoenix_car", title: "\u0412\u043E\u0441\u0441\u0442\u0430\u0432\u0448\u0438\u0439 \u0438\u0437 \u043F\u0435\u043F\u043B\u0430", desc: "\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0430\u0432\u0442\u043E \u0441 \u0447\u0435\u043A\u043E\u043C \u0438 \u043F\u0440\u043E\u0434\u0430\u0442\u044C \u0441 \u043D\u0430\u0432\u0430\u0440\u043E\u043C \u043E\u0442 +35%", reward: 15e3, xp: 250, icon: "fa-fire" },
   { id: "accountant", title: "\u041F\u0435\u0434\u0430\u043D\u0442\u0438\u0447\u043D\u044B\u0439 \u0431\u0443\u0445\u0433\u0430\u043B\u0442\u0435\u0440", desc: "\u0412\u043E\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C\u0441\u044F \u0432\u044B\u043F\u0438\u0441\u043A\u043E\u0439 \u0438\u0441\u0442\u043E\u0440\u0438\u0438 \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u0439 \u0432 \u041F-\u0411\u0430\u043D\u043A\u0435", reward: 1500, xp: 30, icon: "fa-calendar-days" },
-  { id: "fed_network", title: "\u0424\u0435\u0434\u0435\u0440\u0430\u043B\u044C\u043D\u0430\u044F \u0441\u0435\u0442\u044C", desc: "\u041F\u0440\u0438\u043E\u0431\u0440\u0435\u0441\u0442\u0438 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u0438 \u043C\u0438\u043D\u0438\u043C\u0443\u043C \u0432 4 \u0440\u0430\u0437\u043D\u044B\u0445 \u0433\u043E\u0440\u043E\u0434\u0430\u0445 \u0420\u0424", reward: 12e4, xp: 600, icon: "fa-map-location-dot" },
+  { id: "fed_network", title: "\u0424\u0435\u0434\u0435\u0440\u0430\u043B\u044C\u043D\u0430\u044F \u0441\u0435\u0442\u044C", desc: "\u041A\u0443\u043F\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u0438 \u043C\u0438\u043D\u0438\u043C\u0443\u043C \u0432 4 \u0440\u0430\u0437\u043D\u044B\u0445 \u0433\u043E\u0440\u043E\u0434\u0430\u0445 \u0420\u0424 (\u043F\u043E\u043A\u0443\u043F\u043A\u0438, \u043D\u0435 \u0444\u0438\u043B\u0438\u0430\u043B\u044B)", reward: 12e4, xp: 600, icon: "fa-map-location-dot" },
   { id: "guild_master", title: "\u041F\u043E\u0434\u0431\u043E\u0440\u0449\u0438\u043A \u0432\u044B\u0441\u0448\u0435\u0439 \u0433\u0438\u043B\u044C\u0434\u0438\u0438", desc: "\u0412\u044B\u043F\u043E\u043B\u043D\u0438\u0442\u044C 5 \u043A\u043B\u0438\u0435\u043D\u0442\u0441\u043A\u0438\u0445 \u0437\u0430\u043A\u0430\u0437\u043E\u0432 \u043D\u0430 \u0430\u0432\u0442\u043E\u043F\u043E\u0434\u0431\u043E\u0440 \u043F\u043E\u0434 \u043A\u043B\u044E\u0447", reward: 6e4, xp: 300, icon: "fa-award" },
   { id: "all_cars_in_garage", title: "\u0410\u0431\u0441\u043E\u043B\u044E\u0442\u043D\u044B\u0439 \u043A\u043E\u043B\u043B\u0435\u043A\u0446\u0438\u043E\u043D\u0435\u0440", desc: "\u0421\u043E\u0431\u0440\u0430\u0442\u044C 105 \u0440\u0430\u0437\u043D\u044B\u0445 \u043C\u043E\u0434\u0435\u043B\u0435\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u0435\u0439 \u0437\u0430 \u0432\u0441\u0451 \u0432\u0440\u0435\u043C\u044F \u0438\u0433\u0440\u044B", reward: 1e7, xp: 5e3, icon: "fa-cubes-stacked" },
   { id: "baptism_by_fire", title: "\u0411\u043E\u0435\u0432\u043E\u0435 \u043A\u0440\u0435\u0449\u0435\u043D\u0438\u0435", desc: "\u041F\u0440\u043E\u0439\u0442\u0438 \u0441\u0442\u0430\u0440\u0442\u043E\u0432\u0443\u044E \u0446\u0435\u043F\u043E\u0447\u043A\u0443 \u043A\u0432\u0435\u0441\u0442\u043E\u0432 \xAB\u041A\u0443\u0440\u0441 \u043C\u043E\u043B\u043E\u0434\u043E\u0433\u043E \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430\xBB", reward: 5e3, xp: 50, icon: "fa-graduation-cap" },
@@ -4512,7 +4518,7 @@ const ENDGAME_GOALS_DB = [
     id: "monopoly",
     title: "\u041C\u043E\u043D\u043E\u043F\u043E\u043B\u0438\u044F \u0434\u0438\u043B\u0435\u0440\u0441\u043A\u043E\u0439 \u0441\u0435\u0442\u0438",
     badge: "500 \u043C\u043B\u043D \u20BD",
-    description: "\u041F\u043E\u0441\u0442\u0440\u043E\u0439\u0442\u0435 \u0441\u0435\u0442\u044C \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430 \u0444\u0435\u0434\u0435\u0440\u0430\u043B\u044C\u043D\u043E\u0433\u043E \u043C\u0430\u0441\u0448\u0442\u0430\u0431\u0430.",
+    description: "\u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0444\u0438\u043B\u0438\u0430\u043B\u044B \u0432 8 \u0433\u043E\u0440\u043E\u0434\u0430\u0445, \u043D\u0430\u043A\u043E\u043F\u0438\u0442\u0435 \u043A\u0430\u043F\u0438\u0442\u0430\u043B \u0438 \u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u043E\u0432.",
     icon: "fa-building",
     accent: "text-emerald-400",
     reward: 25e5,
@@ -6410,7 +6416,6 @@ function getCarMarketEstimate(car, options = {}) {
     breakdown.push(`\u041A\u043E\u043B\u043B\u0435\u043A\u0446\u0438\u043E\u043D\u043D\u044B\u0439 \u0433\u043E\u0441\u043D\u043E\u043C\u0435\u0440: +${plateBonus.toLocaleString()} \u20BD`);
   }
   const foundItems = [
-    ...Array.isArray(car.foundPerks) ? car.foundPerks : [],
     ...Array.isArray(car.easterEggs) ? car.easterEggs : [],
     ...car.foundItem ? [car.foundItem] : [],
     ...car.easterEgg ? [car.easterEgg] : []
@@ -6920,7 +6925,6 @@ function generateCarLot(index = 1, forceCity = null, forceCategory = null, playe
   const sellerFloors = calculateSellerFloors(baseAsking, arch, fullCarProto);
   const initialSellerFloor = sellerFloors.initialFloor;
   const absoluteFloor = sellerFloors.absoluteFloor;
-  const sellerFlexibility = 0.94 + Math.random() * 0.12;
   const plateNumber = coolPlateObj && coolPlateObj.plate ? coolPlateObj.plate : generateRandomPlateNumber(city);
   const initialMinorDefects = [];
   if (displayedMileage >= 18e4 && Math.random() < 0.25) initialMinorDefects.push("salon_wear");
@@ -6957,8 +6961,6 @@ function generateCarLot(index = 1, forceCity = null, forceCategory = null, playe
     body: tmpl.body,
     svg: tmpl.svg,
     seller: arch,
-    sellerFlexibility,
-    negotiationLuck: Math.random(),
     patience: arch.maxPatience,
     isBlocked: false,
     usedDefectArgs: [],
@@ -12942,7 +12944,7 @@ function App() {
     const ticket = containerAuction.ticketPrice;
     const auctioneerRank = player.perks?.auctioneer || 0;
     const discountPct = auctioneerRank * 0.03;
-    const finalFee = Math.max(500, roundPrice(ticket * (1 - discountPct)));
+    const finalFee = getContainerAuctionFee(player, ticket);
     if (player.cash < finalFee) {
       sfx.playBuzzer?.();
       showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0434\u0435\u043D\u0435\u0433!", `\u0412\u0437\u043D\u043E\u0441 \u0437\u0430 \u0443\u0447\u0430\u0441\u0442\u0438\u0435: ${finalFee.toLocaleString()} \u20BD. \u041F\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435 \u0431\u0430\u043B\u0430\u043D\u0441 \u0432 \u041F-\u0411\u0430\u043D\u043A\u0435 \u0438\u043B\u0438 \u043F\u0440\u043E\u0434\u0430\u0439\u0442\u0435 \u0430\u0432\u0442\u043E.`);
@@ -13063,7 +13065,7 @@ function App() {
         }));
       }
       setIsActionLocked(false);
-      setContainerReward(() => ({ car: wonCar, boxCost: prev.ticketPrice || 8e5, containerIndex: index, claimed: false }));
+      setContainerReward(() => ({ car: wonCar, boxCost: getContainerAuctionFee(player, prev.ticketPrice || 8e5), containerIndex: index, claimed: false }));
       if (typeof persistSoon === "function") persistSoon(120);
       const nextStep = prev.currentQueueStep + 1;
       const isDone = nextStep >= 10 || newContainers.every((c) => c.isOpened);
@@ -13135,7 +13137,7 @@ function App() {
           playerItem.container = chosen;
           const wonCar = chosen.car;
           setIsActionLocked(false);
-          setContainerReward(() => ({ car: wonCar, boxCost: prev.ticketPrice || 8e5, containerIndex: chosen.index, claimed: false }));
+          setContainerReward(() => ({ car: wonCar, boxCost: getContainerAuctionFee(player, prev.ticketPrice || 8e5), containerIndex: chosen.index, claimed: false }));
           if (typeof persistSoon === "function") persistSoon(120);
           const nextOpenedCount = (prev.playerOpenedCount || 0) + 1;
           if (nextOpenedCount >= 2) {
@@ -13367,7 +13369,7 @@ function App() {
           { make: "Bravado", model: "Gauntlet Classic 1970", year: 1970, price: 185e4, desc: "\u041D\u0430\u0441\u0442\u043E\u044F\u0449\u0438\u0439 \u0430\u043C\u0435\u0440\u0438\u043A\u0430\u043D\u0441\u043A\u0438\u0439 \u043C\u0430\u0441\u043B\u043A\u0430\u0440 \u0441 V8! \u0417\u0430\u0432\u0435\u0437\u0435\u043D \u043C\u043E\u0440\u044F\u043A\u043E\u043C \u0432 80-\u0445 \u0438 \u0443\u043A\u0440\u044B\u0442 \u0431\u0440\u0435\u0437\u0435\u043D\u0442\u043E\u043C \u043D\u0430 35 \u043B\u0435\u0442!" }
         ];
         const picked = jackpotCars[Math.floor(Math.random() * jackpotCars.length)];
-        const createdCar = generateGarageAuctionCar(picked.make, picked.model, picked.year, picked.price, picked.desc, "capsule", player.currentCity, price);
+        const createdCar = generateGarageAuctionCar(picked.make, picked.model, picked.year, picked.price, picked.desc, "capsule", player.currentCity, finalPrice);
         outcome = {
           type: "jackpot",
           title: "\u{1F48E} \u0414\u0416\u0415\u041A\u041F\u041E\u0422: \u041A\u0410\u041F\u0421\u0423\u041B\u0410 \u0412\u0420\u0415\u041C\u0415\u041D\u0418!",
@@ -13391,7 +13393,7 @@ function App() {
           { make: "RUNE", model: "Prior 16V", year: 2010, price: 215e3, desc: "\u0427\u0451\u0440\u043D\u044B\u0439 \u0441\u0435\u0434\u0430\u043D \u0441 \u0437\u0430\u0432\u043E\u0434\u0441\u043A\u0438\u043C \u043A\u043E\u043D\u0434\u0438\u0446\u0438\u043E\u043D\u0435\u0440\u043E\u043C, \u0431\u043E\u0434\u0440\u044B\u0439 16-\u043A\u043B\u0430\u043F\u0430\u043D\u043D\u0438\u043A, \u043F\u043E\u043B\u043D\u043E\u0441\u0442\u044C\u044E \u043A\u043E\u043C\u043F\u043B\u0435\u043A\u0442\u043D\u044B\u0439!" }
         ];
         const picked = classicCars[Math.floor(Math.random() * classicCars.length)];
-        const createdCar = generateGarageAuctionCar(picked.make, picked.model, picked.year, picked.price, picked.desc, "classic", player.currentCity, price);
+        const createdCar = generateGarageAuctionCar(picked.make, picked.model, picked.year, picked.price, picked.desc, "classic", player.currentCity, finalPrice);
         outcome = {
           type: "classic",
           title: "\u{1F697} \u0420\u0415\u0422\u0420\u041E-\u041A\u041B\u0410\u0421\u0421\u0418\u041A\u0410 \u041D\u0410 \u0425\u041E\u0414\u0423!",
@@ -13411,7 +13413,7 @@ function App() {
           { make: "RUNE", model: "Cheburek 2101", year: 1988, price: 72e3, desc: "\u0416\u0438\u0433\u0443\u043B\u044C \u043F\u043E\u0434 \u0433\u0430\u0440\u0430\u0436\u043D\u044B\u0439 \u0434\u0440\u0438\u0444\u0442-\u043F\u0440\u043E\u0435\u043A\u0442! \u0420\u043E\u0434\u043D\u044B\u0435 \u043A\u0440\u044B\u043B\u044C\u044F, \u043D\u0443\u0436\u043D\u043E \u043F\u0435\u0440\u0435\u0431\u0440\u0430\u0442\u044C \u0441\u0446\u0435\u043F\u043B\u0435\u043D\u0438\u0435 \u0438 \u0433\u043B\u0430\u0432\u043D\u044B\u0439 \u0446\u0438\u043B\u0438\u043D\u0434\u0440." }
         ];
         const picked = barnCars[Math.floor(Math.random() * barnCars.length)];
-        const createdCar = generateGarageAuctionCar(picked.make, picked.model, picked.year, picked.price, picked.desc, "barn", player.currentCity, price);
+        const createdCar = generateGarageAuctionCar(picked.make, picked.model, picked.year, picked.price, picked.desc, "barn", player.currentCity, finalPrice);
         outcome = {
           type: "barn",
           title: "\u{1F527} \u041A\u041E\u0420\u0427 \u041F\u041E\u0414 \u0412\u041E\u0421\u0421\u0422\u0410\u041D\u041E\u0412\u041B\u0415\u041D\u0418\u0415",
@@ -18768,7 +18770,7 @@ function App() {
       },
       /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: `w-5 h-5 rounded-lg border flex items-center justify-center transition shrink-0 ${carrierIsInsured ? "bg-emerald-500 border-emerald-400 text-slate-950" : "border-slate-600 bg-slate-900 text-transparent"}` }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-check text-[11px]" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-bold text-white flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", null, "\u041F\u043E\u043B\u043D\u043E\u0435 \u041A\u0410\u0421\u041A\u041E \u043D\u0430 \u0432\u0440\u0435\u043C\u044F \u0440\u0435\u0439\u0441\u0430"), carrierIsInsured ? /* @__PURE__ */ React.createElement("span", { className: "text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-500/40" }, "\u0417\u0430\u0449\u0438\u0442\u0430 \u0430\u043A\u0442\u0438\u0432\u043D\u0430") : /* @__PURE__ */ React.createElement("span", { className: "text-[9px] bg-slate-800 text-slate-400 px-1.5 py-0.2 rounded" }, "\u0411\u0435\u0437 \u0441\u0442\u0440\u0430\u0445\u043E\u0432\u043A\u0438")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 mt-0.5 leading-snug" }, carrierIsInsured ? "\u0412\u044B\u043F\u043B\u0430\u0442\u0430 7 500 \u20BD \u043F\u0440\u0438 \u0441\u043A\u043E\u043B\u0430\u0445 \u041B\u041A\u041F \u043E\u0442 \u0432\u0441\u0442\u0440\u0435\u0447\u043D\u043E\u0433\u043E \u0433\u0440\u0430\u0432\u0438\u044F" : "\u0420\u0438\u0441\u043A \u0441\u043A\u043E\u043B\u043E\u0432 \u041B\u041A\u041F \u0437\u0430 \u0432\u0430\u0448 \u0441\u0447\u0451\u0442 (\u043F\u043E\u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u043F\u043E\u043A\u0440\u0430\u0441\u043A\u0430 \u0434\u0435\u0442\u0430\u043B\u0438)"))),
       /* @__PURE__ */ React.createElement("div", { className: "text-right shrink-0" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-mono font-bold text-emerald-400" }, "+", kaskoFee.toLocaleString(), " \u20BD"))
-    )), quote && /* @__PURE__ */ React.createElement("div", { className: "p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-2 text-xs" }, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] font-bold text-slate-400 uppercase tracking-wider" }, "\u041A\u0430\u043B\u044C\u043A\u0443\u043B\u044F\u0446\u0438\u044F \u0440\u0435\u0439\u0441\u0430:"), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2 text-[11px]" }, /* @__PURE__ */ React.createElement("div", { className: "text-slate-400" }, "\u0420\u0430\u0441\u0441\u0442\u043E\u044F\u043D\u0438\u0435: ", /* @__PURE__ */ React.createElement("strong", { className: "text-white font-mono" }, distanceKm, " \u043A\u043C")), /* @__PURE__ */ React.createElement("div", { className: "text-slate-400 text-right" }, "\u0421\u0440\u043E\u043A: ", /* @__PURE__ */ React.createElement("strong", { className: "text-amber-300 font-mono" }, quote.days, " \u0434\u043D."))), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 pt-1 border-t border-slate-800/80 space-y-0.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", null, "\u041F\u043E\u0434\u0430\u0447\u0430 \u0430\u0432\u0442\u043E\u0432\u043E\u0437\u0430:"), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-slate-300" }, baseFee.toLocaleString(), " \u20BD")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", null, "\u041A\u0438\u043B\u043E\u043C\u0435\u0442\u0440\u0430\u0436 (", distanceKm, " \u043A\u043C \xD7 ", kmRate, " \u20BD):"), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-slate-300" }, kmFee.toLocaleString(), " \u20BD")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", null, "\u041B\u043E\u0433\u0438\u0441\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0441\u0431\u043E\u0440 (0.25%):"), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-slate-300" }, logisticsFee.toLocaleString(), " \u20BD")), carrierIsExpress && /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-amber-400 font-bold" }, /* @__PURE__ */ React.createElement("span", null, "\u0421\u0440\u043E\u0447\u043D\u044B\u0439 \u0442\u0430\u0440\u0438\u0444 (\u042D\u043A\u0441\u043F\u0440\u0435\u0441\u0441):"), /* @__PURE__ */ React.createElement("span", null, "\xD71.5")), carrierIsInsured ? /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-emerald-400 font-bold pt-0.5" }, /* @__PURE__ */ React.createElement("span", { className: "flex items-center gap-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-shield-halved text-[10px]" }), /* @__PURE__ */ React.createElement("span", null, "\u041A\u0410\u0421\u041A\u041E \u0440\u0435\u0439\u0441\u0430 (0.15%):")), /* @__PURE__ */ React.createElement("span", { className: "font-mono" }, "+", kaskoFee.toLocaleString(), " \u20BD")) : /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-slate-500 pt-0.5" }, /* @__PURE__ */ React.createElement("span", null, "\u041A\u0410\u0421\u041A\u041E \u0440\u0435\u0439\u0441\u0430:"), /* @__PURE__ */ React.createElement("span", null, "\u041D\u0435 \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u043E")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-slate-300 pt-1 border-t border-slate-800/80" }, /* @__PURE__ */ React.createElement("span", null, "\u041E\u0436\u0438\u0434\u0430\u0435\u043C\u043E\u0435 \u043F\u0440\u0438\u0431\u044B\u0442\u0438\u0435:"), /* @__PURE__ */ React.createElement("strong", { className: "text-sky-300" }, "\u0414\u0435\u043D\u044C ", arrivalDay))), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center pt-1.5 border-t border-slate-800 text-xs" }, /* @__PURE__ */ React.createElement("span", { className: "font-bold text-white" }, "\u0418\u0442\u043E\u0433\u043E\u0432\u0430\u044F \u0441\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C:"), /* @__PURE__ */ React.createElement("span", { className: "font-mono font-black text-amber-400 text-sm" }, quote.cost.toLocaleString("ru-RU"), " \u20BD")), quote.batchDiscount < 1 && /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-emerald-400 font-bold flex items-center gap-1.5 pt-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-boxes-stacked" }), /* @__PURE__ */ React.createElement("span", null, "\u041F\u0430\u043A\u0435\u0442\u043D\u0430\u044F \u0441\u043A\u0438\u0434\u043A\u0430 \u221220%: \u043F\u043E \u043C\u0430\u0440\u0448\u0440\u0443\u0442\u0443 \u0443\u0436\u0435 \u0435\u0434\u0435\u0442 \u0432\u0430\u0448 \u0430\u0432\u0442\u043E\u0432\u043E\u0437"))), /* @__PURE__ */ React.createElement("div", { className: "space-y-1.5 pt-1" }, /* @__PURE__ */ React.createElement(
+    )), quote && /* @__PURE__ */ React.createElement("div", { className: "p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-2 text-xs" }, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] font-bold text-slate-400 uppercase tracking-wider" }, "\u041A\u0430\u043B\u044C\u043A\u0443\u043B\u044F\u0446\u0438\u044F \u0440\u0435\u0439\u0441\u0430:"), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2 text-[11px]" }, /* @__PURE__ */ React.createElement("div", { className: "text-slate-400" }, "\u0420\u0430\u0441\u0441\u0442\u043E\u044F\u043D\u0438\u0435: ", /* @__PURE__ */ React.createElement("strong", { className: "text-white font-mono" }, distanceKm, " \u043A\u043C")), /* @__PURE__ */ React.createElement("div", { className: "text-slate-400 text-right" }, "\u0421\u0440\u043E\u043A: ", /* @__PURE__ */ React.createElement("strong", { className: "text-amber-300 font-mono" }, quote.days, " \u0434\u043D."))), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 pt-1 border-t border-slate-800/80 space-y-0.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", null, "\u041F\u043E\u0434\u0430\u0447\u0430 \u0430\u0432\u0442\u043E\u0432\u043E\u0437\u0430:"), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-slate-300" }, baseFee.toLocaleString(), " \u20BD")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", null, "\u041A\u0438\u043B\u043E\u043C\u0435\u0442\u0440\u0430\u0436 (", distanceKm, " \u043A\u043C \xD7 ", kmRate, " \u20BD):"), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-slate-300" }, kmFee.toLocaleString(), " \u20BD")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", null, "\u041B\u043E\u0433\u0438\u0441\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0441\u0431\u043E\u0440 (0.25%):"), /* @__PURE__ */ React.createElement("span", { className: "font-mono text-slate-300" }, logisticsFee.toLocaleString(), " \u20BD")), carrierIsExpress && /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-amber-400 font-bold" }, /* @__PURE__ */ React.createElement("span", null, "\u0421\u0440\u043E\u0447\u043D\u044B\u0439 \u0442\u0430\u0440\u0438\u0444 (\u042D\u043A\u0441\u043F\u0440\u0435\u0441\u0441):"), /* @__PURE__ */ React.createElement("span", null, "\xD71.5")), carrierIsInsured ? /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-emerald-400 font-bold pt-0.5" }, /* @__PURE__ */ React.createElement("span", { className: "flex items-center gap-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-shield-halved text-[10px]" }), /* @__PURE__ */ React.createElement("span", null, "\u041A\u0410\u0421\u041A\u041E \u0440\u0435\u0439\u0441\u0430 (0.15%):")), /* @__PURE__ */ React.createElement("span", { className: "font-mono" }, "+", kaskoFee.toLocaleString(), " \u20BD")) : /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-slate-500 pt-0.5" }, /* @__PURE__ */ React.createElement("span", null, "\u041A\u0410\u0421\u041A\u041E \u0440\u0435\u0439\u0441\u0430:"), /* @__PURE__ */ React.createElement("span", null, "\u041D\u0435 \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u043E")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-slate-300 pt-1 border-t border-slate-800/80" }, /* @__PURE__ */ React.createElement("span", null, "\u041E\u0436\u0438\u0434\u0430\u0435\u043C\u043E\u0435 \u043F\u0440\u0438\u0431\u044B\u0442\u0438\u0435:"), /* @__PURE__ */ React.createElement("strong", { className: "text-sky-300" }, "\u0414\u0435\u043D\u044C ", arrivalDay))), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center pt-1.5 border-t border-slate-800 text-xs" }, /* @__PURE__ */ React.createElement("span", { className: "font-bold text-white" }, "\u0418\u0442\u043E\u0433\u043E\u0432\u0430\u044F \u0441\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C:"), /* @__PURE__ */ React.createElement("span", { className: "font-mono font-black text-amber-400 text-sm" }, quote.cost.toLocaleString("ru-RU"), " \u20BD")), quote.batchDiscount < 1 && /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-emerald-400 font-bold flex items-center gap-1.5 pt-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-boxes-stacked" }), /* @__PURE__ */ React.createElement("span", null, "\u041F\u0430\u043A\u0435\u0442\u043D\u0430\u044F \u0441\u043A\u0438\u0434\u043A\u0430 \u221220%: \u043F\u043E \u043C\u0430\u0440\u0448\u0440\u0443\u0442\u0443 \u0443\u0436\u0435 \u0435\u0434\u0435\u0442 \u0432\u0430\u0448 \u0430\u0432\u0442\u043E\u0432\u043E\u0437")), carVal > 0 && quote.cost > carVal * 0.25 && /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-rose-400 font-bold flex items-start gap-1.5 pt-1" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-triangle-exclamation shrink-0 mt-0.5" }), /* @__PURE__ */ React.createElement("span", null, "\u0414\u043E\u0441\u0442\u0430\u0432\u043A\u0430 \u0441\u0442\u043E\u0438\u0442 ", Math.round(quote.cost / carVal * 100), "% \u043E\u0442 \u0446\u0435\u043D\u044B \u0430\u0432\u0442\u043E \u2014 \u044D\u0442\u043E \u0437\u0430\u043C\u0435\u0442\u043D\u043E \u0434\u043E\u0440\u043E\u0436\u0435 25%. \u0412\u043E\u0437\u043C\u043E\u0436\u043D\u043E, \u043C\u0430\u0448\u0438\u043D\u0443 \u0432\u044B\u0433\u043E\u0434\u043D\u0435\u0435 \u043F\u0440\u043E\u0434\u0430\u0442\u044C \u0437\u0434\u0435\u0441\u044C."))), /* @__PURE__ */ React.createElement("div", { className: "space-y-1.5 pt-1" }, /* @__PURE__ */ React.createElement(
       "button",
       {
         type: "button",
@@ -20475,7 +20477,7 @@ function App() {
       if (isUncovered) {
         sfx.playBuzzer();
         const basePen = buyer.type === "pro" ? 0.8 : buyer.type === "reseller" ? 0.6 : 0.45;
-        const penalty = Math.max(0.1, basePen - (player.perks.shield || 0) * 0.12);
+        const penalty = Math.max(0.1, basePen);
         setPlayer((p) => ({ ...p, rep: Math.max(1, p.rep - penalty) }));
         showPush("\u274C \u041E\u0411\u041C\u0410\u041D \u0412\u0421\u041A\u0420\u042B\u0422!", `${checkName} \u0420\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F: -${penalty.toFixed(1)}`);
         setIncomingCall(null);
@@ -20970,6 +20972,10 @@ function App() {
     lastVersionTapRef.current = now;
   };
   const toggleDeveloperMode = () => {
+    if (!DEV_PANEL_ENABLED) {
+      showPush("Dev-\u043F\u0430\u043D\u0435\u043B\u044C \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430", "\u0412 \u0440\u0435\u043B\u0438\u0437\u043D\u043E\u0439 \u0441\u0431\u043E\u0440\u043A\u0435 \u0440\u0435\u0436\u0438\u043C \u0440\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A\u0430 \u043E\u0442\u043A\u043B\u044E\u0447\u0451\u043D.");
+      return;
+    }
     if (settings.developerMode) {
       setSettings((prev) => ({ ...prev, developerMode: false }));
       setDeveloperAuth({ open: false, pin: "", error: false });
@@ -20978,6 +20984,11 @@ function App() {
     setDeveloperAuth({ open: true, pin: "", error: false });
   };
   const authorizeDeveloperMode = () => {
+    if (!DEV_PANEL_ENABLED) {
+      setDeveloperAuth({ open: false, pin: "", error: false });
+      showPush("Dev-\u043F\u0430\u043D\u0435\u043B\u044C \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430", "\u0412 \u0440\u0435\u043B\u0438\u0437\u043D\u043E\u0439 \u0441\u0431\u043E\u0440\u043A\u0435 \u0440\u0435\u0436\u0438\u043C \u0440\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A\u0430 \u043E\u0442\u043A\u043B\u044E\u0447\u0451\u043D.");
+      return;
+    }
     if (hashPin(developerAuth.pin.trim()) !== "8f9cf389") {
       setDeveloperAuth((prev) => ({ ...prev, error: true }));
       return;
@@ -25589,7 +25600,7 @@ function App() {
       },
       /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-trash-can" }),
       /* @__PURE__ */ React.createElement("span", null, "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0432\u0441\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u0438 \u043D\u0430\u0447\u0430\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E")
-    )), (settings.developerMode || developerAuth.open) && /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 p-4 rounded-3xl space-y-3 settings-dev-panel" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center gap-3" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-xs text-slate-200 font-bold flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-code text-sky-400" }), "\u0420\u0435\u0436\u0438\u043C \u0440\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A\u0430"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-500 mt-0.5" }, "\u0412\u044B\u0434\u0430\u0447\u0430 \u0440\u0435\u0441\u0443\u0440\u0441\u043E\u0432, \u0443\u0440\u043E\u0432\u043D\u044F, \u043D\u0430\u0432\u044B\u043A\u043E\u0432 \u0438 \u043E\u0441\u043D\u0430\u0449\u0435\u043D\u0438\u044F")), /* @__PURE__ */ React.createElement(
+    )), DEV_PANEL_ENABLED && (settings.developerMode || developerAuth.open) && /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 p-4 rounded-3xl space-y-3 settings-dev-panel" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center gap-3" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-xs text-slate-200 font-bold flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-code text-sky-400" }), "\u0420\u0435\u0436\u0438\u043C \u0440\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A\u0430"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-500 mt-0.5" }, "\u0412\u044B\u0434\u0430\u0447\u0430 \u0440\u0435\u0441\u0443\u0440\u0441\u043E\u0432, \u0443\u0440\u043E\u0432\u043D\u044F, \u043D\u0430\u0432\u044B\u043A\u043E\u0432 \u0438 \u043E\u0441\u043D\u0430\u0449\u0435\u043D\u0438\u044F")), /* @__PURE__ */ React.createElement(
       "button",
       {
         onClick: toggleDeveloperMode,

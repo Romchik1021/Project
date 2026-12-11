@@ -3902,7 +3902,9 @@
     }
 
     const APP_VERSION = '1.0.8';
-    const APP_VERSION_CODE = 128;
+    const APP_VERSION_CODE = 123;
+    // В релизной сборке dev-панель недоступна даже по PIN. Для отладки поставить true.
+    const DEV_PANEL_ENABLED = false;
 
     function getAdEnergyReward(usedToday = 0) {
       const rewards = BALANCE_CONFIG.ENERGY.AD_ENERGY_REWARDS || [];
@@ -3919,6 +3921,13 @@
     // Удалённый задаток за лот: базовые 5 000 ₽, специализация «Торгаш» снижает вдвое
     function getRemoteDepositAmount(player) {
       return Math.round(5000 * (1 - (Number(player?.depositDiscount) || 0)));
+    }
+
+    // Фактический взнос за контейнер с учётом скидки «Аукциониста» (3%/ранг, максимум 15%).
+    function getContainerAuctionFee(player, ticket) {
+      const rank = Math.max(0, Math.min(5, Number(player?.perks?.auctioneer) || 0));
+      const finalFee = roundPrice((Number(ticket) || 0) * (1 - rank * 0.03));
+      return Math.max(500, finalFee);
     }
 
     // ── Веб-реклама РСЯ (Rewarded) для сайта/PWA на iPhone ──
@@ -4374,7 +4383,7 @@
       { id: 'white_history', title: 'Белая история', desc: 'Отремонтировать 3 автомобиля оригинальными запчастями с чеками', reward: 60000, xp: 300, icon: 'fa-file-circle-check' },
       { id: 'phoenix_car', title: 'Восставший из пепла', desc: 'Восстановить авто с чеком и продать с наваром от +35%', reward: 15000, xp: 250, icon: 'fa-fire' },
       { id: 'accountant', title: 'Педантичный бухгалтер', desc: 'Воспользоваться выпиской истории операций в П-Банке', reward: 1500, xp: 30, icon: 'fa-calendar-days' },
-      { id: 'fed_network', title: 'Федеральная сеть', desc: 'Приобрести автомобили минимум в 4 разных городах РФ', reward: 120000, xp: 600, icon: 'fa-map-location-dot' },
+      { id: 'fed_network', title: 'Федеральная сеть', desc: 'Купить автомобили минимум в 4 разных городах РФ (покупки, не филиалы)', reward: 120000, xp: 600, icon: 'fa-map-location-dot' },
       { id: 'guild_master', title: 'Подборщик высшей гильдии', desc: 'Выполнить 5 клиентских заказов на автоподбор под ключ', reward: 60000, xp: 300, icon: 'fa-award' },
       { id: 'all_cars_in_garage', title: 'Абсолютный коллекционер', desc: 'Собрать 105 разных моделей автомобилей за всё время игры', reward: 10000000, xp: 5000, icon: 'fa-cubes-stacked' },
       { id: 'baptism_by_fire', title: 'Боевое крещение', desc: 'Пройти стартовую цепочку квестов «Курс молодого перекупа»', reward: 5000, xp: 50, icon: 'fa-graduation-cap' },
@@ -4683,7 +4692,7 @@
         id: 'monopoly',
         title: 'Монополия дилерской сети',
         badge: '500 млн ₽',
-        description: 'Постройте сеть перекупа федерального масштаба.',
+        description: 'Откройте филиалы в 8 городах, накопите капитал и подписчиков.',
         icon: 'fa-building',
         accent: 'text-emerald-400',
         reward: 2500000,
@@ -7151,7 +7160,6 @@
       }
 
       const foundItems = [
-        ...(Array.isArray(car.foundPerks) ? car.foundPerks : []),
         ...(Array.isArray(car.easterEggs) ? car.easterEggs : []),
         ...(car.foundItem ? [car.foundItem] : []),
         ...(car.easterEgg ? [car.easterEgg] : [])
@@ -7753,7 +7761,6 @@
       const sellerFloors = calculateSellerFloors(baseAsking, arch, fullCarProto);
       const initialSellerFloor = sellerFloors.initialFloor;
       const absoluteFloor = sellerFloors.absoluteFloor;
-      const sellerFlexibility = 0.94 + Math.random() * 0.12;
       const plateNumber = (coolPlateObj && coolPlateObj.plate) ? coolPlateObj.plate : generateRandomPlateNumber(city);
 
       const initialMinorDefects = [];
@@ -7792,8 +7799,6 @@
         body: tmpl.body,
         svg: tmpl.svg,
         seller: arch,
-        sellerFlexibility,
-        negotiationLuck: Math.random(),
         patience: arch.maxPatience,
         isBlocked: false,
         usedDefectArgs: [],
@@ -15242,7 +15247,7 @@
         const ticket = containerAuction.ticketPrice;
         const auctioneerRank = player.perks?.auctioneer || 0;
         const discountPct = auctioneerRank * 0.03; // -3% за ранг на контейнерный взнос
-        const finalFee = Math.max(500, roundPrice(ticket * (1 - discountPct)));
+        const finalFee = getContainerAuctionFee(player, ticket);
 
         if (player.cash < finalFee) {
           sfx.playBuzzer?.();
@@ -15396,7 +15401,7 @@
 
           // Открытие модального окна презентации выигрыша ContainerRewardModal
           setIsActionLocked(false);
-          setContainerReward(() => ({ car: wonCar, boxCost: prev.ticketPrice || 800000, containerIndex: index, claimed: false }));
+          setContainerReward(() => ({ car: wonCar, boxCost: getContainerAuctionFee(player, prev.ticketPrice || 800000), containerIndex: index, claimed: false }));
           if (typeof persistSoon === 'function') persistSoon(120);
 
           const nextStep = prev.currentQueueStep + 1;
@@ -15484,7 +15489,7 @@
 
               const wonCar = chosen.car;
               setIsActionLocked(false);
-              setContainerReward(() => ({ car: wonCar, boxCost: prev.ticketPrice || 800000, containerIndex: chosen.index, claimed: false }));
+              setContainerReward(() => ({ car: wonCar, boxCost: getContainerAuctionFee(player, prev.ticketPrice || 800000), containerIndex: chosen.index, claimed: false }));
               if (typeof persistSoon === 'function') persistSoon(120);
 
               const nextOpenedCount = (prev.playerOpenedCount || 0) + 1;
@@ -15748,7 +15753,7 @@
               { make: 'Bravado', model: 'Gauntlet Classic 1970', year: 1970, price: 1850000, desc: 'Настоящий американский маслкар с V8! Завезен моряком в 80-х и укрыт брезентом на 35 лет!' }
             ];
             const picked = jackpotCars[Math.floor(Math.random() * jackpotCars.length)];
-            const createdCar = generateGarageAuctionCar(picked.make, picked.model, picked.year, picked.price, picked.desc, 'capsule', player.currentCity, price);
+            const createdCar = generateGarageAuctionCar(picked.make, picked.model, picked.year, picked.price, picked.desc, 'capsule', player.currentCity, finalPrice);
             outcome = {
               type: 'jackpot',
               title: '💎 ДЖЕКПОТ: КАПСУЛА ВРЕМЕНИ!',
@@ -15773,7 +15778,7 @@
               { make: 'RUNE', model: 'Prior 16V', year: 2010, price: 215000, desc: 'Чёрный седан с заводским кондиционером, бодрый 16-клапанник, полностью комплектный!' }
             ];
             const picked = classicCars[Math.floor(Math.random() * classicCars.length)];
-            const createdCar = generateGarageAuctionCar(picked.make, picked.model, picked.year, picked.price, picked.desc, 'classic', player.currentCity, price);
+            const createdCar = generateGarageAuctionCar(picked.make, picked.model, picked.year, picked.price, picked.desc, 'classic', player.currentCity, finalPrice);
             outcome = {
               type: 'classic',
               title: '🚗 РЕТРО-КЛАССИКА НА ХОДУ!',
@@ -15794,7 +15799,7 @@
               { make: 'RUNE', model: 'Cheburek 2101', year: 1988, price: 72000, desc: 'Жигуль под гаражный дрифт-проект! Родные крылья, нужно перебрать сцепление и главный цилиндр.' }
             ];
             const picked = barnCars[Math.floor(Math.random() * barnCars.length)];
-            const createdCar = generateGarageAuctionCar(picked.make, picked.model, picked.year, picked.price, picked.desc, 'barn', player.currentCity, price);
+            const createdCar = generateGarageAuctionCar(picked.make, picked.model, picked.year, picked.price, picked.desc, 'barn', player.currentCity, finalPrice);
             outcome = {
               type: 'barn',
               title: '🔧 КОРЧ ПОД ВОССТАНОВЛЕНИЕ',
@@ -21974,6 +21979,12 @@
                           <span>Пакетная скидка −20%: по маршруту уже едет ваш автовоз</span>
                         </div>
                       )}
+                      {carVal > 0 && quote.cost > carVal * 0.25 && (
+                        <div className="text-[10px] text-rose-400 font-bold flex items-start gap-1.5 pt-1">
+                          <i className="fa-solid fa-triangle-exclamation shrink-0 mt-0.5"></i>
+                          <span>Доставка стоит {Math.round((quote.cost / carVal) * 100)}% от цены авто — это заметно дороже 25%. Возможно, машину выгоднее продать здесь.</span>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -24004,7 +24015,7 @@
           if (isUncovered) {
             sfx.playBuzzer();
             const basePen = buyer.type === 'pro' ? 0.8 : (buyer.type === 'reseller' ? 0.6 : 0.45);
-            const penalty = Math.max(0.1, basePen - (player.perks.shield || 0) * 0.12);
+            const penalty = Math.max(0.1, basePen);
             setPlayer(p => ({ ...p, rep: Math.max(1.0, p.rep - penalty) }));
             showPush('❌ ОБМАН ВСКРЫТ!', `${checkName} Репутация: -${penalty.toFixed(1)}`);
             setIncomingCall(null);
@@ -24573,6 +24584,10 @@
       };
 
       const toggleDeveloperMode = () => {
+        if (!DEV_PANEL_ENABLED) {
+          showPush('Dev-панель недоступна', 'В релизной сборке режим разработчика отключён.');
+          return;
+        }
         if (settings.developerMode) {
           setSettings(prev => ({ ...prev, developerMode: false }));
           setDeveloperAuth({ open: false, pin: '', error: false });
@@ -24582,6 +24597,11 @@
       };
 
       const authorizeDeveloperMode = () => {
+        if (!DEV_PANEL_ENABLED) {
+          setDeveloperAuth({ open: false, pin: '', error: false });
+          showPush('Dev-панель недоступна', 'В релизной сборке режим разработчика отключён.');
+          return;
+        }
         if (hashPin(developerAuth.pin.trim()) !== '8f9cf389') {
           setDeveloperAuth(prev => ({ ...prev, error: true }));
           return;
@@ -34741,7 +34761,7 @@
                   </section>
 
                   {/* 9. СЕКРЕТНЫЙ РЕЖИМ РАЗРАБОТЧИКА (ЕСЛИ АКТИВИРОВАН) */}
-                  {(settings.developerMode || developerAuth.open) && (
+                  {DEV_PANEL_ENABLED && (settings.developerMode || developerAuth.open) && (
                     <div className="bg-slate-900 border border-slate-800 p-4 rounded-3xl space-y-3 settings-dev-panel">
                       <div className="flex justify-between items-center gap-3">
                         <div>
