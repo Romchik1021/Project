@@ -9999,11 +9999,11 @@
       const alreadyTaken = Math.max(0, asking - agreed);
       // Реальный запас до дна продавца важнее теоретических 30%: если он уже
       // упёрся в currentFloor/absoluteFloor, подсказка обязана показывать 0.
+      // Подсказка считает запас до жёсткого пола (70% asking), а не до текущего
+      // «мягкого» currentFloor: иначе после первого аргумента она ложно показывает 0.
       const sellerFloor = Math.max(
         roundPrice(asking * 0.70),
-        Number(car?.currentFloor) || 0,
-        Number(car?.absoluteFloor) || 0,
-        Number(car?.minFloorPrice) || 0
+        Number(car?.absoluteFloor) || 0
       );
       const roomToFloor = sellerFloor > 0 ? Math.max(0, agreed - sellerFloor) : Number.POSITIVE_INFINITY;
       const remainingCap = Math.max(0, Math.min(asking * 0.30 - alreadyTaken, roomToFloor));
@@ -23338,7 +23338,7 @@
                 reply = `Распил или врезка — это уже не косметика, а криминал по кузову. Скину ${discountAmount.toLocaleString()} ₽, но забирать только с оформлением. Цена: ${updatedAgreedPrice.toLocaleString()} ₽.`;
               } else if (updatedAgreedPrice > flexibleFloor) {
                 updatedAgreedPrice = roundPrice(flexibleFloor);
-                currentFloor = flexibleFloor;
+                // не понижаем currentFloor: иначе после первого аргумента торг обрывается
                 reply = `По распилу скинул максимально до ${flexibleFloor.toLocaleString()} ₽ — дальше уже некуда.`;
               } else {
                 newPatience -= 1;
@@ -23371,7 +23371,7 @@
                 }
               } else if (updatedAgreedPrice > flexibleFloor) {
                 updatedAgreedPrice = roundPrice(flexibleFloor);
-                currentFloor = flexibleFloor;
+                // не понижаем currentFloor: иначе после первого аргумента торг обрывается
                 reply = `По юридической части скинул максимально до ${flexibleFloor.toLocaleString()} ₽, дальше уже совсем в минус!`;
               } else {
                 newPatience -= 1;
@@ -23410,7 +23410,7 @@
                 }
               } else if (updatedAgreedPrice > flexibleFloor) {
                 updatedAgreedPrice = roundPrice(flexibleFloor);
-                currentFloor = flexibleFloor;
+                // не понижаем currentFloor: иначе после первого аргумента торг обрывается
                 reply = `Понимаю, что ремонт агрегатов влетит в копеечку. Скину максимально до ${flexibleFloor.toLocaleString()} ₽!`;
               } else {
                 newPatience -= 1;
@@ -23429,7 +23429,7 @@
                 reply = `Неужели в блоках реальный пробег сохранился? Ладно, поймал... Скину ${discountAmount.toLocaleString()} ₽ за скрутку! Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
               } else if (updatedAgreedPrice > flexibleFloor) {
                 updatedAgreedPrice = roundPrice(flexibleFloor);
-                currentFloor = flexibleFloor;
+                // не понижаем currentFloor: иначе после первого аргумента торг обрывается
                 reply = `За скрутку скинул до самого пола: ${flexibleFloor.toLocaleString()} ₽! Больше не скину.`;
               } else {
                 newPatience -= 1;
@@ -23448,7 +23448,7 @@
                 reply = `Раскусил всё-таки пену в порогах под антигравием... Скину ${discountAmount.toLocaleString()} ₽ на переварку железа! Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
               } else if (updatedAgreedPrice > flexibleFloor) {
                 updatedAgreedPrice = roundPrice(flexibleFloor);
-                currentFloor = flexibleFloor;
+                // не понижаем currentFloor: иначе после первого аргумента торг обрывается
                 reply = `Пороги переварите в любом гараже, скинул край до ${flexibleFloor.toLocaleString()} ₽.`;
               } else {
                 newPatience -= 1;
@@ -23466,7 +23466,7 @@
                 reply = `По мелочам (салон, обвес, ходовая) согласен: ${defectGroup ? defectGroup.detail : 'есть замечания'}. Скину ${discountAmount.toLocaleString()} ₽. Забирай за ${updatedAgreedPrice.toLocaleString()} ₽.`;
               } else if (updatedAgreedPrice > flexibleFloor) {
                 updatedAgreedPrice = roundPrice(flexibleFloor);
-                currentFloor = flexibleFloor;
+                // не понижаем currentFloor: иначе после первого аргумента торг обрывается
                 reply = `По мелочам скинул максимум до ${flexibleFloor.toLocaleString()} ₽.`;
               } else {
                 newPatience -= 1;
