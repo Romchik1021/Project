@@ -7380,6 +7380,14 @@ function GrimeCanvasPad({ engineNumber, onCleaned }) {
   )), /* @__PURE__ */ React.createElement("div", { className: "text-[9px] text-slate-400 text-center mt-1" }, "\u041F\u043E\u0442\u0440\u0438\u0442\u0435 \u043F\u0430\u043B\u044C\u0446\u0435\u043C \u0438\u043B\u0438 \u043A\u0443\u0440\u0441\u043E\u0440\u043E\u043C, \u0447\u0442\u043E\u0431\u044B \u0441\u0442\u0435\u0440\u0435\u0442\u044C \u0433\u0440\u044F\u0437\u044C \u0441 \u043C\u0430\u0440\u043A\u0438\u0440\u043E\u0432\u043A\u0438"));
 }
 const SAVE_KEY = "baryga_ultimate_v18_save";
+function readSaveSnapshotSafe() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
 let lastBackupWriteAt = 0;
 const SAVE_BACKUP_KEY = "baryga_ultimate_v18_backup";
 const SAVE_PRE_LOGISTICS_BACKUP_KEY = "baryga_ultimate_v18_pre_logistics_backup";
@@ -11038,8 +11046,12 @@ function createRandomGostPlate(targetRegion = null) {
 const MreoDepartmentHub = ({ player, setPlayer, garage, setGarage, settings, sfx: sfx2, showPush, addBankRecord, setIncomeTab }) => {
   const [mreoSubTab, setMreoSubTab] = React.useState("terminal");
   const [terminalMode, setTerminalMode] = React.useState("spinner");
-  const [canClaimPlate, setCanClaimPlate] = React.useState(false);
-  const [currentPlate, setCurrentPlate] = React.useState(() => createRandomGostPlate());
+  const [currentPlate, setCurrentPlate] = React.useState(() => {
+    const saved = player?.mreoCurrentPlate;
+    if (saved && typeof saved === "object" && saved.l1 && saved.digits && saved.region) return saved;
+    return createRandomGostPlate();
+  });
+  const [canClaimPlate, setCanClaimPlate] = React.useState(() => (Boolean(player?.mreoCanClaim) || player?.mreoCurrentPlate === currentPlate) && Boolean(currentPlate && !currentPlate.sold && !currentPlate.saved));
   const [selectedRegion, setSelectedRegion] = React.useState(() => currentPlate?.region || "777");
   const [showRegionModal, setShowRegionModal] = React.useState(false);
   const [regionQuery, setRegionQuery] = React.useState("");
@@ -11054,15 +11066,24 @@ const MreoDepartmentHub = ({ player, setPlayer, garage, setGarage, settings, sfx
     plateActionLockRef.current = now;
     return true;
   };
+  const persistPlateNow = () => {
+    setTimeout(() => {
+      try {
+        window.saveGameToStorage?.();
+      } catch (_) {
+      }
+    }, 150);
+  };
   React.useEffect(() => {
     if (mreoSubTab === "terminal" && terminalMode === "spinner") {
-      const initialPlate = createRandomGostPlate();
-      setCurrentPlate(initialPlate);
-      setSelectedRegion(initialPlate.region);
-      setManualRegionInput(initialPlate.region);
-      setCanClaimPlate(false);
+      setSelectedRegion(currentPlate?.region || "777");
+      setManualRegionInput(currentPlate?.region || "777");
     }
   }, [mreoSubTab, terminalMode]);
+  React.useEffect(() => {
+    setPlayer((p) => p.mreoCurrentPlate === currentPlate && p.mreoCanClaim === canClaimPlate ? p : { ...p, mreoCurrentPlate: currentPlate, mreoCanClaim: canClaimPlate });
+    persistPlateNow();
+  }, [currentPlate, canClaimPlate]);
   const safeList = Array.isArray(player?.plateSafe) ? player.plateSafe : [];
   const safeCount = safeList.length;
   const isMreoLocked = (player?.level || 1) < 7;
@@ -11810,6 +11831,8 @@ function App() {
       cash: 9e4,
       debt: 0,
       patienceBonus: 0,
+      mreoCurrentPlate: null,
+      mreoCanClaim: false,
       repairDiscount: 0.2,
       totalProfit: 0,
       rep: 1,
@@ -11972,7 +11995,11 @@ function App() {
     energySpent: 0,
     xpGained: 0
   };
-  const [dailyStats, setDailyStats] = useState(initialDailyStats);
+  const [dailyStats, setDailyStats] = useState(() => {
+    const saved = readSaveSnapshotSafe()?.dailyStats;
+    if (!saved || typeof saved !== "object") return initialDailyStats;
+    return { ...initialDailyStats, ...saved, bestDeal: saved.bestDeal || null };
+  });
   const [exhaustionModal, setExhaustionModal] = useState({
     isOpen: false,
     requiredEnergy: 0,
@@ -12317,12 +12344,37 @@ function App() {
     }
     return defaultState;
   });
-  const [garageAuctionStep, setGarageAuctionStep] = useState("bid");
-  const [garageAuctionBox, setGarageAuctionBox] = useState(null);
-  const [garageAuctionResult, setGarageAuctionResult] = useState(null);
+  const [garageAuctionStep, setGarageAuctionStep] = useState(() => {
+    const snap = readSaveSnapshotSafe();
+    const savedStep = snap?.garageAuctionStep;
+    if (savedStep === "result" && snap?.garageAuctionResult) return "result";
+    if (savedStep === "opening" && snap?.garageAuctionResult) return "opening";
+    return "bid";
+  });
+  const [garageAuctionBox, setGarageAuctionBox] = useState(() => {
+    const box = readSaveSnapshotSafe()?.garageAuctionBox;
+    return box && typeof box === "object" ? box : null;
+  });
+  const [garageAuctionResult, setGarageAuctionResult] = useState(() => {
+    const result = readSaveSnapshotSafe()?.garageAuctionResult;
+    return result && typeof result === "object" ? result : null;
+  });
   const [isActionLocked, setIsActionLocked] = useState(false);
-  const [containerReward, setContainerReward] = useState(null);
-  const [garageAuctionDaily, setGarageAuctionDaily] = useState({ day: 0, count: 0 });
+  const [containerReward, setContainerReward] = useState(() => {
+    const reward = readSaveSnapshotSafe()?.containerReward;
+    return reward && typeof reward === "object" ? reward : null;
+  });
+  const [garageAuctionDaily, setGarageAuctionDaily] = useState(() => {
+    const daily = readSaveSnapshotSafe()?.garageAuctionDaily;
+    const day = Number(daily?.day) || 0;
+    const count = Math.max(0, Math.floor(Number(daily?.count) || 0));
+    return { day, count: day > 0 ? Math.min(1, count) : 0 };
+  });
+  useEffect(() => {
+    if (garageAuctionStep !== "opening" || !garageAuctionResult) return void 0;
+    const timer = setTimeout(() => setGarageAuctionStep("result"), 1800);
+    return () => clearTimeout(timer);
+  }, [garageAuctionStep, garageAuctionResult]);
   function generateGarageAuctionCar(make, model, year, val, desc, type, city, boxPrice = 0) {
     const carId = `gbox_${Date.now()}_${Math.floor(Math.random() * 1e3)}`;
     const tmpl = CAR_TEMPLATES.find((t) => t.make === make && t.model === model) || CAR_TEMPLATES.find((t) => t.make === make) || CAR_TEMPLATES[0];
@@ -12866,6 +12918,7 @@ function App() {
     }
     setPlayer((p) => ({ ...p, cash: p.cash - finalFee }));
     addBankRecord("expense", `\u0412\u0437\u043D\u043E\u0441 \u043D\u0430 \u043A\u043E\u043D\u0442\u0435\u0439\u043D\u0435\u0440\u043D\u043E\u043C \u0430\u0443\u043A\u0446\u0438\u043E\u043D\u0435 (${containerAuction.portCity})${discountPct > 0 ? " [\u0421\u043A\u0438\u0434\u043A\u0430 " + Math.round(discountPct * 100) + "%]" : ""}`, finalFee, "other");
+    if (typeof persistSoon === "function") persistSoon(120);
     sfx.playCash?.();
     const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     for (let i = numbers.length - 1; i > 0; i--) {
@@ -12979,6 +13032,7 @@ function App() {
       }
       setIsActionLocked(false);
       setContainerReward(() => ({ car: wonCar, boxCost: prev.ticketPrice || 8e5, containerIndex: index, claimed: false }));
+      if (typeof persistSoon === "function") persistSoon(120);
       const nextStep = prev.currentQueueStep + 1;
       const isDone = nextStep >= 10 || newContainers.every((c) => c.isOpened);
       return {
@@ -13050,6 +13104,7 @@ function App() {
           const wonCar = chosen.car;
           setIsActionLocked(false);
           setContainerReward(() => ({ car: wonCar, boxCost: prev.ticketPrice || 8e5, containerIndex: chosen.index, claimed: false }));
+          if (typeof persistSoon === "function") persistSoon(120);
           const nextOpenedCount = (prev.playerOpenedCount || 0) + 1;
           if (nextOpenedCount >= 2) {
             setPlayer((p) => ({
@@ -13262,7 +13317,7 @@ function App() {
       count: prev.day === player.day ? prev.count + 1 : 1
     }));
     setGarageAuctionStep("opening");
-    setTimeout(() => {
+    const auctionOutcome = (() => {
       const roll = Math.random();
       let outcome = null;
       const jackpotThreshold = 0.05;
@@ -13418,10 +13473,11 @@ function App() {
         addBankRecord("income", `\u041D\u0430\u0445\u043E\u0434\u043A\u0430 \u0432 \u0431\u043E\u043A\u0441\u0435 \u2116${garageAuctionBox.boxNumber}: ${outcome.title}`, outcome.cash, "other");
         sfx.playCash();
       }
-      setGarageAuctionResult(outcome);
-      setGarageAuctionStep("result");
-      setGarageAuctionBox(generateGarageAuctionBox());
-    }, 2200);
+      return outcome;
+    })();
+    setGarageAuctionResult(auctionOutcome);
+    setGarageAuctionBox(generateGarageAuctionBox());
+    if (typeof persistSoon === "function") persistSoon(150);
   }
   const registerCollectedCar = (car) => {
     if (!car) return;
@@ -13468,6 +13524,7 @@ function App() {
     sfx.playCash();
     setGarageAuctionModal(false);
     setGarageAuctionResult(null);
+    if (typeof persistSoon === "function") persistSoon(150);
     setActiveApp("garage");
     setNavHistory((prev) => [...prev, "garage"]);
     setTimeout(() => setIsActionLocked(false), 500);
@@ -15010,7 +15067,14 @@ function App() {
         bankHistory: trimmedHistory,
         branches: branchesRef.current || branches || {},
         deliveries: deliveriesRef.current || deliveries || [],
-        travelState: travelStateRef.current && travelStateRef.current.inTransit ? travelStateRef.current : null
+        travelState: travelStateRef.current && travelStateRef.current.inTransit ? travelStateRef.current : null,
+        containerAuction,
+        containerReward,
+        garageAuctionBox,
+        garageAuctionStep,
+        garageAuctionResult,
+        garageAuctionDaily,
+        dailyStats
       };
       const nextSave = JSON.stringify(payload);
       if (lastSavedPayloadRef.current && lastSavedPayloadRef.current !== nextSave) {
@@ -15027,11 +15091,13 @@ function App() {
     } catch (e) {
       console.warn("\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u043F\u0438\u0441\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F:", e);
     }
-  }, [player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries]);
+  }, [player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries, containerAuction, containerReward, garageAuctionBox, garageAuctionStep, garageAuctionResult, garageAuctionDaily, dailyStats]);
+  const saveNowRef = useRef(null);
+  saveNowRef.current = saveNow;
   const persistSoon = (delay = 0) => {
     setTimeout(() => {
       try {
-        saveNow();
+        saveNowRef.current?.();
       } catch (_) {
       }
     }, delay);
@@ -15075,7 +15141,7 @@ function App() {
         window.cancelIdleCallback(idleId);
       }
     };
-  }, [saveNow, player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries]);
+  }, [saveNow, player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries, containerAuction, containerReward, garageAuctionBox, garageAuctionStep, garageAuctionResult, garageAuctionDaily, dailyStats]);
   const triggerBuyerCallForCar = (specificCar = null) => {
     if (adPausedRef.current) return;
     const isBusyScreen = activeApp === "settings" || activeApp === "inspect" || Boolean(activeInspectingPart || paintGame || diagnosticGame) || Boolean(tutorialActive) || adPausedRef.current || !playerRef.current?.hasCompletedIntro;
@@ -26177,6 +26243,7 @@ function App() {
             showPush("\u{1F389} \u0410\u0432\u0442\u043E \u0432 \u0433\u0430\u0440\u0430\u0436\u0435!", `${wonCar.fullName || wonCar.name} \u0443\u0441\u043F\u0435\u0448\u043D\u043E \u043F\u0440\u0438\u043F\u0430\u0440\u043A\u043E\u0432\u0430\u043D \u0432 \u0432\u0430\u0448 \u0433\u0430\u0440\u0430\u0436!`, true);
             sfx.playSuccess?.();
             setContainerReward(null);
+            if (typeof persistSoon === "function") persistSoon(150);
           },
           className: `w-full py-3 rounded-xl font-black text-xs transition flex items-center justify-center gap-2 shadow-lg ${isAlreadyInGarage ? "bg-emerald-950 border border-emerald-500/40 text-emerald-300 cursor-default" : isGarageFull || isActionLocked || isSold ? "bg-slate-800 border border-slate-700 text-slate-500 cursor-not-allowed" : "bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 active:scale-95"}`
         },
@@ -26206,6 +26273,7 @@ function App() {
               containers: ca.containers.map((c, i) => i === containerReward.containerIndex ? { ...c, isSoldToPortDealers: true } : c)
             }));
             setContainerReward(null);
+            if (typeof persistSoon === "function") persistSoon(150);
           },
           className: `w-full py-2.5 rounded-xl font-bold text-xs transition flex items-center justify-center gap-2 ${isActionLocked || isSold ? "bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700" : "bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 active:scale-95"}`
         },
@@ -26226,6 +26294,7 @@ function App() {
               showPush("\u041C\u0430\u0448\u0438\u043D\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430", `${wonCar.fullName || wonCar.name} \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0430 \u0432 \u0433\u0430\u0440\u0430\u0436.`);
             }
             setContainerReward(null);
+            if (typeof persistSoon === "function") persistSoon(150);
           },
           className: "w-full py-2 rounded-xl text-slate-400 hover:text-white font-bold text-xs transition flex items-center justify-center gap-1.5"
         },

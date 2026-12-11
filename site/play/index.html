@@ -8207,6 +8207,17 @@
       );
     }
     const SAVE_KEY = 'baryga_ultimate_v18_save';
+
+    // Безопасное чтение сейва для инициализации транзиентных состояний (аукцион, контейнеры, ГРЗ).
+    function readSaveSnapshotSafe() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
     // Бэкап пишем не чаще раза в 30 секунд: иначе каждый чих дублирует весь сейв
     let lastBackupWriteAt = 0;
     const SAVE_BACKUP_KEY = 'baryga_ultimate_v18_backup';
@@ -12931,8 +12942,15 @@
     const MreoDepartmentHub = ({ player, setPlayer, garage, setGarage, settings, sfx, showPush, addBankRecord, setIncomeTab }) => {
       const [mreoSubTab, setMreoSubTab] = React.useState('terminal');
       const [terminalMode, setTerminalMode] = React.useState('spinner');
-      const [canClaimPlate, setCanClaimPlate] = React.useState(false);
-      const [currentPlate, setCurrentPlate] = React.useState(() => createRandomGostPlate());
+      const [currentPlate, setCurrentPlate] = React.useState(() => {
+        const saved = player?.mreoCurrentPlate;
+        if (saved && typeof saved === 'object' && saved.l1 && saved.digits && saved.region) return saved;
+        return createRandomGostPlate();
+      });
+      const [canClaimPlate, setCanClaimPlate] = React.useState(() => (
+        (Boolean(player?.mreoCanClaim) || player?.mreoCurrentPlate === currentPlate)
+        && Boolean(currentPlate && !currentPlate.sold && !currentPlate.saved)
+      ));
       const [selectedRegion, setSelectedRegion] = React.useState(() => currentPlate?.region || '777');
       const [showRegionModal, setShowRegionModal] = React.useState(false);
       const [regionQuery, setRegionQuery] = React.useState('');
@@ -12948,16 +12966,29 @@
         plateActionLockRef.current = now;
         return true;
       };
+      const persistPlateNow = () => {
+        setTimeout(() => {
+          try { window.saveGameToStorage?.(); } catch (_) { }
+        }, 150);
+      };
 
+      // Не пересоздаём оплаченный номер при переключении вкладки/режима.
       React.useEffect(() => {
         if (mreoSubTab === 'terminal' && terminalMode === 'spinner') {
-          const initialPlate = createRandomGostPlate();
-          setCurrentPlate(initialPlate);
-          setSelectedRegion(initialPlate.region);
-          setManualRegionInput(initialPlate.region);
-          setCanClaimPlate(false);
+          setSelectedRegion(currentPlate?.region || '777');
+          setManualRegionInput(currentPlate?.region || '777');
         }
       }, [mreoSubTab, terminalMode]);
+
+      // Оплаченный номер и право на его сдачу/сохранение живут в player и попадают в сейв.
+      React.useEffect(() => {
+        setPlayer(p => (
+          p.mreoCurrentPlate === currentPlate && p.mreoCanClaim === canClaimPlate
+            ? p
+            : { ...p, mreoCurrentPlate: currentPlate, mreoCanClaim: canClaimPlate }
+        ));
+        persistPlateNow();
+      }, [currentPlate, canClaimPlate]);
 
       const safeList = Array.isArray(player?.plateSafe) ? player.plateSafe : [];
       const safeCount = safeList.length;
@@ -13984,6 +14015,8 @@
           cash: 90000,
           debt: 0,
           patienceBonus: 0,
+          mreoCurrentPlate: null,
+          mreoCanClaim: false,
           repairDiscount: 0.20,
           totalProfit: 0,
           rep: 1.0,
@@ -14156,7 +14189,11 @@
         energySpent: 0,
         xpGained: 0
       };
-      const [dailyStats, setDailyStats] = useState(initialDailyStats);
+      const [dailyStats, setDailyStats] = useState(() => {
+        const saved = readSaveSnapshotSafe()?.dailyStats;
+        if (!saved || typeof saved !== 'object') return initialDailyStats;
+        return { ...initialDailyStats, ...saved, bestDeal: saved.bestDeal || null };
+      });
 
       // Модальные окна суточного ритма и аудита
       const [exhaustionModal, setExhaustionModal] = useState({
@@ -14538,13 +14575,41 @@
         } catch (_) { }
         return defaultState;
       });
-      const [garageAuctionStep, setGarageAuctionStep] = useState('bid'); // 'bid' | 'opening' | 'result'
-      const [garageAuctionBox, setGarageAuctionBox] = useState(null);
-      const [garageAuctionResult, setGarageAuctionResult] = useState(null);
+      const [garageAuctionStep, setGarageAuctionStep] = useState(() => {
+        const snap = readSaveSnapshotSafe();
+        const savedStep = snap?.garageAuctionStep;
+        if (savedStep === 'result' && snap?.garageAuctionResult) return 'result';
+        if (savedStep === 'opening' && snap?.garageAuctionResult) return 'opening';
+        return 'bid';
+      }); // 'bid' | 'opening' | 'result'
+      const [garageAuctionBox, setGarageAuctionBox] = useState(() => {
+        const box = readSaveSnapshotSafe()?.garageAuctionBox;
+        return box && typeof box === 'object' ? box : null;
+      });
+      const [garageAuctionResult, setGarageAuctionResult] = useState(() => {
+        const result = readSaveSnapshotSafe()?.garageAuctionResult;
+        return result && typeof result === 'object' ? result : null;
+      });
       const [isActionLocked, setIsActionLocked] = useState(false);
-      const [containerReward, setContainerReward] = useState(null);
+      const [containerReward, setContainerReward] = useState(() => {
+        const reward = readSaveSnapshotSafe()?.containerReward;
+        return reward && typeof reward === 'object' ? reward : null;
+      });
       // Ежедневный лимит: { day: number, count: number } — не более 1 гаража в день
-      const [garageAuctionDaily, setGarageAuctionDaily] = useState({ day: 0, count: 0 });
+      const [garageAuctionDaily, setGarageAuctionDaily] = useState(() => {
+        const daily = readSaveSnapshotSafe()?.garageAuctionDaily;
+        const day = Number(daily?.day) || 0;
+        const count = Math.max(0, Math.floor(Number(daily?.count) || 0));
+        return { day, count: day > 0 ? Math.min(1, count) : 0 };
+      });
+
+      // Восстанавливаем «открытие» бокса после reload: результат уже сохранён,
+      // показываем его без повторного розыгрыша и без списания денег.
+      useEffect(() => {
+        if (garageAuctionStep !== 'opening' || !garageAuctionResult) return undefined;
+        const timer = setTimeout(() => setGarageAuctionStep('result'), 1800);
+        return () => clearTimeout(timer);
+      }, [garageAuctionStep, garageAuctionResult]);
 
 
       function generateGarageAuctionCar(make, model, year, val, desc, type, city, boxPrice = 0) {
@@ -15147,6 +15212,7 @@
         // Списываем взнос
         setPlayer(p => ({ ...p, cash: p.cash - finalFee }));
         addBankRecord('expense', `Взнос на контейнерном аукционе (${containerAuction.portCity})${discountPct > 0 ? ' [Скидка ' + Math.round(discountPct * 100) + '%]' : ''}`, finalFee, 'other');
+        if (typeof persistSoon === 'function') persistSoon(120);
         sfx.playCash?.();
 
         // Перемешиваем номерки 1..10
@@ -15290,6 +15356,7 @@
           // Открытие модального окна презентации выигрыша ContainerRewardModal
           setIsActionLocked(false);
           setContainerReward(() => ({ car: wonCar, boxCost: prev.ticketPrice || 800000, containerIndex: index, claimed: false }));
+          if (typeof persistSoon === 'function') persistSoon(120);
 
           const nextStep = prev.currentQueueStep + 1;
           const isDone = nextStep >= 10 || newContainers.every(c => c.isOpened);
@@ -15377,6 +15444,7 @@
               const wonCar = chosen.car;
               setIsActionLocked(false);
               setContainerReward(() => ({ car: wonCar, boxCost: prev.ticketPrice || 800000, containerIndex: chosen.index, claimed: false }));
+              if (typeof persistSoon === 'function') persistSoon(120);
 
               const nextOpenedCount = (prev.playerOpenedCount || 0) + 1;
               if (nextOpenedCount >= 2) {
@@ -15617,7 +15685,7 @@
         }));
         setGarageAuctionStep('opening');
 
-        setTimeout(() => {
+        const auctionOutcome = (() => {
           const roll = Math.random();
           let outcome = null;
           // Джекпот: строго 5%. «Аукционист» даёт скидку на ставку, но не повышает шанс джекпота.
@@ -15781,10 +15849,12 @@
             sfx.playCash();
           }
 
-          setGarageAuctionResult(outcome);
-          setGarageAuctionStep('result');
-          setGarageAuctionBox(generateGarageAuctionBox()); // Refresh for next round
-        }, 2200);
+          return outcome;
+        })();
+        setGarageAuctionResult(auctionOutcome);
+        setGarageAuctionBox(generateGarageAuctionBox()); // Refresh for next round
+        // Немедленный сейв, чтобы reload не потерял оплаченный лот/результат.
+        if (typeof persistSoon === 'function') persistSoon(150);
       }
 
       // Учёт коллекции: любая машина, попавшая в гараж, регистрируется один раз
@@ -15837,6 +15907,7 @@
         // Закрытие окна и очистка состояния находки
         setGarageAuctionModal(false);
         setGarageAuctionResult(null);
+        if (typeof persistSoon === 'function') persistSoon(150);
         setActiveApp('garage');
         setNavHistory(prev => [...prev, 'garage']);
         setTimeout(() => setIsActionLocked(false), 500);
@@ -17600,7 +17671,14 @@
             bankHistory: trimmedHistory,
             branches: branchesRef.current || branches || {},
             deliveries: deliveriesRef.current || deliveries || [],
-            travelState: (travelStateRef.current && travelStateRef.current.inTransit) ? travelStateRef.current : null
+            travelState: (travelStateRef.current && travelStateRef.current.inTransit) ? travelStateRef.current : null,
+            containerAuction,
+            containerReward,
+            garageAuctionBox,
+            garageAuctionStep,
+            garageAuctionResult,
+            garageAuctionDaily,
+            dailyStats
           };
 
           const nextSave = JSON.stringify(payload);
@@ -17621,13 +17699,15 @@
         } catch (e) {
           console.warn('Ошибка записи сохранения:', e);
         }
-      }, [player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries]);
+      }, [player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries, containerAuction, containerReward, garageAuctionBox, garageAuctionStep, garageAuctionResult, garageAuctionDaily, dailyStats]);
 
       // Немедленное сохранение сразу после setPlayer: playerRef обновится только после коммита рендера,
       // поэтому синхронный saveNow() записал бы устаревший снимок
+      const saveNowRef = useRef(null);
+      saveNowRef.current = saveNow;
       const persistSoon = (delay = 0) => {
         setTimeout(() => {
-          try { saveNow(); } catch (_) { }
+          try { saveNowRef.current?.(); } catch (_) { }
         }, delay);
       };
 
@@ -17665,7 +17745,7 @@
             window.cancelIdleCallback(idleId);
           }
         };
-      }, [saveNow, player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries]);
+      }, [saveNow, player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries, containerAuction, containerReward, garageAuctionBox, garageAuctionStep, garageAuctionResult, garageAuctionDaily, dailyStats]);
 
       const triggerBuyerCallForCar = (specificCar = null) => {
         if (adPausedRef.current) return;
@@ -36431,6 +36511,7 @@
                           showPush('🎉 Авто в гараже!', `${wonCar.fullName || wonCar.name} успешно припаркован в ваш гараж!`, true);
                           sfx.playSuccess?.();
                           setContainerReward(null);
+                          if (typeof persistSoon === 'function') persistSoon(150);
                         }}
                         className={`w-full py-3 rounded-xl font-black text-xs transition flex items-center justify-center gap-2 shadow-lg ${isAlreadyInGarage
                           ? 'bg-emerald-950 border border-emerald-500/40 text-emerald-300 cursor-default'
@@ -36473,6 +36554,7 @@
                               containers: ca.containers.map((c, i) => i === containerReward.containerIndex ? { ...c, isSoldToPortDealers: true } : c)
                             }));
                             setContainerReward(null);
+                            if (typeof persistSoon === 'function') persistSoon(150);
                           }}
                           className={`w-full py-2.5 rounded-xl font-bold text-xs transition flex items-center justify-center gap-2 ${isActionLocked || isSold
                             ? 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
@@ -36498,6 +36580,7 @@
                             showPush('Машина сохранена', `${wonCar.fullName || wonCar.name} отправлена в гараж.`);
                           }
                           setContainerReward(null);
+                          if (typeof persistSoon === 'function') persistSoon(150);
                         }}
                         className="w-full py-2 rounded-xl text-slate-400 hover:text-white font-bold text-xs transition flex items-center justify-center gap-1.5"
                       >
