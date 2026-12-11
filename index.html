@@ -7313,7 +7313,7 @@
         const defectLoss = Math.max(0, knownEst.estimate - fullEst.estimate);
         const maxDiscountPct = pricingCfg?.MAX_DEFECT_DISCOUNT?.[tier] || 0.06;
         const defectDiscount = Math.min(defectLoss, Math.round(baseAsking * maxDiscountPct));
-        absoluteFloor = Math.max(roundPrice(baseAsking * 0.65), roundPrice(initialFloor - defectDiscount));
+        absoluteFloor = Math.max(roundPrice(baseAsking * 0.70), roundPrice(initialFloor - defectDiscount));
       }
 
       return {
@@ -10000,6 +10000,7 @@
       // Реальный запас до дна продавца важнее теоретических 30%: если он уже
       // упёрся в currentFloor/absoluteFloor, подсказка обязана показывать 0.
       const sellerFloor = Math.max(
+        roundPrice(asking * 0.70),
         Number(car?.currentFloor) || 0,
         Number(car?.absoluteFloor) || 0,
         Number(car?.minFloorPrice) || 0
@@ -23265,7 +23266,10 @@
 
           const baseAsking = liveCar.askingPrice || 50000;
           const arch = liveCar.seller || { minFloorPct: 0.88, stubbornness: 50 };
-          const absoluteFloor = liveCar.absoluteFloor || Math.round((baseAsking * Math.max(0.68, (arch.minFloorPct || 0.88) - 0.12)) / 500) * 500;
+          const absoluteFloor = Math.max(
+            roundPrice(baseAsking * 0.70),
+            liveCar.absoluteFloor || Math.round((baseAsking * Math.max(0.70, (arch.minFloorPct || 0.88) - 0.12)) / 500) * 500
+          );
 
           let currentFloor = Math.max(
             absoluteFloor,

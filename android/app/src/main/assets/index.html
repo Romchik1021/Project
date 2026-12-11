@@ -6557,7 +6557,7 @@ function calculateSellerFloors(baseAsking, archetype, car = null) {
     const defectLoss = Math.max(0, knownEst.estimate - fullEst.estimate);
     const maxDiscountPct = pricingCfg?.MAX_DEFECT_DISCOUNT?.[tier] || 0.06;
     const defectDiscount = Math.min(defectLoss, Math.round(baseAsking * maxDiscountPct));
-    absoluteFloor = Math.max(roundPrice(baseAsking * 0.65), roundPrice(initialFloor - defectDiscount));
+    absoluteFloor = Math.max(roundPrice(baseAsking * 0.7), roundPrice(initialFloor - defectDiscount));
   }
   return {
     initialFloor: Math.min(baseAsking, initialFloor),
@@ -8904,6 +8904,7 @@ function getBargainArgumentHints(car, player) {
   const agreed = Number(car?.agreedPrice) || asking;
   const alreadyTaken = Math.max(0, asking - agreed);
   const sellerFloor = Math.max(
+    roundPrice(asking * 0.7),
     Number(car?.currentFloor) || 0,
     Number(car?.absoluteFloor) || 0,
     Number(car?.minFloorPrice) || 0
@@ -19812,7 +19813,10 @@ function App() {
       let updatedAgreedPrice = roundPrice(liveCar.agreedPrice || liveCar.askingPrice);
       const baseAsking = liveCar.askingPrice || 5e4;
       const arch = liveCar.seller || { minFloorPct: 0.88, stubbornness: 50 };
-      const absoluteFloor = liveCar.absoluteFloor || Math.round(baseAsking * Math.max(0.68, (arch.minFloorPct || 0.88) - 0.12) / 500) * 500;
+      const absoluteFloor = Math.max(
+        roundPrice(baseAsking * 0.7),
+        liveCar.absoluteFloor || Math.round(baseAsking * Math.max(0.7, (arch.minFloorPct || 0.88) - 0.12) / 500) * 500
+      );
       let currentFloor = Math.max(
         absoluteFloor,
         Math.min(liveCar.currentFloor || liveCar.minFloorPrice || updatedAgreedPrice, updatedAgreedPrice)
