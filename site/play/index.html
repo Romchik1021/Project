@@ -3888,7 +3888,7 @@
     }
 
     const APP_VERSION = '1.0.8';
-    const APP_VERSION_CODE = 126;
+    const APP_VERSION_CODE = 127;
 
     function getAdEnergyReward(usedToday = 0) {
       const rewards = BALANCE_CONFIG.ENERGY.AD_ENERGY_REWARDS || [];
@@ -4644,7 +4644,7 @@
       { key: 'lawyer', title: 'Юрист / Безопасник', desc: 'Скидка -10% за ранг на платные базы (ГИБДД, РСА, Антифрод), до -50%', maxLevel: 5 },
       { key: 'dismantle', title: 'Король Разборок', desc: '+20% к выручке от продажи снятых ништяков', maxLevel: 5 },
       { key: 'garage_boss', title: 'Шеф Гаража', desc: '+15% за ранг к оплате сервисных заказов и -1 ⚡ за ранг на ремонт', maxLevel: 5 },
-      { key: 'auctioneer', title: 'Аукционист', desc: 'Скидка -5% за ранг на победную ставку в гаражах и взнос в контейнерах (до -25%); в контейнерах — +4% за ранг к шансу джекпота', maxLevel: 5 },
+      { key: 'auctioneer', title: 'Аукционист', desc: 'Скидка -5% за ранг на победную ставку в гаражах и взнос в контейнерах (до -25%); в контейнерах — +2% за ранг к шансу джекпота', maxLevel: 5 },
     ];
 
     // Прогрессивная цена рангов навыка: ранги 1-3 по 1 SP, ранг 4 — 2 SP, ранг 5 — 3 SP.
@@ -4741,17 +4741,25 @@
       return (Number(player?.cash) || 0) + safeGarage.reduce((total, car) => total + (Number(car?.currentValue) || 0), 0);
     }
 
-    function getEndgameGoalProgress(goal, player, garage) {
+    function getEndgameGoalProgress(goal, player, garage, branches = null) {
       const safeGoal = goal || (typeof ENDGAME_GOALS_DB !== 'undefined' ? ENDGAME_GOALS_DB[0] : null);
       if (!safeGoal) return { values: [], percent: 0 };
       const safePlayer = player || {};
       const safeGarage = Array.isArray(garage) ? garage : [];
+      const safeBranches = branches && typeof branches === 'object' ? branches : {};
 
       if (safeGoal.id === 'monopoly') {
         const capital = getCareerCapital(safePlayer, safeGarage);
+        const branchCities = new Set(
+          Object.values(safeBranches)
+            .filter(Boolean)
+            .map(b => b.cityName || b.cityId || b.id)
+            .filter(Boolean)
+        );
+        const citiesCount = branchCities.size || (safePlayer.boughtCities || []).length;
         const values = [
           { label: 'Капитал', current: capital, target: safeGoal.targetCapital || 1, format: 'money' },
-          { label: 'Города', current: (safePlayer.boughtCities || []).length, target: safeGoal.targetCities || 1, format: 'number' },
+          { label: 'Города', current: citiesCount, target: safeGoal.targetCities || 1, format: 'number' },
           { label: 'Подписчики', current: safePlayer.subscribers || 0, target: safeGoal.targetSubs || 1, format: 'number' },
           { label: 'Уровень', current: safePlayer.level || 1, target: safeGoal.targetLevel || 1, format: 'number' }
         ];
@@ -6861,6 +6869,14 @@
       return 1 - value;
     }
 
+    // Старые сейвы не имеют fromAuction/isAuctionCar — определяем аукционное
+    // происхождение по маркеру в названии/контейнеру, чтобы достижение работало.
+    function isAuctionRestorationCar(car) {
+      if (!car) return false;
+      if (car.fromAuction || car.isAuctionCar || car.isContainerCar) return true;
+      return String(car.fullName || '').includes('[Гаражный аукцион]');
+    }
+
     function getCheckEngineRepairCost(car, player, isOriginal = false) {
       const garageTier = player?.equipment?.garageTier || 0;
       let discount = Math.max(0.2, 1 - (player?.perks?.mechanic || 0) * 0.05);
@@ -7730,6 +7746,10 @@
       const sellerFlexibility = 0.94 + Math.random() * 0.12;
       const plateNumber = (coolPlateObj && coolPlateObj.plate) ? coolPlateObj.plate : generateRandomPlateNumber(city);
 
+      const initialMinorDefects = [];
+      if (displayedMileage >= 180000 && Math.random() < 0.25) initialMinorDefects.push('salon_wear');
+      if (tmpl.category !== 'luxury' && displayedMileage >= 220000 && Math.random() < 0.20) initialMinorDefects.push('suspension');
+
       const builtCar = {
         id: 'car_' + Math.random().toString(36).substring(2, 9),
         pricingModel: 2,
@@ -7781,7 +7801,7 @@
         ],
         rsaHistory: null,
         probedParts: {},
-        knownDefects: [],
+        knownDefects: initialMinorDefects,
         legalCheckedTier: 0,
         legalCheckedTiers: [],
         engineChecked: false,
@@ -11340,7 +11360,7 @@
      * Генератор сбалансированной партии из 10 авто для контейнерного аукциона
      */
     function generateContainerAuctionBatch(manifest, ticketPrice, luckRank = 0) {
-      const maxAllowedPool = ticketPrice * 10 * 1.20; // Жесткий лимит валовой прибыли партии: +20%
+      const maxAllowedPool = ticketPrice * 10 * 1.10; // Жесткий лимит валовой прибыли партии: +10%
 
       // Допустимые пулы строго 1-3 тиров (без luxury и суперкаров > 4.5 млн)
       const allBudget = CONTAINER_AUCTION_CARS_DB.budget;
@@ -11357,8 +11377,8 @@
         return arr[Math.floor(Math.random() * arr.length)];
       }
 
-      // 1. Джекпот партии (1 авто): строго 2.20x - 2.80x от взноса, потолок 4.5M ₽, строго Tiers 1-3
-      const jackpotMult = 2.20 + Math.random() * 0.60; // 2.20 .. 2.80
+      // 1. Джекпот партии (1 авто): строго 2.10x - 2.50x от взноса, потолок 4.5M ₽, строго Tiers 1-3
+      const jackpotMult = 2.10 + Math.random() * 0.40; // 2.10 .. 2.50
       const rawJackpotTarget = Math.round(ticketPrice * jackpotMult);
       const jackpotPrice = Math.min(rawJackpotTarget, Math.min(Math.round(ticketPrice * 2.80), 4500000));
       // Выбираем топовый лот из JDM/Sport или флагманский Business/Crossover (строго не luxury)
@@ -11366,10 +11386,10 @@
       const jackpotRaw = pickRand(jackpotCandidates);
       const jackpotCar = buildContainerCarInstance(jackpotRaw, ticketPrice, 'jackpot', jackpotPrice, manifest?.portCity);
 
-      // 2. Три окупа (3 авто): строго 1.40x - 1.50x от взноса
+      // 2. Три окупа (3 авто): строго 1.30x - 1.40x от взноса
       const profitCars = [];
       for (let i = 0; i < 3; i++) {
-        const profitMult = 1.40 + Math.random() * 0.10; // 1.40 .. 1.50
+        const profitMult = 1.30 + Math.random() * 0.10; // 1.30 .. 1.40
         const profitPrice = Math.min(4500000, Math.round(ticketPrice * profitMult));
         const profitPool = (manifest && manifest.primaryClasses && manifest.primaryClasses.includes('business'))
           ? [...allBusiness, ...allComfort]
@@ -11378,35 +11398,35 @@
         profitCars.push(buildContainerCarInstance(rawCar, ticketPrice, 'profit', profitPrice, manifest?.portCity));
       }
 
-      // 3. Три «в ноль» (3 авто): строго 0.95x - 1.05x от взноса
+      // 3. Три «в ноль» (3 авто): строго 0.92x - 1.02x от взноса
       const breakevenCars = [];
       for (let i = 0; i < 3; i++) {
-        const beMult = 0.95 + Math.random() * 0.10; // 0.95 .. 1.05
+        const beMult = 0.92 + Math.random() * 0.10; // 0.92 .. 1.02
         const bePrice = Math.round(ticketPrice * beMult);
         const bePool = [...allComfort, ...allBudget.slice(-4)];
         const rawCar = pickRand(bePool);
         breakevenCars.push(buildContainerCarInstance(rawCar, ticketPrice, 'breakeven', bePrice, manifest?.portCity));
       }
 
-      // 4. Три «слива» (3 авто): строго 0.55x - 0.65x от взноса
+      // 4. Три «слива» (3 авто): строго 0.50x - 0.60x от взноса
       const lossCars = [];
       for (let i = 0; i < 3; i++) {
-        const lossMult = 0.55 + Math.random() * 0.10; // 0.55 .. 0.65
+        const lossMult = 0.50 + Math.random() * 0.10; // 0.50 .. 0.60
         const lossPrice = Math.round(ticketPrice * lossMult);
         const lossPool = [...allBudget, ...allComfort.slice(0, 4)];
         const rawCar = pickRand(lossPool);
         lossCars.push(buildContainerCarInstance(rawCar, ticketPrice, 'loss', lossPrice, manifest?.portCity));
       }
 
-      // «Аукционист»: +4% за ранг, что один «слив» окажется джекпотом
+      // «Аукционист»: +2% за ранг, что один «слив» окажется джекпотом
       const auctionLuck = Math.max(0, Math.min(5, Number(luckRank) || 0));
-      if (auctionLuck > 0 && Math.random() < auctionLuck * 0.04) {
+      if (auctionLuck > 0 && Math.random() < auctionLuck * 0.02) {
         lossCars[0] = buildContainerCarInstance(pickRand(jackpotCandidates), ticketPrice, 'jackpot', jackpotPrice, manifest?.portCity);
       }
 
       let batch = [jackpotCar, ...profitCars, ...breakevenCars, ...lossCars];
 
-      // 5. Жесткий математический лимит доходности партии: суммарная цена всех 10 авто <= 120% от общего банка взносов
+      // 5. Жесткий математический лимит доходности партии: суммарная цена всех 10 авто <= 110% от общего банка взносов
       const totalBatchSum = batch.reduce((sum, c) => sum + (c.marketValue || c.currentValue || 0), 0);
       if (totalBatchSum > maxAllowedPool) {
         const scaleFactor = (maxAllowedPool * 0.998) / totalBatchSum;
@@ -11422,7 +11442,7 @@
         });
       }
 
-      // Гарантированная калибровка: суммарный банк 10 авто строго <= 120% от взносов
+      // Гарантированная калибровка: суммарный банк 10 авто строго <= 110% от взносов
       let currentSum = batch.reduce((sum, c) => sum + (c.marketValue || 0), 0);
       if (currentSum > maxAllowedPool) {
         const overage = currentSum - maxAllowedPool;
@@ -17170,7 +17190,7 @@
       const completeEndgameGoal = (goal) => {
         if (!tryAcquireActionLock(600)) return;
         if (player.level < 10 || (player.completedEndgames || []).includes(goal.id)) return;
-        const progress = getEndgameGoalProgress(goal, player, garage);
+        const progress = getEndgameGoalProgress(goal, player, garage, branchesRef.current || branches);
         if (progress.percent < 100) {
           sfx.playBuzzer();
           showPush('Цель ещё не выполнена', 'Закройте все показатели выбранной ветки.');
@@ -20630,7 +20650,7 @@
           setDailyStats(prev => ({ ...prev, repairCosts: prev.repairCosts + cost }));
           addBankRecord('expense', `Капремонт ЦПГ (гильзовка блока): ${car.fullName}`, cost, 'repair');
           addXP(60);
-          if (car.fromAuction || car.isAuctionCar) checkAchievements('auction_restorer');
+          if (isAuctionRestorationCar(car)) checkAchievements('auction_restorer');
           sfx.playCash();
 
           setGarage(prev => prev.map(c => {
@@ -20687,7 +20707,7 @@
           setDailyStats(prev => ({ ...prev, repairCosts: prev.repairCosts + cost }));
           addBankRecord('expense', `Капремонт ГБЦ (замена прокладки / шлифовка плоскости): ${car.fullName}`, cost, 'repair');
           addXP(50);
-          if (car.fromAuction || car.isAuctionCar) checkAchievements('auction_restorer');
+          if (isAuctionRestorationCar(car)) checkAchievements('auction_restorer');
           sfx.playCash();
 
           setGarage(prev => prev.map(c => {
@@ -20749,7 +20769,7 @@
           setDailyStats(prev => ({ ...prev, repairCosts: prev.repairCosts + cost }));
           addBankRecord('expense', `Ремонт ГБЦ (притирка и регулировка клапанов): ${car.fullName}`, cost, 'repair');
           addXP(45);
-          if (car.fromAuction || car.isAuctionCar) checkAchievements('auction_restorer');
+          if (isAuctionRestorationCar(car)) checkAchievements('auction_restorer');
           sfx.playCash();
 
           setGarage(prev => prev.map(c => {
@@ -20808,7 +20828,7 @@
           setDailyStats(prev => ({ ...prev, repairCosts: prev.repairCosts + cost }));
           addBankRecord('expense', `Ремонт КШМ (замена шатунных вкладышей): ${car.fullName}`, cost, 'repair');
           addXP(50);
-          if (car.fromAuction || car.isAuctionCar) checkAchievements('auction_restorer');
+          if (isAuctionRestorationCar(car)) checkAchievements('auction_restorer');
           sfx.playCash();
 
           setGarage(prev => prev.map(c => {
@@ -20873,7 +20893,7 @@
           setDailyStats(prev => ({ ...prev, repairCosts: prev.repairCosts + cost }));
           addBankRecord('expense', `${isChain ? 'Замена цепи ГРМ' : 'Замена подшипника навесного'}: ${car.fullName}`, cost, 'repair');
           addXP(55);
-          if (car.fromAuction || car.isAuctionCar) checkAchievements('auction_restorer');
+          if (isAuctionRestorationCar(car)) checkAchievements('auction_restorer');
           sfx.playCash();
 
           setGarage(prev => prev.map(c => {
@@ -20945,7 +20965,7 @@
           setDailyStats(prev => ({ ...prev, repairCosts: prev.repairCosts + totalCost }));
           addBankRecord('expense', `Кузовной ремонт (${partsToFix.length} дет.): ${car.fullName}`, totalCost, 'repair');
           addXP(40 + partsToFix.length * 10);
-          if (car.fromAuction || car.isAuctionCar) checkAchievements('auction_restorer');
+          if (isAuctionRestorationCar(car)) checkAchievements('auction_restorer');
           sfx.playCash();
 
           const cleanProbed = { ...(car.probedParts || {}) };
@@ -22368,8 +22388,9 @@
           }
         } else if (actionType === 'offer_test_drive') {
           const isNsk = player.currentCity === 'Новосибирск' || player.homeCity === 'Новосибирск';
+          const isWinter = String(player.season || '').includes('Зима');
           const isOldSUV = (car.bodyType === 'suv' || car.bodyType === 'Внедорожник' || car.bodyType === 'Кроссовер' || car.category === 'suv' || (car.fullName || '').toLowerCase().includes('дизель') || (car.fullName || '').toLowerCase().includes('крузак') || (car.fullName || '').toLowerCase().includes('patrol') || (car.fullName || '').toLowerCase().includes('pajero') || (car.fullName || '').toLowerCase().includes('uaz')) && (car.year <= 2012);
-          if (isNsk && isOldSUV) {
+          if (isNsk && isOldSUV && isWinter) {
             checkAchievements('cold_start_king');
           }
           if (buyer.type === 'young' || buyer.type === 'clean' || buyer.type === 'family') {
