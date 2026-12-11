@@ -16767,6 +16767,7 @@
       const playerRef = useRef(player);
       playerRef.current = player;
       const marketCarsRef = useRef(marketCars);
+      const tradeArgGuardRef = useRef({ key: null });
       marketCarsRef.current = marketCars;
       // Контекст спроса для чистых генераторов (горячие точки + вычерпанность рынка)
       window.__marketCtx = { hotSpot: player?.hotSpot || null, farm: player?.farmCity || null, day: player?.day || 1 };
@@ -23243,6 +23244,11 @@
 
       const sendChatMessage = (text, defectArgKey = null) => {
         if (!text || !activeCar || activeCar.isBlocked) return;
+        if (defectArgKey) {
+          const alreadyUsed = (activeCar.usedDefectArgs || []).includes(defectArgKey);
+          if (alreadyUsed || tradeArgGuardRef.current.key === defectArgKey) return;
+          tradeArgGuardRef.current.key = defectArgKey;
+        }
 
         sfx.playTap();
 
@@ -23271,6 +23277,7 @@
           }
           let reply = '';
           let isRefusal = false;
+          const priceBeforeReply = roundPrice(liveCar.agreedPrice || liveCar.askingPrice);
           let updatedAgreedPrice = roundPrice(liveCar.agreedPrice || liveCar.askingPrice);
 
           const baseAsking = liveCar.askingPrice || 50000;
@@ -23615,6 +23622,7 @@
           }
 
           const updatedMsgs = [...newMsgs, { sender: 'seller', text: reply, time: `${player.hour}:${String(player.minute).padStart(2, '0')}` }];
+          const shouldRefundArg = Boolean(defectArgKey) && updatedAgreedPrice >= priceBeforeReply;
           setMarketCars(prev => prev.map(c => c.id === activeCar.id ? {
             ...c,
             chatMessages: updatedMsgs,
@@ -23622,8 +23630,12 @@
             currentFloor: currentFloor,
             appointment: c.appointment ? { ...c.appointment, agreedPrice: updatedAgreedPrice } : null,
             patience: newPatience,
-            isBlocked: isBlockedNow
+            isBlocked: isBlockedNow,
+            usedDefectArgs: shouldRefundArg
+              ? (c.usedDefectArgs || []).filter(key => !usedAdd.includes(key))
+              : c.usedDefectArgs
           } : c));
+          tradeArgGuardRef.current.key = null;
         }, 800);
       };
 

@@ -14245,6 +14245,7 @@ function App() {
   const playerRef = useRef(player);
   playerRef.current = player;
   const marketCarsRef = useRef(marketCars);
+  const tradeArgGuardRef = useRef({ key: null });
   marketCarsRef.current = marketCars;
   window.__marketCtx = { hotSpot: player?.hotSpot || null, farm: player?.farmCity || null, day: player?.day || 1 };
   const travelStateRef = useRef(travelState);
@@ -19792,6 +19793,11 @@ function App() {
   }, [marketCars, marketFilter, player.currentCity, targetedCarId, tutorialStep]);
   const sendChatMessage = (text, defectArgKey = null) => {
     if (!text || !activeCar || activeCar.isBlocked) return;
+    if (defectArgKey) {
+      const alreadyUsed = (activeCar.usedDefectArgs || []).includes(defectArgKey);
+      if (alreadyUsed || tradeArgGuardRef.current.key === defectArgKey) return;
+      tradeArgGuardRef.current.key = defectArgKey;
+    }
     sfx.playTap();
     const newMsgs = [...activeCar.chatMessages || [], { sender: "user", text, time: `${player.hour}:${String(player.minute).padStart(2, "0")}` }];
     const argGroup = defectArgKey && typeof buildBargainArgumentGroups === "function" ? buildBargainArgumentGroups(activeCar).find((g) => g.key === defectArgKey) : null;
@@ -19814,6 +19820,7 @@ function App() {
       }
       let reply = "";
       let isRefusal = false;
+      const priceBeforeReply = roundPrice(liveCar.agreedPrice || liveCar.askingPrice);
       let updatedAgreedPrice = roundPrice(liveCar.agreedPrice || liveCar.askingPrice);
       const baseAsking = liveCar.askingPrice || 5e4;
       const arch = liveCar.seller || { minFloorPct: 0.88, stubbornness: 50 };
@@ -20140,6 +20147,7 @@ function App() {
         checkAchievements("shark_bargain", discountPct);
       }
       const updatedMsgs = [...newMsgs, { sender: "seller", text: reply, time: `${player.hour}:${String(player.minute).padStart(2, "0")}` }];
+      const shouldRefundArg = Boolean(defectArgKey) && updatedAgreedPrice >= priceBeforeReply;
       setMarketCars((prev) => prev.map((c) => c.id === activeCar.id ? {
         ...c,
         chatMessages: updatedMsgs,
@@ -20147,8 +20155,10 @@ function App() {
         currentFloor,
         appointment: c.appointment ? { ...c.appointment, agreedPrice: updatedAgreedPrice } : null,
         patience: newPatience,
-        isBlocked: isBlockedNow
+        isBlocked: isBlockedNow,
+        usedDefectArgs: shouldRefundArg ? (c.usedDefectArgs || []).filter((key) => !usedAdd.includes(key)) : c.usedDefectArgs
       } : c));
+      tradeArgGuardRef.current.key = null;
     }, 800);
   };
   const handleInspectCar = (car) => {
