@@ -51,7 +51,7 @@
 ## Тесты, которые уже прогонялись
 
 - Headless Edge + CDP: группировка аргументов, потолок 30%, вилка/точное значение, «Торг исчерпан» на `currentFloor`; ранее — навигация/свайп/Back.
-- V8/esbuild-парсинг android-ассета и `htmlContent.ts`: 0 ошибок; merged manifest AAB 123 — `versionCode="123"`, `versionName="1.0.8"`; AAB SHA-256 `AC9FF667…`; APK `123` — SHA-256 `4179FA9C…`.
+- V8/esbuild-парсинг android-ассета и `htmlContent.ts`: 0 ошибок; merged manifest AAB 123 — `versionCode="123"`, `versionName="1.0.8"`; AAB SHA-256 `AC9FF667…`; APK `123` — SHA-256 `4179FA9C…`. Yandex Mobile Ads SDK: `8.8.0` (Gradle releaseRuntimeClasspath).
 - Облако: синтетические Telegram/Яндекс-сессии, `save → 200`, `load → 200`, `too_large`/`auth` обрабатываются.
 
 ## Правила, которые нельзя ломать

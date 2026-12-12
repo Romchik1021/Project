@@ -25,6 +25,7 @@
 - docs(site): Wiki опубликована в Яндекс-зеркале `baryga-game.website.yandexcloud.net/wiki.html`; страницы index/guide/sitemap обновлены в бакете.
 - docs(site): подсказки и данные сайта синхронизированы с 1.0.8 (123): детейлинг +3%, PROS +5% (до +20% с IT), актуальные лимиты наценки, обновлённый `play/index.html`.
 - chore(release): собран APK 1.0.8 (123) — 111 212 444 байта, SHA-256 `4179FA9C…` (AAB — `AC9FF667…`).
+- chore(ads): в сборке 1.0.8 (123) используется Yandex Mobile Ads SDK 8.8.0 (Gradle resolve `com.yandex.android:mobileads:8.8.0`).
 
 ## [1.0.8] — 2026-12-11 (128)
 
