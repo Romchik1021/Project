@@ -1,6 +1,6 @@
 # HANDOVER — передача проекта «Барыга: Автоимперия»
 
-Дата снимка: **2026-12-13**. Ветка: `main`. Версия: **`versionCode 123`, `versionName 1.0.8`**. Свежий AAB — **20:28** (P0–P2: торг, дисконт сбыта high-tier, единая рыночная оценка, новый сплэш, бюджет ремонта); размер **52 996 830** байт, SHA-256 `EAFDF9298E691CD73127404D4C0471AE112DD57BF0B1CFD295A993B61EF494D0`. Свежий APK — **20:27**; размер **108 157 700** байт, SHA-256 `C55692A6372CA5D876C147962B241F862677D9F2645ED9AE34742426DEB2190F`. Залить AAB в RuStore; APK — для локального теста. Внимание: если AAB 123 уже загружен в RuStore, перед заливкой поднимите versionCode.
+Дата снимка: **2026-12-13**. Ветка: `main`. Версия: **`versionCode 123`, `versionName 1.0.8`**. Свежий AAB — **20:37** (P0–P2: торг, дисконт сбыта high-tier, единая рыночная оценка, новый сплэш, бюджет ремонта, единая база цены в контрактах/СВХ и подсказка диагностики); размер **52 997 942** байт, SHA-256 `FC8A59A60F52B1DD106BEB57655AA5E8A7F5D11D3645833E3D7B28A7FD54B1AC`. Свежий APK — **20:37**; размер **108 162 464** байт, SHA-256 `4A0028556453C5335DD06B02B2C226DD9BEACD55A9E3DE95EDA42E526D29A618`. Залить AAB в RuStore; APK — для локального теста. Внимание: если AAB 123 уже загружен в RuStore, перед заливкой поднимите versionCode.
 
 ## Что это за проект
 
@@ -41,7 +41,7 @@
 
 ## Открытые задачи
 
-1. **Залить AAB 1.0.8 (123) в RuStore** — `android/app/build/outputs/bundle/release/app-release.aab` от 20:28, SHA-256 `EAFDF929…`; создать/заполнить версию 123 (старые 121–122 не трогать). Если 123 уже была загружена ранее — поднять versionCode.
+1. **Залить AAB 1.0.8 (123) в RuStore** — `android/app/build/outputs/bundle/release/app-release.aab` от 20:37, SHA-256 `FC8A59A6…`; создать/заполнить версию 123 (старые 121–122 не трогать). Если 123 уже была загружена ранее — поднять versionCode.
 2. **BotFather**: указать Mini App URL `https://romchik1021.github.io/play/tgapp.html` (short name `app`), иначе Telegram-вход не откроется автоматически.
 3. **РСЯ Rewarded**: получить доступ через поддержку, создать два Mobile-блока на каждый сайт, прислать `R-A-…` ID; вставить в `WEB_AD_BLOCKS` (при двух доменах — выбор по `location.hostname`).
 4. **Сквозной тест облака** «телефон ↔ сайт» живым аккаунтом (Яндекс/Telegram) — синтетические проверки проходили, но реальный кросс-девайс не подтверждён.
@@ -52,7 +52,7 @@
 ## Тесты, которые уже прогонялись
 
 - Headless Edge + CDP: группировка аргументов, потолок 30%, вилка/точное значение, «Торг исчерпан» на `currentFloor`; ранее — навигация/свайп/Back.
-- V8/esbuild-парсинг android-ассета и `htmlContent.ts`: 0 ошибок; aapt2 APK — `versionCode="123"`, `versionName="1.0.8"`; AAB SHA-256 `EAFDF929…`; APK `123` — SHA-256 `C55692A6…`. Yandex Mobile Ads SDK: `8.8.0` (Gradle releaseRuntimeClasspath).
+- V8/esbuild-парсинг android-ассета и `htmlContent.ts`: 0 ошибок; aapt2 APK — `versionCode="123"`, `versionName="1.0.8"`; AAB SHA-256 `FC8A59A6…`; APK `123` — SHA-256 `4A002855…`. Yandex Mobile Ads SDK: `8.8.0` (Gradle releaseRuntimeClasspath).
 - Облако: синтетические Telegram/Яндекс-сессии, `save → 200`, `load → 200`, `too_large`/`auth` обрабатываются.
 
 ## Правила, которые нельзя ломать
@@ -67,8 +67,6 @@
 
 - `AGENTS.md` (v7) читают DeepSeek Harness и Kimi Code CLI — правила не зависят от инструмента.
 - Контекст сессии не переносится: этот файл + `AGENTS.md` + `CHANGELOG.md` заменяют историю.
-
-
 
 
 

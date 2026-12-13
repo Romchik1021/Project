@@ -15688,7 +15688,10 @@
         const svhCar = (player.svhStorage || []).find(c => c.id === carId);
         if (!svhCar) return;
 
-        const instantCash = roundPrice(svhCar.marketValue * 0.75);
+        // Оценка в списке СВХ и сумма выкупа считаются от одной и той же свежей базы.
+        const svhEstimate = getCarMarketEstimate(svhCar, { onlyKnownDefects: true }).estimate
+          || Number(svhCar.marketValue) || Number(svhCar.currentValue) || 0;
+        const instantCash = roundPrice(svhEstimate * 0.75);
         setPlayer(p => ({
           ...p,
           cash: p.cash + instantCash,
@@ -17215,6 +17218,8 @@
       const [isPedalActive, setIsPedalActive] = useState(false);
       const engineRpmRef = useRef(850);
       const isPedalActiveRef = useRef(false);
+      // P2: троттлинг подсказки «Мало данных» — не спамим плашкой при повторных нажатиях вердикта
+      const engineLoadHintRef = useRef(0);
       const rpmAnimFrameRef = useRef(null);
       const lastRpmTimeRef = useRef(performance.now());
 
@@ -20410,7 +20415,23 @@
 
         // Вердикт принимается только после прослушивания выбранного узла под нагрузкой (2500+ об/мин)
         if (!engineInspection.loadedNodes?.[engineInspection.selectedNode]) {
-          showPush('Мало данных', 'Перегазуйте до 2500 об/мин, удерживая щуп на узле, и повторите вердикт.');
+          // Понятная подсказка: называем конкретный узел и различаем «ещё не газовали» и «переключились на другой узел».
+          const nodeTitle = {
+            gbc: 'клапанная крышка / ГБЦ',
+            block: 'блок цилиндров / ЦПГ',
+            sump: 'поддон / вкладыши КВ',
+            timing: 'крышка ГРМ / цепь',
+            pulley: 'шкив / помпа / ролик'
+          }[engineInspection.selectedNode] || 'выбранный узел';
+          const anyNodeLoaded = Object.values(engineInspection.loadedNodes || {}).some(Boolean);
+          const hintText = anyNodeLoaded
+            ? `Под нагрузкой прослушан другой узел, а сейчас выбран «${nodeTitle}». Перегазуйте до 2500 об/мин, удерживая щуп именно на нём.`
+            : `Перегазуйте до 2500 об/мин, удерживая щуп на «${nodeTitle}», и повторите вердикт.`;
+          const nowHint = Date.now();
+          if (nowHint - (engineLoadHintRef.current || 0) > 8000) {
+            engineLoadHintRef.current = nowHint;
+            showPush('Мало данных', hintText);
+          }
           return; // без attempts++ и без штрафа
         }
 
@@ -24414,8 +24435,12 @@
         if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
 
         const defectsCount = (car.knownDefects || []).length + (car.obdErrors?.length > 0 ? 1 : 0);
-        const baseCost = (car.buyPrice || Math.round(car.currentValue * 0.85)) + (car.repairSpent || 0);
-        const saleLimit = getMarkupAnalysis(car, car.currentValue, baseCost, player.level).maxAllowedRub;
+        // Единая база цены: свежая рыночная оценка (как в карточке и «Отчёте о стоимости»),
+        // а не устаревшее поле currentValue из сейва.
+        const contractMarketInfo = getCarMarketEstimate(car, { onlyKnownDefects: true });
+        const contractMarketValue = contractMarketInfo.estimate || Number(car.currentValue) || Number(car.marketValue) || 50000;
+        const baseCost = (car.buyPrice || Math.round(contractMarketValue * 0.85)) + (car.repairSpent || 0);
+        const saleLimit = getMarkupAnalysis(car, contractMarketValue, baseCost, player.level, { onlyKnownDefects: true }).maxAllowedRub;
         const conditionFactor = Math.max(0.76, Math.min(1.06,
           1 - defectsCount * 0.035 + (car.isOriginalServiced ? 0.04 : 0) + (car.isCodedExtra ? 0.03 : 0)
         ));
@@ -24429,7 +24454,7 @@
         const clientFactor = minFactor + Math.random() * (maxFactor - minFactor);
         // P1 (item 7): единый дисконт сбыта для дорогих тиров (см. getHighTierSaleDiscount).
         const tierDiscount = getHighTierSaleDiscount(car.tier || car.category);
-        const targetPrice = Math.min(saleLimit, Math.round((car.currentValue || car.marketValue || 50000) * clientFactor * conditionFactor * tierDiscount / 1000) * 1000);
+        const targetPrice = Math.min(saleLimit, Math.round(contractMarketValue * clientFactor * conditionFactor * tierDiscount / 1000) * 1000);
         const customPrice = Number(car.customSellingPrice) || targetPrice;
 
         if (customPrice > contract.budget * 1.08 && Math.random() < 0.55) {
@@ -32453,12 +32478,14 @@
                               </div>
 
                               <div className="space-y-2">
-                                {player.svhStorage.map(c => (
+                                {player.svhStorage.map(c => {
+                                  const svhEst = getCarMarketEstimate(c, { onlyKnownDefects: true }).estimate || Number(c.marketValue) || Number(c.currentValue) || 0;
+                                  return (
                                   <div key={c.id} className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-between gap-3">
                                     <div className="min-w-0 flex-1">
                                       <div className="text-xs font-bold text-white truncate">{c.fullName}</div>
                                       <div className="text-[10px] text-slate-400 flex items-center gap-2 flex-wrap mt-0.5">
-                                        <span>Оценка: <strong className="text-emerald-400 font-mono">{(c.marketValue || c.currentValue).toLocaleString()} ₽</strong></span>
+                                        <span>Оценка: <strong className="text-emerald-400 font-mono">{svhEst.toLocaleString()} ₽</strong></span>
                                         <span>• Состояние: {c.condition}%</span>
                                         {c.trunkLoot && (
                                           <span className="text-amber-300 font-medium truncate">🎁 {c.trunkLoot?.name || 'Предмет'} (+{(c.trunkLoot?.value || 0).toLocaleString()} ₽)</span>
@@ -32483,7 +32510,8 @@
                                       </button>
                                     </div>
                                   </div>
-                                ))}
+                                  );
+                                })}
                               </div>
                             </div>
                           )}
