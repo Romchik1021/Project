@@ -2246,11 +2246,27 @@
         transform: rotate(360deg);
       }
     }
+
+    /* Честный индикатор загрузки: реальный процент нам недоступен,
+       поэтому полоса «гуляет» бесконечно, без фейковых шагов и подписей «~%». */
+    @keyframes splash-bar-sweep {
+      0% {
+        transform: translateX(-120%);
+      }
+
+      100% {
+        transform: translateX(320%);
+      }
+    }
   </style>
   <style id="low-end-performance">
     html.low-end [class*="backdrop-blur"] {
       -webkit-backdrop-filter: none !important;
       backdrop-filter: none !important;
+    }
+    html.low-end #splash-progress-bar {
+      animation: none !important;
+      width: 68% !important;
     }
     html.low-end .animate-pulse,
     html.low-end .animate-ping,
@@ -2313,7 +2329,7 @@
       <div
         style="width: 100%; height: 5px; background: #0f172a; border: 1px solid #1e293b; border-radius: 9999px; overflow: hidden; padding: 1px; box-sizing: border-box;">
         <div id="splash-progress-bar"
-          style="height: 100%; width: 30%; background: linear-gradient(90deg, #f59e0b 0%, #eab308 50%, #38bdf8 100%); border-radius: 9999px; transition: width 0.3s ease; box-shadow: 0 0 10px rgba(245,158,11,0.6);">
+          style="height: 100%; width: 45%; background: linear-gradient(90deg, #f59e0b 0%, #eab308 50%, #38bdf8 100%); border-radius: 9999px; transition: width 0.3s ease; box-shadow: 0 0 10px rgba(245,158,11,0.6); animation: splash-bar-sweep 1.7s ease-in-out infinite; will-change: transform;">
         </div>
       </div>
     </div>
@@ -2341,22 +2357,22 @@
         'Заезжаем в гараж...'
       ];
       let pIdx = 0;
-      let progress = 30;
       let isDismissed = false;
 
       const interval = setInterval(function () {
         if (isDismissed) return;
         pIdx = (pIdx + 1) % phrases.length;
         if (statusEl) statusEl.textContent = phrases[pIdx];
-        progress = Math.min(95, progress + 15);
-        if (barEl) barEl.style.width = progress + '%';
-      }, 350);
+      }, 1600);
 
       window.__dismissGameSplash = function () {
         if (isDismissed) return;
         isDismissed = true;
         clearInterval(interval);
-        if (barEl) barEl.style.width = '100%';
+        if (barEl) {
+          barEl.style.animation = 'none';
+          barEl.style.width = '100%';
+        }
         if (statusEl) statusEl.textContent = 'Готово к выезду!';
         setTimeout(function () {
           splash.style.opacity = '0';
@@ -10274,6 +10290,7 @@
             <button
               disabled={isBlocked || !text.trim()}
               onClick={handleSend}
+              title={!text.trim() ? 'Сначала введите сумму или выберите быструю кнопку/аргумент' : 'Отправить предложение продавцу'}
               className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:hover:bg-indigo-600 text-white font-bold text-xs rounded-xl active:scale-95 transition shrink-0"
             >
               Торг
@@ -10289,6 +10306,11 @@
               </button>
             )}
           </div>
+          {!isBlocked && !text.trim() && (
+            <div className="text-[9px] leading-tight text-slate-500 px-1">
+              Введите сумму в поле или выберите быструю кнопку/аргумент — «Торг» отправит предложение продавцу.
+            </div>
+          )}
         </div>
       );
     });
@@ -30678,6 +30700,31 @@
                             <div className={`flex items-start gap-2 p-2.5 rounded-xl border text-[11px] ${strip.cls}`}>
                               <i className={`fa-solid ${strip.icon} mt-0.5 shrink-0`}></i>
                               <span className="leading-snug">{strip.text}</span>
+                            </div>
+                          );
+                        })()}
+
+                        {/* P2: бюджет ремонта — предупреждаем ДО трат, что ремонт может не окупиться */}
+                        {(() => {
+                          const saleCap = Number(analysis.maxAllowedRub) || 0;
+                          const invested = Number(baseCost) || 0;
+                          const reserve = saleCap - invested;
+                          if (reserve > 0) {
+                            return (
+                              <div className="flex items-start gap-2 p-2.5 rounded-xl bg-sky-950/40 border border-sky-500/30 text-sky-200 text-[11px]">
+                                <i className="fa-solid fa-wallet mt-0.5 shrink-0 text-sky-400"></i>
+                                <span className="leading-snug">
+                                  <b>Бюджет ремонта: {reserve.toLocaleString()} ₽</b> — столько можно вложить, чтобы машина не ушла в минус. Вложено {invested.toLocaleString()} ₽, потолок продажи {saleCap.toLocaleString()} ₽.
+                                </span>
+                              </div>
+                            );
+                          }
+                          return (
+                            <div className="flex items-start gap-2 p-2.5 rounded-xl bg-rose-950/50 border border-rose-500/50 text-rose-200 text-[11px]">
+                              <i className="fa-solid fa-triangle-exclamation mt-0.5 shrink-0 text-rose-400"></i>
+                              <span className="leading-snug">
+                                <b>Ремонт не окупится.</b> Вложено {invested.toLocaleString()} ₽ — это уже выше потолка продажи {saleCap.toLocaleString()} ₽. Любые траты на ремонт только увеличат убыток: продавайте как есть или снимайте ништяки.
+                              </span>
                             </div>
                           );
                         })()}
