@@ -7409,9 +7409,9 @@
         budget: 0.6,   // Бюджетки разбирают быстрее всего
         comfort: 1.0,
         business: 1.4,
-        premium: 1.5,
-        sport: 1.8,    // Требует энтузиаста
-        luxury: 2.8    // Капитал заморожен дольше
+        premium: 1.7,
+        sport: 2.2,    // Требует энтузиаста
+        luxury: 3.4    // Капитал заморожен дольше
       }[tier] || 1.0;
 
       if (effectiveMarkup <= -15) {
@@ -7465,9 +7465,9 @@
         budget: 1,
         comfort: 2,
         business: 3,
-        premium: 3,
-        sport: 4,
-        luxury: 5
+        premium: 4,
+        sport: 5,
+        luxury: 6
       }[tier] || 2;
 
       const marketInfo = getCarMarketEstimate(car);
@@ -12448,7 +12448,7 @@
                     <option value="all">Все статьи</option>
                     <option value="inspections">🔍 Осмотры авто</option>
                     <option value="deals">🤝 Торг и ДКП</option>
-                    <option value="repairs">🔧 СТО и детинг</option>
+                        <option value="repairs">🔧 СТО и детейлинг</option>
                     <option value="travel">🚆 Перегоны / Билеты</option>
                     <option value="freelance">📋 Выездной подбор</option>
                     <option value="auction">📦 Аукционы</option>
@@ -18756,7 +18756,7 @@
                 wonCar: null
               }));
               setPlayer(p => ({ ...p, lastContainerAuctionDay: nextD }));
-              showPush('🚢 ТАМОЖЕННЫЙ КОНТЕЙНЕЙРОВОЗ!', `В ${manifest.portTitle} (${manifest.portCity}) прибыл рейс конфиската! У вас есть 48 часов на дорогу.`, true);
+      showPush('🚢 ТАМОЖЕННЫЙ КОНТЕЙНЕРОВОЗ!', `В ${manifest.portTitle} (${manifest.portCity}) прибыл рейс конфиската! У вас есть 48 часов на дорогу.`, true);
             }
           }
         }
@@ -31506,9 +31506,9 @@
                                       const isDamaged = part && (part.status === 'bondo' || part.status === 'dent' || part.status === 'scratch');
                                       if (!isDamaged && !val) return null;
                                       const pos = PIN_POS[zId] || { x: 500, y: 380 };
-                                      const pinColor = (val?.includes?.('Шпакля') || val?.includes?.('РЁРїР°РєР»СЏ') || part?.status === 'bondo')
-                                        ? '#ef4444'
-                                        : (val?.includes?.('Окрас') || val?.includes?.('РћРєСЂР°СЃ') || part?.status === 'dent')
+                        const pinColor = (val?.includes?.('Шпакля') || part?.status === 'bondo')
+                        ? '#ef4444'
+                        : (val?.includes?.('Окрас') || part?.status === 'dent')
                                           ? '#f59e0b'
                                           : '#10b981';
 
@@ -37980,7 +37980,7 @@
                   </div>
 
                   <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800 text-xs text-slate-300 leading-relaxed">
-                    Оставьте отзыв в RuStore — для одиночного разработника это лучшая мотивация и шанс быть замеченным.
+          Оставьте отзыв в RuStore — для одиночного разработчика это лучшая мотивация и шанс быть замеченным.
                     В благодарность: <span className="text-emerald-400 font-bold">+20 000 ₽</span> и <span className="text-amber-400 font-bold">+1 очко навыков</span> (один раз на профиль).
                   </div>
 

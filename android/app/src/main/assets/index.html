@@ -6628,10 +6628,10 @@ function calculateDealExposure(car, sellingPrice, baseCost, playerLevel = 1) {
     // Бюджетки разбирают быстрее всего
     comfort: 1,
     business: 1.4,
-    premium: 1.5,
-    sport: 1.8,
+    premium: 1.7,
+    sport: 2.2,
     // Требует энтузиаста
-    luxury: 2.8
+    luxury: 3.4
     // Капитал заморожен дольше
   }[tier] || 1;
   if (effectiveMarkup <= -15) {
@@ -6674,9 +6674,9 @@ function getListingLeadDays(car, playerLevel = 1, homeCluster = "") {
     budget: 1,
     comfort: 2,
     business: 3,
-    premium: 3,
-    sport: 4,
-    luxury: 5
+    premium: 4,
+    sport: 5,
+    luxury: 6
   }[tier] || 2;
   const marketInfo = getCarMarketEstimate(car);
   const asking = car?.customSellingPrice !== void 0 && car?.customSellingPrice !== "" ? Number(car.customSellingPrice) : marketInfo.estimate;
@@ -10727,7 +10727,7 @@ function EnergyStatementModal({ isOpen, onClose, player, initialDay = "all" }) {
     /* @__PURE__ */ React.createElement("option", { value: "all" }, "\u0412\u0441\u0435 \u0441\u0442\u0430\u0442\u044C\u0438"),
     /* @__PURE__ */ React.createElement("option", { value: "inspections" }, "\u{1F50D} \u041E\u0441\u043C\u043E\u0442\u0440\u044B \u0430\u0432\u0442\u043E"),
     /* @__PURE__ */ React.createElement("option", { value: "deals" }, "\u{1F91D} \u0422\u043E\u0440\u0433 \u0438 \u0414\u041A\u041F"),
-    /* @__PURE__ */ React.createElement("option", { value: "repairs" }, "\u{1F527} \u0421\u0422\u041E \u0438 \u0434\u0435\u0442\u0438\u043D\u0433"),
+    /* @__PURE__ */ React.createElement("option", { value: "repairs" }, "\u{1F527} \u0421\u0422\u041E \u0438 \u0434\u0435\u0442\u0435\u0439\u043B\u0438\u043D\u0433"),
     /* @__PURE__ */ React.createElement("option", { value: "travel" }, "\u{1F686} \u041F\u0435\u0440\u0435\u0433\u043E\u043D\u044B / \u0411\u0438\u043B\u0435\u0442\u044B"),
     /* @__PURE__ */ React.createElement("option", { value: "freelance" }, "\u{1F4CB} \u0412\u044B\u0435\u0437\u0434\u043D\u043E\u0439 \u043F\u043E\u0434\u0431\u043E\u0440"),
     /* @__PURE__ */ React.createElement("option", { value: "auction" }, "\u{1F4E6} \u0410\u0443\u043A\u0446\u0438\u043E\u043D\u044B"),
@@ -16010,7 +16010,7 @@ function App() {
             wonCar: null
           }));
           setPlayer((p) => ({ ...p, lastContainerAuctionDay: nextD }));
-          showPush("\u{1F6A2} \u0422\u0410\u041C\u041E\u0416\u0415\u041D\u041D\u042B\u0419 \u041A\u041E\u041D\u0422\u0415\u0419\u041D\u0415\u0419\u0420\u041E\u0412\u041E\u0417!", `\u0412 ${manifest.portTitle} (${manifest.portCity}) \u043F\u0440\u0438\u0431\u044B\u043B \u0440\u0435\u0439\u0441 \u043A\u043E\u043D\u0444\u0438\u0441\u043A\u0430\u0442\u0430! \u0423 \u0432\u0430\u0441 \u0435\u0441\u0442\u044C 48 \u0447\u0430\u0441\u043E\u0432 \u043D\u0430 \u0434\u043E\u0440\u043E\u0433\u0443.`, true);
+          showPush("\u{1F6A2} \u0422\u0410\u041C\u041E\u0416\u0415\u041D\u041D\u042B\u0419 \u041A\u041E\u041D\u0422\u0415\u0419\u041D\u0415\u0420\u041E\u0412\u041E\u0417!", `\u0412 ${manifest.portTitle} (${manifest.portCity}) \u043F\u0440\u0438\u0431\u044B\u043B \u0440\u0435\u0439\u0441 \u043A\u043E\u043D\u0444\u0438\u0441\u043A\u0430\u0442\u0430! \u0423 \u0432\u0430\u0441 \u0435\u0441\u0442\u044C 48 \u0447\u0430\u0441\u043E\u0432 \u043D\u0430 \u0434\u043E\u0440\u043E\u0433\u0443.`, true);
         }
       }
     }
@@ -24248,7 +24248,7 @@ function App() {
             const isDamaged = part && (part.status === "bondo" || part.status === "dent" || part.status === "scratch");
             if (!isDamaged && !val) return null;
             const pos = PIN_POS[zId] || { x: 500, y: 380 };
-            const pinColor = val?.includes?.("\u0428\u043F\u0430\u043A\u043B\u044F") || val?.includes?.("\u0420\u0401\u0420\u0457\u0420\xB0\u0420\u0454\u0420\xBB\u0421\u040F") || part?.status === "bondo" ? "#ef4444" : val?.includes?.("\u041E\u043A\u0440\u0430\u0441") || val?.includes?.("\u0420\u045B\u0420\u0454\u0421\u0402\u0420\xB0\u0421\u0403") || part?.status === "dent" ? "#f59e0b" : "#10b981";
+            const pinColor = val?.includes?.("\u0428\u043F\u0430\u043A\u043B\u044F") || part?.status === "bondo" ? "#ef4444" : val?.includes?.("\u041E\u043A\u0440\u0430\u0441") || part?.status === "dent" ? "#f59e0b" : "#10b981";
             return /* @__PURE__ */ React.createElement("g", { key: zId, transform: `translate(${pos.x}, ${pos.y})`, className: "cursor-pointer" }, /* @__PURE__ */ React.createElement("circle", { cx: "0", cy: "0", r: "9", fill: pinColor, stroke: "#0f172a", strokeWidth: "2" }), /* @__PURE__ */ React.createElement("circle", { cx: "0", cy: "0", r: "14", fill: "none", stroke: pinColor, strokeWidth: "1.2", className: "animate-ping", opacity: "0.6" }), /* @__PURE__ */ React.createElement("text", { x: "0", y: "3", fill: "#ffffff", fontSize: "9", fontWeight: "900", textAnchor: "middle" }, idx + 1));
           })));
         })(), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-center justify-center gap-2 mt-3 pt-2.5 border-t border-slate-800 text-[10px] w-full" }, /* @__PURE__ */ React.createElement("span", { className: "flex items-center gap-1 text-emerald-400 font-bold" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-emerald-500" }), " \u0417\u0430\u0432\u043E\u0434\u0441\u043A\u043E\u0439 \u043E\u043A\u0440\u0430\u0441"), /* @__PURE__ */ React.createElement("span", { className: "flex items-center gap-1 text-amber-400 font-bold" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-amber-500" }), " \u0412\u0442\u043E\u0440\u0438\u0447\u043D\u044B\u0439 \u043E\u043A\u0440\u0430\u0441"), /* @__PURE__ */ React.createElement("span", { className: "flex items-center gap-1 text-rose-400 font-bold" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-rose-500" }), " \u0428\u043F\u0430\u0442\u043B\u0451\u0432\u043A\u0430 / \u0414\u0435\u0444\u0435\u043A\u0442"), /* @__PURE__ */ React.createElement("span", { className: "flex items-center gap-1 text-purple-400 font-bold" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-purple-500" }), " \u0412\u0440\u0435\u0437\u043A\u0430 / \u0420\u0430\u0441\u043F\u0438\u043B")))), targetCar && /* @__PURE__ */ React.createElement(
@@ -26839,7 +26839,7 @@ ${url}`;
       },
       /* @__PURE__ */ React.createElement("span", null, "\u0412\u0441\u0442\u0440\u0435\u0442\u0438\u0442\u044C \u0440\u0430\u0441\u0441\u0432\u0435\u0442 (\u0414\u0435\u043D\u044C ", dailyReportModal.day + 1, ")"),
       /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-sun text-amber-300" })
-    ))), reviewAskOpen && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" }, /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-amber-500/40 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl relative" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-3" }, /* @__PURE__ */ React.createElement("div", { className: "w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center text-2xl shrink-0 shadow-inner" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-star" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "text-sm font-black text-white uppercase tracking-wider" }, "\u041F\u043E\u043D\u0440\u0430\u0432\u0438\u043B\u0430\u0441\u044C \u0438\u0433\u0440\u0430?"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-amber-400 font-bold" }, "\u041F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0442\u0435 \xAB\u0411\u0430\u0440\u044B\u0433\u0443\xBB \u043E\u0442\u0437\u044B\u0432\u043E\u043C"))), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800 text-xs text-slate-300 leading-relaxed" }, "\u041E\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u043E\u0442\u0437\u044B\u0432 \u0432 RuStore \u2014 \u0434\u043B\u044F \u043E\u0434\u0438\u043D\u043E\u0447\u043D\u043E\u0433\u043E \u0440\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u043D\u0438\u043A\u0430 \u044D\u0442\u043E \u043B\u0443\u0447\u0448\u0430\u044F \u043C\u043E\u0442\u0438\u0432\u0430\u0446\u0438\u044F \u0438 \u0448\u0430\u043D\u0441 \u0431\u044B\u0442\u044C \u0437\u0430\u043C\u0435\u0447\u0435\u043D\u043D\u044B\u043C. \u0412 \u0431\u043B\u0430\u0433\u043E\u0434\u0430\u0440\u043D\u043E\u0441\u0442\u044C: ", /* @__PURE__ */ React.createElement("span", { className: "text-emerald-400 font-bold" }, "+20 000 \u20BD"), " \u0438 ", /* @__PURE__ */ React.createElement("span", { className: "text-amber-400 font-bold" }, "+1 \u043E\u0447\u043A\u043E \u043D\u0430\u0432\u044B\u043A\u043E\u0432"), " (\u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u043D\u0430 \u043F\u0440\u043E\u0444\u0438\u043B\u044C)."), !reviewStoreOpened ? /* @__PURE__ */ React.createElement(
+    ))), reviewAskOpen && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" }, /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-amber-500/40 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl relative" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-3" }, /* @__PURE__ */ React.createElement("div", { className: "w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center text-2xl shrink-0 shadow-inner" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-star" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "text-sm font-black text-white uppercase tracking-wider" }, "\u041F\u043E\u043D\u0440\u0430\u0432\u0438\u043B\u0430\u0441\u044C \u0438\u0433\u0440\u0430?"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-amber-400 font-bold" }, "\u041F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0442\u0435 \xAB\u0411\u0430\u0440\u044B\u0433\u0443\xBB \u043E\u0442\u0437\u044B\u0432\u043E\u043C"))), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800 text-xs text-slate-300 leading-relaxed" }, "\u041E\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u043E\u0442\u0437\u044B\u0432 \u0432 RuStore \u2014 \u0434\u043B\u044F \u043E\u0434\u0438\u043D\u043E\u0447\u043D\u043E\u0433\u043E \u0440\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A\u0430 \u044D\u0442\u043E \u043B\u0443\u0447\u0448\u0430\u044F \u043C\u043E\u0442\u0438\u0432\u0430\u0446\u0438\u044F \u0438 \u0448\u0430\u043D\u0441 \u0431\u044B\u0442\u044C \u0437\u0430\u043C\u0435\u0447\u0435\u043D\u043D\u044B\u043C. \u0412 \u0431\u043B\u0430\u0433\u043E\u0434\u0430\u0440\u043D\u043E\u0441\u0442\u044C: ", /* @__PURE__ */ React.createElement("span", { className: "text-emerald-400 font-bold" }, "+20 000 \u20BD"), " \u0438 ", /* @__PURE__ */ React.createElement("span", { className: "text-amber-400 font-bold" }, "+1 \u043E\u0447\u043A\u043E \u043D\u0430\u0432\u044B\u043A\u043E\u0432"), " (\u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u043D\u0430 \u043F\u0440\u043E\u0444\u0438\u043B\u044C)."), !reviewStoreOpened ? /* @__PURE__ */ React.createElement(
       "button",
       {
         type: "button",
