@@ -7299,6 +7299,40 @@
       }
     }
 
+    // ── Компрессометр: дешёвая проверка ЦПГ/клапанов для бюджетного класса ──
+    // Точные дефекты берём из тех же hidden-полей, что и эндоскоп: задиры гильз,
+    // дефекты клапанов и сильная закоксовка поршней (2+ цилиндра со значением 4).
+    function getCompressionData(car) {
+      const hidden = car?.hidden || {};
+      const scoring = hidden.cylinderScoring || [];
+      const valveDefects = hidden.valveDefects || [];
+      const carbon = hidden.pistonCarbon || [];
+      return [1, 2, 3, 4].map((cylinder) => {
+        const idx = cylinder - 1;
+        let bar = 12.2 + ((cylinder * 7) % 3) * 0.2;
+        if (scoring[idx]) bar = 6.8 + ((cylinder * 5) % 3) * 0.3;
+        else if (valveDefects[idx]) bar = 8.6 + ((cylinder * 3) % 3) * 0.3;
+        else if ((Number(carbon[idx]) || 0) >= 4) bar = 9.8 + ((cylinder * 2) % 3) * 0.3;
+        const rounded = Math.round(bar * 10) / 10;
+        const status = rounded < 8 ? 'critical' : (rounded < 10.5 ? 'low' : 'ok');
+        return { cylinder, bar: rounded, status };
+      });
+    }
+
+    function getCompressionDefects(car) {
+      const hidden = car?.hidden || {};
+      const scoring = hidden.cylinderScoring || [];
+      const valveDefects = hidden.valveDefects || [];
+      const carbon = hidden.pistonCarbon || [];
+      const defects = [];
+      if (scoring.some(Boolean)) defects.push('cylinder_scoring');
+      const valve = valveDefects.find((v) => v === 'burnt_valve') || valveDefects.find(Boolean);
+      if (valve) defects.push(valve === 'carbon_deposit' ? 'carbon_deposit' : 'burnt_valve');
+      const heavyCarbon = carbon.filter((v) => Number(v) >= 4).length;
+      if (heavyCarbon >= 2 && !defects.includes('carbon_deposit')) defects.push('carbon_deposit');
+      return defects;
+    }
+
     // Выплата за выездной заказ с учётом «Шефа Гаража»: одна формула для начисления и UI
     function getFreelancePayout(order, playerObj) {
       const base = Number(order && order.price) || 0;
@@ -20675,7 +20709,7 @@
 
       const inspectCylinder = (cylinder, view = endoscopeInspection.view) => {
         if (isBudgetTier) {
-          showPush('Эндоскопия не требуется', 'Простые чугунные моторы бюджетного класса не подвержены задирам ЦПГ.');
+          showPush('Эндоскоп не окупается', 'Для бюджетного класса эндоскопия не окупается: шанс задиров ~3% на цилиндр. Используйте компрессометр на осмотре и щуп/стетоскоп.');
           return;
         }
         if (!canUseEndoscope) {
@@ -20694,7 +20728,7 @@
 
       const captureEndoscopeFrame = (defectType = null, viewOverride = null) => {
         if (isBudgetTier) {
-          showPush('Эндоскопия не требуется', 'Простые чугунные моторы бюджетного класса не подвержены задирам ЦПГ.');
+          showPush('Эндоскоп не окупается', 'Для бюджетного класса эндоскопия не окупается: шанс задиров ~3% на цилиндр. Используйте компрессометр на осмотре и щуп/стетоскоп.');
           return;
         }
         if (!canUseEndoscope) {
@@ -20983,6 +21017,43 @@
         }));
         completeStarterQuestStep(2);
         showPush('Ошибки сброшены', 'Чек временно сброшен сканером ELM 327 перед продажей!');
+      };
+
+      // Компрессометр на осмотре: 800 ₽, грубая проверка ЦПГ/клапанов вместо эндоскопа на бюджетках.
+      const runCompressionTest = () => {
+        if (!activeCar) return;
+        if (activeCar.compressionChecked) {
+          showPush('Компрессия уже измерена', 'Результаты замеров сохранены в протоколе осмотра.');
+          return;
+        }
+        const fee = 800;
+        if ((player.cash || 0) < fee) {
+          showPush('Недостаточно денег', `Компрессометр и работа обойдутся в ${fee.toLocaleString()} ₽.`);
+          return;
+        }
+        ensureInspectionEnergy(activeCar, () => {
+          sfx.playTap();
+          setPlayer(p => ({ ...p, cash: (p.cash || 0) - fee }));
+          addBankRecord('expense', `Компрессометр (4 цил.): ${activeCar.fullName}`, fee, 'inspection');
+          const data = getCompressionData(activeCar);
+          const foundDefects = getCompressionDefects(activeCar);
+          const hasScoring = foundDefects.includes('cylinder_scoring');
+          const hasValve = foundDefects.includes('burnt_valve') || foundDefects.includes('carbon_deposit');
+          updateActiveCarState(car => ({
+            ...car,
+            compressionChecked: true,
+            compressionData: data,
+            knownDefects: [...new Set([...(car.knownDefects || []), ...foundDefects])],
+            hasCylinderScuffs: hasScoring || Boolean(car.hasCylinderScuffs),
+            hasValveDefect: hasValve || Boolean(car.hasValveDefect)
+          }));
+          const low = data.filter(d => d.status !== 'ok').map(d => `#${d.cylinder} (${d.bar.toFixed(1)} бар)`).join(', ');
+          if (foundDefects.length) {
+            showPush('⚠️ Компрессия ниже нормы', `${low ? `Цилиндры ${low}. ` : ''}Найдено: ${foundDefects.map(d => formatDefectName(d, activeCar)).join(', ')}.`);
+          } else {
+            showPush('✓ Компрессия в норме', `Замеры: ${data.map(d => d.bar.toFixed(1)).join(' / ')} бар. Грубых проблем ЦПГ и клапанов не выявлено.`);
+          }
+        });
       };
 
       const runAiAdvisor = (car) => {
@@ -21472,7 +21543,7 @@
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'inspect', travelStateRef.current || travelState);
         if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
 
-        const fee = checkType === 'endoscope' ? 1500 : 500;
+        const fee = checkType === 'endoscope' ? 1500 : checkType === 'compression' ? 800 : 500;
         if (player.cash < fee) {
           showPush('Недостаточно денег', `На проведение дефектовки требуется ${fee.toLocaleString()} ₽.`);
           return;
@@ -21482,6 +21553,29 @@
         addBankRecord('expense', `Дефектовка узла (${checkType}): ${car.fullName}`, fee, 'inspection');
         sfx.playTap();
 
+        if (checkType === 'compression') {
+          const data = getCompressionData(car);
+          const found = getCompressionDefects(car);
+          setGarage(prev => prev.map(c => {
+            if (c.id !== carId) return c;
+            return {
+              ...c,
+              compressionChecked: true,
+              compressionData: data,
+              knownDefects: [...new Set([...(c.knownDefects || []), ...found])],
+              hasCylinderScuffs: found.includes('cylinder_scoring') || Boolean(c.hasCylinderScuffs),
+              hasValveDefect: (found.includes('burnt_valve') || found.includes('carbon_deposit')) || Boolean(c.hasValveDefect)
+            };
+          }));
+          const low = data.filter(d => d.status !== 'ok').map(d => `#${d.cylinder} (${d.bar.toFixed(1)} бар)`).join(', ');
+          if (found.length) {
+            triggerHaptic(20);
+            showPush('⚠️ Компрессия ниже нормы', `${low ? `Цилиндры ${low}. ` : ''}Найдено: ${found.map(d => formatDefectName(d, car)).join(', ')}.`);
+          } else {
+            showPush('✓ Компрессия в норме', `Замеры: ${data.map(d => d.bar.toFixed(1)).join(' / ')} бар.`);
+          }
+          return;
+        }
         if (checkType === 'endoscope') {
           const hasScuffs = Boolean(car.hidden?.cylinderScoring?.some(Boolean));
           setGarage(prev => prev.map(c => {
@@ -29856,12 +29950,35 @@
                           <span className="text-[9px] font-mono text-emerald-400">{activeCar?.tier === 'budget' ? 'Не требуется' : 'HD 5.5 мм'}</span>
                         </div>
                         {activeCar?.tier === 'budget' ? (
-                          <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800 text-[11px] text-slate-400 space-y-1">
+                          <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800 text-[11px] text-slate-400 space-y-2">
                             <div className="text-amber-400 font-bold flex items-center gap-1.5">
-                              <i className="fa-solid fa-circle-info"></i>
-                              <span>Эндоскопия не требуется</span>
+                              <i className="fa-solid fa-gauge-high"></i>
+                              <span>Эндоскоп не окупается — компрессометр</span>
                             </div>
-                            <div>Простые чугунные моторы бюджетного класса не подвержены задирам ЦПГ. Эндоскопия доступна для классов Comfort, Business, Sport и Luxury.</div>
+                            <div>
+                              У бюджетных чугунных моторов задиры редки (~3 % на цилиндр), а полный эндоскоп с 12 фото — дорогое удовольствие. Быстрая проверка ЦПГ и клапанов: 4 замера компрессии без прибора.
+                            </div>
+                            {activeCar?.compressionChecked && Array.isArray(activeCar.compressionData) ? (
+                              <div className="space-y-1">
+                                {activeCar.compressionData.map((row) => (
+                                  <div key={row.cylinder} className="flex items-center justify-between text-[10px] font-mono">
+                                    <span className="text-slate-500">Цил. #{row.cylinder}</span>
+                                    <span className={row.status === 'critical' ? 'text-rose-300 font-bold' : row.status === 'low' ? 'text-amber-300 font-bold' : 'text-emerald-300'}>
+                                      {row.bar.toFixed(1)} бар · {row.status === 'critical' ? 'критично' : row.status === 'low' ? 'ниже нормы' : 'норма'}
+                                    </span>
+                                  </div>
+                                ))}
+                                <div className="text-[9px] text-slate-500 leading-snug">Компрессометр ловит только грубые дефекты. Точную картину задиров даёт эндоскоп (доступен с класса Comfort).</div>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={runCompressionTest}
+                                disabled={!canInspectPhysicalCar}
+                                className="w-full py-2 bg-amber-600 hover:bg-amber-500 text-slate-950 font-black rounded-xl text-[11px] active:scale-95 transition disabled:opacity-40"
+                              >
+                                Измерить компрессию (800 ₽)
+                              </button>
+                            )}
                           </div>
                         ) : (
                           <>
@@ -31203,6 +31320,38 @@
                             </button>
                           </div>
                         ) : null}
+
+                        {/* Компрессометр: дешёвая проверка ЦПГ/клапанов, в первую очередь для бюджеток */}
+                        {targetCar.tier === 'budget' && (
+                          <div className="p-3 bg-slate-950 border border-slate-800 rounded-2xl space-y-2">
+                            <div className="flex justify-between items-center">
+                              <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                                <i className="fa-solid fa-gauge-high text-amber-400"></i>
+                                <span>Компрессометр</span>
+                              </span>
+                              <span className="text-[10px] text-slate-500 font-mono">ЦПГ / клапаны</span>
+                            </div>
+                            {targetCar.compressionChecked && Array.isArray(targetCar.compressionData) ? (
+                              <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] font-mono">
+                                {targetCar.compressionData.map(d => (
+                                  <div key={d.cylinder} className="flex justify-between">
+                                    <span className="text-slate-500">Цил. #{d.cylinder}</span>
+                                    <span className={d.status === 'critical' ? 'text-rose-300 font-bold' : d.status === 'low' ? 'text-amber-300 font-bold' : 'text-emerald-300'}>
+                                      {d.bar.toFixed(1)} бар
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => runWorkbenchDefectInspection(targetCar.id, 'compression')}
+                                className="w-full py-2 bg-amber-600/20 hover:bg-amber-600 border border-amber-500/40 text-amber-300 hover:text-slate-950 font-bold rounded-xl text-[11px] active:scale-95 transition"
+                              >
+                                Измерить компрессию (800 ₽)
+                              </button>
+                            )}
+                          </div>
+                        )}
 
                         {/* Блок 2: ГБЦ / Охлаждение (Эмульсия / Прогар прокладки) */}
                         {targetCar.hasEmulsion === true ? (

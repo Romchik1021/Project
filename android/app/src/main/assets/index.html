@@ -6523,6 +6523,35 @@ function getBodyRepairQuote(car, partsToFix, playerObj, isBulk = false) {
     return base;
   }
 }
+function getCompressionData(car) {
+  const hidden = car?.hidden || {};
+  const scoring = hidden.cylinderScoring || [];
+  const valveDefects = hidden.valveDefects || [];
+  const carbon = hidden.pistonCarbon || [];
+  return [1, 2, 3, 4].map((cylinder) => {
+    const idx = cylinder - 1;
+    let bar = 12.2 + cylinder * 7 % 3 * 0.2;
+    if (scoring[idx]) bar = 6.8 + cylinder * 5 % 3 * 0.3;
+    else if (valveDefects[idx]) bar = 8.6 + cylinder * 3 % 3 * 0.3;
+    else if ((Number(carbon[idx]) || 0) >= 4) bar = 9.8 + cylinder * 2 % 3 * 0.3;
+    const rounded = Math.round(bar * 10) / 10;
+    const status = rounded < 8 ? "critical" : rounded < 10.5 ? "low" : "ok";
+    return { cylinder, bar: rounded, status };
+  });
+}
+function getCompressionDefects(car) {
+  const hidden = car?.hidden || {};
+  const scoring = hidden.cylinderScoring || [];
+  const valveDefects = hidden.valveDefects || [];
+  const carbon = hidden.pistonCarbon || [];
+  const defects = [];
+  if (scoring.some(Boolean)) defects.push("cylinder_scoring");
+  const valve = valveDefects.find((v) => v === "burnt_valve") || valveDefects.find(Boolean);
+  if (valve) defects.push(valve === "carbon_deposit" ? "carbon_deposit" : "burnt_valve");
+  const heavyCarbon = carbon.filter((v) => Number(v) >= 4).length;
+  if (heavyCarbon >= 2 && !defects.includes("carbon_deposit")) defects.push("carbon_deposit");
+  return defects;
+}
 function getFreelancePayout(order, playerObj) {
   const base = Number(order && order.price) || 0;
   const rank = Math.max(0, Math.min(5, Number(playerObj?.perks?.garage_boss) || 0));
@@ -17658,7 +17687,7 @@ function App() {
   };
   const inspectCylinder = (cylinder, view = endoscopeInspection.view) => {
     if (isBudgetTier) {
-      showPush("\u042D\u043D\u0434\u043E\u0441\u043A\u043E\u043F\u0438\u044F \u043D\u0435 \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F", "\u041F\u0440\u043E\u0441\u0442\u044B\u0435 \u0447\u0443\u0433\u0443\u043D\u043D\u044B\u0435 \u043C\u043E\u0442\u043E\u0440\u044B \u0431\u044E\u0434\u0436\u0435\u0442\u043D\u043E\u0433\u043E \u043A\u043B\u0430\u0441\u0441\u0430 \u043D\u0435 \u043F\u043E\u0434\u0432\u0435\u0440\u0436\u0435\u043D\u044B \u0437\u0430\u0434\u0438\u0440\u0430\u043C \u0426\u041F\u0413.");
+      showPush("\u042D\u043D\u0434\u043E\u0441\u043A\u043E\u043F \u043D\u0435 \u043E\u043A\u0443\u043F\u0430\u0435\u0442\u0441\u044F", "\u0414\u043B\u044F \u0431\u044E\u0434\u0436\u0435\u0442\u043D\u043E\u0433\u043E \u043A\u043B\u0430\u0441\u0441\u0430 \u044D\u043D\u0434\u043E\u0441\u043A\u043E\u043F\u0438\u044F \u043D\u0435 \u043E\u043A\u0443\u043F\u0430\u0435\u0442\u0441\u044F: \u0448\u0430\u043D\u0441 \u0437\u0430\u0434\u0438\u0440\u043E\u0432 ~3% \u043D\u0430 \u0446\u0438\u043B\u0438\u043D\u0434\u0440. \u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440 \u043D\u0430 \u043E\u0441\u043C\u043E\u0442\u0440\u0435 \u0438 \u0449\u0443\u043F/\u0441\u0442\u0435\u0442\u043E\u0441\u043A\u043E\u043F.");
       return;
     }
     if (!canUseEndoscope) {
@@ -17675,7 +17704,7 @@ function App() {
   };
   const captureEndoscopeFrame = (defectType = null, viewOverride = null) => {
     if (isBudgetTier) {
-      showPush("\u042D\u043D\u0434\u043E\u0441\u043A\u043E\u043F\u0438\u044F \u043D\u0435 \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F", "\u041F\u0440\u043E\u0441\u0442\u044B\u0435 \u0447\u0443\u0433\u0443\u043D\u043D\u044B\u0435 \u043C\u043E\u0442\u043E\u0440\u044B \u0431\u044E\u0434\u0436\u0435\u0442\u043D\u043E\u0433\u043E \u043A\u043B\u0430\u0441\u0441\u0430 \u043D\u0435 \u043F\u043E\u0434\u0432\u0435\u0440\u0436\u0435\u043D\u044B \u0437\u0430\u0434\u0438\u0440\u0430\u043C \u0426\u041F\u0413.");
+      showPush("\u042D\u043D\u0434\u043E\u0441\u043A\u043E\u043F \u043D\u0435 \u043E\u043A\u0443\u043F\u0430\u0435\u0442\u0441\u044F", "\u0414\u043B\u044F \u0431\u044E\u0434\u0436\u0435\u0442\u043D\u043E\u0433\u043E \u043A\u043B\u0430\u0441\u0441\u0430 \u044D\u043D\u0434\u043E\u0441\u043A\u043E\u043F\u0438\u044F \u043D\u0435 \u043E\u043A\u0443\u043F\u0430\u0435\u0442\u0441\u044F: \u0448\u0430\u043D\u0441 \u0437\u0430\u0434\u0438\u0440\u043E\u0432 ~3% \u043D\u0430 \u0446\u0438\u043B\u0438\u043D\u0434\u0440. \u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440 \u043D\u0430 \u043E\u0441\u043C\u043E\u0442\u0440\u0435 \u0438 \u0449\u0443\u043F/\u0441\u0442\u0435\u0442\u043E\u0441\u043A\u043E\u043F.");
       return;
     }
     if (!canUseEndoscope) {
@@ -17955,6 +17984,41 @@ function App() {
     }));
     completeStarterQuestStep(2);
     showPush("\u041E\u0448\u0438\u0431\u043A\u0438 \u0441\u0431\u0440\u043E\u0448\u0435\u043D\u044B", "\u0427\u0435\u043A \u0432\u0440\u0435\u043C\u0435\u043D\u043D\u043E \u0441\u0431\u0440\u043E\u0448\u0435\u043D \u0441\u043A\u0430\u043D\u0435\u0440\u043E\u043C ELM 327 \u043F\u0435\u0440\u0435\u0434 \u043F\u0440\u043E\u0434\u0430\u0436\u0435\u0439!");
+  };
+  const runCompressionTest = () => {
+    if (!activeCar) return;
+    if (activeCar.compressionChecked) {
+      showPush("\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044F \u0443\u0436\u0435 \u0438\u0437\u043C\u0435\u0440\u0435\u043D\u0430", "\u0420\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u044B \u0437\u0430\u043C\u0435\u0440\u043E\u0432 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B \u0432 \u043F\u0440\u043E\u0442\u043E\u043A\u043E\u043B\u0435 \u043E\u0441\u043C\u043E\u0442\u0440\u0430.");
+      return;
+    }
+    const fee = 800;
+    if ((player.cash || 0) < fee) {
+      showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0434\u0435\u043D\u0435\u0433", `\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440 \u0438 \u0440\u0430\u0431\u043E\u0442\u0430 \u043E\u0431\u043E\u0439\u0434\u0443\u0442\u0441\u044F \u0432 ${fee.toLocaleString()} \u20BD.`);
+      return;
+    }
+    ensureInspectionEnergy(activeCar, () => {
+      sfx.playTap();
+      setPlayer((p) => ({ ...p, cash: (p.cash || 0) - fee }));
+      addBankRecord("expense", `\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440 (4 \u0446\u0438\u043B.): ${activeCar.fullName}`, fee, "inspection");
+      const data = getCompressionData(activeCar);
+      const foundDefects = getCompressionDefects(activeCar);
+      const hasScoring = foundDefects.includes("cylinder_scoring");
+      const hasValve = foundDefects.includes("burnt_valve") || foundDefects.includes("carbon_deposit");
+      updateActiveCarState((car) => ({
+        ...car,
+        compressionChecked: true,
+        compressionData: data,
+        knownDefects: [.../* @__PURE__ */ new Set([...car.knownDefects || [], ...foundDefects])],
+        hasCylinderScuffs: hasScoring || Boolean(car.hasCylinderScuffs),
+        hasValveDefect: hasValve || Boolean(car.hasValveDefect)
+      }));
+      const low = data.filter((d) => d.status !== "ok").map((d) => `#${d.cylinder} (${d.bar.toFixed(1)} \u0431\u0430\u0440)`).join(", ");
+      if (foundDefects.length) {
+        showPush("\u26A0\uFE0F \u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044F \u043D\u0438\u0436\u0435 \u043D\u043E\u0440\u043C\u044B", `${low ? `\u0426\u0438\u043B\u0438\u043D\u0434\u0440\u044B ${low}. ` : ""}\u041D\u0430\u0439\u0434\u0435\u043D\u043E: ${foundDefects.map((d) => formatDefectName(d, activeCar)).join(", ")}.`);
+      } else {
+        showPush("\u2713 \u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044F \u0432 \u043D\u043E\u0440\u043C\u0435", `\u0417\u0430\u043C\u0435\u0440\u044B: ${data.map((d) => d.bar.toFixed(1)).join(" / ")} \u0431\u0430\u0440. \u0413\u0440\u0443\u0431\u044B\u0445 \u043F\u0440\u043E\u0431\u043B\u0435\u043C \u0426\u041F\u0413 \u0438 \u043A\u043B\u0430\u043F\u0430\u043D\u043E\u0432 \u043D\u0435 \u0432\u044B\u044F\u0432\u043B\u0435\u043D\u043E.`);
+      }
+    });
   };
   const runAiAdvisor = (car) => {
     if (!car || aiLoading) return false;
@@ -18415,7 +18479,7 @@ function App() {
       showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E", actionCheck.reason);
       return;
     }
-    const fee = checkType === "endoscope" ? 1500 : 500;
+    const fee = checkType === "endoscope" ? 1500 : checkType === "compression" ? 800 : 500;
     if (player.cash < fee) {
       showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0434\u0435\u043D\u0435\u0433", `\u041D\u0430 \u043F\u0440\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435 \u0434\u0435\u0444\u0435\u043A\u0442\u043E\u0432\u043A\u0438 \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F ${fee.toLocaleString()} \u20BD.`);
       return;
@@ -18423,6 +18487,29 @@ function App() {
     setPlayer((p) => ({ ...p, cash: p.cash - fee }));
     addBankRecord("expense", `\u0414\u0435\u0444\u0435\u043A\u0442\u043E\u0432\u043A\u0430 \u0443\u0437\u043B\u0430 (${checkType}): ${car.fullName}`, fee, "inspection");
     sfx.playTap();
+    if (checkType === "compression") {
+      const data = getCompressionData(car);
+      const found = getCompressionDefects(car);
+      setGarage((prev) => prev.map((c) => {
+        if (c.id !== carId) return c;
+        return {
+          ...c,
+          compressionChecked: true,
+          compressionData: data,
+          knownDefects: [.../* @__PURE__ */ new Set([...c.knownDefects || [], ...found])],
+          hasCylinderScuffs: found.includes("cylinder_scoring") || Boolean(c.hasCylinderScuffs),
+          hasValveDefect: found.includes("burnt_valve") || found.includes("carbon_deposit") || Boolean(c.hasValveDefect)
+        };
+      }));
+      const low = data.filter((d) => d.status !== "ok").map((d) => `#${d.cylinder} (${d.bar.toFixed(1)} \u0431\u0430\u0440)`).join(", ");
+      if (found.length) {
+        triggerHaptic(20);
+        showPush("\u26A0\uFE0F \u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044F \u043D\u0438\u0436\u0435 \u043D\u043E\u0440\u043C\u044B", `${low ? `\u0426\u0438\u043B\u0438\u043D\u0434\u0440\u044B ${low}. ` : ""}\u041D\u0430\u0439\u0434\u0435\u043D\u043E: ${found.map((d) => formatDefectName(d, car)).join(", ")}.`);
+      } else {
+        showPush("\u2713 \u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044F \u0432 \u043D\u043E\u0440\u043C\u0435", `\u0417\u0430\u043C\u0435\u0440\u044B: ${data.map((d) => d.bar.toFixed(1)).join(" / ")} \u0431\u0430\u0440.`);
+      }
+      return;
+    }
     if (checkType === "endoscope") {
       const hasScuffs = Boolean(car.hidden?.cylinderScoring?.some(Boolean));
       setGarage((prev) => prev.map((c) => {
@@ -23650,7 +23737,15 @@ function App() {
       },
       /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-hand-holding-droplet text-sm" }),
       /* @__PURE__ */ React.createElement("span", null, "\u0412\u044B\u043D\u0443\u0442\u044C \u0449\u0443\u043F \u043C\u0430\u0441\u043B\u0430 \u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u044D\u043C\u0443\u043B\u044C\u0441\u0438\u044E")
-    ))), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-camera-rotate text-emerald-400" }), /* @__PURE__ */ React.createElement("span", null, "\u042D\u043D\u0434\u043E\u0441\u043A\u043E\u043F\u0438\u044F \u0426\u041F\u0413")), /* @__PURE__ */ React.createElement("span", { className: "text-[9px] font-mono text-emerald-400" }, activeCar?.tier === "budget" ? "\u041D\u0435 \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F" : "HD 5.5 \u043C\u043C")), activeCar?.tier === "budget" ? /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950/80 rounded-xl border border-slate-800 text-[11px] text-slate-400 space-y-1" }, /* @__PURE__ */ React.createElement("div", { className: "text-amber-400 font-bold flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-circle-info" }), /* @__PURE__ */ React.createElement("span", null, "\u042D\u043D\u0434\u043E\u0441\u043A\u043E\u043F\u0438\u044F \u043D\u0435 \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F")), /* @__PURE__ */ React.createElement("div", null, "\u041F\u0440\u043E\u0441\u0442\u044B\u0435 \u0447\u0443\u0433\u0443\u043D\u043D\u044B\u0435 \u043C\u043E\u0442\u043E\u0440\u044B \u0431\u044E\u0434\u0436\u0435\u0442\u043D\u043E\u0433\u043E \u043A\u043B\u0430\u0441\u0441\u0430 \u043D\u0435 \u043F\u043E\u0434\u0432\u0435\u0440\u0436\u0435\u043D\u044B \u0437\u0430\u0434\u0438\u0440\u0430\u043C \u0426\u041F\u0413. \u042D\u043D\u0434\u043E\u0441\u043A\u043E\u043F\u0438\u044F \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0434\u043B\u044F \u043A\u043B\u0430\u0441\u0441\u043E\u0432 Comfort, Business, Sport \u0438 Luxury.")) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-4 gap-1.5" }, [1, 2, 3, 4].map((cylinder) => /* @__PURE__ */ React.createElement("button", { key: cylinder, onClick: () => inspectCylinder(cylinder), disabled: !canUseEndoscope, className: `py-1.5 rounded-lg border text-[10px] font-mono disabled:opacity-40 ${endoscopeInspection.cylinder === cylinder ? "bg-emerald-950 border-emerald-400 text-emerald-300" : "bg-slate-950 border-slate-800 text-slate-400"}` }, "\u0426\u0438\u043B. #", cylinder))), /* @__PURE__ */ React.createElement(
+    ))), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-camera-rotate text-emerald-400" }), /* @__PURE__ */ React.createElement("span", null, "\u042D\u043D\u0434\u043E\u0441\u043A\u043E\u043F\u0438\u044F \u0426\u041F\u0413")), /* @__PURE__ */ React.createElement("span", { className: "text-[9px] font-mono text-emerald-400" }, activeCar?.tier === "budget" ? "\u041D\u0435 \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F" : "HD 5.5 \u043C\u043C")), activeCar?.tier === "budget" ? /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950/80 rounded-xl border border-slate-800 text-[11px] text-slate-400 space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "text-amber-400 font-bold flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-gauge-high" }), /* @__PURE__ */ React.createElement("span", null, "\u042D\u043D\u0434\u043E\u0441\u043A\u043E\u043F \u043D\u0435 \u043E\u043A\u0443\u043F\u0430\u0435\u0442\u0441\u044F \u2014 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440")), /* @__PURE__ */ React.createElement("div", null, "\u0423 \u0431\u044E\u0434\u0436\u0435\u0442\u043D\u044B\u0445 \u0447\u0443\u0433\u0443\u043D\u043D\u044B\u0445 \u043C\u043E\u0442\u043E\u0440\u043E\u0432 \u0437\u0430\u0434\u0438\u0440\u044B \u0440\u0435\u0434\u043A\u0438 (~3 % \u043D\u0430 \u0446\u0438\u043B\u0438\u043D\u0434\u0440), \u0430 \u043F\u043E\u043B\u043D\u044B\u0439 \u044D\u043D\u0434\u043E\u0441\u043A\u043E\u043F \u0441 12 \u0444\u043E\u0442\u043E \u2014 \u0434\u043E\u0440\u043E\u0433\u043E\u0435 \u0443\u0434\u043E\u0432\u043E\u043B\u044C\u0441\u0442\u0432\u0438\u0435. \u0411\u044B\u0441\u0442\u0440\u0430\u044F \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0426\u041F\u0413 \u0438 \u043A\u043B\u0430\u043F\u0430\u043D\u043E\u0432: 4 \u0437\u0430\u043C\u0435\u0440\u0430 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u0438 \u0431\u0435\u0437 \u043F\u0440\u0438\u0431\u043E\u0440\u0430."), activeCar?.compressionChecked && Array.isArray(activeCar.compressionData) ? /* @__PURE__ */ React.createElement("div", { className: "space-y-1" }, activeCar.compressionData.map((row) => /* @__PURE__ */ React.createElement("div", { key: row.cylinder, className: "flex items-center justify-between text-[10px] font-mono" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-500" }, "\u0426\u0438\u043B. #", row.cylinder), /* @__PURE__ */ React.createElement("span", { className: row.status === "critical" ? "text-rose-300 font-bold" : row.status === "low" ? "text-amber-300 font-bold" : "text-emerald-300" }, row.bar.toFixed(1), " \u0431\u0430\u0440 \xB7 ", row.status === "critical" ? "\u043A\u0440\u0438\u0442\u0438\u0447\u043D\u043E" : row.status === "low" ? "\u043D\u0438\u0436\u0435 \u043D\u043E\u0440\u043C\u044B" : "\u043D\u043E\u0440\u043C\u0430"))), /* @__PURE__ */ React.createElement("div", { className: "text-[9px] text-slate-500 leading-snug" }, "\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440 \u043B\u043E\u0432\u0438\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0433\u0440\u0443\u0431\u044B\u0435 \u0434\u0435\u0444\u0435\u043A\u0442\u044B. \u0422\u043E\u0447\u043D\u0443\u044E \u043A\u0430\u0440\u0442\u0438\u043D\u0443 \u0437\u0430\u0434\u0438\u0440\u043E\u0432 \u0434\u0430\u0451\u0442 \u044D\u043D\u0434\u043E\u0441\u043A\u043E\u043F (\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0441 \u043A\u043B\u0430\u0441\u0441\u0430 Comfort).")) : /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        onClick: runCompressionTest,
+        disabled: !canInspectPhysicalCar,
+        className: "w-full py-2 bg-amber-600 hover:bg-amber-500 text-slate-950 font-black rounded-xl text-[11px] active:scale-95 transition disabled:opacity-40"
+      },
+      "\u0418\u0437\u043C\u0435\u0440\u0438\u0442\u044C \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044E (800 \u20BD)"
+    )) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-4 gap-1.5" }, [1, 2, 3, 4].map((cylinder) => /* @__PURE__ */ React.createElement("button", { key: cylinder, onClick: () => inspectCylinder(cylinder), disabled: !canUseEndoscope, className: `py-1.5 rounded-lg border text-[10px] font-mono disabled:opacity-40 ${endoscopeInspection.cylinder === cylinder ? "bg-emerald-950 border-emerald-400 text-emerald-300" : "bg-slate-950 border-slate-800 text-slate-400"}` }, "\u0426\u0438\u043B. #", cylinder))), /* @__PURE__ */ React.createElement(
       BorescopeViewer,
       {
         cylinder: endoscopeInspection.cylinder,
@@ -24229,7 +24324,14 @@ function App() {
             className: "shrink-0 px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 rounded-xl text-[11px] font-bold transition active:scale-95"
           },
           "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C (1 500 \u20BD)"
-        )) : null, targetCar.hasEmulsion === true ? /* @__PURE__ */ React.createElement("div", { className: "bg-rose-950/40 border border-rose-500/40 p-3 rounded-2xl space-y-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-rose-300 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-droplet text-rose-400" }), /* @__PURE__ */ React.createElement("span", null, "\u0414\u0435\u0444\u0435\u043A\u0442 \u0413\u0411\u0426: \u044D\u043C\u0443\u043B\u044C\u0441\u0438\u044F / \u043F\u0440\u043E\u0433\u0430\u0440 \u043F\u0440\u043E\u043A\u043B\u0430\u0434\u043A\u0438")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-rose-400/80 font-mono" }, "\u0429\u0443\u043F \u043C\u0430\u0441\u043B\u0430")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400" }, "\u0410\u043D\u0442\u0438\u0444\u0440\u0438\u0437 \u043F\u043E\u043F\u0430\u0434\u0430\u0435\u0442 \u0432 \u043C\u0430\u0441\u043B\u044F\u043D\u044B\u0435 \u043A\u0430\u043D\u0430\u043B\u044B (\u0431\u0435\u043B\u0430\u044F \u044D\u043C\u0443\u043B\u044C\u0441\u0438\u044F). \u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u0434\u0435\u043C\u043E\u043D\u0442\u0430\u0436 \u0413\u0411\u0426, \u0448\u043B\u0438\u0444\u043E\u0432\u043A\u0430 \u043F\u0440\u0438\u0432\u0430\u043B\u043E\u0447\u043D\u043E\u0439 \u043F\u043B\u043E\u0441\u043A\u043E\u0441\u0442\u0438 \u0438 \u0437\u0430\u043C\u0435\u043D\u0430 \u043F\u0440\u043E\u043A\u043B\u0430\u0434\u043A\u0438."), (player.equipment?.garageTier || 0) < 3 ? /* @__PURE__ */ React.createElement("div", { className: "space-y-1" }, /* @__PURE__ */ React.createElement(
+        )) : null, targetCar.tier === "budget" && /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950 border border-slate-800 rounded-2xl space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-slate-200 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-gauge-high text-amber-400" }), /* @__PURE__ */ React.createElement("span", null, "\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-500 font-mono" }, "\u0426\u041F\u0413 / \u043A\u043B\u0430\u043F\u0430\u043D\u044B")), targetCar.compressionChecked && Array.isArray(targetCar.compressionData) ? /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] font-mono" }, targetCar.compressionData.map((d) => /* @__PURE__ */ React.createElement("div", { key: d.cylinder, className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-500" }, "\u0426\u0438\u043B. #", d.cylinder), /* @__PURE__ */ React.createElement("span", { className: d.status === "critical" ? "text-rose-300 font-bold" : d.status === "low" ? "text-amber-300 font-bold" : "text-emerald-300" }, d.bar.toFixed(1), " \u0431\u0430\u0440")))) : /* @__PURE__ */ React.createElement(
+          "button",
+          {
+            onClick: () => runWorkbenchDefectInspection(targetCar.id, "compression"),
+            className: "w-full py-2 bg-amber-600/20 hover:bg-amber-600 border border-amber-500/40 text-amber-300 hover:text-slate-950 font-bold rounded-xl text-[11px] active:scale-95 transition"
+          },
+          "\u0418\u0437\u043C\u0435\u0440\u0438\u0442\u044C \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044E (800 \u20BD)"
+        )), targetCar.hasEmulsion === true ? /* @__PURE__ */ React.createElement("div", { className: "bg-rose-950/40 border border-rose-500/40 p-3 rounded-2xl space-y-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-rose-300 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-droplet text-rose-400" }), /* @__PURE__ */ React.createElement("span", null, "\u0414\u0435\u0444\u0435\u043A\u0442 \u0413\u0411\u0426: \u044D\u043C\u0443\u043B\u044C\u0441\u0438\u044F / \u043F\u0440\u043E\u0433\u0430\u0440 \u043F\u0440\u043E\u043A\u043B\u0430\u0434\u043A\u0438")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-rose-400/80 font-mono" }, "\u0429\u0443\u043F \u043C\u0430\u0441\u043B\u0430")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400" }, "\u0410\u043D\u0442\u0438\u0444\u0440\u0438\u0437 \u043F\u043E\u043F\u0430\u0434\u0430\u0435\u0442 \u0432 \u043C\u0430\u0441\u043B\u044F\u043D\u044B\u0435 \u043A\u0430\u043D\u0430\u043B\u044B (\u0431\u0435\u043B\u0430\u044F \u044D\u043C\u0443\u043B\u044C\u0441\u0438\u044F). \u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u0434\u0435\u043C\u043E\u043D\u0442\u0430\u0436 \u0413\u0411\u0426, \u0448\u043B\u0438\u0444\u043E\u0432\u043A\u0430 \u043F\u0440\u0438\u0432\u0430\u043B\u043E\u0447\u043D\u043E\u0439 \u043F\u043B\u043E\u0441\u043A\u043E\u0441\u0442\u0438 \u0438 \u0437\u0430\u043C\u0435\u043D\u0430 \u043F\u0440\u043E\u043A\u043B\u0430\u0434\u043A\u0438."), (player.equipment?.garageTier || 0) < 3 ? /* @__PURE__ */ React.createElement("div", { className: "space-y-1" }, /* @__PURE__ */ React.createElement(
           "button",
           {
             disabled: true,
