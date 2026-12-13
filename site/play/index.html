@@ -7831,9 +7831,10 @@
         isBlocked: false,
         usedDefectArgs: [],
         minFloorPrice: initialSellerFloor,
-        // Текущий пол — это уже достижимый минимум, а не стартовая планка продавца:
-        // иначе первый же аргумент «прилипает» к currentFloor и все следующие упираются в дно.
-        currentFloor: absoluteFloor,
+        // Психологическая планка продавца (мягкий пол). Торг опускает её к absoluteFloor
+        // по мере аргументов; в чате пересчитывается детерминированно, чтобы старые сейвы
+        // с «упёршимся» полом не ломали первый аргумент.
+        currentFloor: initialSellerFloor,
         absoluteFloor: absoluteFloor,
         paint,
         hidden,
@@ -9024,7 +9025,8 @@
 
       // Выявление инсайдерского компромата (25% шанс)
       let insiderInfo = null;
-      let newCurrentFloor = car.currentFloor || car.minFloorPrice;
+        // Стартуем от изначальной планки: инсайд должен снижать её, а не «упёршийся» пол.
+        let newCurrentFloor = car.minFloorPrice || car.currentFloor;
       const roll = customRng();
       if (roll < cfg.INSIDER_CHANCE) {
         const discountRub = Math.round(((car.askingPrice || 1000000) * cfg.INSIDER_DISCOUNT_PCT) / 5000) * 5000;
@@ -17219,7 +17221,8 @@
       const engineRpmRef = useRef(850);
       const isPedalActiveRef = useRef(false);
       // P2: троттлинг подсказки «Мало данных» — не спамим плашкой при повторных нажатиях вердикта
-      const engineLoadHintRef = useRef(0);
+      // (ключ — выбранный узел, чтобы переключение на другой узел объяснялось сразу).
+      const engineLoadHintRef = useRef({ key: '', at: 0 });
       const rpmAnimFrameRef = useRef(null);
       const lastRpmTimeRef = useRef(performance.now());
 
@@ -20427,9 +20430,12 @@
           const hintText = anyNodeLoaded
             ? `Под нагрузкой прослушан другой узел, а сейчас выбран «${nodeTitle}». Перегазуйте до 2500 об/мин, удерживая щуп именно на нём.`
             : `Перегазуйте до 2500 об/мин, удерживая щуп на «${nodeTitle}», и повторите вердикт.`;
+          // Переключение на другой узел объясняем сразу, повтор того же — не чаще раза в 8 секунд.
+          const hintKey = `${engineInspection.selectedNode}|${anyNodeLoaded ? 1 : 0}`;
+          const lastHint = engineLoadHintRef.current || { key: '', at: 0 };
           const nowHint = Date.now();
-          if (nowHint - (engineLoadHintRef.current || 0) > 8000) {
-            engineLoadHintRef.current = nowHint;
+          if (lastHint.key !== hintKey || nowHint - lastHint.at > 8000) {
+            engineLoadHintRef.current = { key: hintKey, at: nowHint };
             showPush('Мало данных', hintText);
           }
           return; // без attempts++ и без штрафа
@@ -21636,7 +21642,7 @@
           return c;
         }));
         checkAchievements('ecu_hacker');
-        showPush('PROS Адаптация!', `Активированы скрытые опции (+8..15% к цене${itLevel > 0 ? `, IT-Диагност: ещё +${Math.round(itLevel * 15)}%` : ''}) и сгенерирован Экспертный сертификат!`);
+        showPush('PROS Адаптация!', `Активированы скрытые опции (+8..15% к цене${itLevel > 0 ? `, IT-Диагност: ещё +${Math.round(itLevel * 3)}%` : ''}) и сгенерирован Экспертный сертификат!`);
       };
 
       const handleLegacyAmnesty = (carId) => {
@@ -23550,10 +23556,13 @@
             liveCar.absoluteFloor || Math.round((baseAsking * Math.max(0.70, (arch.minFloorPct || 0.88) - 0.12)) / 500) * 500
           );
 
-          // Старые сейвы могли сохранить currentFloor = стартовая планка.
-          // Для торга используем именно достижимый абсолютный пол, иначе первый аргумент
-          // снова «прилипает» к старой планке и следующие упираются в дно.
-          let currentFloor = absoluteFloor;
+          // Психологическая планка продавца («мягкий» пол): детерминированно от asking и
+          // архетипа, чтобы старые сейвы с сохранённым «упёршимся» полом не ломали торг.
+          // Инсайд «срочно нужны деньги» снижает её на сохранённую сумму, но не ниже absoluteFloor.
+          const archFloorPct = Math.max(0.60, Math.min(0.98, Number(arch.minFloorPct) || 0.88));
+          const archStartFloor = Math.min(roundPrice(baseAsking * archFloorPct), updatedAgreedPrice);
+          const insiderFloorDiscount = Math.max(0, Number(liveCar.inspectorReport?.insider?.discountRub) || 0);
+          let currentFloor = Math.max(absoluteFloor, roundPrice(archStartFloor - insiderFloorDiscount));
           const isAtFloor = updatedAgreedPrice <= currentFloor || updatedAgreedPrice <= absoluteFloor;
           const negotiationRoll = Math.random();
           const concessionFactor = 0.88 + negotiationRoll * 0.24;
@@ -28709,8 +28718,12 @@
                                     <span className="font-bold text-indigo-300 flex items-center gap-1.5">
                                       <i className="fa-solid fa-brain text-indigo-400"></i> Тактика торга:
                                     </span>
-                                    <span className="text-[10px] text-indigo-400 font-mono">
-                                      Мин. порог: ~{Math.round(selectedCar.minFloorPrice || selectedCar.currentFloor || selectedCar.absoluteFloor || selectedCarPrice * 0.7).toLocaleString()} ₽
+                            <span className="text-[10px] text-indigo-400 font-mono">
+                              Мин. порог: ~{(() => {
+                                const floors = [selectedCar.minFloorPrice, selectedCar.currentFloor, selectedCar.absoluteFloor]
+                                  .map(Number).filter((v) => v > 0);
+                                return Math.round(floors.length ? Math.min(...floors) : selectedCarPrice * 0.7).toLocaleString();
+                              })()} ₽
                                     </span>
                                   </div>
                                   <p className="text-[11px] leading-relaxed text-slate-300">

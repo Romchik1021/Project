@@ -6989,9 +6989,10 @@ function generateCarLot(index = 1, forceCity = null, forceCategory = null, playe
     isBlocked: false,
     usedDefectArgs: [],
     minFloorPrice: initialSellerFloor,
-    // Текущий пол — это уже достижимый минимум, а не стартовая планка продавца:
-    // иначе первый же аргумент «прилипает» к currentFloor и все следующие упираются в дно.
-    currentFloor: absoluteFloor,
+    // Психологическая планка продавца (мягкий пол). Торг опускает её к absoluteFloor
+    // по мере аргументов; в чате пересчитывается детерминированно, чтобы старые сейвы
+    // с «упёршимся» полом не ломали первый аргумент.
+    currentFloor: initialSellerFloor,
     absoluteFloor,
     paint,
     hidden,
@@ -8052,7 +8053,7 @@ function performRemoteInspection(car, player, customRng = Math.random) {
     });
   }
   let insiderInfo = null;
-  let newCurrentFloor = car.currentFloor || car.minFloorPrice;
+  let newCurrentFloor = car.minFloorPrice || car.currentFloor;
   const roll = customRng();
   if (roll < cfg.INSIDER_CHANCE) {
     const discountRub = Math.round((car.askingPrice || 1e6) * cfg.INSIDER_DISCOUNT_PCT / 5e3) * 5e3;
@@ -14624,7 +14625,7 @@ function App() {
   const [isPedalActive, setIsPedalActive] = useState(false);
   const engineRpmRef = useRef(850);
   const isPedalActiveRef = useRef(false);
-  const engineLoadHintRef = useRef(0);
+  const engineLoadHintRef = useRef({ key: "", at: 0 });
   const rpmAnimFrameRef = useRef(null);
   const lastRpmTimeRef = useRef(performance.now());
   useEffect(() => {
@@ -17447,9 +17448,11 @@ function App() {
       }[engineInspection.selectedNode] || "\u0432\u044B\u0431\u0440\u0430\u043D\u043D\u044B\u0439 \u0443\u0437\u0435\u043B";
       const anyNodeLoaded = Object.values(engineInspection.loadedNodes || {}).some(Boolean);
       const hintText = anyNodeLoaded ? `\u041F\u043E\u0434 \u043D\u0430\u0433\u0440\u0443\u0437\u043A\u043E\u0439 \u043F\u0440\u043E\u0441\u043B\u0443\u0448\u0430\u043D \u0434\u0440\u0443\u0433\u043E\u0439 \u0443\u0437\u0435\u043B, \u0430 \u0441\u0435\u0439\u0447\u0430\u0441 \u0432\u044B\u0431\u0440\u0430\u043D \xAB${nodeTitle}\xBB. \u041F\u0435\u0440\u0435\u0433\u0430\u0437\u0443\u0439\u0442\u0435 \u0434\u043E 2500 \u043E\u0431/\u043C\u0438\u043D, \u0443\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u044F \u0449\u0443\u043F \u0438\u043C\u0435\u043D\u043D\u043E \u043D\u0430 \u043D\u0451\u043C.` : `\u041F\u0435\u0440\u0435\u0433\u0430\u0437\u0443\u0439\u0442\u0435 \u0434\u043E 2500 \u043E\u0431/\u043C\u0438\u043D, \u0443\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u044F \u0449\u0443\u043F \u043D\u0430 \xAB${nodeTitle}\xBB, \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u0432\u0435\u0440\u0434\u0438\u043A\u0442.`;
+      const hintKey = `${engineInspection.selectedNode}|${anyNodeLoaded ? 1 : 0}`;
+      const lastHint = engineLoadHintRef.current || { key: "", at: 0 };
       const nowHint = Date.now();
-      if (nowHint - (engineLoadHintRef.current || 0) > 8e3) {
-        engineLoadHintRef.current = nowHint;
+      if (lastHint.key !== hintKey || nowHint - lastHint.at > 8e3) {
+        engineLoadHintRef.current = { key: hintKey, at: nowHint };
         showPush("\u041C\u0430\u043B\u043E \u0434\u0430\u043D\u043D\u044B\u0445", hintText);
       }
       return;
@@ -18606,7 +18609,7 @@ function App() {
       return c;
     }));
     checkAchievements("ecu_hacker");
-    showPush("PROS \u0410\u0434\u0430\u043F\u0442\u0430\u0446\u0438\u044F!", `\u0410\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u043D\u044B \u0441\u043A\u0440\u044B\u0442\u044B\u0435 \u043E\u043F\u0446\u0438\u0438 (+8..15% \u043A \u0446\u0435\u043D\u0435${itLevel > 0 ? `, IT-\u0414\u0438\u0430\u0433\u043D\u043E\u0441\u0442: \u0435\u0449\u0451 +${Math.round(itLevel * 15)}%` : ""}) \u0438 \u0441\u0433\u0435\u043D\u0435\u0440\u0438\u0440\u043E\u0432\u0430\u043D \u042D\u043A\u0441\u043F\u0435\u0440\u0442\u043D\u044B\u0439 \u0441\u0435\u0440\u0442\u0438\u0444\u0438\u043A\u0430\u0442!`);
+    showPush("PROS \u0410\u0434\u0430\u043F\u0442\u0430\u0446\u0438\u044F!", `\u0410\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u043D\u044B \u0441\u043A\u0440\u044B\u0442\u044B\u0435 \u043E\u043F\u0446\u0438\u0438 (+8..15% \u043A \u0446\u0435\u043D\u0435${itLevel > 0 ? `, IT-\u0414\u0438\u0430\u0433\u043D\u043E\u0441\u0442: \u0435\u0449\u0451 +${Math.round(itLevel * 3)}%` : ""}) \u0438 \u0441\u0433\u0435\u043D\u0435\u0440\u0438\u0440\u043E\u0432\u0430\u043D \u042D\u043A\u0441\u043F\u0435\u0440\u0442\u043D\u044B\u0439 \u0441\u0435\u0440\u0442\u0438\u0444\u0438\u043A\u0430\u0442!`);
   };
   const handleLegacyAmnesty = (carId) => {
     if (!tryAcquireActionLock(600)) return;
@@ -20026,7 +20029,10 @@ function App() {
         roundPrice(baseAsking * 0.7),
         liveCar.absoluteFloor || Math.round(baseAsking * Math.max(0.7, (arch.minFloorPct || 0.88) - 0.12) / 500) * 500
       );
-      let currentFloor = absoluteFloor;
+      const archFloorPct = Math.max(0.6, Math.min(0.98, Number(arch.minFloorPct) || 0.88));
+      const archStartFloor = Math.min(roundPrice(baseAsking * archFloorPct), updatedAgreedPrice);
+      const insiderFloorDiscount = Math.max(0, Number(liveCar.inspectorReport?.insider?.discountRub) || 0);
+      let currentFloor = Math.max(absoluteFloor, roundPrice(archStartFloor - insiderFloorDiscount));
       const isAtFloor = updatedAgreedPrice <= currentFloor || updatedAgreedPrice <= absoluteFloor;
       const negotiationRoll = Math.random();
       const concessionFactor = 0.88 + negotiationRoll * 0.24;
@@ -23113,7 +23119,10 @@ function App() {
           },
           /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-wand-magic-sparkles" }),
           /* @__PURE__ */ React.createElement("span", null, isAiOpen ? "\u0421\u043A\u0440\u044B\u0442\u044C \u0441\u043E\u0432\u0435\u0442" : "\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u0430\u043D\u0430\u043B\u0438\u0437 \u0418\u0418")
-        )), isAiOpen && /* @__PURE__ */ React.createElement("div", { className: "p-3.5 rounded-2xl bg-indigo-950/40 border border-indigo-500/40 text-xs space-y-2 text-indigo-200 animate-fadeIn" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "font-bold text-indigo-300 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-brain text-indigo-400" }), " \u0422\u0430\u043A\u0442\u0438\u043A\u0430 \u0442\u043E\u0440\u0433\u0430:"), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-indigo-400 font-mono" }, "\u041C\u0438\u043D. \u043F\u043E\u0440\u043E\u0433: ~", Math.round(selectedCar2.minFloorPrice || selectedCar2.currentFloor || selectedCar2.absoluteFloor || selectedCarPrice * 0.7).toLocaleString(), " \u20BD")), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] leading-relaxed text-slate-300" }, sellerArch.toLowerCase().includes("\u0434\u0435\u0434") ? "\u041A\u043E\u043D\u0441\u0435\u0440\u0432\u0430\u0442\u043E\u0440. \u041D\u0435 \u0434\u0430\u0432\u0438\u0442\u0435 \u0442\u0435\u0445\u043D\u0438\u0447\u0435\u0441\u043A\u0438\u043C\u0438 \u0442\u0435\u0440\u043C\u0438\u043D\u0430\u043C\u0438, \u0432\u0435\u0436\u043B\u0438\u0432\u043E \u0443\u043A\u0430\u0436\u0438\u0442\u0435 \u043D\u0430 \u0432\u043E\u0437\u0440\u0430\u0441\u0442\u043D\u044B\u0435 \u043D\u044E\u0430\u043D\u0441\u044B \u0438 \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442\u0435 \u0437\u0430\u0431\u0440\u0430\u0442\u044C \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0437\u0430 \u043D\u0430\u043B\u0438\u0447\u043D\u044B\u0435. \u041E\u043F\u0442\u0438\u043C\u0430\u043B\u044C\u043D\u044B\u0439 \u0442\u043E\u0440\u0433: -7..-12%." : sellerArch.toLowerCase().includes("\u0441\u0440\u043E\u0447") ? "\u0421\u0440\u043E\u0447\u043D\u043E \u043D\u0443\u0436\u043D\u044B \u0434\u0435\u043D\u044C\u0433\u0438! \u0413\u043E\u0442\u043E\u0432 \u0441\u043A\u0438\u0434\u044B\u0432\u0430\u0442\u044C \u0431\u044B\u0441\u0442\u0440\u043E \u043F\u0440\u0438 \u0432\u0438\u0434\u0435 \u0440\u0435\u0430\u043B\u044C\u043D\u043E\u0433\u043E \u043F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044F \u0441 \u0434\u0435\u043D\u044C\u0433\u0430\u043C\u0438 \u043D\u0430 \u0440\u0443\u043A\u0430\u0445. \u0420\u0435\u043A\u043E\u043C\u0435\u043D\u0434\u0443\u0435\u043C\u044B\u0439 \u0448\u0430\u0433: -15% \u0441\u0440\u0430\u0437\u0443." : sellerArch.toLowerCase().includes("\u0434\u0435\u0432\u0443\u0448\u043A") ? "\u041E\u0431\u0440\u0430\u0442\u0438\u0442\u0435 \u0432\u043D\u0438\u043C\u0430\u043D\u0438\u0435 \u043D\u0430 \u043A\u043E\u0441\u043C\u0435\u0442\u0438\u043A\u0443 \u0438 \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435 \u0441\u0430\u043B\u043E\u043D\u0430. \u041F\u0440\u043E\u044F\u0432\u0438\u0442\u0435 \u0432\u0435\u0436\u043B\u0438\u0432\u043E\u0441\u0442\u044C \u0438 \u0443\u0432\u0435\u0440\u0435\u043D\u043D\u043E\u0441\u0442\u044C. \u0422\u043E\u0440\u0433 \u0443\u043C\u0435\u0440\u0435\u043D\u043D\u044B\u0439: -5..-8%." : isHardBargain ? "\u0417\u043D\u0430\u0435\u0442 \u0446\u0435\u043D\u0443 \u043A\u0430\u0436\u0434\u043E\u0439 \u0434\u0435\u0442\u0430\u043B\u0438. \u0410\u0440\u0433\u0443\u043C\u0435\u043D\u0442\u0438\u0440\u0443\u0439\u0442\u0435 \u0442\u043E\u043B\u044C\u043A\u043E \u0440\u0435\u0430\u043B\u044C\u043D\u044B\u043C\u0438 \u0434\u0435\u0444\u0435\u043A\u0442\u0430\u043C\u0438 \u043F\u043E \u043A\u0443\u0437\u043E\u0432\u0443 \u0438 \u042D\u0411\u0423, \u0438\u043D\u0430\u0447\u0435 \u043F\u0440\u0435\u0440\u0432\u0451\u0442 \u043F\u0435\u0440\u0435\u0433\u043E\u0432\u043E\u0440\u044B. \u0420\u0435\u0430\u043B\u044C\u043D\u044B\u0439 \u043A\u043E\u0440\u0438\u0434\u043E\u0440: -3..-5%." : "\u0413\u043E\u0442\u043E\u0432 \u043E\u0431\u0441\u0443\u0436\u0434\u0430\u0442\u044C \u0446\u0435\u043D\u0443, \u0435\u0441\u043B\u0438 \u0443\u043A\u0430\u0437\u0430\u0442\u044C \u043D\u0430 \u0434\u0435\u0444\u0435\u043A\u0442\u044B \u043F\u043E\u0434\u0432\u0435\u0441\u043A\u0438 \u0438 \u041B\u041A\u041F. \u041E\u043F\u0442\u0438\u043C\u0430\u043B\u044C\u043D\u044B\u0439 \u0442\u043E\u0440\u0433: -8..-10%.")))), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-3xl p-4 shadow-xl flex flex-col sm:flex-row gap-3" }, /* @__PURE__ */ React.createElement(
+        )), isAiOpen && /* @__PURE__ */ React.createElement("div", { className: "p-3.5 rounded-2xl bg-indigo-950/40 border border-indigo-500/40 text-xs space-y-2 text-indigo-200 animate-fadeIn" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "font-bold text-indigo-300 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-brain text-indigo-400" }), " \u0422\u0430\u043A\u0442\u0438\u043A\u0430 \u0442\u043E\u0440\u0433\u0430:"), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-indigo-400 font-mono" }, "\u041C\u0438\u043D. \u043F\u043E\u0440\u043E\u0433: ~", (() => {
+          const floors = [selectedCar2.minFloorPrice, selectedCar2.currentFloor, selectedCar2.absoluteFloor].map(Number).filter((v) => v > 0);
+          return Math.round(floors.length ? Math.min(...floors) : selectedCarPrice * 0.7).toLocaleString();
+        })(), " \u20BD")), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] leading-relaxed text-slate-300" }, sellerArch.toLowerCase().includes("\u0434\u0435\u0434") ? "\u041A\u043E\u043D\u0441\u0435\u0440\u0432\u0430\u0442\u043E\u0440. \u041D\u0435 \u0434\u0430\u0432\u0438\u0442\u0435 \u0442\u0435\u0445\u043D\u0438\u0447\u0435\u0441\u043A\u0438\u043C\u0438 \u0442\u0435\u0440\u043C\u0438\u043D\u0430\u043C\u0438, \u0432\u0435\u0436\u043B\u0438\u0432\u043E \u0443\u043A\u0430\u0436\u0438\u0442\u0435 \u043D\u0430 \u0432\u043E\u0437\u0440\u0430\u0441\u0442\u043D\u044B\u0435 \u043D\u044E\u0430\u043D\u0441\u044B \u0438 \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442\u0435 \u0437\u0430\u0431\u0440\u0430\u0442\u044C \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0437\u0430 \u043D\u0430\u043B\u0438\u0447\u043D\u044B\u0435. \u041E\u043F\u0442\u0438\u043C\u0430\u043B\u044C\u043D\u044B\u0439 \u0442\u043E\u0440\u0433: -7..-12%." : sellerArch.toLowerCase().includes("\u0441\u0440\u043E\u0447") ? "\u0421\u0440\u043E\u0447\u043D\u043E \u043D\u0443\u0436\u043D\u044B \u0434\u0435\u043D\u044C\u0433\u0438! \u0413\u043E\u0442\u043E\u0432 \u0441\u043A\u0438\u0434\u044B\u0432\u0430\u0442\u044C \u0431\u044B\u0441\u0442\u0440\u043E \u043F\u0440\u0438 \u0432\u0438\u0434\u0435 \u0440\u0435\u0430\u043B\u044C\u043D\u043E\u0433\u043E \u043F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044F \u0441 \u0434\u0435\u043D\u044C\u0433\u0430\u043C\u0438 \u043D\u0430 \u0440\u0443\u043A\u0430\u0445. \u0420\u0435\u043A\u043E\u043C\u0435\u043D\u0434\u0443\u0435\u043C\u044B\u0439 \u0448\u0430\u0433: -15% \u0441\u0440\u0430\u0437\u0443." : sellerArch.toLowerCase().includes("\u0434\u0435\u0432\u0443\u0448\u043A") ? "\u041E\u0431\u0440\u0430\u0442\u0438\u0442\u0435 \u0432\u043D\u0438\u043C\u0430\u043D\u0438\u0435 \u043D\u0430 \u043A\u043E\u0441\u043C\u0435\u0442\u0438\u043A\u0443 \u0438 \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435 \u0441\u0430\u043B\u043E\u043D\u0430. \u041F\u0440\u043E\u044F\u0432\u0438\u0442\u0435 \u0432\u0435\u0436\u043B\u0438\u0432\u043E\u0441\u0442\u044C \u0438 \u0443\u0432\u0435\u0440\u0435\u043D\u043D\u043E\u0441\u0442\u044C. \u0422\u043E\u0440\u0433 \u0443\u043C\u0435\u0440\u0435\u043D\u043D\u044B\u0439: -5..-8%." : isHardBargain ? "\u0417\u043D\u0430\u0435\u0442 \u0446\u0435\u043D\u0443 \u043A\u0430\u0436\u0434\u043E\u0439 \u0434\u0435\u0442\u0430\u043B\u0438. \u0410\u0440\u0433\u0443\u043C\u0435\u043D\u0442\u0438\u0440\u0443\u0439\u0442\u0435 \u0442\u043E\u043B\u044C\u043A\u043E \u0440\u0435\u0430\u043B\u044C\u043D\u044B\u043C\u0438 \u0434\u0435\u0444\u0435\u043A\u0442\u0430\u043C\u0438 \u043F\u043E \u043A\u0443\u0437\u043E\u0432\u0443 \u0438 \u042D\u0411\u0423, \u0438\u043D\u0430\u0447\u0435 \u043F\u0440\u0435\u0440\u0432\u0451\u0442 \u043F\u0435\u0440\u0435\u0433\u043E\u0432\u043E\u0440\u044B. \u0420\u0435\u0430\u043B\u044C\u043D\u044B\u0439 \u043A\u043E\u0440\u0438\u0434\u043E\u0440: -3..-5%." : "\u0413\u043E\u0442\u043E\u0432 \u043E\u0431\u0441\u0443\u0436\u0434\u0430\u0442\u044C \u0446\u0435\u043D\u0443, \u0435\u0441\u043B\u0438 \u0443\u043A\u0430\u0437\u0430\u0442\u044C \u043D\u0430 \u0434\u0435\u0444\u0435\u043A\u0442\u044B \u043F\u043E\u0434\u0432\u0435\u0441\u043A\u0438 \u0438 \u041B\u041A\u041F. \u041E\u043F\u0442\u0438\u043C\u0430\u043B\u044C\u043D\u044B\u0439 \u0442\u043E\u0440\u0433: -8..-10%.")))), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-3xl p-4 shadow-xl flex flex-col sm:flex-row gap-3" }, /* @__PURE__ */ React.createElement(
           "button",
           {
             onClick: () => handleInspectCar(selectedCar2),
