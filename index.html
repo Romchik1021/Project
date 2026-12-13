@@ -6857,6 +6857,18 @@
       return base + levelBonus;
     }
 
+    // P1 (item 7): дисконт сбыта для дорогих тиров. Чем выше класс, тем заметнее
+    // «печатный станок» от одной перепродажи, поэтому покупатель платит чуть меньше.
+    // Мягкие значения; при перекосе баланса тьюнить здесь.
+    const HIGH_TIER_SALE_DISCOUNT = {
+      premium: 0.96,
+      sport: 0.95,
+      luxury: 0.93
+    };
+    function getHighTierSaleDiscount(tier) {
+      return HIGH_TIER_SALE_DISCOUNT[tier] || 1;
+    }
+
     function getCarBaseMarketValue(car) {
       return Math.max(1000,
         Number(car?.baseMarketValue) ||
@@ -18016,6 +18028,12 @@
           selected.patience = Math.max(1, selected.patience - (Math.random() < 0.5 ? 2 : 1)); // Потеря 1–2 терпения
         }
 
+        // P1 (item 7): дорогие тиры (premium/sport/luxury) уходят покупателю с дисконтом.
+        // Это сглаживает мгновенный скачок капитала при перепродаже дорогого хай-тира.
+        // Коэффициенты намеренно мягкие и легко тьюнятся балансой.
+        const highTierSaleDiscount = getHighTierSaleDiscount(car.tier || car.category);
+        buyerOffer = Math.round(buyerOffer * highTierSaleDiscount);
+
         // Жесткое ограничение: оффер покупателя ни при каких условиях не превышает цену выставления
         buyerOffer = roundPrice(Math.min(buyerOffer, asking));
         buyerOffer = Math.max(500, buyerOffer);
@@ -24387,7 +24405,9 @@
         };
         const [minFactor, maxFactor] = styleRanges[contract.clientStyle] || styleRanges.careful;
         const clientFactor = minFactor + Math.random() * (maxFactor - minFactor);
-        const targetPrice = Math.min(saleLimit, Math.round((car.currentValue || car.marketValue || 50000) * clientFactor * conditionFactor / 1000) * 1000);
+        // P1 (item 7): единый дисконт сбыта для дорогих тиров (см. getHighTierSaleDiscount).
+        const tierDiscount = getHighTierSaleDiscount(car.tier || car.category);
+        const targetPrice = Math.min(saleLimit, Math.round((car.currentValue || car.marketValue || 50000) * clientFactor * conditionFactor * tierDiscount / 1000) * 1000);
         const customPrice = Number(car.customSellingPrice) || targetPrice;
 
         if (customPrice > contract.budget * 1.08 && Math.random() < 0.55) {
@@ -30256,7 +30276,7 @@
                         </div>
                         <div className={`flex justify-between text-[9px] font-medium ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-500'}`}>
                           <span>Вложено: <b className={settings.theme === 'light' ? 'text-slate-700' : 'text-slate-300'}>{baseCost.toLocaleString()} ₽</b></span>
-                          <span>Рынок: <b className="text-amber-400">{effectiveMarket.toLocaleString()} ₽</b></span>
+                          <span>Рыночная оценка: <b className="text-amber-400">{effectiveMarket.toLocaleString()} ₽</b></span>
                         </div>
 
                         <button
@@ -30308,6 +30328,10 @@
                               <div className={`text-[9px] uppercase font-bold tracking-wider ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>Вложено</div>
                               <div className="text-sm font-black font-mono mt-0.5">{baseCost.toLocaleString()} ₽</div>
                             </div>
+                          </div>
+
+                          <div className={`text-[10px] leading-snug ${settings.theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>
+                            Паспортная цена — справочная базовая. <b className={settings.theme === 'light' ? 'text-slate-700' : 'text-slate-200'}>Итоговая оценка</b> — сколько авто стоит с учётом состояния, дефектов и бонусов; от неё считается потолок продажи. В разных окнах могут показываться паспортная и итоговая цифры — это не расхождение, а разные базы.
                           </div>
 
                           <div className={`overflow-hidden rounded-xl border ${settings.theme === 'light' ? 'border-slate-200' : 'border-slate-800'}`}>
@@ -37619,6 +37643,10 @@
                           +{dailyReportModal.summary.totalIncome.toLocaleString()} ₽
                         </span>
                       </div>
+                    </div>
+
+                    <div className="text-[10px] text-slate-400 leading-snug px-1">
+                      Доходы — это поступления на счёт (выручка и подработка); они же отражаются в истории П-Банка. Чистый результат суток с учётом расходов — в «Сальдо за сутки».
                     </div>
 
                     {/* Расходы */}

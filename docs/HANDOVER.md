@@ -1,6 +1,6 @@
 # HANDOVER — передача проекта «Барыга: Автоимперия»
 
-Дата снимка: **2026-12-13**. Ветка: `main`. Версия: **`versionCode 123`, `versionName 1.0.8`**. Свежий AAB — **19:26** (P0-фиксы торга/разбора/уведомлений + фикс старых сейвов); размер **56 068 329** байт, SHA-256 `AA80E6AF378889E353104DC1964C0334A8385B420818F35F579DAA97B25A1FD1`. Свежий APK — **19:26**; размер **111 216 440** байт, SHA-256 `65CD791D46D07D2D13BE3445D78AE5050DE4246E21D4E1B48275AF07D8B90BB1`. Залить AAB в RuStore; APK — для локального теста.
+Дата снимка: **2026-12-13**. Ветка: `main`. Версия: **`versionCode 123`, `versionName 1.0.8`**. Свежий AAB — **19:58** (P1: дисконт сбыта high-tier, единая рыночная оценка, уточнения выручки/прибыли); размер **56 069 358** байт, SHA-256 `6E1BBD6E5081A62EAE27684D634C5662EFD926039B0E2198E85C787EA855A402`. Свежий APK — **19:58**; размер **111 222 764** байт, SHA-256 `FAE57B4F7810715CAD7BDA0CA5FFC2AA2265F538F5E4D0992864221534ABD97B`. Залить AAB в RuStore; APK — для локального теста. Внимание: если AAB 123 уже загружен в RuStore, перед заливкой поднимите versionCode.
 
 ## Что это за проект
 
@@ -51,7 +51,7 @@
 ## Тесты, которые уже прогонялись
 
 - Headless Edge + CDP: группировка аргументов, потолок 30%, вилка/точное значение, «Торг исчерпан» на `currentFloor`; ранее — навигация/свайп/Back.
-- V8/esbuild-парсинг android-ассета и `htmlContent.ts`: 0 ошибок; merged manifest AAB 123 — `versionCode="123"`, `versionName="1.0.8"`; AAB SHA-256 `AA80E6AF…`; APK `123` — SHA-256 `65CD791D…`. Yandex Mobile Ads SDK: `8.8.0` (Gradle releaseRuntimeClasspath).
+- V8/esbuild-парсинг android-ассета и `htmlContent.ts`: 0 ошибок; merged manifest AAB 123 — `versionCode="123"`, `versionName="1.0.8"`; AAB SHA-256 `6E1BBD6E…`; APK `123` — SHA-256 `FAE57B4F…`. Yandex Mobile Ads SDK: `8.8.0` (Gradle releaseRuntimeClasspath).
 - Облако: синтетические Telegram/Яндекс-сессии, `save → 200`, `load → 200`, `too_large`/`auth` обрабатываются.
 
 ## Правила, которые нельзя ломать
