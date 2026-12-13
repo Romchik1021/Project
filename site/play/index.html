@@ -4056,7 +4056,8 @@
         REPAIR_PART: { id: 'repair', baseEnergy: 12, floorEnergy: 7, label: 'Ремонт узла' },
         PRO_CODING: { id: 'pro_coding', baseEnergy: 10, floorEnergy: 5, label: 'Кодирование ЭБУ' },
         DETAILING: { id: 'detailing', baseEnergy: 5, floorEnergy: 2, label: 'Мойка и полировка' },
-        AUCTION_BOX: { id: 'auction', baseEnergy: 18, floorEnergy: 10, label: 'Вскрытие бокса' }
+        AUCTION_BOX: { id: 'auction', baseEnergy: 18, floorEnergy: 10, label: 'Вскрытие бокса' },
+        AI_ADVISOR: { id: 'ai_advisor', baseEnergy: 1, floorEnergy: 1, label: 'ИИ-Совет' }
       },
 
       MASTERY_THRESHOLDS: {
@@ -7364,8 +7365,9 @@
       return car;
     }
 
-    function calculateSellerFloors(baseAsking, archetype, car = null) {
-      const luck = 0.98 + Math.random() * 0.04; // 0.98 - 1.02
+    function calculateSellerFloors(baseAsking, archetype, car = null, deterministic = false) {
+      // deterministic = true используют подсказки ИИ: пол продавца не должен «дрожать» между рендерами.
+      const luck = deterministic ? 1 : (0.98 + Math.random() * 0.04); // 0.98 - 1.02
       const pricingCfg = (typeof BALANCE_CONFIG !== 'undefined' && BALANCE_CONFIG.PRICING) ? BALANCE_CONFIG.PRICING : null;
       const tier = car?.tier || car?.category || 'budget';
       const minFloorTier = pricingCfg?.MIN_FLOOR_BY_TIER?.[tier] || 0.88;
@@ -10155,6 +10157,141 @@
         }
         return { ...g, discount: amount, discountLabel };
       });
+    }
+
+    // ── ИИ-Совет: офлайн-разбор лота (детерминированные эвристики, без сети) ──
+    // Даёт тактику по продавцу, реально достижимый порог с учётом оставшихся
+    // аргументов, чистую прибыль (свежая оценка − ремонт − дисконт тира) и риски по осмотру.
+    function getSellerTacticAdvice(car) {
+      const arch = String(car?.seller?.type || '').toLowerCase();
+      const hard = (Number(car?.seller?.stubbornness) || 50) > 60;
+      if (arch.includes('дед')) return 'Консерватор: без технических терминов, вежливо про возраст и «заберу сегодня за наличные». Реальный коридор −7…−12%.';
+      if (arch.includes('сроч')) return 'Срочно нужны деньги: скидывает быстро при виде покупателя с наличными. Первый шаг — сразу −15%.';
+      if (arch.includes('девушк')) return 'Косметика и салон решают: вежливо и уверенно, без давления. Торг умеренный −5…−8%.';
+      if (hard) return 'Знает цену каждой детали: аргументируйте только реальными дефектами кузова и ЭБУ, иначе прервёт переговоры. Коридор −3…−5%.';
+      return 'Готов обсуждать цену: указывайте на дефекты подвески, ЛКП и данные диагностики. Коридор −8…−10%.';
+    }
+
+    // Мягкий (психологический) и абсолютный пол продавца — та же база, что в торге.
+    function getSellerFloorSummary(car) {
+      const asking = Math.max(0, Number(car?.askingPrice) || 0);
+      if (!asking) return { softFloor: 0, absoluteFloor: 0 };
+      const floors = calculateSellerFloors(asking, car?.seller || {}, car, true);
+      const insider = Math.max(0, Number(car?.inspectorReport?.insider?.discountRub) || 0);
+      const absoluteFloor = Math.max(roundPrice(asking * 0.70), Number(floors.absoluteFloor) || 0);
+      const softFloor = Math.max(absoluteFloor, roundPrice((Number(floors.initialFloor) || asking) - insider));
+      return { softFloor, absoluteFloor };
+    }
+
+    // Ожидаемая стоимость ремонта известных дефектов (для чистой прибыли).
+    function getAiRepairEstimate(car, playerObj) {
+      if (!car) return 0;
+      const known = car.knownDefects || [];
+      let sum = 0;
+      const add = (fn) => { try { const v = Number(fn()); if (Number.isFinite(v) && v > 0) sum += v; } catch (e) { } };
+      try {
+        const bodyParts = car.bodyParts || getCarBodyParts(car);
+        const damaged = Object.values(bodyParts || {}).filter(p => p && (p.status === 'bondo' || p.status === 'dent' || p.status === 'scratch'));
+        if (damaged.length) add(() => getBodyRepairQuote(car, damaged, playerObj, true));
+      } catch (e) { }
+      // Раскрываем только то, что игрок уже мог узнать: публичные флаги/knownDefects/коды ЭБУ.
+      // Скрытые поломки (hidden.engineFault) не подсказываем — их ещё нужно найти осмотром.
+      const hasP0016 = (car.obdErrors || []).some((e) => e && e.code === 'P0016');
+      const timingKnown = Boolean(hasP0016 || car.engineChecked);
+      const coveredMechanical = Boolean(
+        car.hasCylinderScuffs || known.includes('cylinder_scoring') ||
+        car.hasRodKnock || car.hasEmulsion || car.hasValveDefect ||
+        (timingKnown && (car.hidden?.engineFault === 'chain' || car.hidden?.engineFault === 'bearing')) ||
+        car.hasInjectorClog || known.includes('carb_jets')
+      );
+      if (car.hasCylinderScuffs || known.includes('cylinder_scoring')) add(() => getCylinderRepairCost(car, playerObj));
+      if (car.hasRodKnock) add(() => getRodKnockRepairCost(car, playerObj));
+      if (car.hasEmulsion || known.includes('smoke')) add(() => getGbcRepairCost(car, playerObj));
+      if (car.hasValveDefect || known.includes('valves_slack')) add(() => getValveRepairCost(car, playerObj));
+      if (timingKnown && (car.hidden?.engineFault === 'chain' || car.hidden?.engineFault === 'bearing')) add(() => getTimingRepairCost(car, playerObj));
+      if (car.hasInjectorClog) add(() => getFuelInjectionRepairCost(car, playerObj, true));
+      if (known.includes('carb_jets')) add(() => getCarbRepairCost(car, playerObj, true));
+      if ((car.obdErrors || []).length && !coveredMechanical) add(() => getCheckEngineRepairCost(car, playerObj, true));
+      return Math.round(sum);
+    }
+
+    function buildAiAdvisorReport(car, playerObj) {
+      const asking = Math.max(0, Number(car?.askingPrice) || 0);
+      const marketInfo = getCarMarketEstimate(car, { onlyKnownDefects: true });
+      const tierDiscount = getHighTierSaleDiscount(car.tier || car.category);
+      const expectedSale = roundPrice(Math.round((Number(marketInfo.estimate) || asking) * tierDiscount));
+      const { softFloor, absoluteFloor } = getSellerFloorSummary(car);
+      const agreed = Math.max(0, Number(car?.agreedPrice) || asking);
+      const used = car?.usedDefectArgs || [];
+      const hints = typeof getBargainArgumentHints === 'function' ? getBargainArgumentHints(car, playerObj) : [];
+      const unusedArgs = hints.filter((g) =>
+        Number(g.discount) > 0 && !used.includes(g.key) && !(g.defects || []).every((d) => used.includes(d)));
+      const potentialDiscount = unusedArgs.reduce((s, g) => s + (Number(g.discount) || 0), 0);
+      const targetBuyPrice = Math.max(absoluteFloor, roundPrice(Math.max(absoluteFloor, agreed - potentialDiscount)));
+      const repairEstimate = getAiRepairEstimate(car, playerObj);
+      const netProfit = Math.round(expectedSale - targetBuyPrice - repairEstimate);
+
+      const known = car.knownDefects || [];
+      const risks = [];
+      try {
+        const bodyParts = car.bodyParts || getCarBodyParts(car);
+        const damaged = Object.values(bodyParts || {}).filter(p => p && (p.status === 'bondo' || p.status === 'dent' || p.status === 'scratch'));
+        if (damaged.length) {
+          const quote = getBodyRepairQuote(car, damaged, playerObj, true);
+          const names = damaged.slice(0, 3).map(p => p.name || p.id).join(', ');
+          risks.push(`Кузов: ${damaged.length} дет. с дефектами (${names}${damaged.length > 3 ? ', …' : ''}) — ремонт ~${Math.round(quote).toLocaleString()} ₽`);
+        }
+      } catch (e) { }
+      const codes = (car.obdErrors || []).filter(Boolean).map((e) => e.code).filter(Boolean);
+      if (codes.length) risks.push(`Активные коды ЭБУ: ${codes.slice(0, 4).join(', ')}${codes.length > 4 ? '…' : ''}`);
+      const mech = [];
+      const hasP0016 = codes.includes('P0016');
+      const timingKnown = Boolean(hasP0016 || car.engineChecked);
+      if (car.hasCylinderScuffs || known.includes('cylinder_scoring')) mech.push('задиры ЦПГ');
+      if (car.hasEmulsion || known.includes('smoke')) mech.push('эмульсия (прокладка ГБЦ)');
+      if (car.hasValveDefect || known.includes('valves_slack')) mech.push('цокот клапанов');
+      if (car.hasRodKnock) mech.push('стук КШМ');
+      if (timingKnown && car.hidden?.engineFault === 'chain') mech.push('растянута цепь ГРМ');
+      if (timingKnown && car.hidden?.engineFault === 'bearing') mech.push('подшипник навесного');
+      if (car.hasInjectorClog) mech.push('загрязнены форсунки');
+      if (known.includes('carb_jets')) mech.push('карбюратор/жиклёры');
+      if (mech.length) risks.push(`Мотор: ${mech.join(', ')}`);
+      if (!car.engineChecked) risks.push('Мотор не прослушан под нагрузкой — часть дефектов может быть скрыта (стетоскоп/эндоскоп)');
+      // Юридические риски — только по уже купленным проверкам (тир 1 — запреты, 2 — залоги, 3 — ПТС/VIN).
+      const legalTier = Math.max(Number(car.legalCheckedTier) || 0, ...((car.legalCheckedTiers || []).map(Number)), 0);
+      const legal = [];
+      if (legalTier >= 1 && car.hidden?.hasLegalBan) legal.push('запрет на регистрационные действия');
+      if (legalTier >= 2 && car.hidden?.hasPledge) legal.push('залог/лизинг');
+      if (legalTier >= 3) {
+        if (car.hidden?.isDuplicateTitle || car.hidden?.hasDublikatPTS) legal.push('дубликат ПТС');
+        if (car.hidden?.hasAntifraudVin || car.hidden?.hasVinMismatch || car.hidden?.hasEngineMismatch) legal.push('проблемный VIN/номер ДВС');
+      }
+      if (legal.length) risks.push(`Юридические: ${legal.join(', ')}`);
+      if (legalTier < 3) risks.push('Юридические проверки не завершены — залоги, ПТС и VIN могут скрывать риски');
+      try {
+        const totalZones = getBodyZones(car).length;
+        const measured = getMeasuredBodyZones(car).length;
+        if (measured < totalZones) risks.push(`Не промерено зон ЛКП: ${totalZones - measured} из ${totalZones} — возможны скрытые дефекты`);
+      } catch (e) { }
+      if (tierDiscount < 1) risks.push(`Дорогой тир: сбыт дольше и с дисконтом ~${Math.round((1 - tierDiscount) * 100)}% от рынка`);
+      if (car.reservedDeposit) risks.push('На авто внесён задаток — распоряжение ограничено');
+      if (!risks.length) risks.push('В известных данных явных дефектов нет — перед сделкой промерьте кузов и проверьте ЭБУ');
+
+      const argNames = unusedArgs.slice(0, 4).map((g) => g.name).join(', ');
+      const tacticAdvice = `${getSellerTacticAdvice(car)}${argNames ? ` Остались аргументы: ${argNames}.` : ' Аргументы исчерпаны — давить можно только суммой.'}`;
+
+      return {
+        tacticAdvice,
+        targetBuyPrice,
+        softFloor,
+        absoluteFloor,
+        expectedSale,
+        repairEstimate,
+        netProfit,
+        potentialDiscount,
+        unusedCount: unusedArgs.length,
+        risks
+      };
     }
 
 
@@ -14365,7 +14502,8 @@
             REPAIR_PART: 'repairs',
             DETAILING: 'repairs',
             FREELANCE_ORDER: 'freelance',
-            AUCTION_BOX: 'auction'
+            AUCTION_BOX: 'auction',
+            AI_ADVISOR: 'inspections'
           };
           let targetCarName = '';
           try {
@@ -20804,23 +20942,26 @@
         showPush('Ошибки сброшены', 'Чек временно сброшен сканером ELM 327 перед продажей!');
       };
 
-      const runAiAdvisor = async (car) => {
-        if (!car) return;
-        sfx.playAiChime();
-        setAiLoading(true);
-        setAiAdvisorData(null);
-
-        setTimeout(() => {
-          setAiAdvisorData({
-            rating: 8.5,
-            targetBuyPrice: Math.round(car.askingPrice * 0.88),
-            estimatedProfit: Math.round(car.marketValue - car.askingPrice * 0.88),
-            tacticAdvice: `Дави на характер продавца (${car.seller?.type || 'Обычный'}). Торгуйся строго по обнаруженным косякам кузова и ЭБУ! Скорость ${car.speed} км/ч привлечёт ценителей.`,
-            risksSummary: (car.knownDefects || []).length > 0 ? 'Найдены зафиксированные дефекты — используй их для торга!' : 'Обязательно промерь все элементы толщиномером.'
-          });
-          setAiLoading(false);
-          showPush('✨ ИИ-Автоэксперт', 'Анализ лота и стратегия торга сформированы!');
-        }, 700);
+      const runAiAdvisor = (car) => {
+        if (!car || aiLoading) return false;
+        // Стоит 1 ⚡: совет — полноценное действие, а не бесконечная бесплатная кнопка.
+        const started = performAction('AI_ADVISOR', () => {
+          sfx.playAiChime();
+          setAiLoading(true);
+          setAiAdvisorData(null);
+          setTimeout(() => {
+            try {
+              const report = buildAiAdvisorReport(car, playerRef.current || player);
+              setAiAdvisorData(report);
+              showPush('✨ ИИ-Автоэксперт', 'Анализ лота и стратегия торга сформированы!');
+            } catch (e) {
+              showPush('ИИ-Автоэксперт', 'Не удалось собрать отчёт по этому лоту. Проверьте данные осмотра и попробуйте снова.');
+            } finally {
+              setAiLoading(false);
+            }
+          }, 700);
+        });
+        return started;
       };
 
       const repairCylinderScoring = (carId) => {
@@ -28719,23 +28860,15 @@
                                       <i className="fa-solid fa-brain text-indigo-400"></i> Тактика торга:
                                     </span>
                             <span className="text-[10px] text-indigo-400 font-mono">
-                              Мин. порог: ~{(() => {
-                                const floors = [selectedCar.minFloorPrice, selectedCar.currentFloor, selectedCar.absoluteFloor]
-                                  .map(Number).filter((v) => v > 0);
-                                return Math.round(floors.length ? Math.min(...floors) : selectedCarPrice * 0.7).toLocaleString();
-                              })()} ₽
+                              {(() => {
+                                const floorInfo = getSellerFloorSummary(selectedCar);
+                                if (!floorInfo.softFloor) return '';
+                                return `Пол: ~${floorInfo.softFloor.toLocaleString()} ₽ · абс. ${floorInfo.absoluteFloor.toLocaleString()} ₽`;
+                              })()}
                                     </span>
                                   </div>
                                   <p className="text-[11px] leading-relaxed text-slate-300">
-                                    {sellerArch.toLowerCase().includes('дед')
-                                      ? 'Консерватор. Не давите техническими терминами, вежливо укажите на возрастные нюансы и предложите забрать сегодня за наличные. Оптимальный торг: -7..-12%.'
-                                      : sellerArch.toLowerCase().includes('сроч')
-                                        ? 'Срочно нужны деньги! Готов скидывать быстро при виде реального покупателя с деньгами на руках. Рекомендуемый шаг: -15% сразу.'
-                                        : sellerArch.toLowerCase().includes('девушк')
-                                          ? 'Обратите внимание на косметику и состояние салона. Проявите вежливость и уверенность. Торг умеренный: -5..-8%.'
-                                          : isHardBargain
-                                            ? 'Знает цену каждой детали. Аргументируйте только реальными дефектами по кузову и ЭБУ, иначе прервёт переговоры. Реальный коридор: -3..-5%.'
-                                            : 'Готов обсуждать цену, если указать на дефекты подвески и ЛКП. Оптимальный торг: -8..-10%.'}
+                                    {getSellerTacticAdvice(selectedCar)}
                                   </p>
                                 </div>
                               )}
@@ -28906,20 +29039,53 @@
                           className="px-2.5 py-1.5 bg-indigo-950 border border-indigo-500/50 hover:bg-indigo-900 text-indigo-300 font-bold rounded-xl text-[11px] flex items-center gap-1 active:scale-95 transition"
                         >
                           <i className="fa-solid fa-wand-magic-sparkles"></i>
-                          <span>{aiLoading ? 'ИИ думает...' : 'ИИ-Совет'}</span>
+                          <span>{aiLoading ? 'ИИ думает...' : 'ИИ-Совет (1 ⚡)'}</span>
                         </button>
                       </div>
 
                       {/* ИИ Советник */}
                       {aiAdvisorData && (
-                        <div className="bg-indigo-950/60 border border-indigo-500/50 p-3 rounded-2xl text-xs space-y-1.5">
+                        <div className="bg-indigo-950/60 border border-indigo-500/50 p-3 rounded-2xl text-xs space-y-2">
                           <div className="text-indigo-300 font-bold flex items-center gap-1 text-[11px]">
                             <i className="fa-solid fa-robot"></i> Стратегия ИИ-Автоэксперта
                           </div>
                           <div className="text-slate-200 text-[11px] leading-relaxed">{aiAdvisorData.tacticAdvice}</div>
-                          <div className="text-[10px] text-amber-300 font-mono pt-1 border-t border-indigo-800/60">
-                            Рекомендуемый порог: <strong>{aiAdvisorData.targetBuyPrice.toLocaleString()} ₽</strong> (Прибыль: +{aiAdvisorData.estimatedProfit.toLocaleString()} ₽)
+                          <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-indigo-800/60">
+                            <div>
+                              <div className="text-[9px] uppercase font-bold text-indigo-400/80">Реальный порог входа</div>
+                              <div className="font-mono font-black text-amber-300">{aiAdvisorData.targetBuyPrice.toLocaleString()} ₽</div>
+                            </div>
+                            <div>
+                              <div className="text-[9px] uppercase font-bold text-indigo-400/80">Чистая прибыль (оценка)</div>
+                              <div className={`font-mono font-black ${aiAdvisorData.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                {aiAdvisorData.netProfit >= 0 ? '+' : '−'}{Math.abs(aiAdvisorData.netProfit).toLocaleString()} ₽
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[9px] uppercase font-bold text-indigo-400/80">Пол продавца</div>
+                              <div className="font-mono text-slate-300">{aiAdvisorData.softFloor.toLocaleString()} ₽ <span className="text-slate-500">· абс. {aiAdvisorData.absoluteFloor.toLocaleString()}</span></div>
+                            </div>
+                            <div>
+                              <div className="text-[9px] uppercase font-bold text-indigo-400/80">Ремонт по дефектам</div>
+                              <div className="font-mono text-rose-300">~{aiAdvisorData.repairEstimate.toLocaleString()} ₽</div>
+                            </div>
                           </div>
+                          <div className="text-[9px] text-slate-400 leading-snug">
+                            Оценка сбыта {aiAdvisorData.expectedSale.toLocaleString()} ₽ (свежая рыночная оценка с дисконтом тира). Если отработать оставшиеся аргументы ({aiAdvisorData.unusedCount}), цена может упасть ещё на ~{aiAdvisorData.potentialDiscount.toLocaleString()} ₽.
+                          </div>
+                          {aiAdvisorData.risks?.length > 0 && (
+                            <div className="pt-1.5 border-t border-indigo-800/60 space-y-1">
+                              <div className="text-[10px] font-bold text-rose-300 flex items-center gap-1">
+                                <i className="fa-solid fa-triangle-exclamation"></i> Риски и аргументы
+                              </div>
+                              {aiAdvisorData.risks.map((risk, idx) => (
+                                <div key={idx} className="text-[10px] text-slate-300 leading-snug flex gap-1.5">
+                                  <span className="text-rose-400 shrink-0">•</span>
+                                  <span>{risk}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       )}
 
