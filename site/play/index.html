@@ -7803,7 +7803,9 @@
         isBlocked: false,
         usedDefectArgs: [],
         minFloorPrice: initialSellerFloor,
-        currentFloor: initialSellerFloor,
+        // Текущий пол — это уже достижимый минимум, а не стартовая планка продавца:
+        // иначе первый же аргумент «прилипает» к currentFloor и все следующие упираются в дно.
+        currentFloor: absoluteFloor,
         absoluteFloor: absoluteFloor,
         paint,
         hidden,
@@ -10212,6 +10214,7 @@
               {argsOpen && (
                 <div className="absolute bottom-full left-0 right-0 mb-1 max-h-44 overflow-y-auto bg-slate-900 border border-slate-700 rounded-xl p-1.5 space-y-1 z-30 shadow-2xl">
                   {unusedDefects.map(g => {
+                    const exhausted = !(g.discount > 0);
                     const badgeColor = (g.key === 'cut' || g.key === 'engine')
                       ? 'bg-rose-950 text-rose-300 border-rose-800'
                       : (g.key === 'legal')
@@ -10223,13 +10226,15 @@
                       <button
                         key={g.key}
                         type="button"
+                        disabled={exhausted}
                         data-ftue-target={(g.defects || []).includes('fender_rr') ? 'chat-arg-defect' : undefined}
                         onClick={() => {
+                          if (exhausted) return;
                           const discountPart = g.discount > 0 ? `, тут скидка минимум ${g.discount.toLocaleString()} ₽` : '';
                           onSendMessage(`Скиньте за дефект (${g.name})${discountPart}!`, g.key);
                           setArgsOpen(false);
                         }}
-                        className={`w-full text-left px-2 py-1.5 rounded-lg text-[10px] font-bold border active:scale-95 transition ${badgeColor}`}
+                        className={`w-full text-left px-2 py-1.5 rounded-lg text-[10px] font-bold border transition ${exhausted ? 'opacity-50 cursor-not-allowed' : 'active:scale-95'} ${badgeColor}`}
                       >
                         <div className="truncate">{g.name}</div>
                         <div className="text-[8px] font-normal opacity-70 truncate">{g.detail}</div>
@@ -16315,6 +16320,7 @@
       const [marketAiAnalysisIds, setMarketAiAnalysisIds] = useState({});
       const [pushToast, setPushToast] = useState(null);
       const pushToastTimerRef = useRef(null);
+      const pushDedupeRef = useRef({ key: '', at: 0, category: '' });
 
 
       // ==========================================
@@ -18115,6 +18121,16 @@
 
         const category = getNotificationCategory(title, desc);
         if (ns.types && ns.types[category] === false) return;
+
+        // P0: не забиваем ленту пачкой одинаковых/однотипных плашек за один осмотр.
+        const nowPush = Date.now();
+        const pushKey = `${category}|${title || ''}|${desc || ''}`;
+        const lastPush = pushDedupeRef.current || { key: '', at: 0, category: '' };
+        if (forceImportant !== true) {
+          if (lastPush.key === pushKey && nowPush - lastPush.at < 10000) return;
+          if (lastPush.category === category && nowPush - lastPush.at < 800) return;
+        }
+        pushDedupeRef.current = { key: pushKey, at: nowPush, category };
 
         const isImportant = forceImportant !== null && forceImportant !== undefined
           ? Boolean(forceImportant)
@@ -21454,7 +21470,8 @@
 
         sfx.playCash();
         const bonusDismantle = 1 + (player.perks.dismantle * 0.20);
-        const finalIncome = Math.round(income * bonusDismantle);
+        // Отрицательная «выручка» не должна списывать деньги за снятие детали.
+        const finalIncome = Math.max(0, Math.round((Number(income) || 0) * bonusDismantle));
 
         setPlayer(p => ({ ...p, cash: p.cash + finalIncome, totalProfit: p.totalProfit + finalIncome }));
         addBankRecord('income', `Распил допов: ${itemKey.toUpperCase()}`, finalIncome, 'part_out');
@@ -23787,10 +23804,27 @@
             reply = `Окончательная цена: ${updatedAgreedPrice.toLocaleString()} ₽. Оформляем?`;
           }
 
+          // P0: один аргумент не должен съедать весь запас торга.
+          // Если ответ продавца уводит цену почти к absoluteFloor — ограничиваем шаг,
+          // чтобы у игрока оставались 2–3 осмысленных аргумента.
+          if (defectArgKey && activeCar?.id !== 'car_tutorial_cheburek' && !isDealAgree && !isRefusal && updatedAgreedPrice < priceBeforeReply) {
+            const roomToFloor = Math.max(0, priceBeforeReply - absoluteFloor);
+            const maxDrop = Math.max(
+              roundPrice(baseAsking * 0.01),
+              roundPrice(roomToFloor * 0.38)
+            );
+            const stepFloor = Math.max(absoluteFloor, roundPrice(priceBeforeReply - maxDrop));
+            if (updatedAgreedPrice < stepFloor) {
+              const actualDrop = Math.max(0, priceBeforeReply - stepFloor);
+              updatedAgreedPrice = stepFloor;
+              reply = `Скину ${actualDrop.toLocaleString()} ₽ — итог ${updatedAgreedPrice.toLocaleString()} ₽. Дальше буду упираться.`;
+            }
+          }
+
           if (negotiationRoll > 0.86 && !isDealAgree && !isRefusal) {
             newPatience += 1;
             reply += ' Видно, что вы готовы быстро оформить сделку, поэтому ещё немного подвинусь.';
-          } else if (negotiationRoll < 0.14 && !isDealAgree && !isRefusal) {
+          } else if (negotiationRoll < 0.14 && !isDealAgree && !isRefusal && updatedAgreedPrice >= priceBeforeReply) {
             newPatience -= 1;
             reply += ' Но настроение сегодня не торговое.';
           }
@@ -29979,13 +30013,13 @@
                 };
                 const tier = TIER_META[targetCar.tier] || { label: 'Классика', bg: 'bg-slate-800', text: 'text-slate-300', border: 'border-slate-700' };
 
-                const wheelsVal = targetCar.mods?.wheels?.value || (targetCar.mods?.hasWheels ? 35000 : 3000);
+                const wheelsVal = Math.max(0, targetCar.mods?.wheels?.value || (targetCar.mods?.hasWheels ? 35000 : 3000));
                 const wheelsName = targetCar.mods?.wheels?.name || (targetCar.mods?.hasWheels ? 'R18 Кованые Vossen CV3' : 'R13/R14 Заводские штампы');
 
-                const audioVal = targetCar.mods?.audio?.value || (targetCar.mods?.hasSub ? 28000 : 1500);
+                const audioVal = Math.max(0, targetCar.mods?.audio?.value || (targetCar.mods?.hasSub ? 28000 : 1500));
                 const audioName = targetCar.mods?.audio?.name || (targetCar.mods?.hasSub ? 'Pride Quattro + Сабвуфер' : 'Штатные динамики');
 
-                const plateVal = targetCar.mods?.coolPlateObj?.value || (targetCar.mods?.hasCoolPlate ? 45000 : 0);
+                const plateVal = Math.max(0, targetCar.mods?.coolPlateObj?.value || (targetCar.mods?.hasCoolPlate ? 45000 : 0));
                 const plateName = getCarPlateNumber(targetCar);
 
                 const totalModsVal = (targetCar.mods?.hasWheels ? wheelsVal : 0) + (targetCar.mods?.hasSub ? audioVal : 0) + (targetCar.mods?.hasCoolPlate ? plateVal : 0);
