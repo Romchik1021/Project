@@ -6249,6 +6249,18 @@
               const distance = 18 + ((spot * 29) % 105);
               context.beginPath(); context.arc(centerX + Math.cos(angle) * distance, centerY + Math.sin(angle) * distance, 5 + (spot % 12), 0, Math.PI * 2); context.fill();
             }
+            // Задиры юбки поршня (следствие задиров гильзы): продольные борозды по телу поршня
+            if (hasScoring) {
+              context.strokeStyle = `rgba(239, 68, 68, ${0.8 * light})`;
+              context.lineWidth = 3;
+              for (let mark = -2; mark <= 2; mark += 1) {
+                const x = centerX + mark * 18;
+                context.beginPath();
+                context.moveTo(x, centerY - 58 + Math.abs(mark) * 6);
+                context.lineTo(x + (mark % 2 === 0 ? 4 : -3), centerY + 60);
+                context.stroke();
+              }
+            }
             context.restore();
           } else {
             context.save();
@@ -6319,8 +6331,16 @@
       const curValveDiff = Math.atan2(Math.sin(rotation - valveAngle), Math.cos(rotation - valveAngle));
       const isValveDefectDetected = Boolean(valveDefect) && view === 'valves' && Math.abs(curValveDiff) < 0.32;
 
-      const isDefectDetected = isScoringDetected || isValveDefectDetected;
-      const currentDefectType = isValveDefectDetected ? valveDefect : (isScoringDetected ? 'cylinder_scoring' : null);
+      // Поршень: два своих дефекта — задир юбки (следствие задиров гильзы) и закоксовка/нагар.
+      const isPistonScuffDetected = hasScoring && view === 'piston' && Math.abs(curDiff) < 0.28;
+      const pistonCarbonAngle = ((cylinder * 87 + 235) % 360) * (Math.PI / 180);
+      const curCarbonDiff = Math.atan2(Math.sin(rotation - pistonCarbonAngle), Math.cos(rotation - pistonCarbonAngle));
+      const isPistonCarbonDetected = carbon >= 3 && view === 'piston' && Math.abs(curCarbonDiff) < 0.30;
+
+      const isDefectDetected = isScoringDetected || isValveDefectDetected || isPistonScuffDetected || isPistonCarbonDetected;
+      const currentDefectType = isValveDefectDetected ? valveDefect
+        : (isScoringDetected || isPistonScuffDetected) ? 'cylinder_scoring'
+          : (isPistonCarbonDetected ? 'carbon_deposit' : null);
       const rotationDeg = Math.round((((rotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) * (180 / Math.PI));
 
       return (
@@ -6348,16 +6368,28 @@
               <span>{valveDefect === 'burnt_valve' ? `ОБНАРУЖЕН ПРОГАР КЛАПАНА (Цил. #${cylinder})!` : `ОБНАРУЖЕН НАГАР НА КЛАПАНЕ (Цил. #${cylinder})!`}</span>
             </div>
           )}
+          {isPistonScuffDetected && (
+            <div className="bg-rose-950/90 border border-rose-500/80 px-3 py-1.5 rounded-xl text-center text-rose-200 font-bold text-[11px] animate-pulse flex items-center justify-center gap-2 shadow-lg">
+              <i className="fa-solid fa-triangle-exclamation text-rose-400"></i>
+              <span>ОБНАРУЖЕН ЗАДИР ЮБКИ ПОРШНЯ (Цил. #{cylinder})!</span>
+            </div>
+          )}
+          {isPistonCarbonDetected && (
+            <div className="bg-rose-950/90 border border-rose-500/80 px-3 py-1.5 rounded-xl text-center text-rose-200 font-bold text-[11px] animate-pulse flex items-center justify-center gap-2 shadow-lg">
+              <i className="fa-solid fa-triangle-exclamation text-rose-400"></i>
+              <span>ОБНАРУЖЕН НАГАР / ЗАКОКСОВКА НА ПОРШНЕ (Цил. #{cylinder})!</span>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-2">
             <button onClick={onAutoRotate} disabled={!unlocked} className={`py-2 rounded-xl border text-[10px] font-bold disabled:opacity-40 ${autoRotate ? 'bg-cyan-700 border-cyan-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'}`}><i className="fa-solid fa-rotate mr-1"></i>{autoRotate ? 'Остановить 360°' : '360° обзор'}</button>
             {isDefectDetected ? (
-              <button onClick={() => onCapture(currentDefectType)} disabled={!unlocked || photos >= 12} className="py-2 px-1 rounded-xl border border-rose-500 bg-rose-950 text-[10px] font-bold text-rose-200 shadow-md shadow-rose-950/50 flex items-center justify-center gap-1 animate-pulse disabled:opacity-40">
+              <button onClick={() => onCapture(currentDefectType, view)} disabled={!unlocked || photos >= 12} className="py-2 px-1 rounded-xl border border-rose-500 bg-rose-950 text-[10px] font-bold text-rose-200 shadow-md shadow-rose-950/50 flex items-center justify-center gap-1 animate-pulse disabled:opacity-40">
                 <i className="fa-solid fa-camera"></i>
                 <span>Фото в протокол! ({photos}/12)</span>
               </button>
             ) : (
-              <button onClick={() => onCapture(null)} disabled={!unlocked || photos >= 12} className="py-2 rounded-xl border border-emerald-500/50 bg-emerald-950 text-[10px] text-emerald-300 disabled:opacity-40"><i className="fa-solid fa-camera mr-1"></i>Фото {photos}/12</button>
+              <button onClick={() => onCapture(null, view)} disabled={!unlocked || photos >= 12} className="py-2 rounded-xl border border-emerald-500/50 bg-emerald-950 text-[10px] text-emerald-300 disabled:opacity-40"><i className="fa-solid fa-camera mr-1"></i>Фото {photos}/12</button>
             )}
           </div>
           <label className="block text-[10px] text-slate-400">Угол обзора 360°: <span className="text-cyan-400 font-mono font-bold">{rotationDeg}°</span> <input disabled={!unlocked} type="range" min="0" max="628" value={Math.round(rotation * 100)} onChange={event => onRotationChange(Number(event.target.value) / 100)} className="w-full ml-1 align-middle accent-cyan-400 disabled:opacity-40" /></label>
@@ -6400,7 +6432,7 @@
       engine_audio: 'Двигатель: Посторонний стук / шумы',
       valves_slack: 'Двигатель: Цокот гидрокомпенсаторов / зазоры клапанов',
       burnt_valve: 'Двигатель: Прогар клапана',
-      carbon_deposit: 'Двигатель: Нагар на клапанах',
+      carbon_deposit: 'Двигатель: Нагар на клапанах / закоксовка поршня',
       rod_knock: 'Двигатель: Стук шатунных вкладышей',
       chain: 'Двигатель: Растянута цепь ГРМ',
       bearing: 'Двигатель: Вой подшипника навесного',
@@ -20660,7 +20692,7 @@
         setEndoscopeInspection(prev => ({ ...prev, rotation, brightness }));
       };
 
-      const captureEndoscopeFrame = (defectType = null) => {
+      const captureEndoscopeFrame = (defectType = null, viewOverride = null) => {
         if (isBudgetTier) {
           showPush('Эндоскопия не требуется', 'Простые чугунные моторы бюджетного класса не подвержены задирам ЦПГ.');
           return;
@@ -20672,8 +20704,9 @@
         if (endoscopeInspection.photos.length >= 12) return;
         ensureInspectionEnergy(activeCar, () => {
           sfx.playTap();
+          const captureView = viewOverride || endoscopeInspection.view;
           const hasDefect = Boolean(defectType);
-          setEndoscopeInspection(prev => ({ ...prev, photos: [...prev.photos, { cylinder: prev.cylinder, view: prev.view, isScoring: hasDefect, defectType }] }));
+          setEndoscopeInspection(prev => ({ ...prev, photos: [...prev.photos, { cylinder: prev.cylinder, view: captureView, isScoring: hasDefect, defectType }] }));
 
           if (hasDefect && activeCar) {
             sfx.playAiChime();
@@ -20689,13 +20722,21 @@
               checkAchievements('valve_whisperer');
               showPush('🔥 ПРОГАР КЛАПАНА ЗАФИКСИРОВАН!', `Фото прогара кромки клапана Цил. #${endoscopeInspection.cylinder} занесено в протокол (+25 XP)! (${endoscopeInspection.photos.length + 1}/12)`);
             } else if (defectType === 'carbon_deposit') {
-              checkAchievements('valve_whisperer');
-              showPush('🛢️ НАГАР НА КЛАПАНЕ ЗАФИКСИРОВАН!', `Фото нагара и масла на клапанах Цил. #${endoscopeInspection.cylinder} сохранено (+25 XP)! (${endoscopeInspection.photos.length + 1}/12)`);
+              if (captureView === 'piston') {
+                showPush('🛢️ ЗАКОКСОВКА ПОРШНЯ ЗАФИКСИРОВАНА!', `Фото нагара на поршне Цил. #${endoscopeInspection.cylinder} сохранено (+25 XP)! (${endoscopeInspection.photos.length + 1}/12)`);
+              } else {
+                checkAchievements('valve_whisperer');
+                showPush('🛢️ НАГАР НА КЛАПАНЕ ЗАФИКСИРОВАН!', `Фото нагара и масла на клапанах Цил. #${endoscopeInspection.cylinder} сохранено (+25 XP)! (${endoscopeInspection.photos.length + 1}/12)`);
+              }
             } else {
-              showPush('📸 ЗАДИР ЗАФИКСИРОВАН!', `Фото критического задира Цил. #${endoscopeInspection.cylinder} занесено в протокол (+25 XP)! (${endoscopeInspection.photos.length + 1}/12)`);
+              if (captureView === 'piston') {
+                showPush('📸 ЗАДИР ЮБКИ ПОРШНЯ ЗАФИКСИРОВАН!', `Фото задира юбки поршня Цил. #${endoscopeInspection.cylinder} занесено в протокол (+25 XP)! (${endoscopeInspection.photos.length + 1}/12)`);
+              } else {
+                showPush('📸 ЗАДИР ЗАФИКСИРОВАН!', `Фото критического задира Цил. #${endoscopeInspection.cylinder} занесено в протокол (+25 XP)! (${endoscopeInspection.photos.length + 1}/12)`);
+              }
             }
           } else {
-            showPush('Кадр зафиксирован', `Снимок Цил. #${endoscopeInspection.cylinder} (${endoscopeInspection.view === 'wall' ? 'Стенка' : endoscopeInspection.view === 'piston' ? 'Поршень' : 'Клапаны'}) сохранён в протокол (${endoscopeInspection.photos.length + 1}/12).`);
+            showPush('Кадр зафиксирован', `Снимок Цил. #${endoscopeInspection.cylinder} (${captureView === 'wall' ? 'Стенка' : captureView === 'piston' ? 'Поршень' : 'Клапаны'}) сохранён в протокол (${endoscopeInspection.photos.length + 1}/12).`);
           }
         });
       };
@@ -20703,10 +20744,12 @@
       const finishEndoscopeInspection = () => {
         if (!activeCar || !canUseEndoscope) return;
         ensureInspectionEnergy(activeCar, () => {
-          const hasCapturedScoring = (endoscopeInspection?.photos || []).some(p => p.isScoring);
+          // Считаем только реальные задиры (стенка/юбка поршня), а не любые дефектные кадры:
+          // фото прогавшего клапана не должно помечать ЦПГ как задиристую.
+          const hasCapturedScoring = (endoscopeInspection?.photos || []).some(p => p.defectType === 'cylinder_scoring');
           const defects = [...(activeCar.knownDefects || [])];
 
-          const hasCapturedValve = (endoscopeInspection?.photos || []).some(p => p.defectType === 'burnt_valve' || p.defectType === 'carbon_deposit');
+          const hasCapturedValve = (endoscopeInspection?.photos || []).some(p => p.defectType === 'burnt_valve' || (p.defectType === 'carbon_deposit' && p.view === 'valves'));
           if (hasCapturedScoring && !defects.includes('cylinder_scoring')) {
             defects.push('cylinder_scoring');
           }
@@ -29843,6 +29886,9 @@
                             <div className="grid grid-cols-3 gap-1.5">
                               {[['wall', 'Стенка / хон'], ['piston', 'Поршень'], ['valves', 'Клапаны']].map(([key, title]) => <button key={key} onClick={() => inspectCylinder(endoscopeInspection.cylinder, key)} disabled={!canUseEndoscope} className={`py-1.5 rounded-lg border text-[9px] disabled:opacity-40 ${endoscopeInspection.view === key ? 'bg-emerald-950 border-emerald-400 text-emerald-300' : 'bg-slate-950 border-slate-800 text-slate-400'}`}>{title}</button>)}
                             </div>
+                            <div className="text-[9px] leading-snug text-slate-500">
+                              Крутите обзор 360°: на стенке ловятся задиры гильзы, на поршне — задир юбки и нагар/закоксовка, на клапанах — прогар и нагар.
+                            </div>
 
                             {/* Интерактивная лента 12 кадров эндоскопии (4 цилиндра х 3 ракурса) */}
                             <div className="p-2 rounded-xl bg-slate-950 border border-slate-800/90 space-y-1.5">
@@ -29864,7 +29910,7 @@
                                     <div
                                       key={idx}
                                       className={`py-1 rounded border text-[8px] font-mono font-bold flex items-center justify-center transition ${photo ? (photo.isScoring ? 'bg-rose-950/80 border-rose-500 text-rose-300 shadow-[0_0_8px_rgba(244,63,94,0.4)]' : 'bg-emerald-950/70 border-emerald-500/70 text-emerald-300') : 'bg-slate-900/60 border-slate-800 text-slate-600'}`}
-                                      title={photo ? `Цил. #${photo.cylinder} (${photo.view === 'wall' ? 'Стенка' : photo.view === 'piston' ? 'Поршень' : 'Клапаны'})${photo.isScoring ? ' [ЗАДИР]' : ''}` : `Кадр ${idx + 1}/12 (Цил. #${cyl})`}
+                                      title={photo ? `Цил. #${photo.cylinder} (${photo.view === 'wall' ? 'Стенка' : photo.view === 'piston' ? 'Поршень' : 'Клапаны'})${photo.defectType ? (photo.defectType === 'carbon_deposit' ? ' [НАГАР]' : ' [ЗАДИР]') : ''}` : `Кадр ${idx + 1}/12 (Цил. #${cyl})`}
                                     >
                                       <span>{photo ? (photo.isScoring ? '⚠️' : '✓') : `${cyl}${viewCode}`}</span>
                                     </div>
