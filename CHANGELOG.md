@@ -64,6 +64,7 @@
 - fix(ui): сплэш переведён на JPEG-версию постера `assets/splash.jpg` (763 КБ вместо PNG 2,29 МБ) — обновлены ссылки в `index.html`, `App.tsx` и `app.json`, копии в Android-ассетах, `site/play/assets` и зеркале.
 - chore(native): удалены неиспользуемые нативные сплэш-дровейблы `res/drawable/splashscreen.png` и `splashscreen_image.png` (2×2,29 МБ в исходниках) — тема запуска использует только `splashscreen_logo`.
 - chore(release): пересобраны APK/AAB 1.0.8 (123) (00:53) с JPEG-сплэшем; AAB SHA-256 `58473CFC…` (51 479 817 Б), APK `ADB24D25…` (106 707 780 Б) — минус ~1,53 МБ к прошлой сборке.
+- docs(release): краткая версия «Что нового» для RuStore переписана в общем виде, без технических деталей.
 
 ## [1.0.8] — 2026-12-11 (128)
 
