@@ -338,7 +338,7 @@ export default function App() {
         renderError={() => (
           <View style={styles.loadingOverlay}>
             <Image
-              source={require('./assets/splash.png')}
+              source={require('./assets/splash.jpg')}
               style={styles.splashArt}
               resizeMode="contain"
             />
@@ -351,7 +351,7 @@ export default function App() {
       {isLoading && (
         <View style={styles.loadingOverlay}>
           <Image
-            source={require('./assets/splash.png')}
+            source={require('./assets/splash.jpg')}
             style={styles.splashArt}
             resizeMode="contain"
           />

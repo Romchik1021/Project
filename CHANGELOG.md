@@ -61,6 +61,9 @@
 - chore(release): пересобраны APK/AAB 1.0.8 (123) с компрессометром; AAB SHA-256 `D969B887…`, APK `A79B5F0B…` (AAB 53 009 482 Б, APK 108 224 544 Б).
 - chore(release): пересобраны APK/AAB 1.0.8 (123) (00:36) — AAB SHA-256 `D969B887…` (53 009 482 Б), APK `12AB4D71…` (108 224 544 Б).
 - docs(release): дев-блог «Что нового» для 1.0.8 (123) — короткая версия для RuStore и расширенная для сайта/Telegram (`docs/DEV_BLOG_1_0_8_123.md`).
+- fix(ui): сплэш переведён на JPEG-версию постера `assets/splash.jpg` (763 КБ вместо PNG 2,29 МБ) — обновлены ссылки в `index.html`, `App.tsx` и `app.json`, копии в Android-ассетах, `site/play/assets` и зеркале.
+- chore(native): удалены неиспользуемые нативные сплэш-дровейблы `res/drawable/splashscreen.png` и `splashscreen_image.png` (2×2,29 МБ в исходниках) — тема запуска использует только `splashscreen_logo`.
+- chore(release): пересобраны APK/AAB 1.0.8 (123) (00:53) с JPEG-сплэшем; AAB SHA-256 `58473CFC…` (51 479 817 Б), APK `ADB24D25…` (106 707 780 Б) — минус ~1,53 МБ к прошлой сборке.
 
 ## [1.0.8] — 2026-12-11 (128)
 
