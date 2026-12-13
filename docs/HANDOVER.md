@@ -1,6 +1,6 @@
 # HANDOVER — передача проекта «Барыга: Автоимперия»
 
-Дата снимка: **2026-12-13**. Ветка: `main`. Версия: **`versionCode 123`, `versionName 1.0.8`**. Свежий AAB — **19:24** (P0-фиксы торга/разбора/уведомлений); размер **56 068 351** байт, SHA-256 `C54378F51A9A3B7F26342D318D19420E1A63841F1A0E8DB29BA3533FED96C49F`. Свежий APK — **19:24**; размер **111 216 728** байт, SHA-256 `3E80F874C149B798F3ECCF9B807B46F7145091DCDCDEF0F8FB978AFC92997261`. Залить AAB в RuStore; APK — для локального теста.
+Дата снимка: **2026-12-13**. Ветка: `main`. Версия: **`versionCode 123`, `versionName 1.0.8`**. Свежий AAB — **19:26** (P0-фиксы торга/разбора/уведомлений + фикс старых сейвов); размер **56 068 329** байт, SHA-256 `AA80E6AF378889E353104DC1964C0334A8385B420818F35F579DAA97B25A1FD1`. Свежий APK — **19:26**; размер **111 216 440** байт, SHA-256 `65CD791D46D07D2D13BE3445D78AE5050DE4246E21D4E1B48275AF07D8B90BB1`. Залить AAB в RuStore; APK — для локального теста.
 
 ## Что это за проект
 
@@ -51,7 +51,7 @@
 ## Тесты, которые уже прогонялись
 
 - Headless Edge + CDP: группировка аргументов, потолок 30%, вилка/точное значение, «Торг исчерпан» на `currentFloor`; ранее — навигация/свайп/Back.
-- V8/esbuild-парсинг android-ассета и `htmlContent.ts`: 0 ошибок; merged manifest AAB 123 — `versionCode="123"`, `versionName="1.0.8"`; AAB SHA-256 `C54378F5…`; APK `123` — SHA-256 `3E80F874…`. Yandex Mobile Ads SDK: `8.8.0` (Gradle releaseRuntimeClasspath).
+- V8/esbuild-парсинг android-ассета и `htmlContent.ts`: 0 ошибок; merged manifest AAB 123 — `versionCode="123"`, `versionName="1.0.8"`; AAB SHA-256 `AA80E6AF…`; APK `123` — SHA-256 `65CD791D…`. Yandex Mobile Ads SDK: `8.8.0` (Gradle releaseRuntimeClasspath).
 - Облако: синтетические Telegram/Яндекс-сессии, `save → 200`, `load → 200`, `too_large`/`auth` обрабатываются.
 
 ## Правила, которые нельзя ломать

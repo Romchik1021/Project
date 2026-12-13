@@ -23489,10 +23489,10 @@
             liveCar.absoluteFloor || Math.round((baseAsking * Math.max(0.70, (arch.minFloorPct || 0.88) - 0.12)) / 500) * 500
           );
 
-          let currentFloor = Math.max(
-            absoluteFloor,
-            Math.min(liveCar.currentFloor || liveCar.minFloorPrice || updatedAgreedPrice, updatedAgreedPrice)
-          );
+          // Старые сейвы могли сохранить currentFloor = стартовая планка.
+          // Для торга используем именно достижимый абсолютный пол, иначе первый аргумент
+          // снова «прилипает» к старой планке и следующие упираются в дно.
+          let currentFloor = absoluteFloor;
           const isAtFloor = updatedAgreedPrice <= currentFloor || updatedAgreedPrice <= absoluteFloor;
           const negotiationRoll = Math.random();
           const concessionFactor = 0.88 + negotiationRoll * 0.24;

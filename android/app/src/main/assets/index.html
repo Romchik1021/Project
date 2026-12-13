@@ -19984,10 +19984,7 @@ function App() {
         roundPrice(baseAsking * 0.7),
         liveCar.absoluteFloor || Math.round(baseAsking * Math.max(0.7, (arch.minFloorPct || 0.88) - 0.12) / 500) * 500
       );
-      let currentFloor = Math.max(
-        absoluteFloor,
-        Math.min(liveCar.currentFloor || liveCar.minFloorPrice || updatedAgreedPrice, updatedAgreedPrice)
-      );
+      let currentFloor = absoluteFloor;
       const isAtFloor = updatedAgreedPrice <= currentFloor || updatedAgreedPrice <= absoluteFloor;
       const negotiationRoll = Math.random();
       const concessionFactor = 0.88 + negotiationRoll * 0.24;
