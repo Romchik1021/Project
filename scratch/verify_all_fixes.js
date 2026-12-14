@@ -96,7 +96,7 @@ check('Ачивка «Феникс» требует реальный ремон�
 check('Продажа: кнопка учитывает ништяк', () => has('incomingCall.currentOffer + (incomingCall.car.easterEgg'));
 check('Покупатель не перезванивает после отказа', () => has('rejectedBuyers'));
 check('Соцсети: «Нельзяграм» убрана', () => lacks('Нельзяграм'));
-check('Навар дня считается по сделкам', () => has('dealProfit: (prev.dealProfit || 0) + calculatedProfit + eggBonus'));
+check('Навар дня считается по сделкам', () => has('dealProfit: (prev.dealProfit || 0) + totalDealProfit'));
 check('Тосты не перекрывают шапку', () => has('top-[76px]'));
 check('Стетоскоп: нужен купленный цех', () => has('player.level >= 2 && (player.equipment?.garageTier || 0) >= 1'));
 check('Эмульсия не выдаётся за стук вкладышей', () => has("car.engineDefect === 'rod_knock')) return 'rod_knock';") && lacks("hidden.engineSmoke)) return 'rod_knock';"));
@@ -124,7 +124,7 @@ check('Экономика: стоянка зависит от стоимости
 check('Экономика: уступка продавца ограничена', () => has('budget: 0.82') && has('budget: 0.12') && has('baseAsking * 0.70'));
 check('Торг: «Набить цену» — риск 50/50', () => has('newOffer * 1.08') && has('Набить цену (риск)'));
 check('Коллекция: контейнерные авто учитываются', () => has('registerCollectedCar(ownedCar)') && has('const registerCollectedCar'));
-check('Версия UI совпадает с конфигом', () => has("APP_VERSION = '1.0.8'") && has('APP_VERSION_CODE = 131') && has('v{APP_VERSION}') && lacks('v1.0.5'));
+check('Версия UI совпадает с конфигом', () => has("APP_VERSION = '1.0.8'") && has('APP_VERSION_CODE = 132') && has('v{APP_VERSION}') && lacks('v1.0.5'));
 check('Dev: названия перков из SKILLS_DB', () => has('SKILLS_DB.find(s => s.key === key)') && has('SKILLS_DB.find(s => s.key === perkKey)'));
 check('OBD: безопасный доступ к hidden', () => has('activeCar.hidden?.hasErasedErrors') && lacks('activeCar.hidden.hasErasedErrors'));
 check('Ремонт: цена привязана к приросту оценки', () => has('function getBodyRepairQuote') && has('valueGain * 0.9') && has('getBodyRepairQuote(targetCar'));
@@ -134,7 +134,7 @@ check('Деньги: обработчики защищены локом', () => 
 check('Фриланс: выплата в UI совпадает с начислением', () => has('function getFreelancePayout') && countMatches(/getFreelancePayout\(order, player\)/g) >= 3);
 check('Стетоскоп: вердикт фиксируется один раз', () => has('if (engineInspection.completed) return;') && has('const verdictCorrect'));
 check('Стетоскоп: неверный вердикт не пишет дефект', () => has('if (!verdictCorrect)') && lacks("showPush('Диагностика: Не подтвердилось', 'Характер акустического шума"));
-check('Цены: округление в сделках с авто', () => has('function roundPrice') && has('roundPrice(finalSafeOffer + eggBonus)'));
+check('Цены: округление в сделках с авто', () => has('function roundPrice') && has('roundPrice(Math.max(0, offer - reservedDeposit) + eggBonus)'));
 check('Расходы: аренда, кофе и стоянка без округления', () => has('yard: 150') && has('COFFEE_PRICE: 800') && has('HOLDING_FEE_PER_CAR: 50') && has('Math.round(carValue * 0.0002)'));
 check('Контейнер: город = порт аукциона', () => has("city: portCity || 'Владивосток'") && countMatches(/manifest\?\.portCity/g) >= 3);
 check('Торг: использованные фразы блокируются', () => has('disabled={isUsed}') && has('incomingCall.usedTactics.includes(tactic.key)'));
@@ -313,7 +313,7 @@ check('VM: учебный лот 65 000 и синхронизация дефек
 check('Коршун: мгновенный замер, цифровой — мини-игра', () => has('if (ownedGaugeTier >= 2)') && lacks('if (ownedGaugeTier >= 1)'));
 check('Мёртвый код удалён', () => lacks('const probeZone = (zoneKey)') && lacks('canUseEngineStethoscopeInfo'));
 check('Претензии покрывают все типы нарушений', () => ["pledge","duplicate_title","rsa_claim","fake_seller","engine_swap","twisted_odo","legal_ban","vin_cut"].every(p => has("scandal.problem === '" + p + "'")));
-check('Версия релиза 1.0.8 (131)', () => has('APP_VERSION_CODE = 131') && has('v{APP_VERSION}'));
+check('Версия релиза 1.0.8 (132)', () => has('APP_VERSION_CODE = 132') && has('v{APP_VERSION}'));
 
 check('Схема кузова не раскрывает незамеренные дефекты', () => lacks('const status = carParts[zoneId]?.status') && has('if (!val) {'));
 check('Сводка кузова не врёт без замеров', () => lacks('probedCount > 0 || (car?.paint'));

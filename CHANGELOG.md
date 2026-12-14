@@ -1,5 +1,16 @@
 # Changelog — «Барыга: Автоимперия»
 
+## [1.0.8] — 2026-12-15 (132)
+
+- fix(bargain): P0 — единая `getSellerBargainFloors` (soft/absolute/flexible); `sendChatMessage` больше не схлопывает `currentFloor` до `agreedPrice` после первой уступки, ранний отказ только на `absoluteFloor`, ветки ограничивают шаг до 0.85–0.92 от soft; подсказки, ИИ и placeholder используют ту же функцию.
+- fix(bargain): P0 — защита 800-мс окна: ref-лок 1000 мс, `sendChatMessage` читает живой `marketCarsRef`, пользовательское сообщение и `usedDefectArgs` пишутся функциональным updater; `ChatInputBar` блокирует ввод/кнопки при `isSellerTyping`.
+- fix(ecu): P1 — `getCarSpecs` возвращает `hasAirbags`; `getCarEcuProfile` — единый источник для `getCarDiagInfo`, OBD-скана и SRS; `obdModules` только реальные (ECU/TCU автомат/SRS при подушках/ABS), `hasMaskedSRS` и PROS-скан SRS требуют реальных подушек; `completeOBDScan`/`scanOBDWithScanner` блокируются без ЭБУ; фантомная P0171 без ЭБУ недоступна; старые сейвы фильтруют SRS/TCU.
+- fix(ecu): P1 — `getCarDiagInfo` больше не угадывает карбюратор по году/названию и не ставит budget-2008 CAN при `hasCanBus=false`: поколение берётся из профиля (gen1/gen2/gen3).
+- fix(sales): P1 — `getSaleAccounting` для прямой продажи и сдачи перекупам: единые `baseCost`, `eggBonus` (один раз), `grossSale` (полная сумма с задатком), `finalPayment` (задаток вычтен), `profit`, `marginPct`; push показывает навар с ништяком; шаринг получает ту же маржу; `bestDeal` обновляется и у перекупов; аукционный бокс пишет `carsBought +1` и `car_buy`.
+- fix(margin): P1 — `maxAllowedRub` обычного лота с известной `buyPrice` ограничен +35% к вложениям; legacy-наценка 20–30% отключена (`getMaxMarkupForTier` всегда по актуальной таблице); `car.easterEgg` исключён из `foundBonus` (один ништяк — один раз при продаже); гаражные оценки/лимиты используют полную оценку, как покупатель; кнопка «Макс.» показывает фактический `maxAllowedMarketPct`.
+- chore(tests): `release_smoke` 269/269 (добавлены проверки полов торга, ЭБУ/SRS, учёта сделки, коридора маржи), `verify_all_fixes` 160/160.
+- chore(release): пересобраны APK/AAB 1.0.8 (132) — AAB SHA-256 `A4F41AD9…` (51 526 671 Б), APK `C7197883…` (106 916 048 Б); versionCode 132, versionName 1.0.8.
+
 ## [1.0.8] — 2026-12-15 (131)
 
 - fix(travel): P0 F1 — шанс «Дедовой капсулы» на попутке снижен с 35% до 3%, VIP-аукциона на самолёте — с 50% до 3%; кулдауны `roadLootDays` (капсула не чаще 1 раза в 3 дня, VIP — раз в 5 дней); VIP только с уровня открытия luxury (10), а не с 6; цена лотов — 85%/92% рынка (`ask`-поля-обманки удалены).

@@ -22,7 +22,9 @@ const exported = `
   getCompressionPlan, evaluateCompressionResult, formatCompressionFinding, formatDefectName,
   buildBargainArgumentGroups, getBargainGroupPct, getBargainArgumentHints, getAiRepairEstimate,
   CITIES_DB, getDistance, getMaxTravelDistByLevel, getSaleDemandMod, getHotSpotDemandBonus, getFarmFatigue,
-  getListingLeadDays, calculateDealExposure, generateTimeCapsuleCar, generateAviationLuxuryCar
+  getListingLeadDays, calculateDealExposure, generateTimeCapsuleCar, generateAviationLuxuryCar,
+  getSellerBargainFloors, getSellerFloorSummary, getMaxMarkupForTier, getSaleAccounting,
+  getCarEcuProfile, getCarSpecs, getCarDiagInfo, getMarkupAnalysis
 };`;
 
 function el() {
@@ -244,7 +246,7 @@ okSrc('legal cards no hidden', (() => {
 })(), 'legal card block');
 okSrc('missedLegal stored', src.includes('missedLegal: Array.from'));
 okSrc('SMS claims branch', src.includes("scandal.problem === 'pledge'") && src.includes('isSmsClaim'));
-okSrc('dealProfit tracked', src.includes('dealProfit: (prev.dealProfit || 0) + calculatedProfit + eggBonus'));
+okSrc('dealProfit tracked', src.includes('dealProfit: (prev.dealProfit || 0) + totalDealProfit'));
 okSrc('rejectedBuyers', src.includes('rejectedBuyers'));
 okSrc('toast below header', src.includes('top-[76px]'));
 okSrc('bank filter margin', src.includes('mt-2.5 flex flex-wrap gap-1.5'));
@@ -391,8 +393,8 @@ ringDirty.hasRingsWear = true;
 const ringCleanEst = E.getCarMarketEstimate(ringClean).estimate;
 const ringDirtyEst = E.getCarMarketEstimate(ringDirty).estimate;
 ok('rings lower full market estimate', ringDirtyEst < ringCleanEst, ringDirtyEst + ' vs ' + ringCleanEst);
-const aiClean = E.getAiRepairEstimate({ ...ringClean, knownDefects: [], hasRingsWear: false, hidden: { ...ringClean.hidden, pistonRings: [false, false, false, false] } }, { perks: {}, mastery: {}, equipment: {} });
-const aiRings = E.getAiRepairEstimate({ ...ringClean, knownDefects: ['rings_wear'], hasRingsWear: true, hidden: { ...ringClean.hidden, pistonRings: [true, false, false, false] } }, { perks: {}, mastery: {}, equipment: {} });
+const aiClean = E.getAiRepairEstimate({ ...ringClean, obdErrors: [], hasRodKnock: false, hasEmulsion: false, hasValveDefect: false, hasInjectorClog: false, knownDefects: [], hasRingsWear: false, hidden: { ...ringClean.hidden, pistonRings: [false, false, false, false] } }, { perks: {}, mastery: {}, equipment: {} });
+const aiRings = E.getAiRepairEstimate({ ...ringClean, obdErrors: [], hasRodKnock: false, hasEmulsion: false, hasValveDefect: false, hasInjectorClog: false, knownDefects: ['rings_wear'], hasRingsWear: true, hidden: { ...ringClean.hidden, pistonRings: [true, false, false, false] } }, { perks: {}, mastery: {}, equipment: {} });
 ok('AI repair estimate includes rings repair', aiRings > aiClean, aiRings + ' vs ' + aiClean);
 const achNew = Object.fromEntries(E.ACHIEVEMENTS_DB.map(a => [a.id, a]));
 ok('compression achievements registered', Boolean(achNew.compression_check && achNew.additive_caught));
@@ -439,6 +441,50 @@ okSrc('travel nights: advanceTravelTime performs overnight audit', src.includes(
 okSrc('travel nights: arrival uses advanceTravelTime and passes summary', src.includes('const nightSummary = advanceTravelTime(totalMinutes, `Прибытие в г. ${targetCity}`);') && src.includes('appliedBuff,') && src.includes('nightSummary') && src.includes('setTravelArrivalSummary({'));
 okSrc('travel nights: arrival modal shows night summary', src.includes('Ночёвок в пути: {ns.nights}'));
 okSrc('travel lock: distinct level vs distance reasons', src.includes('levelLocked') && src.includes('distLocked') && src.includes('Нужен ${c.minLvl} уровень города'));
+
+// 12. Диагностический аудит P0/P1: полы торга, ЭБУ/SRS, учёт сделок, маржа.
+const bargainCar = {
+  tier: 'budget', pricingModel: 2, askingPrice: 100000, agreedPrice: 100000, absoluteFloor: 70000,
+  seller: { minFloorPct: 0.88, stubbornness: 50, maxPatience: 5 }, mods: {}, hidden: {}, paint: {}
+};
+const bFloors = E.getSellerBargainFloors(bargainCar);
+ok('bargain: canonical soft floor 88% of asking', bFloors.softFloor === 88000, bFloors.softFloor);
+ok('bargain: hard absolute never below 70%, flexible >= absolute and <= soft', bFloors.absoluteFloor >= 70000 && bFloors.flexibleFloor >= bFloors.absoluteFloor && bFloors.flexibleFloor <= bFloors.softFloor, JSON.stringify(bFloors));
+okSrc('bargain: currentFloor no longer collapses to agreedPrice', !src.includes('Math.min(roundPrice(baseAsking * archFloorPct), updatedAgreedPrice)') && src.includes('const { absoluteFloor, softFloor } = getSellerBargainFloors(liveCar)'));
+okSrc('bargain: early refusal only at hard absoluteFloor', src.includes('const isAtFloor = updatedAgreedPrice <= absoluteFloor;'));
+okSrc('bargain: hints and placeholder use canonical floors', src.includes('const sellerFloor = getSellerBargainFloors(car).flexibleFloor;') && src.includes('const floors = getSellerBargainFloors(car);'));
+okSrc('bargain: 800ms window locked + input disabled while seller types', src.includes('nowMs - guard.lockedAt < 1000') && src.includes('isSellerTyping={isSellerTyping}') && src.includes('const busy = Boolean(isBlocked || isSellerTyping)'));
+okSrc('bargain: initial message uses functional update and live car', src.includes("setMarketCars(prev => prev.map(c => {") && src.includes('const liveCar0 = marketCarsRef.current?.find'));
+
+const classic07 = { make: 'Vzlet', model: 'Classic 07', category: 'budget', tier: 'budget', years: [2004, 2006, 2008], year: 2004, engineType: 'atmospheric', hasEcu: true, hasCanBus: false };
+const c07specs = E.getCarSpecs(classic07);
+ok('ecu: Classic 07 is injection with ECU but no CAN', c07specs.hasEcu === true && c07specs.hasCanBus === false, JSON.stringify(c07specs));
+ok('ecu: 2004 budget has no SRS; 2008 budget gets SRS', E.getCarSpecs(classic07).hasAirbags === false && E.getCarSpecs({ ...classic07, years: undefined, year: 2008 }).hasAirbags === true);
+ok('ecu: diag is consistent with hasCanBus (2004 and 2008)', E.getCarDiagInfo(classic07).diagType === 'gen2_kline' && E.getCarDiagInfo({ ...classic07, year: 2008 }).diagType === 'gen2_kline', E.getCarDiagInfo(classic07).diagType + '/' + E.getCarDiagInfo({ ...classic07, year: 2008 }).diagType);
+const cheb = { make: 'RUNE', model: 'Cheburek 2101', category: 'budget', tier: 'budget', year: 1980, engineType: 'carburetor', hasEcu: false, hasCanBus: false };
+ok('ecu: carburetor has no ECU/SRS and gen1 diag', E.getCarSpecs(cheb).hasEcu === false && E.getCarSpecs(cheb).hasAirbags === false && E.getCarDiagInfo(cheb).diagType === 'gen1_carb');
+ok('ecu: profile respects explicit hasEcu=false', E.getCarEcuProfile({ ...classic07, hasEcu: false }).hasEcu === false);
+okSrc('ecu: SRS module and masked_srs gated by real airbags', src.includes('hasMaskedSRS: (isClassicCarb || !actualHasAirbags) ? false : !!arch.tricks?.maskedSRS') && src.includes('if (actualHasAirbags) {') && src.includes('m.id === \'srs\' && !obdProfile.hasAirbags'));
+okSrc('ecu: OBD scan blocked without ECU and phantom P0171 unreachable', src.includes('if (!obdProfile.hasEcu) {') && src.includes('obdProfile.hasAirbags && activeCar.hidden?.hasMaskedSRS'));
+
+const saleCar = {
+  tier: 'comfort', pricingModel: 2, buyPrice: 100000, repairSpent: 10000, marketValue: 180000, govPrice: 180000,
+  askingPrice: 180000, currentValue: 180000, reservedDeposit: 20000, mods: {}, hidden: {}, paint: {},
+  easterEgg: { id: 'cool_plate', title: 'Крутая блакатка', bonusPrice: 5000, value: 5000, percent: 0.05 }
+};
+const saleAcct = E.getSaleAccounting(saleCar, 150000);
+ok('sale: accounting includes egg once and respects reserved deposit', saleAcct.profit === 49000 && saleAcct.grossSale === 159000 && saleAcct.finalPayment === 139000, JSON.stringify({ profit: saleAcct.profit, gross: saleAcct.grossSale, finalPayment: saleAcct.finalPayment, egg: saleAcct.eggBonus }));
+const saleAcctNoDep = E.getSaleAccounting({ ...saleCar, reservedDeposit: 0 }, 150000);
+ok('sale: finalPayment differs only by deposit', saleAcctNoDep.finalPayment === 159000 && saleAcctNoDep.profit === saleAcct.profit, saleAcctNoDep.finalPayment + '/' + saleAcctNoDep.profit);
+okSrc('sale: share margin/push/wholesale bestDeal use unified accounting', src.includes('marginPct: dealMarginPct') && src.includes('(Навар: +${totalDealProfit.toLocaleString()} ₽)') && src.includes('bestDeal: (!prev.bestDeal || dealProfit > prev.bestDeal.profit) ? wholesaleDeal : prev.bestDeal'));
+okSrc('sale: auction purchase counted in carsBought and bank car_buy', src.includes('carsBought: prev.carsBought + 1, carPurchaseCosts: prev.carPurchaseCosts + finalPrice') && src.includes("finalPrice, 'car_buy');"));
+
+ok('margin: legacy pricingModel no longer inflates caps', E.getMaxMarkupForTier('budget', 20, 1) === E.getMaxMarkupForTier('budget', 20, 2), E.getMaxMarkupForTier('budget', 20, 1));
+const appraisalCar = { tier: 'budget', category: 'budget', pricingModel: 2, year: 2020, baseMarketValue: 200000, marketValue: 200000, govPrice: 200000, buyPrice: 100000, repairSpent: 0, mods: {}, hidden: {}, paint: {} };
+const appraisal = E.getMarkupAnalysis(appraisalCar, 150000, 100000, 1);
+ok('margin: ordinary-lot maxAllowed capped at +35% to cost', appraisal.maxAllowedRub <= 135000, appraisal.maxAllowedRub + ' vs ' + appraisal.effectiveMarket);
+okSrc('margin: garage valuation uses full estimate (same as buyers)', !src.includes('getCarMarketEstimate(targetCar, { onlyKnownDefects: true })') && !src.includes('getMarkupAnalysis(targetCar, sellingPrice, baseCost, player.level, { onlyKnownDefects: true })'));
+okSrc('margin: egg excluded from appraisal foundBonus', src.includes('// P1: car.easterEgg не входит в оценку') && !src.includes('...(car.easterEgg ? [car.easterEgg] : [])'));
 
 console.log(`\nSMOKE: ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

@@ -5203,7 +5203,7 @@
     }
 
     const APP_VERSION = '1.0.8';
-    const APP_VERSION_CODE = 131;
+    const APP_VERSION_CODE = 132;
     // В релизной сборке dev-панель недоступна даже по PIN. Для отладки поставить true.
     const DEV_PANEL_ENABLED = false;
 
@@ -6161,7 +6161,7 @@
       const model = (car.model || '').toLowerCase();
       const make = (car.make || '').toLowerCase();
       const name = (make + ' ' + model).toLowerCase();
-      const years = car.years || [2010];
+      const years = Array.isArray(car.years) && car.years.length ? car.years : [Number(car.year) || 2010];
       const yearMin = Math.min(...years);
 
       // 1. Classic carburetor (No ECU, No OBD-II, No Check Engine, mechanical ignition)
@@ -6222,9 +6222,24 @@
       const engineType = isEV ? 'electric' : (isCarb ? 'carburetor' : (isTurbo ? 'turbo' : 'atmospheric'));
       const hasEcu = !isCarb;
       const hasCanBus = hasEcu && !isCarb && yearMin >= 2004 && car.category !== 'budget';
+      // Подушки SRS: явное поле, а не «есть у всех». В бюджетном классе —
+      // только с 2008 г.; у остальных инжекторных — с 2004 г. Электрички — да.
+      const carClass = car.category || car.tier || 'budget';
+      const hasAirbags = hasEcu && (isEV || yearMin >= (carClass === 'budget' ? 2008 : 2004));
       const transmissionType = isEV ? 'direct' : (isManualOnly ? 'manual' : 'automatic');
 
-      return { engineType, hasEcu, hasCanBus, transmissionType };
+      return { engineType, hasEcu, hasCanBus, hasAirbags, transmissionType };
+    }
+
+    // P1: профиль ЭБУ/SRS для сохранённых и новых машин. Явное поле car.hasEcu
+    // (его выставляет syncCarDiagnostics) важнее эвристики по модели.
+    function getCarEcuProfile(car) {
+      const specs = getCarSpecs(car);
+      const explicitCarb = car?.engineType === 'carburetor' || car?.isClassicCarb === true || car?.mechanicalDefect;
+      const hasEcu = explicitCarb ? false : (car?.hasEcu !== undefined ? Boolean(car.hasEcu) : specs.hasEcu);
+      const hasAirbags = hasEcu && (car?.hasAirbags !== undefined ? Boolean(car.hasAirbags) : Boolean(specs.hasAirbags));
+      const hasCanBus = hasEcu && (car?.hasCanBus !== undefined ? Boolean(car.hasCanBus) : Boolean(specs.hasCanBus));
+      return { hasEcu, hasAirbags, hasCanBus, specs };
     }
 
     const BODY_PARTS_13 = [
@@ -6483,15 +6498,11 @@
         }
       }
 
-      // Поколение 1: Механика / Карбюратор (до ~2000 г., ВАЗ-классика, ретро)
-      const isCarbModel = (
-        car.engineType === 'carburetor' ||
-        car.isClassicCarb ||
-        car.hasEcu === false ||
-        (car.year && car.year < 2000 && (car.tier === 'budget' || (car.make || '').toLowerCase().includes('vzlet') || (car.model || '').toLowerCase().includes('210') || (car.model || '').toLowerCase().includes('classic') || (car.model || '').toLowerCase().includes('oka') || (car.model || '').toLowerCase().includes('volga') || (car.model || '').toLowerCase().includes('moskvich')))
-      );
-
-      if (isCarbModel) {
+      // P1: поколение диагностики берём из того же профиля ЭБУ, что и генератор.
+      // Раньше «до 2000 г. / classic в названии» могли объявить карбюратором
+      // машину с hasEcu=true и OBD-ошибками, а budget 2008 получал CAN при hasCanBus=false.
+      const profile = getCarEcuProfile(car);
+      if (!profile.hasEcu) {
         return {
           diagType: 'gen1_carb',
           generation: 1,
@@ -6505,12 +6516,9 @@
         };
       }
 
-      // Поколение 2: Ранний инжектор / K-Line (конец 90-х – середина 2000-х, до ~2006–2008 гг.)
-      const isModernBrand = ['bavaria', 'bmw', 'mercedes', 'vag', 'audi', 'porsche', 'lexus'].some(b =>
-        (car.make || '').toLowerCase().includes(b) || (car.fullName || '').toLowerCase().includes(b)
-      );
+      // Поколение 2: Ранний инжектор / K-Line — если CAN-шины нет по данным машины.
       const year = car.year || 2005;
-      const isGen2 = !car.hasCanBus && (year < 2008 && !(year >= 2005 && isModernBrand) && car.engineType !== 'electric');
+      const isGen2 = !profile.hasCanBus;
 
       if (isGen2) {
         return {
@@ -6531,7 +6539,7 @@
         diagType: 'gen3_can',
         generation: 3,
         hasEcu: true,
-        hasCanBus: true,
+        hasCanBus: profile.hasCanBus,
         hasObd2: true,
         protocol: 'CAN-Bus (Высокоскоростная шина)',
         canCodePro: true,
@@ -8171,21 +8179,9 @@
     }
 
     function getMaxMarkupForTier(tier = 'budget', playerLevel = 1, pricingModel = 2) {
-      if (pricingModel < 2) {
-        // Старая модель для машин, купленных до FIX-P2
-        const legacyMarkup = {
-          budget: 25,
-          comfort: 22,
-          business: 20,
-          premium: 20,
-          sport: 22,
-          luxury: 20
-        };
-        const legacyBase = legacyMarkup[tier] || 20;
-        const legacyBonus = Math.min(5, Math.floor(playerLevel * 0.25));
-        return legacyBase + legacyBonus;
-      }
-
+      // P1: старая модель наценки 20–30% больше не применяется. Иначе старые
+      // сейвы (pricingModel < 2) получали потолок до 30% поверх оценки +30% к вложениям.
+      // Параметр оставлен в сигнатуре для совместимости вызовов.
       const baseMarkupByTier = (typeof BALANCE_CONFIG !== 'undefined' && BALANCE_CONFIG.PRICING?.MAX_MARKUP_TIER)
         ? BALANCE_CONFIG.PRICING.MAX_MARKUP_TIER
         : {
@@ -8528,10 +8524,11 @@
         breakdown.push(`Коллекционный госномер: +${plateBonus.toLocaleString()} ₽`);
       }
 
+      // P1: car.easterEgg не входит в оценку — его стоимость начисляется
+      // отдельным eggBonus при продаже. Иначе один ништяк учитывался дважды.
       const foundItems = [
         ...(Array.isArray(car.easterEggs) ? car.easterEggs : []),
-        ...(car.foundItem ? [car.foundItem] : []),
-        ...(car.easterEgg ? [car.easterEgg] : [])
+        ...(car.foundItem ? [car.foundItem] : [])
       ];
       const uniqueFound = foundItems.filter((item, idx, arr) => item && arr.findIndex(x => (x.id || x.title) === (item.id || item.title)) === idx);
       const foundBonus = uniqueFound.reduce((sum, item) => sum + (Number(item.bonusPrice || item.value) || 0), 0);
@@ -8819,7 +8816,19 @@
 
       // Пол и потолок рассчитываются строго от effectiveMarket
       const minSellFloor = roundPrice(Math.round((effectiveMarket * 0.70) / 1000) * 1000);
-      const maxAllowedRub = roundPrice(Math.round((effectiveMarket * (1 + maxMarkupPct / 100)) / 1000) * 1000);
+      // P1: потолок продажи обычного лота ограничен коридором +35% к вложениям.
+      // Без этого оценка +30% к вложениям × наценка +20% давала до +56% ROI.
+      const isSpecialResale = Boolean(
+        car?.isContainerCar || car?.fromAuction || car?.isAuctionCar || car?.isCapsule || car?.isJackpot
+        || car?.type === 'jackpot' || car?.type === 'capsule'
+      );
+      let maxAllowedRub = roundPrice(Math.round((effectiveMarket * (1 + maxMarkupPct / 100)) / 1000) * 1000);
+      if (!isSpecialResale && !options.ignoreCostCap && Number(car?.buyPrice) > 0) {
+        maxAllowedRub = Math.min(maxAllowedRub, roundPrice(Math.floor((effectiveCost * 1.35) / 500) * 500));
+      }
+      const maxAllowedMarketPct = effectiveMarket > 0
+        ? Math.round(((maxAllowedRub - effectiveMarket) / effectiveMarket) * 1000) / 10
+        : 0;
 
       if (!sellingPrice || sellingPrice <= 0) {
         return {
@@ -8828,6 +8837,7 @@
           status: 'empty',
           label: 'Укажите цену',
           maxAllowed: maxMarkupPct,
+          maxAllowedMarketPct,
           maxAllowedRub,
           minSellFloor,
           effectiveMarket,
@@ -8850,7 +8860,7 @@
         label = 'Слишком дешево (подозрение в утиле)';
       } else if (sellingPrice > maxAllowedRub) {
         status = 'overpriced';
-        label = `⚠️ Завышена (>+${maxMarkupPct}% к рынку) — лот зависнет`;
+        label = `⚠️ Завышена (>+${maxAllowedMarketPct}% к рынку) — лот зависнет`;
       } else if (sellingPrice < effectiveCost) {
         status = 'loss';
         label = `В минус (${costRoiPct}%) / Быстрый сброс`;
@@ -8874,6 +8884,7 @@
         status,
         label,
         maxAllowed: maxMarkupPct,
+        maxAllowedMarketPct,
         maxAllowedRub,
         minSellFloor,
         effectiveMarket,
@@ -8881,6 +8892,29 @@
         conditionFactor: marketEstimate.conditionFactor,
         breakdown: marketEstimate.breakdown
       };
+    }
+
+    // P1: единый расчёт сделки продажи. grossSale — полная сумма сделки
+    // (включая задаток, если он уже был получен ранее), finalPayment — сумма
+    // к зачислению сейчас (задаток вычтен), profit — навар сделки целиком,
+    // marginPct — та же маржа, что показывает «Сделка дня».
+    function getSaleAccounting(car, grossOffer, options = {}) {
+      const marketInfo = options.marketInfo || getCarMarketEstimate(car);
+      const buyBase = (car?.buyPrice !== undefined && car?.buyPrice !== null && Number(car.buyPrice) > 0)
+        ? Number(car.buyPrice)
+        : Math.round(Number(marketInfo.estimate) * 0.85);
+      const repairSpent = Number(car?.repairSpent) || 0;
+      const baseCost = buyBase + repairSpent;
+      const eggBonus = options.eggBonus !== undefined
+        ? (Number(options.eggBonus) || 0)
+        : (car?.easterEgg ? getPerkBonusValue(car, car.easterEgg) : 0);
+      const offer = Math.max(0, Number(grossOffer) || 0);
+      const reservedDeposit = Math.max(0, Number(car?.reservedDeposit) || 0);
+      const grossSale = offer + eggBonus;
+      const finalPayment = roundPrice(Math.max(0, offer - reservedDeposit) + eggBonus);
+      const profit = Math.max(0, offer - baseCost) + eggBonus;
+      const marginPct = Math.round((profit / Math.max(1, baseCost)) * 100);
+      return { marketInfo, buyBase, repairSpent, baseCost, eggBonus, reservedDeposit, grossSale, finalPayment, profit, marginPct };
     }
 
     function syncCarPriceAfterRepair(car, playerLevel = 1) {
@@ -8931,6 +8965,26 @@
         initialFloor: Math.min(baseAsking, initialFloor),
         absoluteFloor: Math.min(initialFloor, absoluteFloor)
       };
+    }
+
+    // P0: канонические полы торга. Используются в sendChatMessage, подсказках,
+    // getSellerFloorSummary (ИИ) и placeholder поля суммы.
+    function getSellerBargainFloors(car) {
+      const asking = Math.max(0, Number(car?.askingPrice) || 0);
+      const arch = car?.seller || {};
+      const archFloorPct = Math.max(0.60, Math.min(0.98, Number(arch.minFloorPct) || 0.88));
+      const archStartFloor = roundPrice(asking * archFloorPct);
+      const archDerivedAbsolute = roundPrice(asking * Math.max(0.70, archFloorPct - 0.12));
+      const storedAbsolute = Math.max(0, Number(car?.absoluteFloor) || 0);
+      const absoluteFloor = asking > 0
+        ? Math.max(roundPrice(asking * 0.70), storedAbsolute, archDerivedAbsolute)
+        : Math.max(0, storedAbsolute);
+      const insider = Math.max(0, Number(car?.inspectorReport?.insider?.discountRub) || 0);
+      const softFloor = asking > 0 ? Math.max(absoluteFloor, roundPrice(archStartFloor - insider)) : absoluteFloor;
+      // Глубина, до которой реально можно дожать аргументами: самая щедрая ветка
+      // (распил/врезка) упирается в 0.85 от мягкого пола, но не ниже жёсткого.
+      const flexibleFloor = asking > 0 ? Math.max(absoluteFloor, roundPrice(softFloor * 0.85)) : absoluteFloor;
+      return { asking, archFloorPct, absoluteFloor, softFloor, flexibleFloor, currentFloor: softFloor };
     }
 
     function calculateDealExposure(car, sellingPrice, baseCost, playerLevel = 1) {
@@ -9129,6 +9183,8 @@
         : SELLER_ARCHETYPES[0];
 
       const year = tmpl.years[Math.floor(Math.random() * tmpl.years.length)];
+      // SRS — по фактическому году выпуска конкретного лота (у шаблона years — диапазон).
+      const actualHasAirbags = specs.hasEcu && (specs.engineType === 'electric' || year >= (tmpl.category === 'budget' ? 2008 : 2004));
       const city = forceCity || CITIES_DB[Math.floor(Math.random() * CITIES_DB.length)].name;
       let govPrice = tmpl.govPrice || tmpl.basePrice;
 
@@ -9198,7 +9254,7 @@
         hasFoamSill: !!arch.tricks?.hiddenFoam,
         hasTwistedOdo: isClassicCarb ? false : !!arch.tricks?.twistedOdo,
         hasErasedErrors: isClassicCarb ? false : !!arch.tricks?.erasedErrors,
-        hasMaskedSRS: isClassicCarb ? false : !!arch.tricks?.maskedSRS,
+        hasMaskedSRS: (isClassicCarb || !actualHasAirbags) ? false : !!arch.tricks?.maskedSRS,
         realMileageDelta: (arch.tricks?.twistedOdo && !isClassicCarb) ? Math.floor(40000 + Math.random() * 80000) : 0,
         obdModuleDelta: (isClassicCarb || isEV) ? 0 : (arch.tricks?.twistedOdo ? Math.floor(40000 + Math.random() * 80000) : (Math.random() < 0.08 ? Math.floor(5000 + Math.random() * 25000) : 0))
       };
@@ -9343,6 +9399,20 @@
       if (displayedMileage >= 180000 && Math.random() < 0.25) initialMinorDefects.push('salon_wear');
       if (tmpl.category !== 'luxury' && displayedMileage >= 220000 && Math.random() < 0.20) initialMinorDefects.push('suspension');
 
+      // Модули OBD — только реально существующие блоки: без ЭБУ список пуст,
+      // TCU только у автомата, SRS только при наличии подушек.
+      const generatedObdModules = [];
+      if (specs.hasEcu) {
+        generatedObdModules.push({ id: 'ecu', name: 'ЭБУ двигателя (ECU)', value: displayedMileage + hidden.obdModuleDelta - 3000 });
+        if (specs.transmissionType === 'automatic') {
+          generatedObdModules.push({ id: 'tcu', name: 'Блок АКПП / вариатора (TCU)', value: displayedMileage + hidden.obdModuleDelta });
+        }
+        if (actualHasAirbags) {
+          generatedObdModules.push({ id: 'srs', name: 'Блок подушек (SRS)', value: displayedMileage + hidden.obdModuleDelta + 2500 });
+        }
+        generatedObdModules.push({ id: 'abs', name: 'ABS / ESP', value: displayedMileage + hidden.obdModuleDelta + 5000 });
+      }
+
       const builtCar = {
         id: 'car_' + Math.random().toString(36).substring(2, 9),
         pricingModel: 2,
@@ -9356,6 +9426,7 @@
         transmissionType: specs.transmissionType,
         hasEcu: specs.hasEcu,
         hasCanBus: specs.hasCanBus,
+        hasAirbags: actualHasAirbags,
         isClassicCarb,
         mechanicalDefect,
         hasCheckEngine: obdErrors.length > 0,
@@ -9387,12 +9458,7 @@
         paint,
         hidden,
         obdErrors,
-        obdModules: [
-          { id: 'ecu', name: 'ЭБУ двигателя (ECU)', value: displayedMileage + hidden.obdModuleDelta - 3000 },
-          { id: 'tcu', name: 'Блок АКПП / вариатора (TCU)', value: displayedMileage + hidden.obdModuleDelta },
-          { id: 'srs', name: 'Блок подушек (SRS)', value: displayedMileage + hidden.obdModuleDelta + 2500 },
-          { id: 'abs', name: 'ABS / ESP', value: displayedMileage + hidden.obdModuleDelta + 5000 }
-        ],
+        obdModules: generatedObdModules,
         rsaHistory: null,
         probedParts: {},
         knownDefects: initialMinorDefects,
@@ -11696,14 +11762,8 @@
       const archFactor = Math.max(0.85, Math.min(1.2, 1.12 - stubbornness * 0.0015));
       const agreed = Number(car?.agreedPrice) || asking;
       const alreadyTaken = Math.max(0, asking - agreed);
-      // Реальный запас до дна продавца важнее теоретических 30%: если он уже
-      // упёрся в currentFloor/absoluteFloor, подсказка обязана показывать 0.
-      // Подсказка считает запас до жёсткого пола (70% asking), а не до текущего
-      // «мягкого» currentFloor: иначе после первого аргумента она ложно показывает 0.
-      const sellerFloor = Math.max(
-        roundPrice(asking * 0.70),
-        Number(car?.absoluteFloor) || 0
-      );
+      // Запас считаем до жёсткого пола из единой функции полов (P0).
+      const sellerFloor = getSellerBargainFloors(car).flexibleFloor;
       const roomToFloor = sellerFloor > 0 ? Math.max(0, agreed - sellerFloor) : Number.POSITIVE_INFINITY;
       const remainingCap = Math.max(0, Math.min(asking * 0.30 - alreadyTaken, roomToFloor));
 
@@ -11755,13 +11815,9 @@
 
     // Мягкий (психологический) и абсолютный пол продавца — та же база, что в торге.
     function getSellerFloorSummary(car) {
-      const asking = Math.max(0, Number(car?.askingPrice) || 0);
-      if (!asking) return { softFloor: 0, absoluteFloor: 0 };
-      const floors = calculateSellerFloors(asking, car?.seller || {}, car, true);
-      const insider = Math.max(0, Number(car?.inspectorReport?.insider?.discountRub) || 0);
-      const absoluteFloor = Math.max(roundPrice(asking * 0.70), Number(floors.absoluteFloor) || 0);
-      const softFloor = Math.max(absoluteFloor, roundPrice((Number(floors.initialFloor) || asking) - insider));
-      return { softFloor, absoluteFloor };
+      // P0: единый источник полов для торга, подсказок, ИИ и placeholder.
+      const floors = getSellerBargainFloors(car);
+      return { softFloor: floors.softFloor, absoluteFloor: floors.absoluteFloor, flexibleFloor: floors.flexibleFloor, archFloorPct: floors.archFloorPct, asking: floors.asking };
     }
 
     // Ожидаемая стоимость ремонта известных дефектов (для чистой прибыли).
@@ -11900,26 +11956,24 @@
       );
     }
 
-    const ChatInputBar = React.memo(function ChatInputBar({ car, player, isBlocked, onSendMessage, onBuyCar, currentPrice, tutorialStep }) {
+    const ChatInputBar = React.memo(function ChatInputBar({ car, player, isBlocked, isSellerTyping, onSendMessage, onBuyCar, currentPrice, tutorialStep }) {
       const [text, setText] = useState('');
       const [argsOpen, setArgsOpen] = useState(false);
       // Пример суммы в placeholder не должен быть ниже пола продавца: иначе игрок
       // вводит заведомо провальное предложение и удивляется отказу.
       const askingPrice = Number(car?.askingPrice) || 0;
-      const archFloorPct = Math.max(0.60, Math.min(0.98, Number(car?.seller?.minFloorPct) || 0.88));
-      const insiderFloorDiscount = Math.max(0, Number(car?.inspectorReport?.insider?.discountRub) || 0);
-      const hintAbsoluteFloor = Math.max(Math.round((askingPrice * 0.70) / 500) * 500, Number(car?.absoluteFloor) || 0);
-      const hintSoftFloor = askingPrice > 0
-        ? Math.max(hintAbsoluteFloor, Math.round((askingPrice * archFloorPct) / 500) * 500 - insiderFloorDiscount)
-        : 0;
-      const hintFloor = Math.max(hintAbsoluteFloor, hintSoftFloor);
+      const floors = getSellerBargainFloors(car);
+      const hintFloor = Math.max(floors.absoluteFloor, floors.flexibleFloor || floors.softFloor);
       let discountPlaceholder = 55000;
       if (currentPrice > 0) {
         const step = currentPrice >= 1000000 ? 5000 : 500;
         const rawExample = Math.round((currentPrice * 0.90) / step) * step;
         const floorExample = hintFloor > 0 ? Math.ceil(hintFloor / step) * step : 0;
-        discountPlaceholder = Math.min(currentPrice, Math.max(1000, Math.max(rawExample, floorExample)));
+        // Не предлагаем сумму выше текущей цены и ниже пола: если цена уже на полу —
+        // показываем текущую цену, а не «скидку» с потолком.
+        discountPlaceholder = Math.max(1000, Math.min(currentPrice, Math.max(rawExample, floorExample)));
       }
+      const busy = Boolean(isBlocked || isSellerTyping);
 
       useEffect(() => {
         if (tutorialStep === 'STEP_4_ARGUMENT') setArgsOpen(true);
@@ -11927,7 +11981,7 @@
 
       const handleSend = () => {
         const trimmed = text.trim();
-        if (!trimmed || isBlocked) return;
+        if (!trimmed || busy) return;
         onSendMessage(trimmed);
         setText('');
       };
@@ -11939,7 +11993,7 @@
       return (
         <div className="p-2.5 sm:p-3 bg-slate-900 border-t border-slate-800 flex flex-col gap-2 shrink-0">
           {/* Компактные кнопки торга: один ряд без горизонтальной прокрутки */}
-          {!isBlocked && currentPrice > 0 && (
+          {!busy && currentPrice > 0 && (
             <div className="grid grid-cols-3 gap-1.5 text-[10px] font-bold">
               <button
                 type="button"
@@ -11971,7 +12025,7 @@
           )}
 
           {/* Аргументы дефектов: выпадающий список вместо прокручиваемого ряда */}
-          {!isBlocked && unusedDefects.length > 0 && (
+          {!busy && unusedDefects.length > 0 && (
             <div className="relative">
               <button
                 type="button"
@@ -12022,8 +12076,8 @@
           <div className="flex items-center gap-2 w-full">
             <input
               type="text"
-              disabled={isBlocked}
-              placeholder={isBlocked ? 'Продавец в чёрном списке' : `Предложите сумму (напр. ${discountPlaceholder.toLocaleString()})...`}
+              disabled={busy}
+              placeholder={isBlocked ? 'Продавец в чёрном списке' : isSellerTyping ? 'Продавец печатает…' : `Предложите сумму (напр. ${discountPlaceholder.toLocaleString()})...`}
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
@@ -12032,7 +12086,7 @@
               className="flex-1 min-w-0 bg-slate-950 border border-slate-800 disabled:opacity-40 px-3 py-2 rounded-xl text-white text-xs placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono"
             />
             <button
-              disabled={isBlocked || !text.trim()}
+              disabled={busy || !text.trim()}
               onClick={handleSend}
               title={!text.trim() ? 'Сначала введите сумму или выберите быструю кнопку/аргумент' : 'Отправить предложение продавцу'}
               className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:hover:bg-indigo-600 text-white font-bold text-xs rounded-xl active:scale-95 transition shrink-0"
@@ -12041,7 +12095,7 @@
             </button>
             {onBuyCar && (
               <button
-                disabled={isBlocked}
+                disabled={busy}
                 onClick={onBuyCar}
                 className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-black text-xs rounded-xl active:scale-95 transition shrink-0 flex items-center gap-1"
                 title="Купить авто по согласованной цене" data-ftue-target="chat-buy-deal" data-tutorial-target="buy-deal-btn"
@@ -12050,7 +12104,7 @@
               </button>
             )}
           </div>
-          {!isBlocked && !text.trim() && (
+          {!busy && !text.trim() && (
             <div className="text-[9px] leading-tight text-slate-500 px-1">
               Введите сумму в поле или выберите быструю кнопку/аргумент — «Торг» отправит предложение продавцу.
             </div>
@@ -17590,10 +17644,10 @@
             amount: auctionEnergy
           });
         }
-        setDailyStats(prev => ({ ...prev, energySpent: prev.energySpent + auctionEnergy, carPurchaseCosts: prev.carPurchaseCosts + finalPrice }));
+        setDailyStats(prev => ({ ...prev, energySpent: prev.energySpent + auctionEnergy, carsBought: prev.carsBought + 1, carPurchaseCosts: prev.carPurchaseCosts + finalPrice }));
 
         setPlayer(p => ({ ...p, cash: p.cash - finalPrice }));
-        addBankRecord('expense', `Аукцион брошенного гаража: Бокс №${garageAuctionBox.boxNumber}${discountPct > 0 ? ' (Скидка навыка ' + Math.round(discountPct * 100) + '%)' : ''}`, finalPrice, 'other');
+        addBankRecord('expense', `Аукцион брошенного гаража: Бокс №${garageAuctionBox.boxNumber}${discountPct > 0 ? ' (Скидка навыка ' + Math.round(discountPct * 100) + '%)' : ''}`, finalPrice, 'car_buy');
         if (discountPct > 0) {
           showPush('Скидка «Аукциониста»', `Навык сэкономил вам ${(price - finalPrice).toLocaleString()} ₽ на победной ставке!`);
         }
@@ -17848,8 +17902,16 @@
         car.isSold = true;
 
         const payout = Math.round((car.currentValue || car.marketValue || car.govPrice || 50000) * 0.8);
-        const costBasis = (Number(car.buyPrice) || 0) + (Number(car.repairSpent) || 0);
-        const dealProfit = Math.max(0, payout - costBasis);
+        const wholesaleAcct = getSaleAccounting(car, payout, { eggBonus: 0 });
+        const costBasis = wholesaleAcct.baseCost;
+        const dealProfit = wholesaleAcct.profit;
+        const wholesaleDeal = {
+          carName: car.fullName || car.name || 'Автомобиль',
+          profit: dealProfit,
+          salePrice: payout,
+          buyPrice: costBasis,
+          marginPct: wholesaleAcct.marginPct
+        };
 
         // 1. Начисляем баланс строго 1 раз
         setPlayer(prev => ({
@@ -17863,7 +17925,8 @@
           ...prev,
           carsSold: (prev.carsSold || 0) + 1,
           carSalesRevenue: (prev.carSalesRevenue || 0) + payout,
-          dealProfit: (prev.dealProfit || 0) + dealProfit
+          dealProfit: (prev.dealProfit || 0) + dealProfit,
+          bestDeal: (!prev.bestDeal || dealProfit > prev.bestDeal.profit) ? wholesaleDeal : prev.bestDeal
         }));
         checkAchievements('first_deal');
 
@@ -21964,6 +22027,11 @@
           showPush('Осмотр недоступен', `Для диагностики нужно приехать в г. ${activeCar.city}.`);
           return;
         }
+        const obdProfile = getCarEcuProfile(activeCar);
+        if (!obdProfile.hasEcu) {
+          showPush('ЭБУ отсутствует', 'У этой машины карбюратор/нет электронного блока управления — OBD-сканеру нечего читать.');
+          return;
+        }
         if (travelBuff?.type === 'fresh_look') {
           accuracy = 100;
         }
@@ -22019,7 +22087,7 @@
             checkAchievements('anti_reseller');
           }
           if (activeCar.hidden?.hasErasedErrors && !defectsFound.includes('erased_errors')) defectsFound.push('erased_errors');
-          if (activeCar.hidden?.hasMaskedSRS && !defectsFound.includes('masked_srs')) defectsFound.push('masked_srs');
+          if (obdProfile.hasAirbags && activeCar.hidden?.hasMaskedSRS && !defectsFound.includes('masked_srs')) defectsFound.push('masked_srs');
           message = `✨ PROS Скан: прочитана теневая память ЭБУ и блоки SRS!`;
         }
 
@@ -22046,22 +22114,35 @@
           showPush('Осмотр недоступен', `Для диагностики нужно приехать в г. ${activeCar.city}.`);
           return;
         }
+        const obdProfile = getCarEcuProfile(activeCar);
+        if (!obdProfile.hasEcu) {
+          showPush('ЭБУ отсутствует', 'У этой машины карбюратор/нет электронного блока управления — OBD-сканеру нечего читать.');
+          return;
+        }
         const obdTier = player.equipment?.obdTier || 0;
         if (obdTier < 1) {
           showPush('Нет автосканера', 'У вас нет автосканера! Приобретите ELM 327 за 18 000 ₽ в магазине цеха.');
           return;
         }
         ensureInspectionEnergy(activeCar, () => {
-          setDiagnosticGame({
-            type: 'obd',
-            mode: 'obd-scan',
-            tier: obdTier,
-            modules: (activeCar.obdModules || [
+          const transType = activeCar.transmissionType || obdProfile.specs.transmissionType;
+          const sourceModules = (Array.isArray(activeCar.obdModules) && activeCar.obdModules.length)
+            ? activeCar.obdModules
+            : [
               { id: 'ecu', name: 'ЭБУ двигателя (ECU)', value: activeCar.mileage },
               { id: 'tcu', name: 'Блок АКПП / вариатора (TCU)', value: activeCar.mileage },
               { id: 'srs', name: 'Блок подушек (SRS)', value: activeCar.mileage },
               { id: 'abs', name: 'ABS / ESP', value: activeCar.mileage }
-            ]).map(module => ({ ...module, value: module.value + Math.floor(Math.random() * 3000 - 1500) })),
+            ];
+          // Старые сейвы могли хранить все 4 блока: оставляем только реально доступные.
+          const sourceFiltered = sourceModules.filter(m => m
+            && !(m.id === 'srs' && !obdProfile.hasAirbags)
+            && !(m.id === 'tcu' && transType !== 'automatic'));
+          setDiagnosticGame({
+            type: 'obd',
+            mode: 'obd-scan',
+            tier: obdTier,
+            modules: sourceFiltered.map(module => ({ ...module, value: module.value + Math.floor(Math.random() * 3000 - 1500) })),
             selectedModules: [],
             verdict: null,
             running: true
@@ -22080,10 +22161,10 @@
         const game = diagnosticGame;
         const requiredCount = (game.tier || player.equipment?.obdTier || 0) < 2 ? 1 : game.modules.length;
         if ((game.selectedModules || []).length < requiredCount) {
-          showPush('Сканирование не завершено', (game.tier || player.equipment?.obdTier || 0) < 2 ? 'Опросите блок ECU двигателя перед вынесением вердикта.' : 'Опросите все блоки ECU, TCU, SRS и ABS перед вердиктом.');
+          showPush('Сканирование не завершено', (game.tier || player.equipment?.obdTier || 0) < 2 ? 'Опросите блок ECU двигателя перед вынесением вердикта.' : 'Опросите все доступные блоки перед вынесением вердикта.');
           return;
         }
-        const delta = Math.max(...game.modules.map(module => Math.abs(module.value - activeCar.mileage)));
+        const delta = Math.max(0, ...game.modules.map(module => Math.abs(module.value - activeCar.mileage)));
         const detected = delta > 30000 || activeCar.obdErrors.length > 0 || activeCar.hidden.hasTwistedOdo;
         const accurate = (verdict === 'twisted') === detected;
         setDiagnosticGame(null);
@@ -24516,10 +24597,10 @@
         }
         const val = parseInt(newPrice, 10);
         const parsed = isNaN(val) ? 0 : Math.max(0, val);
-        const marketInfo = getCarMarketEstimate(car, { onlyKnownDefects: true });
+        const marketInfo = getCarMarketEstimate(car);
         const effectiveMarket = marketInfo.estimate;
         const baseCost = (car.buyPrice || Math.round(effectiveMarket * 0.85)) + (car.repairSpent || 0);
-        const analysis = getMarkupAnalysis(car, parsed, baseCost, player.level, { onlyKnownDefects: true });
+        const analysis = getMarkupAnalysis(car, parsed, baseCost, player.level);
         const clamped = roundPrice(Math.min(Math.max(parsed, analysis.minSellFloor), analysis.maxAllowedRub));
         if (clamped !== parsed) {
           showPush('Цена скорректирована', parsed > analysis.maxAllowedRub
@@ -24534,10 +24615,10 @@
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'change_price', travelStateRef.current || travelState);
         if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
         sfx.playTap();
-        const marketInfo = getCarMarketEstimate(car, { onlyKnownDefects: true });
+        const marketInfo = getCarMarketEstimate(car);
         const effectiveMarket = marketInfo.estimate || car.currentValue || car.marketValue || 100000;
         const base = (car.buyPrice || Math.round(effectiveMarket * 0.85)) + (car.repairSpent || 0);
-        const analysis = getMarkupAnalysis(car, effectiveMarket, base, player.level, { onlyKnownDefects: true });
+        const analysis = getMarkupAnalysis(car, effectiveMarket, base, player.level);
         const maxRub = analysis.maxAllowedRub;
 
         let targetPrice = effectiveMarket;
@@ -25568,27 +25649,41 @@
       }, [marketCars, marketFilter, player.currentCity, targetedCarId, tutorialStep]);
 
       const sendChatMessage = (text, defectArgKey = null) => {
-        if (!text || !activeCar || activeCar.isBlocked) return;
+        // P0: один вход за раз. Пока продавец «печатает» (800 мс), второй клик/ввод
+        // не должен стартовать параллельный ответ от устаревшего снимка activeCar.
+        const guard = tradeArgGuardRef.current;
+        const nowMs = Date.now();
+        if (guard.lockedAt && nowMs - guard.lockedAt < 1000) return;
+        const liveCar0 = marketCarsRef.current?.find(c => c.id === activeCar?.id) || activeCar;
+        if (!text || !liveCar0 || liveCar0.isBlocked) return;
         const argGroup = defectArgKey && typeof buildBargainArgumentGroups === 'function'
-          ? buildBargainArgumentGroups(activeCar).find(g => g.key === defectArgKey)
+          ? buildBargainArgumentGroups(liveCar0).find(g => g.key === defectArgKey)
           : null;
         if (defectArgKey) {
-          const usedSet = activeCar.usedDefectArgs || [];
+          const usedSet = liveCar0.usedDefectArgs || [];
           // Группа считается использованной и по ключу, и если все её дефекты уже отмечены
           // (защита от повторной отправки после старых сейвов/частичных записей).
           const alreadyUsed = usedSet.includes(defectArgKey)
             || Boolean(argGroup && (argGroup.defects || []).length && (argGroup.defects || []).every(d => usedSet.includes(d)));
-          if (alreadyUsed || tradeArgGuardRef.current.key === defectArgKey) return;
-          tradeArgGuardRef.current.key = defectArgKey;
+          if (alreadyUsed || guard.key === defectArgKey) return;
+          guard.key = defectArgKey;
         }
+        guard.lockedAt = nowMs;
 
         sfx.playTap();
 
-        const newMsgs = [...(activeCar.chatMessages || []), { sender: 'user', text, time: `${player.hour}:${String(player.minute).padStart(2, '0')}` }];
         const usedAdd = argGroup ? [argGroup.key, ...(argGroup.defects || [])] : (defectArgKey ? [defectArgKey] : []);
-        const updatedUsedArgs = Array.from(new Set([...(activeCar.usedDefectArgs || []), ...usedAdd]));
+        const userMsg = { sender: 'user', text, time: `${player.hour}:${String(player.minute).padStart(2, '0')}` };
 
-        setMarketCars(prev => prev.map(c => c.id === activeCar.id ? { ...c, chatMessages: newMsgs, usedDefectArgs: updatedUsedArgs } : c));
+        setMarketCars(prev => prev.map(c => {
+          if (c.id !== liveCar0.id) return c;
+          const used = Array.isArray(c.usedDefectArgs) ? c.usedDefectArgs : [];
+          return {
+            ...c,
+            chatMessages: [...(c.chatMessages || []), userMsg],
+            usedDefectArgs: Array.from(new Set([...used, ...usedAdd]))
+          };
+        }));
         setIsSellerTyping(true);
         setSellerPresence('печатает... 💬');
 
@@ -25609,23 +25704,16 @@
           let updatedAgreedPrice = roundPrice(liveCar.agreedPrice || liveCar.askingPrice);
 
           const baseAsking = liveCar.askingPrice || 50000;
-          const arch = liveCar.seller || { minFloorPct: 0.88, stubbornness: 50 };
-          const absoluteFloor = Math.max(
-            roundPrice(baseAsking * 0.70),
-            liveCar.absoluteFloor || Math.round((baseAsking * Math.max(0.70, (arch.minFloorPct || 0.88) - 0.12)) / 500) * 500
-          );
-
-          // Психологическая планка продавца («мягкий» пол): детерминированно от asking и
-          // архетипа, чтобы старые сейвы с сохранённым «упёршимся» полом не ломали торг.
-          // Инсайд «срочно нужны деньги» снижает её на сохранённую сумму, но не ниже absoluteFloor.
-          const archFloorPct = Math.max(0.60, Math.min(0.98, Number(arch.minFloorPct) || 0.88));
-          const archStartFloor = Math.min(roundPrice(baseAsking * archFloorPct), updatedAgreedPrice);
-          const insiderFloorDiscount = Math.max(0, Number(liveCar.inspectorReport?.insider?.discountRub) || 0);
-          let currentFloor = Math.max(absoluteFloor, roundPrice(archStartFloor - insiderFloorDiscount));
-          const isAtFloor = updatedAgreedPrice <= currentFloor || updatedAgreedPrice <= absoluteFloor;
+          // P0: полы — из единой функции. «Мягкий» пол больше не схлопывается до
+          // текущей agreedPrice после первой уступки; ветки сами ограничивают шаг
+          // через flexibleFloor (0.85–0.92 от currentFloor), а жёсткий отказ —
+          // только когда цена реально дошла до absoluteFloor.
+          const { absoluteFloor, softFloor } = getSellerBargainFloors(liveCar);
+          let currentFloor = softFloor;
+          const isAtFloor = updatedAgreedPrice <= absoluteFloor;
           const negotiationRoll = Math.random();
           const concessionFactor = 0.88 + negotiationRoll * 0.24;
-          const sellerStubbornness = activeCar.seller?.stubbornness ?? 50;
+          const sellerStubbornness = liveCar.seller?.stubbornness ?? 50;
           const sellerConcessionFactor = concessionFactor * (1.12 - sellerStubbornness * 0.0015);
 
           // Каждое отправленное требование по дефекту списывает одно терпение —
@@ -26023,7 +26111,7 @@
             checkAchievements('shark_bargain', discountPct);
           }
 
-          const updatedMsgs = [...newMsgs, { sender: 'seller', text: reply, time: `${player.hour}:${String(player.minute).padStart(2, '0')}` }];
+          const updatedMsgs = [...(liveCar.chatMessages || []), { sender: 'seller', text: reply, time: `${player.hour}:${String(player.minute).padStart(2, '0')}` }];
           // Использованный аргумент остаётся израсходованным (в т.ч. при отказе на дне):
           // возврат аргумента позволял бесконечно повторять одну и ту же фразу.
           setMarketCars(prev => prev.map(c => c.id === activeCar.id ? {
@@ -26234,33 +26322,32 @@
 
         sfx.playCash();
         const offerPrice = Number(currentOffer) || 0;
-        const marketInfo = getCarMarketEstimate(car);
-        const baseCost = (Number(car.buyPrice) || Math.round(Number(marketInfo.estimate) * 0.85)) + (Number(car.repairSpent) || 0);
+        const accounting = getSaleAccounting(car, offerPrice);
+        const { marketInfo, baseCost, eggBonus, finalPayment, grossSale, profit: totalDealProfit, marginPct: dealMarginPct } = accounting;
         const analysis = getMarkupAnalysis(car, offerPrice, baseCost, player.level);
-        const eggBonus = car.easterEgg ? getPerkBonusValue(car, car.easterEgg) : 0;
 
         const reservedDep = Number(car.reservedDeposit) || 0;
         const finalSafeOffer = reservedDep > 0 ? Math.max(0, offerPrice - reservedDep) : offerPrice;
         const calculatedProfit = Math.max(0, offerPrice - baseCost);
         const thisSalePrice = offerPrice;
-        const thisBuyPrice = Number(car.buyPrice) || Math.round(Number(marketInfo.estimate) * 0.85);
+        const thisBuyPrice = accounting.buyBase;
 
         // Суточный учет продаж и MVP-сделки: ништяк входит и в сумму продажи,
         // и в прибыль — иначе «Сделка дня» расходилась с карточкой шаринга на 1 500 ₽.
         const thisDeal = {
           carName: car.fullName,
-          profit: calculatedProfit + eggBonus,
-          salePrice: thisSalePrice + eggBonus,
+          profit: totalDealProfit,
+          salePrice: grossSale,
           buyPrice: baseCost,
-          marginPct: Math.round(((calculatedProfit + eggBonus) / Math.max(1, baseCost)) * 100)
+          marginPct: dealMarginPct
         };
         setDailyStats(prev => {
-          const isBest = !prev.bestDeal || (calculatedProfit + eggBonus) > prev.bestDeal.profit;
+          const isBest = !prev.bestDeal || totalDealProfit > prev.bestDeal.profit;
           return {
             ...prev,
             carsSold: prev.carsSold + 1,
-            carSalesRevenue: prev.carSalesRevenue + thisSalePrice + eggBonus,
-            dealProfit: (prev.dealProfit || 0) + calculatedProfit + eggBonus,
+            carSalesRevenue: prev.carSalesRevenue + grossSale,
+            dealProfit: (prev.dealProfit || 0) + totalDealProfit,
             bestDeal: isBest ? thisDeal : prev.bestDeal
           };
         });
@@ -26325,14 +26412,13 @@
           }]);
         }
 
-        const finalPrice = roundPrice(finalSafeOffer + eggBonus);
-        const totalDealProfit = calculatedProfit + eggBonus;
+        const finalPrice = finalPayment;
         const prevBestProfit = Number(player.bestDealProfit) || 0;
 
         setPlayer(prev => ({
           ...prev,
           cash: (Number(prev.cash) || 0) + finalPrice,
-          totalProfit: (Number(prev.totalProfit) || 0) + calculatedProfit + eggBonus,
+          totalProfit: (Number(prev.totalProfit) || 0) + totalDealProfit,
           soldCount: (Number(prev.soldCount) || 0) + 1,
           rep: Math.min(5.0, (Number(prev.rep) || 5.0) + 0.1),
           bestDealProfit: Math.max(Number(prev.bestDealProfit) || 0, totalDealProfit)
@@ -26358,7 +26444,7 @@
             const data = JSON.parse(raw);
             if (data && data.player) {
               data.player.cash = (Number(data.player.cash) || 0) + finalPrice;
-              data.player.totalProfit = (Number(data.player.totalProfit) || 0) + calculatedProfit + eggBonus;
+              data.player.totalProfit = (Number(data.player.totalProfit) || 0) + totalDealProfit;
               data.player.soldCount = (Number(data.player.soldCount) || 0) + 1;
               if (Array.isArray(data.garage)) {
                 data.garage = data.garage.filter(c => c.id !== targetCarId);
@@ -26405,11 +26491,11 @@
             carName: car.fullName,
             buyPrice: thisBuyPrice,
             repairCost: Number(car.repairSpent) || 0,
-            sellPrice: roundPrice(offerPrice + eggBonus),
+            sellPrice: grossSale,
             profit: totalDealProfit,
             eggBonus,
-            marginPct: analysis.pct,
-            rank: getDealRank(calculatedProfit, analysis.pct),
+            marginPct: dealMarginPct,
+            rank: getDealRank(totalDealProfit, dealMarginPct),
             playerCity: player.currentCity || player.homeCity || car.city || 'Москва',
             plate: soldCarPlate,
             easterEgg: car.easterEgg || null,
@@ -26418,7 +26504,7 @@
           });
         }
 
-        showPush('🎉 МАШИНА ПРОДАНА!', `Сделка закрыта! Получено ${finalPrice.toLocaleString()} ₽ (Навар: +${calculatedProfit.toLocaleString()} ₽)!`);
+        showPush('🎉 МАШИНА ПРОДАНА!', `Сделка закрыта! Получено ${finalPrice.toLocaleString()} ₽ (Навар: +${totalDealProfit.toLocaleString()} ₽)!`);
       };
 
       const filteredBankHistory = useMemo(() => {
@@ -26553,10 +26639,10 @@
         const defectsCount = (car.knownDefects || []).length + (car.obdErrors?.length > 0 ? 1 : 0);
         // Единая база цены: свежая рыночная оценка (как в карточке и «Отчёте о стоимости»),
         // а не устаревшее поле currentValue из сейва.
-        const contractMarketInfo = getCarMarketEstimate(car, { onlyKnownDefects: true });
+        const contractMarketInfo = getCarMarketEstimate(car);
         const contractMarketValue = contractMarketInfo.estimate || Number(car.currentValue) || Number(car.marketValue) || 50000;
         const baseCost = (car.buyPrice || Math.round(contractMarketValue * 0.85)) + (car.repairSpent || 0);
-        const saleLimit = getMarkupAnalysis(car, contractMarketValue, baseCost, player.level, { onlyKnownDefects: true }).maxAllowedRub;
+        const saleLimit = getMarkupAnalysis(car, contractMarketValue, baseCost, player.level).maxAllowedRub;
         const conditionFactor = Math.max(0.76, Math.min(1.06,
           1 - defectsCount * 0.035 + (car.isOriginalServiced ? 0.04 : 0) + (car.isCodedExtra ? 0.03 : 0)
         ));
@@ -32216,11 +32302,12 @@
                   {/* Устаревшие дубли кнопок удалены: используется единый ChatInputBar */}
 
                   {/* Поле ввода цены и кнопка покупки (изолированный компонент для защиты от глобальных ре-рендеров) */}
-                  <ChatInputBar
-                    car={activeCar}
-                    player={player}
-                    isBlocked={activeCar.isBlocked}
-                    onSendMessage={sendChatMessage}
+                        <ChatInputBar
+                          car={activeCar}
+                          player={player}
+                          isBlocked={activeCar.isBlocked}
+                          isSellerTyping={isSellerTyping}
+                          onSendMessage={sendChatMessage}
                     onBuyCar={buyCarFinal}
                     currentPrice={activeCar.agreedPrice || activeCar.askingPrice}
                     tutorialStep={tutorialStep}
@@ -32351,7 +32438,7 @@
                 const isCarLooted = Boolean(car.isLooted || car.interiorSearched || car.trunkInspected);
 
                 const isDiagnosed = Boolean(targetCar.obdChecked && (targetCar.engineChecked || targetCar.endoscopeChecked));
-                const marketInfo = getCarMarketEstimate(targetCar, { onlyKnownDefects: true });
+                const marketInfo = getCarMarketEstimate(targetCar);
                 const baseMarket = marketInfo.baseMarket;
                 const effectiveMarket = marketInfo.estimate;
                 const carBuyPrice = (targetCar.buyPrice !== undefined && targetCar.buyPrice !== null)
@@ -32362,7 +32449,7 @@
                 const sellingPrice = targetCar.customSellingPrice !== undefined && targetCar.customSellingPrice !== ''
                   ? Number(targetCar.customSellingPrice)
                   : effectiveMarket;
-                const analysis = getMarkupAnalysis(targetCar, sellingPrice, baseCost, player.level, { onlyKnownDefects: true });
+                const analysis = getMarkupAnalysis(targetCar, sellingPrice, baseCost, player.level);
                 const estProfit = sellingPrice - baseCost + eggBonus;
                 const profitMarginPct = baseCost > 0 ? Math.round((estProfit / baseCost) * 100) : 0;
 
@@ -32765,7 +32852,7 @@
                               Рынок
                             </button>
                             <button type="button" onClick={() => applyQuickMarkup(targetCar, 'max')} className="min-h-[36px] py-1.5 px-1 bg-slate-800 hover:bg-slate-700 text-emerald-400 rounded-lg text-[11px] font-bold transition active:scale-95 flex items-center justify-center text-center">
-                              +{analysis.maxAllowed}% (Макс.)
+                        +{analysis.maxAllowedMarketPct}% (Макс.)
                             </button>
                           </div>
                         </div>
@@ -34899,7 +34986,7 @@
                               const baseCost = (carBuy || 0) + (car.repairSpent || 0);
                               const carCurrentVal = car.currentValue || car.marketValue || car.govPrice || baseCost || 50000;
                               const asking = car.customSellingPrice !== undefined && car.customSellingPrice !== '' ? car.customSellingPrice : carCurrentVal;
-                              const analysis = getMarkupAnalysis(car, asking, baseCost, player.level, { onlyKnownDefects: true });
+                              const analysis = getMarkupAnalysis(car, asking, baseCost, player.level);
                               const isSelected = selectedCar && selectedCar.id === car.id;
                               const canDoLocalWork = isCarInCity(car, player.currentCity)
                                 || (car.logisticsStatus === 'legacy_remote' && car.legacyAmnestyEligible);

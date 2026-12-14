@@ -131,7 +131,7 @@ F:\Project/
 
 ## Версионирование (КРИТИЧНО для RuStore)
 
-Текущая версия: **1.0.8, `versionCode 131`** (2026-12-15). Перед заливкой всегда пересобирать `bundleRelease`: APK может быть новее AAB.
+Текущая версия: **1.0.8, `versionCode 132`** (2026-12-15). Перед заливкой всегда пересобирать `bundleRelease`: APK может быть новее AAB.
 
 При любом изменении, требующем новой сборки `.aab` / `.apk`:
 
@@ -209,12 +209,21 @@ cd android
 
 - `buildBargainArgumentGroups(car)` группирует дефекты: `cut` (распил/врезка), `legal` (документы/юр. чистота), `engine` (мотор/КПП), `obd` (диагностика/электрика), `body` (кузов: окрас/шпатлёвка/притёртости/коррозия), `minor` (салон/обвес/ходовая).
 - `body` включает зоны `BODY_ZONE_LABELS`, `hidden_foam`, `bumper_scratch`, `small_dent`, `corrosion`, `scratches`, `dents`; `cut` не смешивается с кузовом.
-- `getBargainArgumentHints(car, player)` считает от `askingPrice`, общий потолок 30%, учитывает `agreedPrice`, `currentFloor`/`absoluteFloor`, `seller.stubbornness` (фактор `1.12 - stubbornness * 0.0015`, зажат 0.85–1.2), округление до 500 ₽.
+- Полы торга — единая `getSellerBargainFloors(car)`: `softFloor` (psych. планка от `askingPrice * seller.minFloorPct` минус инсайд), `absoluteFloor` (не ниже 70% asking / сохранённого пола / arch−12%), `flexibleFloor` (0.85 от soft, не ниже absolute). Её используют `sendChatMessage`, `getBargainArgumentHints`, `getSellerFloorSummary` и placeholder. Ранний отказ — только на `absoluteFloor`; ветки ограничивают шаг через `flexibleFloor` (0.85–0.92), поэтому после первого аргумента торг не «схлопывается».
+- `getBargainArgumentHints(car, player)` считает от `askingPrice`, общий потолок 30%, запас до `flexibleFloor`, учитывает `agreedPrice` и `seller.stubbornness` (фактор `1.12 - stubbornness * 0.0015`, зажат 0.85–1.2), округление до 500 ₽.
+- `sendChatMessage` держит ref-лок 1000 мс и читает живой `marketCarsRef`; `ChatInputBar` блокирует ввод/кнопки на `isSellerTyping`; пользовательское сообщение и `usedDefectArgs` пишутся функциональным updater.
 - Механические коды: P0016 (цепь/подшипник) и P0300 (КШМ/задиры) нельзя закрывать ремонтом лампы; для них есть отдельные механические ремонты, после которых `syncCarDiagnostics` снимает код.
 - Навык `perks.bargain`: 0–2 — вилка `X–Y ₽`, 3+ — точное `X ₽`; если `currentFloor` достигнут — подсказка «Торг исчерпан — продавец на дне», но аргумент остаётся кликабельным: продавец откажет или уступит по своим правилам.
 - Продавец в `sendChatMessage` понимает ключи групп: `cut` — тяжёлая скидка, `body` — по числу деталей/пруфу, `obd` — по числу ошибок, `minor` — щадящая, `legal`/`engine` — свои ветки.
 - При отправке группы в `usedDefectArgs` пишутся и ключ группы, и все входящие дефекты; аргумент расходуется один раз и не возвращается после отказа, каждое требование дефекта списывает 1 терпение (базово, плюс штрафы за ложную тревогу/оскорбления).
-- Оценка и маржа: бонусы (детейлинг +3%, PROS +5%, IT-Диагност, белая история) суммируются с потолком +12%; легализация даёт +5% к базе; итоговая оценка обычных рыночных лотов ограничена вложениями (`getCarMarketEstimate`: +30% к `buyPrice + repairSpent`; контейнер/аукцион/капсула не режутся; `ignoreCostCap` используется в `getBodyRepairQuote`). Потолок продажи — `getMarkupAnalysis`.
+- Оценка и маржа: бонусы (детейлинг +3%, PROS +5%, IT-Диагност, белая история) суммируются с потолком +12%; легализация даёт +5% к базе; `car.easterEgg` не входит в `foundBonus` (его стоимость начисляется отдельным `eggBonus` при продаже). Итоговая оценка обычных рыночных лотов ограничена вложениями (`getCarMarketEstimate`: +30% к `buyPrice + repairSpent`; контейнер/аукцион/капсула не режутся; `ignoreCostCap` используется в `getBodyRepairQuote`). `getMarkupAnalysis`: для обычных лотов с известной `buyPrice` `maxAllowedRub` не выше +35% к `effectiveCost`; `getMaxMarkupForTier` всегда использует актуальную модель (legacy 20–30% отключена); `maxAllowedMarketPct` — фактический процент потолка к рынку для кнопки.
+- Продажа: `getSaleAccounting(car, offer)` — единый расчёт `baseCost = buyPrice(fallback .85 оценки) + repairSpent`, `grossSale = offer + eggBonus`, `finalPayment = roundPrice(offer − reservedDeposit + eggBonus)`, `profit = max(0, offer − baseCost) + eggBonus`, `marginPct`. Используется в прямой продаже покупателю и в сдаче перекупам (там eggBonus = 0); `bestDeal` обновляется и для перекупов; аукционный бокс пишет `carsBought +1` и банк-категорию `car_buy`. `grossSale` включает задаток, полученный ранее (банк/кэш при бронировании), `finalPayment` — к зачислению в момент сделки.
+
+### ЭБУ и SRS (факты)
+
+- `getCarSpecs(car)` возвращает `engineType, hasEcu, hasCanBus, hasAirbags, transmissionType`; `hasAirbags`: только при наличии ЭБУ, в бюджете с 2008 г., в остальных классах с 2004 г., электрички — да. У шаблона `years` может быть диапазоном — `generateCarLot` считает `actualHasAirbags` по фактическому году лота.
+- `getCarEcuProfile(car)` — единый профиль: `hasEcu` (учитывает `engineType==='carburetor'`, `isClassicCarb`, `mechanicalDefect`, явное `hasEcu`), `hasAirbags`, `hasCanBus`. `getCarDiagInfo` берёт поколение от него (`!hasEcu → gen1_carb`, `!hasCanBus → gen2_kline`, иначе `gen3_can`), без эвристик по году/названию.
+- `generateCarLot` создаёт `obdModules` только для реальных блоков: ECU — если есть ЭБУ; TCU — только у автомата; SRS — только при `actualHasAirbags`; ABS — при наличии ЭБУ. `hasMaskedSRS` у «Опытного перекупа» только если есть ЭБУ и подушки. `completeOBDScan`/`scanOBDWithScanner` при `!hasEcu` показывают «ЭБУ отсутствует» и не пишут фантомные ошибки; старые сейвы фильтруют SRS/TCU по профилю.
 
 ### Компрессометр (мини-игра; только бюджетный класс)
 
