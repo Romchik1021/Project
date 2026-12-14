@@ -6,7 +6,7 @@
   <img src="assets/icon.png" width="96" alt="Иконка игры">
 </p>
 
-**Версия:** 1.0.8 (versionCode 123)  
+**Версия:** 1.0.8 (versionCode 129)  
 **Платформа:** Android (Expo + React Native WebView)
 
 ## Возможности
@@ -149,7 +149,7 @@ node -e "const fs=require('fs');const t=fs.readFileSync('src/assets/htmlContent.
 - [CHANGELOG.md](CHANGELOG.md)
 - [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
 - [RUSTORE_RELEASE_CHECKLIST.md](RUSTORE_RELEASE_CHECKLIST.md)
-- [RUSTORE_UPDATE_NOTES_123.md](RUSTORE_UPDATE_NOTES_123.md)
+- [RUSTORE_UPDATE_NOTES_129.md](RUSTORE_UPDATE_NOTES_129.md)
 - [docs/HANDOVER.md](docs/HANDOVER.md) — состояние проекта и открытые задачи
 - [docs/AUDIT_2026-12-11.md](docs/AUDIT_2026-12-11.md) — аудит и планы исправлений
 

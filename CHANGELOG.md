@@ -1,5 +1,27 @@
 # Changelog — «Барыга: Автоимперия»
 
+## [1.0.8] — 2026-12-14 (129)
+
+- chore(release): versionCode 129 — сборка с аудит-фиксами, нативным прокси облака и возвращённой наградой за отзыв.
+- fix(bargain): аргумент дефекта больше не возвращается после отказа и расходуется один раз; каждое требование дефекта списывает терпение во всех ветках (распил/документы/мотор/мелочи/кузов), а не только в кузовной; placeholder суммы не опускается ниже пола продавца.
+- fix(inspect): эндоскоп нельзя «зафиксировать» с 0 кадров (кнопка требует хотя бы 1 снимок); тост больше не перекрывает верхний блок осмотра; у галочек ✓ в кнопках узлов стетоскопа добавлен отступ.
+- fix(balance): бонусы (детейлинг/PROS/IT-Диагност/белая история) суммируются с потолком +12%, легализация даёт +5% вместо +35%, итоговая оценка обычных лотов ограничена вложениями (+30%; контейнер/аукцион/капсула не режутся) — навар на дорогих лотах возвращается из +129% в коридор ~35–50%.
+- fix(ui): подписи максимальной наценки приведены к одной точности (+13.5% вместо расхождения с «+14%»); карточка шаринга показывает ремонт отдельно, а «Сделка дня» и «Продажи на авторынке» в суточном аудите учитывают ништяк и сходятся с чистым наваром.
+- chore(assets): `sync_assets.js` и зеркало `site/play/index.html` обновлены из корня.
+- fix(android): `AndroidManifest.xml` — JSX-комментарий заменён на корректный XML `<!-- -->`; сборка не падала (AAPT2 игнорирует текст), но манифест был невалиден по XML.
+- fix(save): импорт сейва при ошибке записи возвращает прежние значения затронутых ключей вместо их удаления; повреждённая схема больше не пишется поверх текущего прогресса.
+- fix(cloud): Telegram-вход — 8-значный код, TTL 5 минут, rate-limit по IP (start 5/мин, confirm 20/мин, status 60/мин), confirm одноразовый/идемпотентный для того же Telegram-id, status удаляет код после выдачи; `tgapp.html` и опрос в игре обновлены, auth/bot задеплоены в Yandex Cloud Functions.
+- fix(ads): `YandexAdsModule` — второй `showRewarded` по тому же placement получает `E_BUSY`, pending Promise больше не перезаписывается; `showing` снимается на всех исходах показа.
+- fix(security): WebView — разбор URL и точное сравнение hostname (без `startsWith`), allowlist для `OPEN_OAUTH` (только `oauth.yandex.ru`/`login.yandex.ru`/`oauth.telegram.org`/`t.me`), `allowFileAccessFromFileURLs=false`; `allowUniversalAccessFromFileURLs` оставлен для облачных fetch с file-origin.
+- fix(review): возвращена награда за отзыв (+20 000 ₽ и +1 очко навыков, один раз на профиль, `reviewAskState: rewarded`) по просьбе; факт публикации не проверяется, награда фактически за переход в RuStore.
+- fix(security): облачные запросы из WebView переведены на нативный мост `CLOUD_FETCH` (allowlist 3 функций, тело до 4.5 МБ, ответ чанками для больших сейвов); `allowUniversalAccessFromFileURLs=false`, `allowFileAccessFromFileURLs=false` — WebView читает только свои локальные ассеты, облака идут через RN.
+- chore(cloud): lifecycle-правило бакета `baryga-game` — объекты `saves/auth/` (коды входа и rate-limit) удаляются через 1 день.
+- chore(tests): `verify_all_fixes.js` актуализирован (160/160) и добавлен в CI; `release_smoke.js` 192/192; все `scratch/*.js` избавлены от жёстких `F:/Project`-путей; Debug-сборка (`assembleDebug`) проверена.
+- docs: AGENTS/HANDOVER — мост `CLOUD_FETCH`, WebView-флаги, lifecycle и Telegram-лимиты; README — актуальные счётчики проверок.
+- chore(cloud): `save.js` пишет серверную предыдущую копию `saves/<userKey>.prev.json` перед перезаписью; задеплоено.
+- chore(ci): добавлен GitHub Actions workflow (XML-манифест, `node --check` cloud functions, `check_undeclared`, `sync_assets` + проверка синхронизации, зеркало сайта, `release_smoke`); `release_smoke.js` — портативные пути, `check_undeclared` — глобал `Ya`; README обновлён (1.0.8/123, ссылки).
+- chore(release): пересобраны APK/AAB 1.0.8 (129) — AAB SHA-256 `77B66B54…` (51 484 854 Б), APK `B839AF13…` (106 727 004 Б); versionCode 129, versionName 1.0.8.
+
 ## [1.0.8] — 2026-12-11 (123)
 
 - chore(release): versionCode 123 — итоговая сборка после этапов 0–3 аудита.
@@ -65,24 +87,6 @@
 - chore(native): удалены неиспользуемые нативные сплэш-дровейблы `res/drawable/splashscreen.png` и `splashscreen_image.png` (2×2,29 МБ в исходниках) — тема запуска использует только `splashscreen_logo`.
 - chore(release): пересобраны APK/AAB 1.0.8 (123) (00:53) с JPEG-сплэшем; AAB SHA-256 `58473CFC…` (51 479 817 Б), APK `ADB24D25…` (106 707 780 Б) — минус ~1,53 МБ к прошлой сборке.
 - docs(release): краткая версия «Что нового» для RuStore переписана в общем виде, без технических деталей.
-- fix(bargain): аргумент дефекта больше не возвращается после отказа и расходуется один раз; каждое требование дефекта списывает терпение во всех ветках (распил/документы/мотор/мелочи/кузов), а не только в кузовной; placeholder суммы не опускается ниже пола продавца.
-- fix(inspect): эндоскоп нельзя «зафиксировать» с 0 кадров (кнопка требует хотя бы 1 снимок); тост больше не перекрывает верхний блок осмотра; у галочек ✓ в кнопках узлов стетоскопа добавлен отступ.
-- fix(balance): бонусы (детейлинг/PROS/IT-Диагност/белая история) суммируются с потолком +12%, легализация даёт +5% вместо +35%, итоговая оценка обычных лотов ограничена вложениями (+30%; контейнер/аукцион/капсула не режутся) — навар на дорогих лотах возвращается из +129% в коридор ~35–50%.
-- fix(ui): подписи максимальной наценки приведены к одной точности (+13.5% вместо расхождения с «+14%»); карточка шаринга показывает ремонт отдельно, а «Сделка дня» и «Продажи на авторынке» в суточном аудите учитывают ништяк и сходятся с чистым наваром.
-- chore(assets): `sync_assets.js` и зеркало `site/play/index.html` обновлены из корня.
-- fix(android): `AndroidManifest.xml` — JSX-комментарий заменён на корректный XML `<!-- -->`; сборка не падала (AAPT2 игнорирует текст), но манифест был невалиден по XML.
-- fix(save): импорт сейва при ошибке записи возвращает прежние значения затронутых ключей вместо их удаления; повреждённая схема больше не пишется поверх текущего прогресса.
-- fix(cloud): Telegram-вход — 8-значный код, TTL 5 минут, rate-limit по IP (start 5/мин, confirm 20/мин, status 60/мин), confirm одноразовый/идемпотентный для того же Telegram-id, status удаляет код после выдачи; `tgapp.html` и опрос в игре обновлены, auth/bot задеплоены в Yandex Cloud Functions.
-- fix(ads): `YandexAdsModule` — второй `showRewarded` по тому же placement получает `E_BUSY`, pending Promise больше не перезаписывается; `showing` снимается на всех исходах показа.
-- fix(security): WebView — разбор URL и точное сравнение hostname (без `startsWith`), allowlist для `OPEN_OAUTH` (только `oauth.yandex.ru`/`login.yandex.ru`/`oauth.telegram.org`/`t.me`), `allowFileAccessFromFileURLs=false`; `allowUniversalAccessFromFileURLs` оставлен для облачных fetch с file-origin.
-- fix(review): убран эксплойт «награда за открытие RuStore» — просьба об отзыве без награды, после перехода не дёргает (`reviewAskState: opened`).
-- fix(review): возвращена награда за отзыв (+20 000 ₽ и +1 очко навыков, один раз на профиль, `reviewAskState: rewarded`) по просьбе; факт публикации не проверяется, награда фактически за переход в RuStore.
-- fix(security): облачные запросы из WebView переведены на нативный мост `CLOUD_FETCH` (allowlist 3 функций, тело до 4.5 МБ, ответ чанками для больших сейвов); `allowUniversalAccessFromFileURLs=false`, `allowFileAccessFromFileURLs=false` — WebView читает только свои локальные ассеты, облака идут через RN.
-- chore(cloud): lifecycle-правило бакета `baryga-game` — объекты `saves/auth/` (коды входа и rate-limit) удаляются через 1 день.
-- chore(tests): `verify_all_fixes.js` актуализирован (160/160) и добавлен в CI; `release_smoke.js` 192/192; все `scratch/*.js` избавлены от жёстких `F:/Project`-путей; Debug-сборка (`assembleDebug`) проверена.
-- docs: AGENTS/HANDOVER — мост `CLOUD_FETCH`, WebView-флаги, lifecycle и Telegram-лимиты; README — актуальные счётчики проверок.
-- chore(cloud): `save.js` пишет серверную предыдущую копию `saves/<userKey>.prev.json` перед перезаписью; задеплоено.
-- chore(ci): добавлен GitHub Actions workflow (XML-манифест, `node --check` cloud functions, `check_undeclared`, `sync_assets` + проверка синхронизации, зеркало сайта, `release_smoke`); `release_smoke.js` — портативные пути, `check_undeclared` — глобал `Ya`; README обновлён (1.0.8/123, ссылки).
 
 ## [1.0.8] — 2026-12-11 (128)
 
