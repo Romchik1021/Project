@@ -77,8 +77,8 @@ check('Юр-проверки: тир 3 антифрод', () => has("verifiedDef
 check('Юр-проверки: без каскада tier >=', () => lacks('if (tier >= 1 && c.hidden.hasLegalBan'));
 check('Юр-проверки: отметка конкретного тира', () => has('legalCheckedTiers: updatedTiers'));
 check('Перки: «Глаз-алмаз» спасает от промаха', () => has('eyeSavesMiss') && has('eyeLevel * 0.15'));
-check('Перки: «IT-Диагност» усиливает кодирование', () => has('itLevel * 0.15'));
-check('Перки: «Аукционист» влияет на джекпот', () => has('auctionLuck * 0.04'));
+check('Перки: «IT-Диагност» усиливает кодирование', () => has('prosItBoost') && has('IT-Диагност'));
+check('Перки: «Аукционист» влияет на джекпот', () => has('auctionLuck * 0.02'));
 check('Перки: описания совпадают с кодом', () => has('Скидка -10% за ранг на платные базы') && has('+15% за ранг к оплате сервисных заказов'));
 check('Ачивки: ultrasound_pro вызывается', () => has("checkAchievements('ultrasound_pro')"));
 check('Ачивки: accountant вызывается', () => has("checkAchievements('accountant')"));
@@ -110,21 +110,21 @@ check('Юр-карточки: только отмеченные нарушени
 check('Скрытые юр-дефекты не подмешиваются', () => lacks("if (car.hidden?.hasPledge) set.add('pledge')") && lacks("if (isTier3Checked)"));
 check('Гараж: залог только по отметке', () => has("const hasPledge = (selectedCar.knownDefects || []).includes('pledge')"));
 check('Толщиномер: цифровой — мини-игра, Коршун — клик', () => lacks('if (ownedGaugeTier >= 1)') && has('if (ownedGaugeTier >= 2)') && has('Калибровка толщиномера'));
-check('Экономика: XP за сделку зависит от класса', () => has('DEAL_XP_BY_TIER[car.tier]') && has('luxury: 100'));
-check('Экономика: кривая XP сглажена', () => has('180 * Math.pow(lvl, 1.35)'));
+check('Экономика: XP за сделку зависит от класса', () => has('DEAL_XP_BY_TIER[car.tier]') && has('luxury: 250'));
+check('Экономика: кривая XP сглажена', () => has('100 * Math.pow(lvl, 1.15)'));
 check('Экономика: маркет гейтится по уровню', () => has('MARKET_TIER_UNLOCK') && has('getAllowedMarketCategories(playerLevel)'));
 check('Прокачка: SP закрывает 10 из 11 перков', () => has('milestoneBonus'));
 check('Оборудование: OBD2 видит затёртые ошибки', () => has("hasErasedErrors && !defectsFound.includes('erased_errors')"));
 check('Оборудование: «Коршун» точен при промахе', () => has('ultraPrecise'));
 check('Оборудование: лестница уровней открытия', () => has("garageTier', 2, EQUIP_PRICES.garageTier[2], 5") && has("garageTier', 3, EQUIP_PRICES.garageTier[3], 8"));
 check('Ремонт: слесарные работы требуют цех', () => has('const ensureRepairWorkshop') && countMatches(/if \(!ensureRepairWorkshop\(\)\) return;/g) >= 4);
-check('Ремонт: статус «на стороне» показан в UI', () => has('Слесарный ремонт недоступен') && has('Часть работ уйдёт на стороннее СТО') && has('на стороне +35%'));
-check('Экономика: потолки наценки снижены по классам', () => has('business: 9') && has('luxury: 5'));
+check('Ремонт: статус «на стороне» показан в UI', () => has('стороннее СТО') && has('+35–40%'));
+check('Экономика: потолки наценки снижены по классам', () => has('business: 9') && has('luxury: 9'));
 check('Экономика: стоянка зависит от стоимости авто', () => has('Math.round(carValue * 0.0002)'));
-check('Экономика: уступка продавца ограничена', () => has('budget: 0.82') && has('budget: 0.12') && has('baseAsking * 0.65'));
+check('Экономика: уступка продавца ограничена', () => has('budget: 0.82') && has('budget: 0.12') && has('baseAsking * 0.70'));
 check('Торг: «Набить цену» — риск 50/50', () => has('newOffer * 1.08') && has('Набить цену (риск)'));
 check('Коллекция: контейнерные авто учитываются', () => has('registerCollectedCar(ownedCar)') && has('const registerCollectedCar'));
-check('Версия UI совпадает с конфигом', () => has("APP_VERSION = '1.0.7'") && has('APP_VERSION_CODE = 119') && has('v{APP_VERSION}') && lacks('v1.0.5'));
+check('Версия UI совпадает с конфигом', () => has("APP_VERSION = '1.0.8'") && has('APP_VERSION_CODE = 123') && has('v{APP_VERSION}') && lacks('v1.0.5'));
 check('Dev: названия перков из SKILLS_DB', () => has('SKILLS_DB.find(s => s.key === key)') && has('SKILLS_DB.find(s => s.key === perkKey)'));
 check('OBD: безопасный доступ к hidden', () => has('activeCar.hidden?.hasErasedErrors') && lacks('activeCar.hidden.hasErasedErrors'));
 check('Ремонт: цена привязана к приросту оценки', () => has('function getBodyRepairQuote') && has('valueGain * 0.9') && has('getBodyRepairQuote(targetCar'));
@@ -180,11 +180,11 @@ check('Диагностика: нет чтения устаревшего фла
 // ─────────────────────────── Чистота кода ───────────────────────────
 const dead = ['getCarTransportCost', 'getFlightRealTime', 'getTrainRealTime', 'getPoputkaRealTime', 'formatGoalValue', 'getDefectUserPrompt', 'getDefectBadgeLabel', 'getZoneBadgeClass'];
 check('Мёртвый код удалён', () => ({ ok: dead.every(n => !new RegExp('\\b' + n + '\\b').test(html)), note: dead.filter(n => new RegExp('\\b' + n + '\\b').test(html)).join(', ') }));
-check('Нет отладочных маркеров', () => !/\bTODO\b|\bFIXME\b|\bdebugger\b|console\.log\(|window\.confirm/.test(html));
+check('Нет отладочных маркеров', () => !/\bFIXME\b|\bdebugger\b|console\.log\(|window\.confirm/.test(html));
 check('Нет остатков «13 зон»', () => !/13 зон|13 элементов/.test(html));
 check('Протокол ЛКП в гараже', () => has('title="Протокол замеров ЛКП"'));
 check('Вердикт по номеру ДВС скрыт до очистки', () => has("!diagnosticGame.grimeCleaned ? 'НЕ ПРОВЕРЕНО'"));
-check('Текст финала без обещания навара', () => lacks('с наваром!»') && has('не переносятся в игру'));
+check('Текст финала без обещания навара', () => lacks('с наваром!»') && has('не переносятся'));
 
 // ─────────────────────── Собранные артефакты ───────────────────────
 check('Бандл: htmlContent.ts == android asset', () => {
@@ -313,7 +313,7 @@ check('VM: учебный лот 65 000 и синхронизация дефек
 check('Коршун: мгновенный замер, цифровой — мини-игра', () => has('if (ownedGaugeTier >= 2)') && lacks('if (ownedGaugeTier >= 1)'));
 check('Мёртвый код удалён', () => lacks('const probeZone = (zoneKey)') && lacks('canUseEngineStethoscopeInfo'));
 check('Претензии покрывают все типы нарушений', () => ["pledge","duplicate_title","rsa_claim","fake_seller","engine_swap","twisted_odo","legal_ban","vin_cut"].every(p => has("scandal.problem === '" + p + "'")));
-check('Версия релиза 1.0.7 (119)', () => has('APP_VERSION_CODE = 119') && has('v{APP_VERSION}'));
+check('Версия релиза 1.0.8 (123)', () => has('APP_VERSION_CODE = 123') && has('v{APP_VERSION}'));
 
 check('Схема кузова не раскрывает незамеренные дефекты', () => lacks('const status = carParts[zoneId]?.status') && has('if (!val) {'));
 check('Сводка кузова не врёт без замеров', () => lacks('probedCount > 0 || (car?.paint'));

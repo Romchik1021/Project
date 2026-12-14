@@ -35,6 +35,12 @@ let pendingOAuthUrl: string | null = null;
 // Домены игры и разбор URL без startsWith-эвристик: «https://romchik1021.github.io.evil.example»
 // не должен считаться разрешённым только из-за совпадения префикса.
 const GAME_HOSTS = ['romchik1021.github.io', 'baryga-game.website.yandexcloud.net'];
+// Облачные функции, к которым игре разрешено ходить через нативный прокси.
+const CLOUD_ALLOWED_URLS = [
+  'https://functions.yandexcloud.net/d4etoecmad2llsgscqa8', // baryga-save
+  'https://functions.yandexcloud.net/d4e94jevqkpkgl71bdib', // baryga-load
+  'https://functions.yandexcloud.net/d4e3sqf0sjr549kp296r', // baryga-auth
+];
 const parseUrlParts = (raw: string) => {
   const m = /^([a-z][a-z0-9+.-]*):\/\/([^/?#]*)([^?#]*)/i.exec(String(raw || '').trim());
   if (!m) return null;
@@ -207,10 +213,9 @@ export default function App() {
         domStorageEnabled={true}
         allowFileAccess={true}
         allowFileAccessFromFileURLs={false}
-        // Локальные ассеты грузятся с file:///android_asset, а облачные сейвы — fetch'ем
-        // на HTTPS из file-origin: без universal-доступа Android WebView блокирует такие
-        // запросы даже при CORS `*`. Локальный XHR к файлам игре не нужен.
-        allowUniversalAccessFromFileURLs={true}
+        // Облачные запросы идут через RN-мост (CLOUD_FETCH), поэтому universal-доступ
+        // к файлам WebView не нужен: игра читает только свои локальные ассеты.
+        allowUniversalAccessFromFileURLs={false}
         allowsInlineMediaPlayback={true}
         mediaPlaybackRequiresUserAction={false}
         mixedContentMode="never"
@@ -325,6 +330,48 @@ export default function App() {
               setOauthUrl(oauthTarget);
             } else {
               try { await Linking.openURL(oauthTarget); } catch (_) { }
+            }
+            return;
+          }
+
+          if (data?.type === 'CLOUD_FETCH' && data.requestId) {
+            const requestId = String(data.requestId);
+            const target = String(data.url || '');
+            const fail = (msg: string) => injectToGame(
+              `window.__onCloudFetchError && window.__onCloudFetchError(${JSON.stringify(requestId)}, ${JSON.stringify(msg)});`
+            );
+            if (!CLOUD_ALLOWED_URLS.includes(target)) { fail('forbidden'); return; }
+            const rawBody = typeof data.body === 'string' ? data.body : null;
+            if (rawBody && rawBody.length > 4500000) { fail('too_large'); return; }
+            try {
+              const resp = await fetch(target, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: rawBody || undefined,
+              });
+              const text = await resp.text();
+              if (text.length <= 150000) {
+                injectToGame(
+                  `window.__onCloudFetchResponse && window.__onCloudFetchResponse(${JSON.stringify(requestId)}, ${resp.ok}, ${resp.status}, ${JSON.stringify(text)});`
+                );
+              } else {
+                // Большой сейв отдаём чанками, чтобы не упираться в лимит injectJavaScript.
+                injectToGame(
+                  `window.__onCloudFetchStart && window.__onCloudFetchStart(${JSON.stringify(requestId)}, ${resp.ok}, ${resp.status});`
+                );
+                const CHUNK = 120000;
+                for (let i = 0; i < text.length; i += CHUNK) {
+                  injectToGame(
+                    `window.__onCloudFetchChunk && window.__onCloudFetchChunk(${JSON.stringify(requestId)}, ${JSON.stringify(text.slice(i, i + CHUNK))});`
+                  );
+                  await new Promise((r) => setTimeout(r, 8));
+                }
+                injectToGame(
+                  `window.__onCloudFetchEnd && window.__onCloudFetchEnd(${JSON.stringify(requestId)});`
+                );
+              }
+            } catch (e: any) {
+              fail(String(e?.message || 'network'));
             }
             return;
           }

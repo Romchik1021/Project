@@ -115,8 +115,8 @@ keyPassword=<ваш пароль>
 
 ```bash
 node scratch/check_undeclared.js   # 0 ошибок TS2304/2552/2588/2451
-node scratch/verify_all_fixes.js   # релизный чек-лист
-node scratch/release_smoke.js      # VM smoke-тест
+node scratch/verify_all_fixes.js   # 160 проверок
+node scratch/release_smoke.js      # 192 VM-проверки
 ```
 
 Дополнительно проверьте, что артефакты совпадают:

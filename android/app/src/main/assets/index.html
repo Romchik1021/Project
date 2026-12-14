@@ -21587,6 +21587,82 @@ function App() {
     authStorageKey: "baryga_cloud_auth",
     yandexRedirectUri: "https://romchik1021.github.io/play/oauth-bridge.html"
   };
+  if (typeof window !== "undefined" && !window.__cloudFetchBridgeInstalled) {
+    window.__cloudFetchBridgeInstalled = true;
+    window.__cloudFetchPending = {};
+    window.__onCloudFetchStart = (requestId, ok, status) => {
+      const p = window.__cloudFetchPending && window.__cloudFetchPending[requestId];
+      if (p) {
+        p.ok = Boolean(ok);
+        p.status = Number(status) || 0;
+        p.chunks = [];
+      }
+    };
+    window.__onCloudFetchChunk = (requestId, chunk) => {
+      const p = window.__cloudFetchPending && window.__cloudFetchPending[requestId];
+      if (p) p.chunks.push(String(chunk == null ? "" : chunk));
+    };
+    window.__onCloudFetchEnd = (requestId) => {
+      const p = window.__cloudFetchPending && window.__cloudFetchPending[requestId];
+      if (!p) return;
+      delete window.__cloudFetchPending[requestId];
+      clearTimeout(p.timer);
+      const body = p.chunks.join("");
+      p.resolve({
+        ok: p.ok,
+        status: p.status,
+        text: async () => body,
+        json: async () => {
+          try {
+            return JSON.parse(body || "{}");
+          } catch (e) {
+            return {};
+          }
+        }
+      });
+    };
+    window.__onCloudFetchResponse = (requestId, ok, status, body) => {
+      window.__onCloudFetchStart(requestId, ok, status);
+      window.__onCloudFetchChunk(requestId, body);
+      window.__onCloudFetchEnd(requestId);
+    };
+    window.__onCloudFetchError = (requestId, message) => {
+      const p = window.__cloudFetchPending && window.__cloudFetchPending[requestId];
+      if (!p) return;
+      delete window.__cloudFetchPending[requestId];
+      clearTimeout(p.timer);
+      p.reject(new Error(message || "cloud_bridge_error"));
+    };
+  }
+  const cloudFetch = (url, options = {}) => {
+    const useBridge = typeof window !== "undefined" && window.ReactNativeWebView && window.__DSH_NATIVE_ADS__;
+    if (!useBridge) return fetch(url, options);
+    return new Promise((resolve, reject) => {
+      const requestId = "cf_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      const timer = setTimeout(() => {
+        if (window.__cloudFetchPending && window.__cloudFetchPending[requestId]) {
+          delete window.__cloudFetchPending[requestId];
+          reject(new Error("cloud_timeout"));
+        }
+      }, 3e4);
+      window.__cloudFetchPending = window.__cloudFetchPending || {};
+      window.__cloudFetchPending[requestId] = { ok: false, status: 0, chunks: [], resolve, reject, timer };
+      try {
+        window.ReactNativeWebView.postMessage(JSON.stringify({
+          type: "CLOUD_FETCH",
+          requestId,
+          url,
+          method: options.method || "GET",
+          headers: options.headers || { "Content-Type": "application/json" },
+          body: typeof options.body === "string" ? options.body : options.body ? JSON.stringify(options.body) : null
+        }));
+      } catch (e) {
+        delete window.__cloudFetchPending[requestId];
+        clearTimeout(timer);
+        reject(e);
+      }
+    });
+  };
   const [cloudAuth, setCloudAuth] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(CLOUD_SAVE.authStorageKey) || "null");
@@ -21786,7 +21862,7 @@ function App() {
         return;
       }
       try {
-        const r = await fetch(CLOUD_SAVE.authUrl, {
+        const r = await cloudFetch(CLOUD_SAVE.authUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "status", code })
@@ -21826,7 +21902,7 @@ function App() {
     const isNative = nativeSaveBridgeAvailable();
     const popup = isNative ? null : window.open("", "_blank");
     try {
-      const r = await fetch(CLOUD_SAVE.authUrl, {
+      const r = await cloudFetch(CLOUD_SAVE.authUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "start" })
@@ -21873,7 +21949,7 @@ function App() {
   const cloudPost = async (url, payload) => {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const r = await fetch(url, {
+        const r = await cloudFetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)

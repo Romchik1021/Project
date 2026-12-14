@@ -197,6 +197,7 @@ cd android
 - Лимит сейва: `MAX_SAVE_BYTES = 3670016` (потолок платформы на тело запроса); больше — `413`/фоллбэк.
 - `handleCloudLoad` при наличии обоих сейвов открывает `cloudConflict` с выбором «облако / локальное / отмена»; в облако пишется только после явного выбора.
 - Telegram: кнопка создаёт 8-значный код, открывает `t.me/Baryga_autoBot/app?startapp=<code>`; Mini App `site/play/tgapp.html` подтверждает `initData` через `baryga-auth.confirm`. `baryga-auth`: лимиты по IP (start 5/мин, confirm 20/мин, status 60/мин), confirm одноразовый/идемпотентный для того же Telegram-id, status удаляет код после выдачи. Webhook бота не используется (Telegram → Yandex Cloud недоступен), поэтому `/start`-бот-сценарий не основной.
+- В приложении облачные `fetch` идут через нативный мост `CLOUD_FETCH` (WebView без universal-доступа к файлам: `allowFileAccessFromFileURLs=false`, `allowUniversalAccessFromFileURLs=false`); в браузере — обычный `fetch`. Lifecycle бакета удаляет `saves/auth/` через 1 день.
 - Яндекс: OAuth через `site/play/oauth-bridge.html`; на мобильном сайте — в той же вкладке, в приложении — внешний браузер + deep link `baryga://oauth/yandex`.
 - Ошибки клиенту: `auth`, `storage`, `internal`, `too_large`, `network`, `http_<code>`.
 
@@ -222,6 +223,7 @@ cd android
 | `EXIT_APP` | — | — |
 | `OPEN_REVIEW` | — | открывает страницу игры в RuStore системным интентом (App.tsx → `Linking`); веб-ветка открывает вкладку сама |
 | `OPEN_OAUTH` | `url` | В приложении открывает ссылку через `Linking.openURL`. Яндекс — внешний браузер + возврат `baryga://oauth/yandex#…`; Telegram — `https://t.me/Baryga_autoBot/app?startapp=<code>` (Mini App `tgapp.html`), без oauth/webhook. WebView не должен грузить OAuth-страницу. |
+| `CLOUD_FETCH` | `requestId`, `url`, `method`, `headers`, `body` | Нативный прокси облачных запросов (App.tsx → `fetch`): ответ `__onCloudFetchResponse(id, ok, status, body)`; большие тела — `__onCloudFetchStart`/`__onCloudFetchChunk`/`__onCloudFetchEnd`; ошибка — `__onCloudFetchError(id, msg)`. Разрешены только 3 URL функций (`CLOUD_ALLOWED_URLS`). |
 
 - Ветка ошибки импорта обязана звать `__onSaveFileImported` (НЕ `__onSaveFileExported`); пустой `base64` = сигнал «импорт не удался», третий аргумент — текст ошибки.
 - Success-ветка импорта передаёт `(base64, filename)` как строки; base64 летит строкой, не объектом.
@@ -319,4 +321,3 @@ Headless Edge + CDP + V8-парсинг всех сборок + TS-трансп�
 
 ---
 *Версия 7. Обновлено: 2026-12-09. Подготовлено для Романа Суркова.*
-

@@ -28,5 +28,7 @@ jobs:
         run: git diff --exit-code -- android/app/src/main/assets/index.html src/assets/htmlContent.ts
       - name: Site mirror is in sync
         run: node -e "const fs=require('fs');const a=fs.readFileSync('index.html','utf8').replace(/\r\n/g,'\n');const b=fs.readFileSync('site/play/index.html','utf8').replace(/\r\n/g,'\n');if(a!==b){console.error('site/play/index.html != index.html');process.exit(1)}console.log('site mirror OK')"
+      - name: Release checklist
+        run: node scratch/verify_all_fixes.js
       - name: Release smoke test
         run: node scratch/release_smoke.js

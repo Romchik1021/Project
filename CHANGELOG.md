@@ -77,6 +77,10 @@
 - fix(security): WebView — разбор URL и точное сравнение hostname (без `startsWith`), allowlist для `OPEN_OAUTH` (только `oauth.yandex.ru`/`login.yandex.ru`/`oauth.telegram.org`/`t.me`), `allowFileAccessFromFileURLs=false`; `allowUniversalAccessFromFileURLs` оставлен для облачных fetch с file-origin.
 - fix(review): убран эксплойт «награда за открытие RuStore» — просьба об отзыве без награды, после перехода не дёргает (`reviewAskState: opened`).
 - fix(review): возвращена награда за отзыв (+20 000 ₽ и +1 очко навыков, один раз на профиль, `reviewAskState: rewarded`) по просьбе; факт публикации не проверяется, награда фактически за переход в RuStore.
+- fix(security): облачные запросы из WebView переведены на нативный мост `CLOUD_FETCH` (allowlist 3 функций, тело до 4.5 МБ, ответ чанками для больших сейвов); `allowUniversalAccessFromFileURLs=false`, `allowFileAccessFromFileURLs=false` — WebView читает только свои локальные ассеты, облака идут через RN.
+- chore(cloud): lifecycle-правило бакета `baryga-game` — объекты `saves/auth/` (коды входа и rate-limit) удаляются через 1 день.
+- chore(tests): `verify_all_fixes.js` актуализирован (160/160) и добавлен в CI; `release_smoke.js` 192/192; все `scratch/*.js` избавлены от жёстких `F:/Project`-путей; Debug-сборка (`assembleDebug`) проверена.
+- docs: AGENTS/HANDOVER — мост `CLOUD_FETCH`, WebView-флаги, lifecycle и Telegram-лимиты; README — актуальные счётчики проверок.
 - chore(cloud): `save.js` пишет серверную предыдущую копию `saves/<userKey>.prev.json` перед перезаписью; задеплоено.
 - chore(ci): добавлен GitHub Actions workflow (XML-манифест, `node --check` cloud functions, `check_undeclared`, `sync_assets` + проверка синхронизации, зеркало сайта, `release_smoke`); `release_smoke.js` — портативные пути, `check_undeclared` — глобал `Ya`; README обновлён (1.0.8/123, ссылки).
 
