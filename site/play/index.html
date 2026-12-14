@@ -2400,6 +2400,1291 @@
 
   <div id="root" class="w-full flex justify-center items-center z-10"></div>
 
+    <!-- Шаблон мини-игры замера компрессии (адаптированная версия, в iframe srcdoc) -->
+    <template id="compression-game-template">
+<style>
+  :root {
+    --bg: #0f1216;
+    --panel: #181d24;
+    --panel-2: #212832;
+    --border: #2f3947;
+    --text: #eef2f7;
+    --muted: #8b97ac;
+    --accent: #f59e0b;
+    --green: #22c55e;
+    --red: #ef4444;
+    --blue: #38bdf8;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 8px;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 430px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .header {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .title-block h1 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .temp-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--blue);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    font-weight: 700;
+  }
+
+  .temp-badge.hot {
+    background: rgba(245, 158, 11, 0.14);
+    color: var(--accent);
+    border-color: rgba(245, 158, 11, 0.35);
+  }
+
+  .title-block span.sub {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .top-controls {
+    display: flex;
+    gap: 5px;
+  }
+
+  select, .btn-mini {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .gauge-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 8px 10px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .gauge-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .gauge-wrap {
+    width: 196px;
+    height: 122px;
+    flex-shrink: 0;
+  }
+
+  .side-meters {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .meter-box {
+    background: #11151b;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 6px 8px;
+  }
+
+  .meter-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .meter-bar {
+    width: 100%;
+    height: 6px;
+    background: #090b0f;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .meter-fill {
+    height: 100%;
+    width: 100%;
+    background: var(--green);
+    transition: width 0.18s ease, background 0.18s ease;
+  }
+
+  .digital-strip {
+    width: 100%;
+    margin-top: 4px;
+    background: #0b0e12;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .digital-left {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .digital-val {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  .digital-unit {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .peak-pill {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, 0.15);
+    color: var(--green);
+    border: 1px solid rgba(34, 197, 94, 0.4);
+    font-weight: 700;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+
+  .peak-pill.visible {
+    opacity: 1;
+  }
+
+  .hint-text {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: right;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cylinders-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 9px 10px;
+  }
+
+  .section-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 7px;
+    display: flex;
+    justify-content: space-between;
+    font-weight: 700;
+  }
+
+  .cyl-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .cyl-grid.cyl-6 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .cyl-btn {
+    background: var(--panel-2);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 7px 4px;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.08s ease, border-color 0.15s ease;
+  }
+
+  .cyl-btn:active {
+    transform: scale(0.97);
+  }
+
+  .cyl-btn.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
+  }
+
+  .cyl-btn.good {
+    border-color: rgba(34, 197, 94, 0.65);
+  }
+
+  .cyl-btn.warn {
+    border-color: rgba(239, 68, 68, 0.78);
+  }
+
+  .hose-dot {
+    position: absolute;
+    top: 4px;
+    left: 5px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+  }
+
+  .oil-badge {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    font-size: 10px;
+  }
+
+  .cyl-num {
+    font-size: 10px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .cyl-val {
+    font-size: 15px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cyl-sub {
+    font-size: 9.5px;
+    color: var(--muted);
+    min-height: 12px;
+  }
+
+  .controls-card {
+    display: grid;
+    grid-template-columns: 1fr 96px;
+    gap: 7px;
+  }
+
+  .starter-btn {
+    background: linear-gradient(180deg, #f59e0b, #d97706);
+    color: #111;
+    border: none;
+    border-radius: 12px;
+    padding: 13px 10px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25);
+    touch-action: none;
+  }
+
+  .starter-btn.cranking {
+    transform: scale(0.985);
+    filter: brightness(1.1);
+  }
+
+  .starter-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  .oil-btn {
+    background: var(--panel);
+    color: var(--blue);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 12px;
+    padding: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+  }
+
+  .oil-btn:disabled {
+    opacity: 0.34;
+    border-color: var(--border);
+    color: var(--muted);
+    cursor: not-allowed;
+  }
+
+  .verdict-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .verdict-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .verdict-title {
+    font-size: 12.5px;
+    font-weight: 800;
+  }
+
+  .discount-pill {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 7px;
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    white-space: nowrap;
+  }
+
+  .discount-pill.ok {
+    background: rgba(34, 197, 94, 0.15);
+    color: #86efac;
+    border-color: rgba(34, 197, 94, 0.35);
+  }
+
+  .verdict-desc {
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+
+  .tags-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 7px;
+    border-radius: 7px;
+    background: rgba(245, 158, 11, 0.14);
+    color: var(--accent);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+  }
+
+  .tag.bad {
+    background: rgba(239, 68, 68, 0.15);
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.4);
+  }
+
+  .tag.ok {
+    background: rgba(34, 197, 94, 0.15);
+    color: #86efac;
+    border-color: rgba(34, 197, 94, 0.35);
+  }
+
+  .finish-btn {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 9px 10px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    width: 100%;
+  }
+
+  .finish-btn.ready {
+    background: #17251d;
+    border-color: var(--green);
+    color: #bbf7d0;
+  }
+
+  .finish-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .jump-btn {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    gap: 6px;
+    padding: 8px 10px;
+    border-color: rgba(245, 158, 11, 0.45);
+    color: var(--accent);
+    font-size: 11.5px;
+  }
+</style>
+<div class="app">
+  <div class="header">
+    <div class="title-block">
+      <h1>
+        Замер компрессии
+        <span class="temp-badge" id="tempBadge">Холодный ДВС</span>
+      </h1>
+      <span class="sub" id="engineSubtitle">4 цил. • норма 12.0–13.5 бар</span>
+    </div>
+  </div>
+
+  <div class="gauge-card">
+    <div class="gauge-top">
+      <div class="gauge-wrap">
+        <svg viewBox="0 0 240 150" width="196" height="122">
+          <defs>
+            <linearGradient id="scaleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#ef4444" />
+              <stop offset="52%" stop-color="#f59e0b" />
+              <stop offset="72%" stop-color="#22c55e" />
+              <stop offset="100%" stop-color="#38bdf8" />
+            </linearGradient>
+          </defs>
+          <path d="M 28 128 A 92 92 0 1 1 212 128" fill="none" stroke="#262e3a" stroke-width="14" stroke-linecap="round" />
+          <path d="M 28 128 A 92 92 0 1 1 212 128" fill="none" stroke="url(#scaleGrad)" stroke-width="6" stroke-linecap="round" opacity="0.9" />
+          <g id="ticksGroup"></g>
+          <g id="needleGroup" transform="rotate(-120 120 122)">
+            <polygon points="117,122 120,40 123,122" fill="#ef4444" />
+            <circle cx="120" cy="122" r="9" fill="#1e242d" stroke="#94a3b8" stroke-width="2" />
+          </g>
+        </svg>
+      </div>
+
+      <div class="side-meters">
+        <div class="meter-box">
+          <div class="meter-head">
+            <span>ЗАРЯД АКБ</span>
+            <span id="batteryPct">100%</span>
+          </div>
+          <div class="meter-bar">
+            <div class="meter-fill" id="batteryFill"></div>
+          </div>
+        </div>
+
+        <div class="meter-box">
+          <div class="meter-head">
+            <span>НАГРЕВ СТАРТЕРА</span>
+            <span id="starterHeatPct">0%</span>
+          </div>
+          <div class="meter-bar">
+            <div class="meter-fill" id="starterHeatFill" style="width:0%;background:var(--blue)"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="digital-strip">
+      <div class="digital-left">
+        <span class="digital-val" id="digitalPressure">0.0</span>
+        <span class="digital-unit">БАР</span>
+        <span class="peak-pill" id="peakBadge">ПИК</span>
+      </div>
+      <div class="hint-text" id="statusHint">Зажми стартер до отметки ПИК</div>
+    </div>
+  </div>
+
+  <div class="cylinders-card">
+    <div class="section-label">
+      <span>Цилиндры (оранжевая точка = шланг вкручен)</span>
+      <span id="activeCylLabel">ЦИЛ #1</span>
+    </div>
+    <div class="cyl-grid" id="cylGrid"></div>
+  </div>
+
+  <div class="controls-card">
+    <button class="starter-btn" id="starterBtn">КРУТИТЬ СТАРТЕР</button>
+    <button class="oil-btn" id="oilBtn" disabled>
+      <span>💧 Масло</span>
+      <span style="font-size:9.5px;opacity:0.8">+5 мл</span>
+    </button>
+    <button class="oil-btn jump-btn" id="jumpBtn" disabled>
+      <span>⚡ Прикурить</span>
+      <span style="font-size:9.5px;opacity:0.8">500 ₽ · +50% АКБ</span>
+    </button>
+  </div>
+
+  <div class="verdict-card">
+    <div class="verdict-head">
+      <div class="verdict-title" id="verdictTitle">Замер не завершён</div>
+      <div class="discount-pill ok" id="discountPill">Торг: 0%</div>
+    </div>
+    <div class="verdict-desc" id="verdictDesc">Замерь все цилиндры. При просадке капни масла и перемерь, чтобы отличить кольца от клапанов.</div>
+    <div class="tags-row" id="tagsRow"></div>
+    <button class="finish-btn" id="finishBtn">Передать результат в торг</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const MAX_BAR = 16;
+  const MIN_ANGLE = -120;
+  const MAX_ANGLE = 120;
+  const STORAGE_KEY = 'baryga_compression_draft_v2';
+
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playCrankPulse(pitchScale = 1) {
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(90 * pitchScale, now);
+    osc.frequency.exponentialRampToValueAtTime(140 * pitchScale, now + 0.13);
+    osc.frequency.exponentialRampToValueAtTime(74 * pitchScale, now + 0.27);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.055, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.29);
+  }
+
+  function playHissSound(duration = 0.4) {
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.4));
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 3000;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    noise.start(now);
+  }
+
+  const ticksGroup = document.getElementById('ticksGroup');
+  for (let val = 0; val <= MAX_BAR; val += 2) {
+    const ratio = val / MAX_BAR;
+    const angleDeg = MIN_ANGLE + ratio * (MAX_ANGLE - MIN_ANGLE);
+    const rad = (angleDeg - 90) * (Math.PI / 180);
+    const x1 = 120 + Math.cos(rad) * 76;
+    const y1 = 122 + Math.sin(rad) * 76;
+    const x2 = 120 + Math.cos(rad) * 86;
+    const y2 = 122 + Math.sin(rad) * 86;
+    const tx = 120 + Math.cos(rad) * 63;
+    const ty = 122 + Math.sin(rad) * 63 + 3;
+
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', x1);
+    line.setAttribute('y1', y1);
+    line.setAttribute('x2', x2);
+    line.setAttribute('y2', y2);
+    line.setAttribute('stroke', '#cbd5e1');
+    line.setAttribute('stroke-width', '2');
+    ticksGroup.appendChild(line);
+
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('x', tx);
+    text.setAttribute('y', ty);
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('fill', '#94a3b8');
+    text.setAttribute('font-size', '10');
+    text.setAttribute('font-weight', '700');
+    text.textContent = val;
+    ticksGroup.appendChild(text);
+  }
+
+  const state = {
+    carId: 'demo_car',
+    cylCount: 4,
+    selectedCyl: 0,
+    battery: 100,
+    starterHeat: 0,
+    overheated: false,
+    hotEngine: false,
+    hasAdditiveTrick: false,
+    currentPressure: 0,
+    cranking: false,
+    crankStrokes: 0,
+    crankStartBattery: 100,
+    jumpPending: false,
+    crankTimer: null,
+    leakTimer: null,
+    cylinders: []
+  };
+
+  const needleGroup = document.getElementById('needleGroup');
+  const digitalPressure = document.getElementById('digitalPressure');
+  const peakBadge = document.getElementById('peakBadge');
+  const batteryFill = document.getElementById('batteryFill');
+  const batteryPct = document.getElementById('batteryPct');
+  const starterHeatFill = document.getElementById('starterHeatFill');
+  const starterHeatPct = document.getElementById('starterHeatPct');
+  const statusHint = document.getElementById('statusHint');
+  const cylGrid = document.getElementById('cylGrid');
+  const activeCylLabel = document.getElementById('activeCylLabel');
+  const starterBtn = document.getElementById('starterBtn');
+  const oilBtn = document.getElementById('oilBtn');
+  const jumpBtn = document.getElementById('jumpBtn');
+  const verdictTitle = document.getElementById('verdictTitle');
+  const verdictDesc = document.getElementById('verdictDesc');
+  const discountPill = document.getElementById('discountPill');
+  const tagsRow = document.getElementById('tagsRow');
+  const finishBtn = document.getElementById('finishBtn');
+  const tempBadge = document.getElementById('tempBadge');
+
+  // Плавное остывание стартера
+  setInterval(() => {
+    if (!state.cranking && state.starterHeat > 0) {
+      state.starterHeat = Math.max(0, state.starterHeat - 4);
+      if (state.overheated && state.starterHeat <= 40) {
+        state.overheated = false;
+        statusHint.textContent = 'Стартер остыл — можно крутить';
+        updateControls();
+      }
+      updateMetersUI();
+    }
+  }, 400);
+
+  function postToParent(msg) {
+    try {
+      if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*');
+    } catch (_) {}
+  }
+
+  function buildDraft() {
+    return {
+      carId: state.carId,
+      cylCount: 4,
+      selectedCyl: state.selectedCyl,
+      battery: Math.round(state.battery),
+      hotEngine: state.hotEngine,
+      hasAdditiveTrick: state.hasAdditiveTrick,
+      cylinders: state.cylinders.map((c) => ({ ...c }))
+    };
+  }
+
+  function saveDraft() {
+    postToParent({ type: 'COMPRESSION_DRAFT', draft: buildDraft() });
+  }
+
+  function setGaugePressure(bar, jitter = 0) {
+    state.currentPressure = Math.max(0, Math.min(MAX_BAR, bar));
+    const displayVal = Math.max(0, state.currentPressure + jitter);
+    const ratio = Math.min(1, displayVal / MAX_BAR);
+    const angle = MIN_ANGLE + ratio * (MAX_ANGLE - MIN_ANGLE);
+    needleGroup.setAttribute('transform', `rotate(${angle.toFixed(1)} 120 122)`);
+    digitalPressure.textContent = displayVal.toFixed(1);
+  }
+
+  function updateMetersUI() {
+    const b = Math.max(0, Math.round(state.battery));
+    batteryFill.style.width = `${b}%`;
+    batteryPct.textContent = `${b}%`;
+    batteryFill.style.background = b > 55 ? 'var(--green)' : b > 25 ? 'var(--accent)' : 'var(--red)';
+
+    const h = Math.min(100, Math.round(state.starterHeat));
+    starterHeatFill.style.width = `${h}%`;
+    starterHeatPct.textContent = `${h}%`;
+    starterHeatFill.style.background = h < 50 ? 'var(--blue)' : h < 82 ? 'var(--accent)' : 'var(--red)';
+  }
+
+  function buildEngineFromConfig(config, skipSave = false) {
+    stopCranking(true);
+    clearInterval(state.leakTimer);
+    const cfg = config || {};
+    state.carId = cfg.carId || ('car_' + Date.now());
+    state.cylCount = 4;
+    state.selectedCyl = 0;
+    state.battery = 100;
+    state.starterHeat = 0;
+    state.overheated = false;
+    state.jumpPending = false;
+    state.hasAdditiveTrick = Boolean(cfg.additive);
+    state.hotEngine = Boolean(cfg.hotEngine || state.hasAdditiveTrick);
+    setGaugePressure(0);
+    peakBadge.classList.remove('visible');
+
+    const faults = Array.isArray(cfg.faults) ? cfg.faults : [];
+    const baseNorm = +(12.2 + Math.random() * 1.0).toFixed(1);
+    const list = [0, 1, 2, 3].map((i) => {
+      const fault = state.hasAdditiveTrick ? 'additive' : (faults[i] || 'ok');
+      let dryTarget, wetTarget, leaking = false;
+      if (fault === 'scoring') {
+        dryTarget = +(6.8 + Math.random() * 0.5).toFixed(1);
+        wetTarget = +(dryTarget + 0.3).toFixed(1);
+      } else if (fault === 'valve') {
+        dryTarget = +(6.4 + Math.random() * 1.2).toFixed(1);
+        wetTarget = +(dryTarget + 0.2).toFixed(1);
+        leaking = true;
+      } else if (fault === 'carbon') {
+        dryTarget = +(8.7 + Math.random() * 1.5).toFixed(1);
+        wetTarget = +(dryTarget + 0.4).toFixed(1);
+      } else if (fault === 'rings') {
+        dryTarget = +(7.4 + Math.random() * 1.2).toFixed(1);
+        wetTarget = +(Math.max(baseNorm - 0.3 + (Math.random() - 0.5) * 0.2, dryTarget + 1.9)).toFixed(1);
+      } else if (fault === 'additive') {
+        dryTarget = +(10.8 + Math.random() * 0.3).toFixed(1);
+        wetTarget = +(Math.max(baseNorm - 0.2 + (Math.random() - 0.5) * 0.2, dryTarget + 1.9)).toFixed(1);
+      } else {
+        const jitter = (Math.random() - 0.5) * 0.4;
+        dryTarget = +(baseNorm + jitter).toFixed(1);
+        wetTarget = +(baseNorm + jitter + 0.3).toFixed(1);
+      }
+      return {
+        fault,
+        dryTarget,
+        wetTarget,
+        leaking,
+        dryMeasured: null,
+        wetMeasured: null,
+        dryReliable: false,
+        wetReliable: false,
+        oiled: false
+      };
+    });
+
+    state.cylinders = list;
+    tempBadge.textContent = state.hotEngine ? 'Прогрет (~85°C)' : 'Холодный ДВС';
+    tempBadge.className = state.hotEngine ? 'temp-badge hot' : 'temp-badge';
+    document.getElementById('engineSubtitle').textContent = '4 цил. • норма 12.0–13.5 бар';
+    statusHint.textContent = 'Зажми стартер до отметки ПИК';
+    updateMetersUI();
+    renderCylinders();
+    updateControls();
+    evaluateVerdict();
+    if (!skipSave) saveDraft();
+  }
+
+  function loadDraft(draft) {
+    if (!draft || draft.carId !== state.carId || !Array.isArray(draft.cylinders) || draft.cylinders.length !== 4) return false;
+    stopCranking(true);
+    clearInterval(state.leakTimer);
+    state.selectedCyl = Math.max(0, Math.min(3, Number(draft.selectedCyl) || 0));
+    state.battery = Math.max(0, Math.min(100, Number(draft.battery) || 0));
+    state.starterHeat = 0;
+    state.overheated = false;
+    state.jumpPending = false;
+    state.hasAdditiveTrick = Boolean(draft.hasAdditiveTrick);
+    state.hotEngine = Boolean(draft.hotEngine);
+    state.cylinders = draft.cylinders.map((c) => ({
+      fault: c.fault || 'ok',
+      dryTarget: Number(c.dryTarget) || 12.5,
+      wetTarget: Number(c.wetTarget) || 12.8,
+      leaking: Boolean(c.leaking),
+      dryMeasured: (c.dryMeasured === null || c.dryMeasured === undefined) ? null : Number(c.dryMeasured),
+      wetMeasured: (c.wetMeasured === null || c.wetMeasured === undefined) ? null : Number(c.wetMeasured),
+      dryReliable: Boolean(c.dryReliable),
+      wetReliable: Boolean(c.wetReliable),
+      oiled: Boolean(c.oiled)
+    }));
+    tempBadge.textContent = state.hotEngine ? 'Прогрет (~85°C)' : 'Холодный ДВС';
+    tempBadge.className = state.hotEngine ? 'temp-badge hot' : 'temp-badge';
+    const prev = state.cylinders[state.selectedCyl];
+    const shown = prev ? (prev.wetMeasured !== null ? prev.wetMeasured : (prev.dryMeasured ?? 0)) : 0;
+    setGaugePressure(shown);
+    peakBadge.classList.remove('visible');
+    statusHint.textContent = 'Замер восстановлен — продолжай';
+    updateMetersUI();
+    renderCylinders();
+    updateControls();
+    evaluateVerdict();
+    return true;
+  }
+
+  function initFromConfig(config, draft) {
+    buildEngineFromConfig(config, Boolean(draft));
+    if (draft) {
+      loadDraft(draft);
+      saveDraft();
+    }
+  }
+
+  function renderCylinders() {
+    cylGrid.className = state.cylCount === 6 ? 'cyl-grid cyl-6' : 'cyl-grid';
+    cylGrid.innerHTML = '';
+
+    state.cylinders.forEach((c, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cyl-btn';
+      if (idx === state.selectedCyl) btn.classList.add('active');
+
+      const shown = c.wetMeasured !== null ? c.wetMeasured : c.dryMeasured;
+      if (shown !== null) {
+        if (shown >= 11.2) btn.classList.add('good');
+        else btn.classList.add('warn');
+      }
+
+      let subText = 'не замер.';
+      if (c.wetMeasured !== null && c.dryMeasured !== null) {
+        subText = `${(c.dryReliable && c.wetReliable) ? '' : '⚠ '}сух ${c.dryMeasured.toFixed(1)} → ${c.wetMeasured.toFixed(1)}`;
+      } else if (c.dryMeasured !== null) {
+        subText = c.dryReliable ? (shown < 11.0 ? 'ниже нормы' : 'норма') : 'недостоверно';
+      }
+
+      btn.innerHTML = `
+        ${idx === state.selectedCyl ? '<span class="hose-dot" title="Шланг вкручен"></span>' : ''}
+        ${c.oiled ? '<span class="oil-badge">💧</span>' : ''}
+        <span class="cyl-num">ЦИЛ #${idx + 1}</span>
+        <span class="cyl-val">${shown !== null ? shown.toFixed(1) : '—.—'}</span>
+        <span class="cyl-sub">${subText}</span>
+      `;
+
+      btn.addEventListener('click', () => {
+        if (state.cranking) return;
+        clearInterval(state.leakTimer);
+        if (state.currentPressure > 1) playHissSound(0.22);
+        state.selectedCyl = idx;
+        peakBadge.classList.remove('visible');
+        const prev = c.wetMeasured !== null ? c.wetMeasured : (c.dryMeasured ?? 0);
+        setGaugePressure(prev);
+        activeCylLabel.textContent = `ЦИЛ #${idx + 1}`;
+        statusHint.textContent = c.oiled
+          ? `Цил. #${idx + 1} с маслом — крути стартер`
+          : `Шланг вкручен в цил. #${idx + 1}`;
+        renderCylinders();
+        updateControls();
+        saveDraft();
+      });
+
+      cylGrid.appendChild(btn);
+    });
+  }
+
+  function updateControls() {
+    const c = state.cylinders[state.selectedCyl];
+    activeCylLabel.textContent = `ЦИЛ #${state.selectedCyl + 1}`;
+    starterBtn.disabled = state.battery <= 4 || state.overheated;
+    jumpBtn.disabled = state.cranking || state.battery > 15 || state.jumpPending;
+
+    const canOil =
+      !state.cranking &&
+      c.dryMeasured !== null &&
+      c.dryMeasured < 11.2 &&
+      !c.oiled;
+    oilBtn.disabled = !canOil;
+  }
+
+  function startCranking() {
+    if (state.cranking || state.battery <= 4 || state.overheated) return;
+    ensureAudio();
+    clearInterval(state.leakTimer);
+
+    const c = state.cylinders[state.selectedCyl];
+    state.cranking = true;
+    state.crankStrokes = 0;
+    state.crankStartBattery = state.battery;
+    peakBadge.classList.remove('visible');
+    starterBtn.classList.add('cranking');
+    starterBtn.textContent = 'КРУТИМ... ОТПУСТИ НА ПИКЕ';
+    oilBtn.disabled = true;
+
+    const target = c.oiled ? c.wetTarget : c.dryTarget;
+    const batteryFactor = state.battery < 35 ? 0.88 : state.battery < 60 ? 0.95 : 1.0;
+    const effectiveTarget = +(target * batteryFactor).toFixed(1);
+
+    const doStroke = () => {
+      if (!state.cranking) return;
+      state.crankStrokes += 1;
+
+      if (state.crankStrokes <= 4) {
+        state.battery = Math.max(0, state.battery - 2.0);
+        state.starterHeat = Math.min(100, state.starterHeat + 8);
+      } else {
+        state.battery = Math.max(0, state.battery - 5.2);
+        state.starterHeat = Math.min(100, state.starterHeat + 18);
+      }
+      updateMetersUI();
+
+      // При густой присадке стрелка набирает давление вяло (5 тактов вместо 4)
+      const curve = state.hasAdditiveTrick
+        ? [0.32, 0.56, 0.78, 0.92, 1.0]
+        : [0.44, 0.74, 0.92, 1.0, 1.0];
+      const peakStroke = state.hasAdditiveTrick ? 5 : 4;
+      const mult = curve[Math.min(state.crankStrokes - 1, curve.length - 1)];
+      const nextVal = +(effectiveTarget * mult).toFixed(1);
+      const jitter = state.crankStrokes >= peakStroke ? (Math.random() - 0.5) * 0.22 : 0.12;
+
+      setGaugePressure(nextVal, jitter);
+      playCrankPulse(0.86 + (state.battery / 100) * 0.2);
+
+      if (state.crankStrokes === peakStroke) {
+        peakBadge.classList.add('visible');
+        statusHint.textContent = 'ПИК! Отпускай кнопку стартера';
+      } else if (state.crankStrokes > peakStroke) {
+        statusHint.textContent = 'Перекрут! Греется стартер!';
+      } else {
+        statusHint.textContent = `Такт ${state.crankStrokes}/${peakStroke} — набор давления...`;
+      }
+
+      if (state.starterHeat >= 100) {
+        state.overheated = true;
+        statusHint.textContent = 'Перегрев стартера! Жди остывания';
+        stopCranking(false);
+        return;
+      }
+
+      if (state.battery <= 4) {
+        stopCranking(false);
+      }
+    };
+
+    doStroke();
+    state.crankTimer = setInterval(doStroke, 420);
+  }
+
+  function stopCranking(silent = false) {
+    if (!state.cranking) return;
+    state.cranking = false;
+    clearInterval(state.crankTimer);
+    starterBtn.classList.remove('cranking');
+    starterBtn.textContent = 'КРУТИТЬ СТАРТЕР';
+
+    const c = state.cylinders[state.selectedCyl];
+    const recorded = +state.currentPressure.toFixed(1);
+    const peakStroke = state.hasAdditiveTrick ? 5 : 4;
+    const batteryAtStart = state.crankStartBattery ?? state.battery;
+    const reliable = state.crankStrokes >= peakStroke && !state.overheated && batteryAtStart >= 35;
+
+    if (!silent && state.crankStrokes > 0) {
+      if (c.oiled) {
+        if (reliable || c.wetMeasured === null || !c.wetReliable) {
+          c.wetMeasured = recorded;
+          c.wetReliable = reliable;
+        }
+      } else {
+        if (reliable || c.dryMeasured === null || !c.dryReliable) {
+          c.dryMeasured = recorded;
+          c.dryReliable = reliable;
+        }
+      }
+
+      if (!state.overheated) {
+        if (!reliable && state.crankStrokes < peakStroke) {
+          statusHint.textContent = `Рано отпустил (${recorded} бар) — недокачал, перемерь`;
+        } else if (!reliable && batteryAtStart < 35) {
+          statusHint.textContent = `АКБ просела (${Math.round(batteryAtStart)}%) — замер недостоверный`;
+        } else if (!reliable && state.overheated) {
+          statusHint.textContent = `Перегрев — замер недостоверный, перемерь`;
+        } else {
+          statusHint.textContent = `Зафиксировано ${recorded} бар в цил. #${state.selectedCyl + 1}`;
+        }
+      }
+
+      if (c.leaking && recorded > 3) {
+        playHissSound(0.45);
+        statusHint.textContent = `Травит воздух! Давление падает`;
+        let leakVal = recorded;
+        state.leakTimer = setInterval(() => {
+          leakVal = Math.max(2.0, +(leakVal - 0.35).toFixed(1));
+          setGaugePressure(leakVal);
+          if (leakVal <= 2.1) clearInterval(state.leakTimer);
+        }, 240);
+      }
+    }
+
+    renderCylinders();
+    updateControls();
+    evaluateVerdict();
+    saveDraft();
+  }
+
+  function addOilToCylinder() {
+    const c = state.cylinders[state.selectedCyl];
+    if (state.cranking || c.dryMeasured === null || c.oiled) return;
+    c.oiled = true;
+    peakBadge.classList.remove('visible');
+    setGaugePressure(0);
+    statusHint.textContent = `Залили 5 мл масла в цил. #${state.selectedCyl + 1}`;
+    renderCylinders();
+    updateControls();
+    saveDraft();
+  }
+
+  function computeResult() {
+    const measuredAll = state.cylinders.every((c) => c.dryMeasured !== null);
+    const values = state.cylinders.map((c) => c.dryMeasured).filter((v) => v !== null);
+
+    if (!measuredAll) {
+      return {
+        complete: false,
+        severity: 'incomplete',
+        verdict: 'incomplete',
+        discountPercent: 0,
+        title: `Замерено ${values.length} из 4 цилиндров`,
+        desc: 'Пройди все цилиндры. Если есть просадка — капни масла и перемерь.',
+        tags: [],
+        findings: [],
+        trick: false
+      };
+    }
+
+    const findings = [];
+    const unverified = [];
+    const ensure = (key) => {
+      let f = findings.find((x) => x.key === key);
+      if (!f) { f = { key, cylinders: [] }; findings.push(f); }
+      return f;
+    };
+
+    state.cylinders.forEach((c, i) => {
+      const cyl = i + 1;
+      if (!c.dryReliable) { unverified.push(cyl); return; }
+      if (c.dryMeasured >= 11.2) return;
+      if (c.wetMeasured === null || !c.wetReliable) { unverified.push(cyl); return; }
+      const diff = Math.round((c.wetMeasured - c.dryMeasured) * 10) / 10;
+      if (diff >= 1.5) ensure('rings_wear').cylinders.push(cyl);
+      else if (c.leaking) ensure('burnt_valve').cylinders.push(cyl);
+      else if (c.dryMeasured < 8.3) ensure('cylinder_scoring').cylinders.push(cyl);
+      else ensure('carbon_deposit').cylinders.push(cyl);
+    });
+
+    const maxV = Math.max(...values);
+    const minV = Math.min(...values);
+    const spread = +(maxV - minV).toFixed(1);
+    const reliableAll = state.cylinders.every((c) => c.dryReliable);
+    const allNormal = reliableAll && values.every((v) => v >= 11.2) && spread <= 1.5;
+    const trick = findings.some((f) => f.key === 'rings_wear') && state.hasAdditiveTrick;
+    let verdict = allNormal ? 'ok' : 'negotiable';
+
+    if (!allNormal && findings.length === 0) {
+      const weak = ensure('compression_unverified');
+      weak.cylinders = unverified.length
+        ? unverified
+        : state.cylinders.map((c, i) => ({ c, i })).filter((x) => x.c.dryMeasured < 11.2 || !x.c.dryReliable).map((x) => x.i + 1);
+      unverified.length = 0;
+    }
+
+    const labels = {
+      burnt_valve: 'прогар клапана / ГБЦ',
+      cylinder_scoring: 'задиры гильз',
+      rings_wear: 'износ / залегание колец',
+      carbon_deposit: 'закоксовка / нагар',
+      compression_unverified: 'замер без подтверждения'
+    };
+    const tags = [];
+    let discountPercent = 0;
+    findings.forEach((f) => {
+      const n = f.cylinders.length;
+      if (f.key === 'burnt_valve') f.pct = n >= 2 ? 18 : 14;
+      else if (f.key === 'cylinder_scoring') f.pct = n >= 2 ? 12 : 10;
+      else if (f.key === 'rings_wear') { f.pct = (n >= 2 ? 11 : 9) + (trick ? (n >= 2 ? 4 : 3) : 0); f.trick = trick; }
+      else if (f.key === 'carbon_deposit') f.pct = n >= 2 ? 7 : 5;
+      else if (f.key === 'compression_unverified') f.pct = 2;
+      else f.pct = 0;
+      discountPercent += f.pct;
+      const nums = f.cylinders.map((c) => `#${c}`).join(', ');
+      tags.push({
+        text: `${labels[f.key] || f.key}${nums ? ` (${nums})` : ''}`,
+        type: (f.key === 'burnt_valve' || f.key === 'cylinder_scoring') ? 'bad' : 'warn'
+      });
+    });
+    if (trick) tags.push({ text: 'Загуститель в масле — хитрость продавца', type: 'bad' });
+    if (!reliableAll) tags.push({ text: 'Часть замеров недостоверна — перемерь', type: 'warn' });
+    discountPercent = Math.min(25, discountPercent);
+
+    let title = '';
+    let desc = '';
+    let severity = 'negotiable';
+    if (allNormal) {
+      severity = 'ok';
+      title = `Мотор держит давление (разброс ${spread} бар)`;
+      desc = 'Все цилиндры в рабочем допуске. По компрессии аргументов на скидку нет.';
+      tags.length = 0;
+      tags.push({ text: `Компрессия в норме (${minV}–${maxV} бар)`, type: 'ok' });
+    } else {
+      const first = findings[0];
+      const firstKey = first ? first.key : '';
+      const nums = first ? first.cylinders.map((c) => `#${c}`).join(', ') : '';
+      if (trick) {
+        severity = 'walk_away';
+        title = `Уставшая ЦПГ + густая присадка (${nums})`;
+        desc = 'На горячую и с маслом давление выровнялось — продавец залил загуститель, чтобы скрыть износ колец.';
+      } else if (firstKey === 'burnt_valve') {
+        severity = 'walk_away';
+        title = `Критично: прогар клапана / ГБЦ (${nums})`;
+        desc = 'Масло не подняло давление, слышен свист — утечка через клапана или прокладку ГБЦ. Требуй дисконт на снятие головы.';
+      } else if (firstKey === 'cylinder_scoring') {
+        title = `Задиры гильз (${nums})`;
+        desc = 'Сухой замер низкий, масло давление почти не подняло — стенки цилиндров изношены. Аргумент для торга.';
+      } else if (firstKey === 'rings_wear') {
+        title = `Износ / залегание колец (${nums})`;
+        desc = 'С маслом компрессия выросла — виноваты поршневые кольца. Отличный аргумент сбить цену.';
+      } else if (firstKey === 'carbon_deposit') {
+        title = `Закоксовка / нагар (${nums})`;
+        desc = 'Компрессия просела, но масло не дало скачка — нагар на клапанах или поршнях. Торгуйся на чистку.';
+      } else {
+        title = `Просадка без подтверждения (${nums})`;
+        desc = 'Долей масла и перемерь — без этого продавец даст лишь пару процентов.';
+      }
+    }
+
+    return { complete: true, severity, verdict, discountPercent, title, desc, tags, findings, trick };
+  }
+
+  function evaluateVerdict() {
+    const res = computeResult();
+    verdictTitle.textContent = res.title;
+    verdictDesc.textContent = res.desc;
+    discountPill.textContent = `Торг: −${res.discountPercent}%`;
+    discountPill.className = res.discountPercent > 0 ? 'discount-pill' : 'discount-pill ok';
+    finishBtn.classList.toggle('ready', res.complete);
+    finishBtn.disabled = !res.complete;
+
+    tagsRow.innerHTML = '';
+    res.tags.forEach((t) => {
+      const span = document.createElement('span');
+      span.className = `tag ${t.type}`;
+      span.textContent = t.text;
+      tagsRow.appendChild(span);
+    });
+  }
+
+  function requestJumpStart() {
+    if (state.cranking || state.battery > 15 || state.jumpPending) return;
+    state.jumpPending = true;
+    updateControls();
+    statusHint.textContent = 'Прикуриваем...';
+    postToParent({ type: 'COMPRESSION_JUMPSTART_REQUEST' });
+  }
+
+  function applyJumpStart() {
+    state.battery = Math.min(100, state.battery + 50);
+    state.jumpPending = false;
+    updateMetersUI();
+    updateControls();
+    statusHint.textContent = 'Прикурили — АКБ +50%';
+    saveDraft();
+  }
+
+  starterBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (starterBtn.setPointerCapture) {
+      try { starterBtn.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    startCranking();
+  });
+  starterBtn.addEventListener('pointerup', () => stopCranking(false));
+  starterBtn.addEventListener('pointercancel', () => stopCranking(false));
+  starterBtn.addEventListener('lostpointercapture', () => stopCranking(false));
+
+  oilBtn.addEventListener('click', addOilToCylinder);
+  jumpBtn.addEventListener('click', requestJumpStart);
+
+  finishBtn.addEventListener('click', () => {
+    const res = computeResult();
+    if (!res.complete) return;
+    const payload = {
+      type: 'COMPRESSION_RESULT',
+      carId: state.carId,
+      complete: true,
+      hotEngine: state.hotEngine,
+      batteryLeft: Math.round(state.battery),
+      readings: state.cylinders.map((c, i) => ({
+        cylinder: i + 1,
+        dry: c.dryMeasured,
+        dryReliable: Boolean(c.dryReliable),
+        wet: c.wetMeasured,
+        wetReliable: Boolean(c.wetReliable),
+        oiled: Boolean(c.oiled),
+        leaking: Boolean(c.leaking)
+      }))
+    };
+    postToParent(payload);
+    statusHint.textContent = `Улики переданы в торг (−${res.discountPercent}%)`;
+  });
+
+  window.addEventListener('message', (ev) => {
+    const d = ev.data || {};
+    if (d.type === 'COMPRESSION_INIT') {
+      initFromConfig(d.config || {}, d.draft || null);
+    } else if (d.type === 'COMPRESSION_JUMPSTART_APPLIED') {
+      applyJumpStart();
+    } else if (d.type === 'COMPRESSION_JUMPSTART_DENIED') {
+      state.jumpPending = false;
+      updateControls();
+      statusHint.textContent = 'Не хватило денег на прикуривание';
+    }
+  });
+
+  // Снаружи (родитель) инициализирует мотор через window.initCompressionGame(config) или postMessage.
+  window.initCompressionGame = function(opts = {}) {
+    initFromConfig(opts.config || opts, opts.draft || null);
+  };
+
+  postToParent({ type: 'COMPRESSION_READY' });
+})();
+</script>
+    </template>
+
   <script>
     (function () {
       try {
@@ -3918,7 +5203,7 @@
     }
 
     const APP_VERSION = '1.0.8';
-    const APP_VERSION_CODE = 129;
+    const APP_VERSION_CODE = 130;
     // В релизной сборке dev-панель недоступна даже по PIN. Для отладки поставить true.
     const DEV_PANEL_ENABLED = false;
 
@@ -4412,7 +5697,9 @@
       { id: 'auction_master', title: 'Гроза аукционов', desc: 'Прокачать навык «Аукционист» до максимального 5-го ранга', reward: 120000, xp: 180, icon: 'fa-gavel' },
       { id: 'auction_restorer', title: 'Второе дыхание корча', desc: 'Восстановить купленный на аукционе автомобиль в гараже (устранить дефекты)', reward: 40000, xp: 140, icon: 'fa-wrench' },
       { id: 'valve_whisperer', title: 'Клапанный шептун', desc: 'Обнаружить дефект клапана (прогар или нагар) через эндоскоп', reward: 40000, xp: 80, icon: 'fa-microscope' },
-      { id: 'cold_start_king', title: 'Сибирский пуск', desc: 'Запустить и протестировать старый дизельный внедорожник в Новосибирске зимой', reward: 60000, xp: 110, icon: 'fa-snowflake' }
+      { id: 'cold_start_king', title: 'Сибирский пуск', desc: 'Запустить и протестировать старый дизельный внедорожник в Новосибирске зимой', reward: 60000, xp: 110, icon: 'fa-snowflake' },
+      { id: 'compression_check', title: 'Давление под контролем', desc: 'Впервые снять замер компрессии на осмотре', reward: 3000, xp: 40, icon: 'fa-gauge-high' },
+      { id: 'additive_caught', title: 'Загуститель раскрыт', desc: 'Раскусить хитрость продавца с густой присадкой в масле', reward: 25000, xp: 90, icon: 'fa-flask' }
     ];
 
     const TRUNK_LOOT_CHANCE = 0.20;
@@ -6429,6 +7716,7 @@
       erased_errors: 'ЭБУ: Ошибки затерты перед продажей',
       masked_srs: 'Безопасность: Стреляные подушки SRS (Обманка)',
       cylinder_scoring: 'ЦПГ: Продольные задиры в цилиндрах',
+      rings_wear: 'Двигатель: Износ / залегание поршневых колец',
       engine_audio: 'Двигатель: Посторонний стук / шумы',
       valves_slack: 'Двигатель: Цокот гидрокомпенсаторов / зазоры клапанов',
       burnt_valve: 'Двигатель: Прогар клапана',
@@ -6853,6 +8141,8 @@
           return detail.cost || (tier === 'budget' ? 1200 : (tier === 'comfort' ? 3200 : 7500));
         case 'cpg':
           return tier === 'budget' ? 8500 : (tier === 'comfort' ? 22000 : 45000);
+        case 'rings':
+          return tier === 'budget' ? 15000 : (tier === 'comfort' ? 30000 : 60000);
         case 'gbc_emulsion':
           return tier === 'budget' ? 5500 : (tier === 'comfort' ? 15000 : (tier === 'business' ? 32000 : 48000));
         case 'valves':
@@ -7146,6 +8436,9 @@
         if (car.hasCylinderScuffs || (car.hidden?.cylinderScoring?.some?.(Boolean))) {
           mechList.push({ type: 'cpg', name: 'ЦПГ (задиры в цилиндрах)' });
         }
+        if (car.hasRingsWear || (car.hidden?.pistonRings?.some?.(Boolean))) {
+          mechList.push({ type: 'rings', name: 'ЦПГ (износ / залегание поршневых колец)' });
+        }
         if (car.hasEmulsion || car.hidden?.engineSmoke) {
           mechList.push({ type: 'gbc_emulsion', name: 'ГБЦ (эмульсия в масле)' });
         }
@@ -7359,6 +8652,148 @@
       const heavyCarbon = carbon.filter((v) => Number(v) >= 4).length;
       if (heavyCarbon >= 2 && !defects.includes('carbon_deposit')) defects.push('carbon_deposit');
       return defects;
+    }
+
+    // ── Мини-игра компрессометра: план замеров из hidden и разбор результата ──
+    // Faults: ok / scoring (задиры гильз) / valve (прогар клапана) / carbon (нагар)
+    // / rings (залегшие кольца) / additive (продавец залил загуститель, все цилиндры).
+    function getCompressionPlan(car) {
+      const hidden = car?.hidden || {};
+      const scoring = Array.isArray(hidden.cylinderScoring) ? hidden.cylinderScoring : [];
+      const valves = Array.isArray(hidden.valveDefects) ? hidden.valveDefects : [];
+      const carbon = Array.isArray(hidden.pistonCarbon) ? hidden.pistonCarbon : [];
+      const rings = Array.isArray(hidden.pistonRings) ? hidden.pistonRings : [];
+      const additive = Boolean(hidden.hasOilAdditiveTrick);
+      const faults = [0, 1, 2, 3].map((idx) => {
+        if (additive) return 'additive';
+        if (scoring[idx]) return 'scoring';
+        if (valves[idx] === 'burnt_valve') return 'valve';
+        if (valves[idx] === 'carbon_deposit') return 'carbon';
+        if (rings[idx]) return 'rings';
+        if ((Number(carbon[idx]) || 0) >= 4) return 'carbon';
+        return 'ok';
+      });
+      return { carId: car?.id || 'car', cylinders: 4, faults, hotEngine: additive, additive };
+    }
+
+    const COMPRESSION_FINDING_LABELS = {
+      burnt_valve: 'прогар клапана / ГБЦ',
+      cylinder_scoring: 'задиры гильз',
+      rings_wear: 'износ / залегание колец',
+      carbon_deposit: 'закоксовка / нагар',
+      compression_unverified: 'замер без подтверждения',
+    };
+
+    function formatCompressionFinding(finding) {
+      const label = COMPRESSION_FINDING_LABELS[finding?.key] || finding?.key || 'дефект';
+      const cyls = Array.isArray(finding?.cylinders) ? finding.cylinders : [];
+      return cyls.length ? `${label} (цил. ${cyls.map((c) => `#${c}`).join(', ')})` : label;
+    }
+
+    // Авторитетный расчёт улик для торга по СЫРЫМ замерам мини-игры.
+    // Не доверяем discountPercent из iframe: только фактические показания и достоверность.
+    function evaluateCompressionResult(car, payload) {
+      const readingsRaw = Array.isArray(payload?.readings) ? payload.readings : [];
+      const byCyl = {};
+      readingsRaw.forEach((r) => {
+        const c = Number(r?.cylinder);
+        if (c >= 1 && c <= 4) byCyl[c] = r;
+      });
+      const readings = [1, 2, 3, 4].map((cylinder) => {
+        const r = byCyl[cylinder] || {};
+        const dryNum = r.dry !== null && r.dry !== undefined ? Number(r.dry) : NaN;
+        const wetNum = r.wet !== null && r.wet !== undefined ? Number(r.wet) : NaN;
+        return {
+          cylinder,
+          dry: Number.isFinite(dryNum) ? Math.round(dryNum * 10) / 10 : null,
+          wet: Number.isFinite(wetNum) ? Math.round(wetNum * 10) / 10 : null,
+          dryReliable: Boolean(r.dryReliable),
+          wetReliable: Boolean(r.wetReliable),
+          oiled: Boolean(r.oiled),
+          leaking: Boolean(r.leaking),
+        };
+      });
+      const complete = readings.every((r) => r.dry !== null);
+      if (!complete) {
+        return {
+          complete: false, verdict: 'incomplete', findings: [], coveredDefects: [],
+          trick: false, basePct: 0, discountPct: 0, tags: [], quality: 'incomplete',
+          readings, hotEngine: Boolean(payload?.hotEngine), batteryLeft: Number(payload?.batteryLeft) || 0,
+        };
+      }
+
+      const findings = [];
+      const unverifiedCyls = [];
+      let trick = false;
+      const ensure = (key) => {
+        let f = findings.find((x) => x.key === key);
+        if (!f) { f = { key, cylinders: [] }; findings.push(f); }
+        return f;
+      };
+      readings.forEach((r) => {
+        if (!r.dryReliable) { unverifiedCyls.push(r.cylinder); return; }
+        if (r.dry >= 11.2) return;
+        if (r.wet === null || !r.wetReliable) { unverifiedCyls.push(r.cylinder); return; }
+        const diff = Math.round((r.wet - r.dry) * 10) / 10;
+        if (diff >= 1.5) {
+          if (payload?.hotEngine && car?.hidden?.hasOilAdditiveTrick) trick = true;
+          ensure('rings_wear').cylinders.push(r.cylinder);
+        } else if (r.leaking) {
+          ensure('burnt_valve').cylinders.push(r.cylinder);
+        } else if (r.dry < 8.3) {
+          ensure('cylinder_scoring').cylinders.push(r.cylinder);
+        } else {
+          ensure('carbon_deposit').cylinders.push(r.cylinder);
+        }
+      });
+
+      const vs = readings.map((r) => r.dry).filter((v) => v !== null);
+      const spread = vs.length ? Math.round((Math.max(...vs) - Math.min(...vs)) * 10) / 10 : 0;
+      const reliableAll = readings.every((r) => r.dryReliable);
+      const allNormal = reliableAll && readings.every((r) => r.dry >= 11.2) && spread <= 1.5;
+      let verdict = 'negotiable';
+      if (allNormal) {
+        verdict = 'ok';
+      } else if (!findings.length) {
+        // Просадка без подтверждения маслом, недостоверный замер или разброс без явного дефекта.
+        const weak = ensure('compression_unverified');
+        weak.cylinders = unverifiedCyls.length ? Array.from(new Set(unverifiedCyls)) : readings.filter((r) => r.dry < 11.2 || !r.dryReliable).map((r) => r.cylinder);
+        unverifiedCyls.length = 0;
+      }
+
+      findings.forEach((f) => {
+        const n = f.cylinders.length;
+        if (f.key === 'burnt_valve') f.pct = n >= 2 ? 0.18 : 0.14;
+        else if (f.key === 'cylinder_scoring') f.pct = n >= 2 ? 0.12 : 0.10;
+        else if (f.key === 'rings_wear') {
+          const base = n >= 2 ? 0.11 : 0.09;
+          f.trick = trick;
+          f.pct = Math.round((base + (trick ? (n >= 2 ? 0.04 : 0.03) : 0)) * 100) / 100;
+        }
+        else if (f.key === 'carbon_deposit') f.pct = n >= 2 ? 0.07 : 0.05;
+        else if (f.key === 'compression_unverified') f.pct = 0.02;
+        else f.pct = 0;
+      });
+      const rawSum = findings.reduce((s, f) => s + (Number(f.pct) || 0), 0);
+      const basePct = Math.min(0.25, Math.round(rawSum * 100) / 100);
+      const coveredDefects = findings.map((f) => f.key).filter((k) => k !== 'compression_unverified');
+      const tags = findings.map((f) => formatCompressionFinding(f));
+      if (trick) tags.push('загуститель в масле — хитрость продавца');
+      if (!reliableAll) tags.push('часть замеров недостоверна');
+      return {
+        complete: true,
+        verdict,
+        findings,
+        coveredDefects,
+        trick,
+        basePct,
+        discountPct: Math.round(basePct * 100),
+        tags,
+        quality: reliableAll ? 'ok' : 'partial',
+        readings,
+        hotEngine: Boolean(payload?.hotEngine),
+        batteryLeft: Number(payload?.batteryLeft) || 0,
+      };
     }
 
     // Выплата за выездной заказ с учётом «Шефа Гаража»: одна формула для начисления и UI
@@ -7727,6 +9162,12 @@
       );
 
       const hasCutBody = Object.values(paint).some(v => v > 1000);
+      // Мини-игра компрессометра: залегшие кольца и хитрость с загустителем — только бюджет.
+      const sellerTypeStr = String(arch?.type || '');
+      const additiveSeller = sellerTypeStr.includes('Опытный перекуп') || sellerTypeStr.includes('Срочник');
+      const oilAdditiveTrick = !isEV && isBudgetCar && Math.random() < (additiveSeller ? 0.12 : 0.06);
+      const ringWear = !isEV && isBudgetCar && !oilAdditiveTrick && Math.random() < (displayedMileage > 150000 ? 0.12 : 0.08);
+      const ringWearIdx = Math.floor(Math.random() * 4);
 
       const hidden = {
         hasLegalBan: Math.random() < 0.15,
@@ -7741,9 +9182,11 @@
         ownerMatches: Math.random() >= 0.14,
         engineSmoke: (isEV || isClassicCarb) ? false : (isBudgetCar ? Math.random() < 0.04 : Math.random() < 0.22),
         engineFault: (isEV || isClassicCarb) ? 'normal' : (Math.random() < 0.22 ? ['lifters', 'chain', 'bearing', 'rod_knock'][Math.floor(Math.random() * 4)] : 'normal'),
-        cylinderScoring: isEV ? [false, false, false, false] : (isBudgetCar ? [Math.random() < 0.03, false, false, false] : Array.from({ length: 4 }, () => Math.random() < cylinderScoringChance)),
-        valveDefects: isEV ? [null, null, null, null] : (isBudgetCar ? Array.from({ length: 4 }, () => (Math.random() < 0.05 ? 'burnt_valve' : null)) : Array.from({ length: 4 }, () => (Math.random() < 0.20 ? (Math.random() < 0.5 ? 'burnt_valve' : 'carbon_deposit') : null))),
-        pistonCarbon: isEV ? [0, 0, 0, 0] : Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 4)),
+        cylinderScoring: oilAdditiveTrick ? [false, false, false, false] : (isEV ? [false, false, false, false] : (isBudgetCar ? [Math.random() < 0.03, false, false, false] : Array.from({ length: 4 }, () => Math.random() < cylinderScoringChance))),
+        valveDefects: oilAdditiveTrick ? [null, null, null, null] : (isEV ? [null, null, null, null] : (isBudgetCar ? Array.from({ length: 4 }, () => (Math.random() < 0.05 ? 'burnt_valve' : null)) : Array.from({ length: 4 }, () => (Math.random() < 0.20 ? (Math.random() < 0.5 ? 'burnt_valve' : 'carbon_deposit') : null)))),
+        pistonCarbon: oilAdditiveTrick ? [1, 2, 1, 2] : (isEV ? [0, 0, 0, 0] : Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 4))),
+        pistonRings: oilAdditiveTrick ? [true, true, true, true] : [0, 1, 2, 3].map((i) => ringWear && i === ringWearIdx),
+        hasOilAdditiveTrick: oilAdditiveTrick,
         isCut: hasCutBody,
         hasFoamSill: !!arch.tricks?.hiddenFoam,
         hasTwistedOdo: isClassicCarb ? false : !!arch.tricks?.twistedOdo,
@@ -10053,7 +11496,7 @@
     const BARGAIN_CUT_KEYS = ['vinCut', 'cut', 'towerCut'];
     const BARGAIN_LEGAL_KEYS = ['legal', 'pledge', 'rsa_claim', 'antifraud_vin', 'vin_mismatch', 'fake_seller', 'duplicate_title', 'twisted_odo'];
     const BARGAIN_OBD_KEYS = ['obd', 'erased_errors', 'masked_srs', 'fuel_system', 'injectors', 'carb_jets', 'mechanical_defect'];
-    const BARGAIN_ENGINE_KEYS = ['rod_knock', 'engine_audio', 'cylinder_scoring', 'smoke', 'emulsion', 'valves_slack', 'burnt_valve', 'carbon_deposit', 'chain', 'bearing', 'lifters', 'engine_swap'];
+    const BARGAIN_ENGINE_KEYS = ['rod_knock', 'engine_audio', 'cylinder_scoring', 'smoke', 'emulsion', 'valves_slack', 'burnt_valve', 'carbon_deposit', 'chain', 'bearing', 'lifters', 'engine_swap', 'rings_wear'];
     const BARGAIN_MINOR_KEYS = ['salon_wear', 'interior_wear', 'suspension', 'suspension_knock', 'bodykit', 'trim'];
     const BARGAIN_BODY_EXTRA_KEYS = ['bumper_scratch', 'small_dent', 'corrosion', 'scratches', 'dents'];
     const BARGAIN_BODY_EXTRA_TITLES = {
@@ -10119,6 +11562,34 @@
         if (hasCutMeasurement) buckets.cut.push('cut');
       }
 
+      // «Замер компрессии» — отдельный аргумент: дефекты, доказанные замером,
+      // уходят из общей группы «Двигатель», чтобы не задвоить скидку.
+      const compResult = car?.compressionResult;
+      let compressionGroup = null;
+      if (compResult && compResult.complete && Array.isArray(compResult.findings) && compResult.findings.length) {
+        const usedDef = new Set(car?.usedDefectArgs || []);
+        const covered = new Set(compResult.findings.map((f) => f.key).filter((k) => k !== 'compression_unverified'));
+        if (covered.size) buckets.engine = buckets.engine.filter((k) => !covered.has(k));
+        const activeFindings = compResult.findings.filter((f) => (
+          f.key === 'compression_unverified' ? !usedDef.has('compression') : !usedDef.has(f.key)
+        ));
+        if (activeFindings.length && !usedDef.has('compression')) {
+          const basePct = Math.min(0.25, Math.round(activeFindings.reduce((s, f) => s + (Number(f.pct) || 0), 0) * 100) / 100);
+          if (basePct > 0) {
+            const hasTrickFinding = activeFindings.some((f) => f.key === 'rings_wear' && f.trick);
+            compressionGroup = {
+              key: 'compression',
+              name: 'Замер компрессии',
+              detail: activeFindings.map(formatCompressionFinding).join('; ') + (hasTrickFinding ? ' · загуститель в масле' : ''),
+              defects: activeFindings.map((f) => f.key),
+              basePct,
+              findings: activeFindings,
+              trick: hasTrickFinding,
+            };
+          }
+        }
+      }
+
       const groups = [];
       if (buckets.cut.length) {
         groups.push({
@@ -10144,6 +11615,7 @@
           defects: buckets.engine,
         });
       }
+      if (compressionGroup) groups.push(compressionGroup);
       if (buckets.obd.length) {
         const codes = (car?.obdErrors || [])
           .filter((e) => e && e.code)
@@ -10181,14 +11653,20 @@
       const lvl = Math.max(0, Math.min(5, Number(player?.perks?.bargain) || 0));
       const lawyer = Math.max(0, Math.min(5, Number(player?.perks?.lawyer) || 0));
       const n = Math.max(1, (group.defects || []).length);
+      let pct;
       switch (group.key) {
-        case 'cut': return 0.12 + lvl * 0.04;
-        case 'legal': return 0.09 + lvl * 0.05 + lawyer * 0.03;
-        case 'engine': return 0.085 + lvl * 0.05 + Math.min(0.02, 0.01 * (n - 1));
-        case 'obd': return 0.085 + lvl * 0.05 + Math.min(0.02, 0.005 * Math.max(0, Math.max(n, (car?.obdErrors || []).length || 1) - 1));
-        case 'body': return 0.04 + lvl * 0.05 + Math.min(0.03, 0.01 * (n - 1));
-        default: return 0.03 + lvl * 0.03;
+        case 'cut': pct = 0.12 + lvl * 0.04; break;
+        case 'legal': pct = 0.09 + lvl * 0.05 + lawyer * 0.03; break;
+        case 'engine': pct = 0.085 + lvl * 0.05 + Math.min(0.02, 0.01 * (n - 1)); break;
+        // «Красноречие»: как и для остальных аргументов, +5% (в долях asking) за ранг, потолок 25%.
+        case 'compression': pct = Math.min(0.25, (Number(group.basePct) || 0) + lvl * 0.05); break;
+        case 'obd': pct = 0.085 + lvl * 0.05 + Math.min(0.02, 0.005 * Math.max(0, Math.max(n, (car?.obdErrors || []).length || 1) - 1)); break;
+        case 'body': pct = 0.04 + lvl * 0.05 + Math.min(0.03, 0.01 * (n - 1)); break;
+        default: pct = 0.03 + lvl * 0.03;
       }
+      // Нормальный замер компрессии — контр-аргумент для продавца: давить на мотор труднее.
+      if (group.key === 'engine' && car?.compressionResult?.verdict === 'ok') pct *= 0.75;
+      return pct;
     }
 
     function getBodyGroupFactor(group, car, player) {
@@ -10296,11 +11774,12 @@
       const timingKnown = Boolean(hasP0016 || car.engineChecked);
       const coveredMechanical = Boolean(
         car.hasCylinderScuffs || known.includes('cylinder_scoring') ||
+        car.hasRingsWear || known.includes('rings_wear') ||
         car.hasRodKnock || car.hasEmulsion || car.hasValveDefect ||
         (timingKnown && (car.hidden?.engineFault === 'chain' || car.hidden?.engineFault === 'bearing')) ||
         car.hasInjectorClog || known.includes('carb_jets')
       );
-      if (car.hasCylinderScuffs || known.includes('cylinder_scoring')) add(() => getCylinderRepairCost(car, playerObj));
+      if (car.hasCylinderScuffs || known.includes('cylinder_scoring') || car.hasRingsWear || known.includes('rings_wear')) add(() => getCylinderRepairCost(car, playerObj));
       if (car.hasRodKnock) add(() => getRodKnockRepairCost(car, playerObj));
       if (car.hasEmulsion || known.includes('smoke')) add(() => getGbcRepairCost(car, playerObj));
       if (car.hasValveDefect || known.includes('valves_slack')) add(() => getValveRepairCost(car, playerObj));
@@ -10344,14 +11823,21 @@
       const hasP0016 = codes.includes('P0016');
       const timingKnown = Boolean(hasP0016 || car.engineChecked);
       if (car.hasCylinderScuffs || known.includes('cylinder_scoring')) mech.push('задиры ЦПГ');
+      if (car.hasRingsWear || known.includes('rings_wear')) mech.push('износ колец');
       if (car.hasEmulsion || known.includes('smoke')) mech.push('эмульсия (прокладка ГБЦ)');
       if (car.hasValveDefect || known.includes('valves_slack')) mech.push('цокот клапанов');
+      if (known.includes('burnt_valve')) mech.push('прогар клапана');
+      if (known.includes('carbon_deposit')) mech.push('нагар/закоксовка');
       if (car.hasRodKnock) mech.push('стук КШМ');
       if (timingKnown && car.hidden?.engineFault === 'chain') mech.push('растянута цепь ГРМ');
       if (timingKnown && car.hidden?.engineFault === 'bearing') mech.push('подшипник навесного');
       if (car.hasInjectorClog) mech.push('загрязнены форсунки');
       if (known.includes('carb_jets')) mech.push('карбюратор/жиклёры');
       if (mech.length) risks.push(`Мотор: ${mech.join(', ')}`);
+      if (car.compressionResult?.trick) risks.push('В масле загуститель — продавец маскировал износ колец; замер с маслом это показал');
+      if (car.compressionResult?.verdict === 'negotiable' && (car.compressionResult.findings || []).some((f) => f.key === 'compression_unverified')) {
+        risks.push('Компрессия: замер не подтверждён маслом или недостоверен — продавец может отбить аргумент');
+      }
       if (!car.engineChecked) risks.push('Мотор не прослушан под нагрузкой — часть дефектов может быть скрыта (стетоскоп/эндоскоп)');
       // Юридические риски — только по уже купленным проверкам (тир 1 — запреты, 2 — залоги, 3 — ПТС/VIN).
       const legalTier = Math.max(Number(car.legalCheckedTier) || 0, ...((car.legalCheckedTiers || []).map(Number)), 0);
@@ -10619,6 +12105,8 @@
         mileageWasRolled: false,
         realMileageDelta: 0,
         cylinderScoring: [false, false, false, false],
+        pistonRings: [false, false, false, false],
+        hasOilAdditiveTrick: false,
         oilStatus: 'normal'
       };
 
@@ -11962,6 +13450,8 @@
           cylinderScoring: scoring === 'severe' ? [true, true, false, false] : (scoring === 'medium' ? [true, false, false, false] : [false, false, false, false]),
           valveDefects: valveDefect !== 'none' ? [valveDefect, null, null, null] : [null, null, null, null],
           pistonCarbon: condition < 60 ? [3, 4, 3, 4] : [1, 2, 1, 2],
+          pistonRings: [false, false, false, false],
+          hasOilAdditiveTrick: false,
           engineFault: condition < 60 ? 'lifters' : 'normal',
           realMileageDelta: 0,
           obdModuleDelta: 0,
@@ -14295,6 +15785,84 @@
     };
 
 
+    // Полноэкранная модалка с мини-игрой замера компрессии (iframe srcdoc + postMessage).
+    function CompressionGameModal({ game, onClose, onDraft, onComplete, onJumpStart }) {
+      const iframeRef = useRef(null);
+      const srcdoc = useMemo(() => {
+        const tpl = typeof document !== 'undefined' ? document.getElementById('compression-game-template') : null;
+        return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"></head><body>'
+          + (tpl ? tpl.innerHTML : '')
+          + '</body></html>';
+      }, []);
+
+      const sendInit = () => {
+        const frame = iframeRef.current;
+        if (!frame || !frame.contentWindow || !game) return;
+        try {
+          frame.contentWindow.postMessage({ type: 'COMPRESSION_INIT', config: game.config, draft: game.draft || null }, '*');
+        } catch (e) { }
+      };
+
+      useEffect(() => {
+        const onMessage = (ev) => {
+          const frame = iframeRef.current;
+          if (!frame || ev.source !== frame.contentWindow) return;
+          const d = ev.data || {};
+          if (d.type === 'COMPRESSION_DRAFT' && d.draft) {
+            onDraft(d.draft);
+            return;
+          }
+          if (d.type === 'COMPRESSION_JUMPSTART_REQUEST') {
+            Promise.resolve(onJumpStart()).then((ok) => {
+              try {
+                frame.contentWindow.postMessage({ type: ok ? 'COMPRESSION_JUMPSTART_APPLIED' : 'COMPRESSION_JUMPSTART_DENIED' }, '*');
+              } catch (e) { }
+            }).catch(() => {
+              try { frame.contentWindow.postMessage({ type: 'COMPRESSION_JUMPSTART_DENIED' }, '*'); } catch (e) { }
+            });
+            return;
+          }
+          if (d.type === 'COMPRESSION_RESULT' && d.complete) {
+            onComplete(d);
+          }
+        };
+        window.addEventListener('message', onMessage);
+        return () => window.removeEventListener('message', onMessage);
+      }, [onDraft, onJumpStart, onComplete]);
+
+      return (
+        <div className="fixed inset-0 z-[85] bg-slate-950 flex flex-col" role="dialog" aria-label="Замер компрессии">
+          <div className="flex items-center gap-2 px-3 py-2.5 border-b border-slate-800 bg-slate-900 shrink-0" style={{ paddingTop: 'max(10px, env(safe-area-inset-top))' }}>
+            <button
+              type="button"
+              data-back-close
+              aria-label="Закрыть"
+              onClick={onClose}
+              className="w-9 h-9 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 flex items-center justify-center active:scale-95 transition shrink-0"
+            >
+              <i className="fa-solid fa-xmark"></i>
+            </button>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-black text-white flex items-center gap-1.5">
+                <i className="fa-solid fa-gauge-high text-amber-400"></i>
+                <span>Замер компрессии</span>
+                <span className="text-[9px] font-mono text-slate-500">1 000 ₽</span>
+              </div>
+              <div className="text-[10px] text-slate-400 truncate">{game?.carLabel || 'Бюджетный автомобиль'}</div>
+            </div>
+            <div className="text-[9px] text-slate-500 text-right leading-tight">Закрыть — прогресс<br/>сохранится</div>
+          </div>
+          <iframe
+            ref={iframeRef}
+            title="Замер компрессии"
+            srcDoc={srcdoc}
+            onLoad={sendInit}
+            className="flex-1 w-full border-0 bg-slate-950"
+          />
+        </div>
+      );
+    }
+
     function App() {
       const [tutorialStep, setTutorialStep] = useState(() => {
         try {
@@ -15052,6 +16620,8 @@
             cylinderScoring: type === 'capsule' ? [false, false, false, false] : (type === 'classic' ? [false, false, Math.random() < 0.22, false] : [false, Math.random() < 0.35, false, Math.random() < 0.25]),
             valveDefects: type === 'capsule' ? [null, null, null, null] : (type === 'classic' ? [null, Math.random() < 0.25 ? 'carbon_deposit' : null, null, null] : [Math.random() < 0.35 ? 'burnt_valve' : null, Math.random() < 0.30 ? 'carbon_deposit' : null, null, Math.random() < 0.25 ? 'burnt_valve' : null]),
             pistonCarbon: type === 'capsule' ? [1, 1, 1, 1] : (type === 'classic' ? [2, 2, 3, 2] : [3, 4, 3, 4]),
+            pistonRings: [false, false, false, false],
+            hasOilAdditiveTrick: false,
             engineFault: type === 'capsule' ? 'normal' : (type === 'classic' ? (Math.random() < 0.25 ? 'lifters' : 'normal') : (Math.random() < 0.45 ? 'lifters' : 'normal')),
             bodyCondition: {
               hood: type === 'capsule' ? 'factory' : (type === 'barn' ? 'putty' : 'original'),
@@ -17494,6 +19064,7 @@
         }
       }, [tutorialActive, tutorialStep, activeApp, activeCar?.probedParts, paintGame]);
       const [endoscopeInspection, setEndoscopeInspection] = useState({ cylinder: 1, view: 'wall', photos: [], brightness: 85, rotation: 0, autoRotate: false });
+      const [compressionGame, setCompressionGame] = useState(null);
       const [legalInspectionView, setLegalInspectionView] = useState({ loupe: false, tab: 'pts' });
       const [freelanceOrders, setFreelanceOrders] = useState(() => generateFreelanceOrders('Новосибирск'));
       const [activeFreelanceOrder, setActiveFreelanceOrder] = useState(null);
@@ -18601,6 +20172,8 @@
           if (ach.id === 'auction_master' && type === 'auction_master') unlocked = true;
           if (ach.id === 'auction_restorer' && type === 'auction_restorer') unlocked = true;
           if (ach.id === 'valve_whisperer' && type === 'valve_whisperer') unlocked = true;
+          if (ach.id === 'compression_check' && type === 'compression_check') unlocked = true;
+          if (ach.id === 'additive_caught' && type === 'additive_caught') unlocked = true;
 
           if (unlocked) {
             newUnlocked.push(ach);
@@ -21073,40 +22646,113 @@
         showPush('Ошибки сброшены', 'Чек временно сброшен сканером ELM 327 перед продажей!');
       };
 
-      // Компрессометр на осмотре: 800 ₽, грубая проверка ЦПГ/клапанов вместо эндоскопа на бюджетках.
+      // Компрессометр на осмотре: 1 000 ₽, мини-игра вместо эндоскопа на бюджетках.
+      const updateCompressionCarBySource = (source, carId, updater) => {
+        if (source === 'garage') setGarage(prev => prev.map(c => c.id === carId ? updater(c) : c));
+        else setMarketCars(prev => prev.map(c => c.id === carId ? updater(c) : c));
+      };
+
+      const openCompressionGame = (carId, source) => {
+        const list = source === 'garage' ? (garageRef.current || garage) : (marketCarsRef.current || marketCars);
+        const car = (list || []).find(c => c.id === carId) || (activeCar && activeCar.id === carId ? activeCar : null);
+        if (!car) return false;
+        if (car.tier !== 'budget') { showPush('Компрессометр', 'Доступен только для бюджетного класса.'); return false; }
+        if (car.compressionChecked) { showPush('Компрессия уже измерена', 'Результаты замеров сохранены в протоколе осмотра.'); return false; }
+        const hasDraft = Boolean(car.compressionDraft);
+        if (!hasDraft && (player.cash || 0) < 1000) { showPush('Недостаточно денег', 'Компрессометр и работа обойдутся в 1 000 ₽.'); return false; }
+        if (!hasDraft) {
+          sfx.playTap();
+          setPlayer(p => ({ ...p, cash: Math.max(0, (p.cash || 0) - 1000) }));
+          addBankRecord('expense', `Компрессометр (4 цил.): ${car.fullName}`, 1000, 'inspection');
+        }
+        setCompressionGame({
+          carId,
+          source,
+          config: getCompressionPlan(car),
+          draft: car.compressionDraft || null,
+          carLabel: `${car.fullName || 'Автомобиль'}${car.city ? ' · ' + car.city : ''}`,
+        });
+        return true;
+      };
+
+      const handleCompressionDraft = (draft) => {
+        if (!compressionGame) return;
+        const { carId, source } = compressionGame;
+        updateCompressionCarBySource(source, carId, (c) => ({ ...c, compressionDraft: draft }));
+      };
+
+      const handleCompressionJumpStart = () => {
+        if (!compressionGame) return false;
+        const cashNow = Math.max(0, Number(player.cash) || 0);
+        const fromCash = Math.min(cashNow, 500);
+        const toDebt = 500 - fromCash;
+        setPlayer(p => ({ ...p, cash: Math.max(0, (p.cash || 0) - fromCash), debt: (p.debt || 0) + toDebt }));
+        addBankRecord('expense', `Прикуривание АКБ: ${compressionGame.carLabel || 'замер компрессии'}`, 500, 'inspection');
+        sfx.playTap();
+        showPush('⚡ Прикурили!', toDebt > 0 ? `Списано ${fromCash.toLocaleString()} ₽, ${toDebt.toLocaleString()} ₽ ушли в долг. АКБ +50%.` : 'Списано 500 ₽. АКБ +50%.');
+        return true;
+      };
+
+      const handleCompressionComplete = (payload) => {
+        if (!compressionGame) return;
+        const { carId, source } = compressionGame;
+        const list = source === 'garage' ? (garageRef.current || garage) : (marketCarsRef.current || marketCars);
+        const car = (list || []).find(c => c.id === carId);
+        if (!car) { setCompressionGame(null); return; }
+        const result = evaluateCompressionResult(car, payload);
+        if (!result.complete) return;
+        const data = result.readings.map((r) => ({
+          cylinder: r.cylinder,
+          bar: r.dry,
+          dry: r.dry,
+          wet: r.wet,
+          dryReliable: r.dryReliable,
+          wetReliable: r.wetReliable,
+          oiled: r.oiled,
+          status: r.dry !== null && r.dry < 8 ? 'critical' : (r.dry !== null && r.dry < 10.5 ? 'low' : 'ok'),
+          reliable: r.dryReliable,
+        }));
+        const found = result.coveredDefects || [];
+        updateCompressionCarBySource(source, carId, (c) => ({
+          ...c,
+          compressionChecked: true,
+          compressionData: data,
+          compressionResult: result,
+          compressionDraft: null,
+          knownDefects: [...new Set([...(c.knownDefects || []), ...found])],
+          hasCylinderScuffs: found.includes('cylinder_scoring') || Boolean(c.hasCylinderScuffs),
+          hasValveDefect: found.includes('burnt_valve') || Boolean(c.hasValveDefect),
+          hasRingsWear: found.includes('rings_wear') || Boolean(c.hasRingsWear),
+          hasOilAdditiveTrick: Boolean(result.trick || c.hasOilAdditiveTrick),
+        }));
+        setCompressionGame(null);
+        triggerHaptic(20);
+        if (result.verdict === 'ok') {
+          showPush('✓ Компрессия в норме', `Замеры: ${data.map((r) => r.dry !== null ? r.dry.toFixed(1) : '—').join(' / ')} бар. Грубых проблем ЦПГ и клапанов не выявлено.`);
+        } else {
+          showPush('⚠️ Компрессия: есть улики', `${result.tags.slice(0, 3).join('; ')}${result.tags.length > 3 ? '…' : ''}. Аргумент «Замер компрессии» доступен в торге.`);
+        }
+        checkAchievements('compression_check');
+        if (result.trick) checkAchievements('additive_caught');
+      };
+
       const runCompressionTest = () => {
         if (!activeCar) return;
         if (activeCar.compressionChecked) {
           showPush('Компрессия уже измерена', 'Результаты замеров сохранены в протоколе осмотра.');
           return;
         }
-        const fee = 800;
-        if ((player.cash || 0) < fee) {
-          showPush('Недостаточно денег', `Компрессометр и работа обойдутся в ${fee.toLocaleString()} ₽.`);
+        if (activeCar.tier !== 'budget') {
+          showPush('Компрессометр', 'Доступен только для бюджетного класса.');
+          return;
+        }
+        const hasDraft = Boolean(activeCar.compressionDraft);
+        if (!hasDraft && (player.cash || 0) < 1000) {
+          showPush('Недостаточно денег', 'Компрессометр и работа обойдутся в 1 000 ₽.');
           return;
         }
         ensureInspectionEnergy(activeCar, () => {
-          sfx.playTap();
-          setPlayer(p => ({ ...p, cash: (p.cash || 0) - fee }));
-          addBankRecord('expense', `Компрессометр (4 цил.): ${activeCar.fullName}`, fee, 'inspection');
-          const data = getCompressionData(activeCar);
-          const foundDefects = getCompressionDefects(activeCar);
-          const hasScoring = foundDefects.includes('cylinder_scoring');
-          const hasValve = foundDefects.includes('burnt_valve') || foundDefects.includes('carbon_deposit');
-          updateActiveCarState(car => ({
-            ...car,
-            compressionChecked: true,
-            compressionData: data,
-            knownDefects: [...new Set([...(car.knownDefects || []), ...foundDefects])],
-            hasCylinderScuffs: hasScoring || Boolean(car.hasCylinderScuffs),
-            hasValveDefect: hasValve || Boolean(car.hasValveDefect)
-          }));
-          const low = data.filter(d => d.status !== 'ok').map(d => `#${d.cylinder} (${d.bar.toFixed(1)} бар)`).join(', ');
-          if (foundDefects.length) {
-            showPush('⚠️ Компрессия ниже нормы', `${low ? `Цилиндры ${low}. ` : ''}Найдено: ${foundDefects.map(d => formatDefectName(d, activeCar)).join(', ')}.`);
-          } else {
-            showPush('✓ Компрессия в норме', `Замеры: ${data.map(d => d.bar.toFixed(1)).join(' / ')} бар. Грубых проблем ЦПГ и клапанов не выявлено.`);
-          }
+          openCompressionGame(activeCar.id, 'inspect');
         });
       };
 
@@ -21145,7 +22791,7 @@
         const cost = getCylinderRepairCost(car, player);
 
         if (player.cash < cost) {
-          showPush('Недостаточно денег', `На гильзовку блока ЦПГ требуется ${cost.toLocaleString()} ₽.`);
+          showPush('Недостаточно денег', `На капремонт ЦПГ (гильзовка/кольца) требуется ${cost.toLocaleString()} ₽.`);
           return;
         }
 
@@ -21161,7 +22807,7 @@
             rep: Math.min(5.0, p.rep + 0.15)
           }));
           setDailyStats(prev => ({ ...prev, repairCosts: prev.repairCosts + cost }));
-          addBankRecord('expense', `Капремонт ЦПГ (гильзовка блока): ${car.fullName}`, cost, 'repair');
+          addBankRecord('expense', `Капремонт ЦПГ (гильзовка/кольца): ${car.fullName}`, cost, 'repair');
           addXP(60);
           if (isAuctionRestorationCar(car)) checkAchievements('auction_restorer');
           sfx.playCash();
@@ -21172,19 +22818,27 @@
               hasRealRepair: true,
               ...c,
               hasCylinderScuffs: false,
+              hasRingsWear: false,
+              hasOilAdditiveTrick: false,
               endoscopeChecked: true,
+              compressionChecked: false,
+              compressionData: null,
+              compressionResult: null,
+              compressionDraft: null,
               repairSpent: (c.repairSpent || 0) + cost,
-              knownDefects: (c.knownDefects || []).filter(d => d !== 'cylinder_scoring'),
+              knownDefects: (c.knownDefects || []).filter(d => d !== 'cylinder_scoring' && d !== 'rings_wear'),
               hidden: {
                 ...(c.hidden || {}),
-                cylinderScoring: [false, false, false, false]
+                cylinderScoring: [false, false, false, false],
+                pistonRings: [false, false, false, false],
+                hasOilAdditiveTrick: false
               }
             };
             const diagnosed = syncCarDiagnostics(updated);
-            diagnosed.knownDefects = (diagnosed.knownDefects || []).filter(d => d !== 'cylinder_scoring');
+            diagnosed.knownDefects = (diagnosed.knownDefects || []).filter(d => d !== 'cylinder_scoring' && d !== 'rings_wear');
             return syncCarPriceAfterRepair(diagnosed, player.level);
           }));
-          showPush('ЦПГ восстановлена!', 'Задиры гильз устранены. Блок загильзован, мотор шепчет!');
+          showPush('ЦПГ восстановлена!', 'Задиры гильз устранены, кольца заменены. Мотор шепчет!');
         });
       };
 
@@ -21291,6 +22945,10 @@
               hasRealRepair: true,
               ...c,
               hasValveDefect: false,
+              compressionChecked: false,
+              compressionData: null,
+              compressionResult: null,
+              compressionDraft: null,
               engineChecked: true,
               engineHealth: 100,
               engineDefect: null,
@@ -21596,8 +23254,12 @@
         if (!car) return;
         const actionCheck = canPerformCarAction(car, playerRef.current || player, 'inspect', travelStateRef.current || travelState);
         if (!actionCheck.allowed) { showPush('Недоступно', actionCheck.reason); return; }
+        if (checkType === 'compression') {
+          openCompressionGame(carId, 'garage');
+          return;
+        }
 
-        const fee = checkType === 'endoscope' ? 1500 : checkType === 'compression' ? 800 : 500;
+        const fee = checkType === 'endoscope' ? 1500 : 500;
         if (player.cash < fee) {
           showPush('Недостаточно денег', `На проведение дефектовки требуется ${fee.toLocaleString()} ₽.`);
           return;
@@ -21607,29 +23269,6 @@
         addBankRecord('expense', `Дефектовка узла (${checkType}): ${car.fullName}`, fee, 'inspection');
         sfx.playTap();
 
-        if (checkType === 'compression') {
-          const data = getCompressionData(car);
-          const found = getCompressionDefects(car);
-          setGarage(prev => prev.map(c => {
-            if (c.id !== carId) return c;
-            return {
-              ...c,
-              compressionChecked: true,
-              compressionData: data,
-              knownDefects: [...new Set([...(c.knownDefects || []), ...found])],
-              hasCylinderScuffs: found.includes('cylinder_scoring') || Boolean(c.hasCylinderScuffs),
-              hasValveDefect: (found.includes('burnt_valve') || found.includes('carbon_deposit')) || Boolean(c.hasValveDefect)
-            };
-          }));
-          const low = data.filter(d => d.status !== 'ok').map(d => `#${d.cylinder} (${d.bar.toFixed(1)} бар)`).join(', ');
-          if (found.length) {
-            triggerHaptic(20);
-            showPush('⚠️ Компрессия ниже нормы', `${low ? `Цилиндры ${low}. ` : ''}Найдено: ${found.map(d => formatDefectName(d, car)).join(', ')}.`);
-          } else {
-            showPush('✓ Компрессия в норме', `Замеры: ${data.map(d => d.bar.toFixed(1)).join(' / ')} бар.`);
-          }
-          return;
-        }
         if (checkType === 'endoscope') {
           const hasScuffs = Boolean(car.hidden?.cylinderScoring?.some(Boolean));
           setGarage(prev => prev.map(c => {
@@ -24012,7 +25651,53 @@
                 updatedAgreedPrice = displayFloor;
                 reply = `Я и так максимально уступил по базам и документам! Меньше ${displayFloor.toLocaleString()} ₽ не отдам.`;
               }
+            } else if (defectArgKey === 'compression') {
+              const compGroup = typeof buildBargainArgumentGroups === 'function'
+                ? buildBargainArgumentGroups(liveCar).find(g => g.key === 'compression')
+                : null;
+              const bargainRank = Math.max(0, Math.min(5, Number(livePlayer?.perks?.bargain) || 0));
+              const compPct = Math.min(0.25, (Number(compGroup?.basePct ?? liveCar.compressionResult?.basePct) || 0) + bargainRank * 0.05);
+              const intended = roundPrice(Math.round(baseAsking * compPct * sellerConcessionFactor));
+              const flexibleFloor = roundPrice(Math.max(absoluteFloor, currentFloor * 0.90));
+              let appliedDrop = 0;
+              if (updatedAgreedPrice - intended >= flexibleFloor) {
+                updatedAgreedPrice = roundPrice(updatedAgreedPrice - intended);
+                appliedDrop = priceBeforeReply - updatedAgreedPrice;
+                currentFloor = Math.min(currentFloor, updatedAgreedPrice);
+              } else if (updatedAgreedPrice > flexibleFloor) {
+                updatedAgreedPrice = roundPrice(flexibleFloor);
+                appliedDrop = priceBeforeReply - updatedAgreedPrice;
+              } else {
+                updatedAgreedPrice = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
+                appliedDrop = 0;
+              }
+              const cr = liveCar.compressionResult || {};
+              const fkeys = (cr.findings || []).map(f => f.key);
+              if (appliedDrop <= 0) {
+                const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
+                updatedAgreedPrice = displayFloor;
+                reply = `Я и так максимально уступил с учётом состояния мотора! Ниже ${displayFloor.toLocaleString()} ₽ не подвинусь.`;
+              } else {
+                const dropStr = appliedDrop.toLocaleString();
+                const priceStr = updatedAgreedPrice.toLocaleString();
+                if (cr.trick) {
+                  reply = `Ты чё, масло капал?.. Да я загуститель плеснул, чтоб не дымила! Ладно, скину ${dropStr} ₽, только не трезвонь. Забирай за ${priceStr} ₽.`;
+                } else if (fkeys.includes('burnt_valve')) {
+                  reply = `Ты чего, с компрессометром припёрся?.. Ладно, клапан прогорел — скину ${dropStr} ₽, но голову сам делать будешь. Забирай за ${priceStr} ₽.`;
+                } else if (fkeys.includes('cylinder_scoring')) {
+                  reply = `Да мотор шепчет!.. А, ну да, задиры. Скину ${dropStr} ₽, но это уже не моя забота. Забирай за ${priceStr} ₽.`;
+                } else if (fkeys.includes('rings_wear')) {
+                  reply = `Кольца подсели, бывает. Скину ${dropStr} ₽ на раскоксовку — дальше сам. Забирай за ${priceStr} ₽.`;
+                } else if (fkeys.includes('carbon_deposit')) {
+                  reply = `Ну, нагар... всякое бывает. Скину ${dropStr} ₽ на чистку, и разошлись. Забирай за ${priceStr} ₽.`;
+                } else if (fkeys.includes('compression_unverified')) {
+                  reply = `Рано отпустил или без масла мерил — это не замер, а гадание. На, ${dropStr} ₽, и не приставай. Забирай за ${priceStr} ₽.`;
+                } else {
+                  reply = `Улики принял. Скину ${dropStr} ₽. Забирай за ${priceStr} ₽.`;
+                }
+              }
             } else if (isTech) {
+              const normalCompressionCounter = defectArgKey === 'engine' && liveCar.compressionResult?.verdict === 'ok';
               let techDiscountPct = 0.085 + (player.perks.bargain * 0.05);
               if (defectArgKey === 'engine' && defectGroup) {
                 techDiscountPct += Math.min(0.02, 0.01 * ((defectGroup.defects || []).length - 1));
@@ -24020,6 +25705,7 @@
               if (defectArgKey === 'obd') {
                 techDiscountPct += Math.min(0.02, 0.005 * Math.max(0, ((activeCar.obdErrors || []).length || 1) - 1));
               }
+              if (normalCompressionCounter) techDiscountPct *= 0.75;
               const discountAmount = roundPrice(Math.round(activeCar.askingPrice * techDiscountPct * sellerConcessionFactor));
               const flexibleFloor = roundPrice(Math.max(absoluteFloor, currentFloor * 0.90));
 
@@ -24049,6 +25735,9 @@
                 const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
                 updatedAgreedPrice = displayFloor;
                 reply = `Я и так максимально уступил с учётом состояния мотора и коробки! Ниже ${displayFloor.toLocaleString()} ₽ не подвинусь.`;
+              }
+              if (normalCompressionCounter) {
+                reply += ' Сам же компрессию мерил — мотор в норме.';
               }
             } else if (isOdo) {
               const odoDiscountPct = 0.075 + (player.perks.bargain * 0.05);
@@ -30092,7 +31781,7 @@
                               <span>Компрессометр вместо эндоскопа</span>
                             </div>
                             <div>
-                              На бюджетных моторах задиры — редкость, а возиться с полным эндоскопом из 12 кадров в этом классе не принято. Четыре замера компрессии покажут главное: задиры гильз, неплотные клапаны и сильную закоксовку поршней.
+                              Замер — 1 000 ₽. Держи стартер до ПИК-такта, следи за АКБ и нагревом. Просадка? Капни масла и перемерь: кольца, клапаны и задиры гильз вычисляются по-разному.
                             </div>
                             {activeCar?.compressionChecked && Array.isArray(activeCar.compressionData) ? (
                               <div className="space-y-1">
@@ -30100,10 +31789,16 @@
                                   <div key={row.cylinder} className="flex items-center justify-between text-[10px] font-mono">
                                     <span className="text-slate-500">Цил. #{row.cylinder}</span>
                                     <span className={row.status === 'critical' ? 'text-rose-300 font-bold' : row.status === 'low' ? 'text-amber-300 font-bold' : 'text-emerald-300'}>
-                                      {row.bar.toFixed(1)} бар · {row.status === 'critical' ? 'критично' : row.status === 'low' ? 'ниже нормы' : 'норма'}
+                                      {(row.bar !== null && row.bar !== undefined ? row.bar.toFixed(1) : '—')}{(row.wet !== null && row.wet !== undefined) ? ` → ${row.wet.toFixed(1)} с маслом` : ' бар'} · {row.status === 'critical' ? 'критично' : row.status === 'low' ? 'ниже нормы' : 'норма'}
                                     </span>
                                   </div>
                                 ))}
+                                {Array.isArray(activeCar.compressionResult?.tags) && activeCar.compressionResult.tags.length > 0 && (
+                                  <div className="text-[9px] text-slate-400 leading-snug">{activeCar.compressionResult.tags.join('; ')}</div>
+                                )}
+                                {activeCar.compressionResult?.verdict === 'negotiable' && (
+                                  <div className="text-[9px] text-amber-300/90 leading-snug">Улика для торга: «Замер компрессии» уже доступен продавцу.</div>
+                                )}
                                 <div className="text-[9px] text-slate-500 leading-snug">Компрессометр видит грубые дефекты; тонкую картину по стенкам даёт эндоскоп — он доступен на авто классом выше, с 3 уровня и при наличии прибора.</div>
                               </div>
                             ) : (
@@ -30112,7 +31807,7 @@
                                 disabled={!canInspectPhysicalCar}
                                 className="w-full py-2 bg-amber-600 hover:bg-amber-500 text-slate-950 font-black rounded-xl text-[11px] active:scale-95 transition disabled:opacity-40"
                               >
-                                Измерить компрессию (800 ₽)
+                                {activeCar?.compressionDraft ? 'Продолжить замер' : 'Измерить компрессию (1 000 ₽)'}
                               </button>
                             )}
                           </div>
@@ -31275,7 +32970,7 @@
                                   const hasP0016 = (targetCar.obdErrors || []).some(e => e && e.code === 'P0016');
                                   const hasP0300 = (targetCar.obdErrors || []).some(e => e && e.code === 'P0300');
                                   const timingFault = targetCar.hidden?.engineFault;
-                                  const hasScoring = Boolean(targetCar.hasCylinderScuffs || targetCar.hidden?.cylinderScoring?.some?.(Boolean));
+                                  const hasScoring = Boolean(targetCar.hasCylinderScuffs || targetCar.hasRingsWear || targetCar.hidden?.cylinderScoring?.some?.(Boolean) || targetCar.hidden?.pistonRings?.some?.(Boolean));
                                   const rodFault = targetCar.hasRodKnock || targetCar.engineDefect === 'rod_knock' || timingFault === 'rod_knock';
                                   if (hasP0300 && (hasScoring || rodFault)) {
                                     if (hasScoring) {
@@ -31471,7 +33166,36 @@
                           </div>
                         ) : null}
 
-                        {/* Компрессометр: дешёвая проверка ЦПГ/клапанов, в первую очередь для бюджеток */}
+                        {targetCar.hasRingsWear === true && (
+                          <div className="bg-amber-950/40 border border-amber-500/40 p-3 rounded-2xl space-y-2.5">
+                            <div className="flex justify-between items-center">
+                              <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                                <i className="fa-solid fa-circle-notch text-amber-400"></i>
+                                <span>Износ / залегание поршневых колец</span>
+                              </span>
+                              <span className="text-[10px] text-amber-400/80 font-mono">Компрессометр</span>
+                            </div>
+                            <div className="text-[10px] text-slate-400">
+                              Замер с маслом показал рост давления — кольцам нужна раскоксовка или замена. Капремонт ЦПГ устраняет и залегание колец, и задиры гильз.
+                            </div>
+                            {(player.equipment?.garageTier || 0) < 3 ? (
+                              <button disabled className="w-full py-2 bg-slate-900 border border-slate-800 text-slate-500 font-bold rounded-xl text-xs cursor-not-allowed flex items-center justify-center gap-1.5">
+                                <i className="fa-solid fa-lock text-rose-400"></i>
+                                <span>Капремонт ЦПГ (~{getCylinderRepairCost(targetCar, player).toLocaleString()} ₽)</span>
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => repairCylinderScoring(targetCar.id)}
+                                className="w-full py-2 bg-gradient-to-r from-amber-600 to-orange-700 hover:from-amber-500 hover:to-orange-600 text-slate-950 font-bold rounded-xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5"
+                              >
+                                <i className="fa-solid fa-wrench"></i>
+                                <span>Капремонт ЦПГ: кольца/гильзы (~{getCylinderRepairCost(targetCar, player).toLocaleString()} ₽)</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Компрессометр: проверка ЦПГ/клапанов мини-игрой, только бюджетный класс */}
                         {targetCar.tier === 'budget' && (
                           <div className="p-3 bg-slate-950 border border-slate-800 rounded-2xl space-y-2">
                             <div className="flex justify-between items-center">
@@ -31487,7 +33211,7 @@
                                   <div key={d.cylinder} className="flex justify-between">
                                     <span className="text-slate-500">Цил. #{d.cylinder}</span>
                                     <span className={d.status === 'critical' ? 'text-rose-300 font-bold' : d.status === 'low' ? 'text-amber-300 font-bold' : 'text-emerald-300'}>
-                                      {d.bar.toFixed(1)} бар
+                                      {(d.bar !== null && d.bar !== undefined ? d.bar.toFixed(1) : '—')}{(d.wet !== null && d.wet !== undefined) ? ` → ${d.wet.toFixed(1)} с маслом` : ' бар'}
                                     </span>
                                   </div>
                                 ))}
@@ -31497,8 +33221,11 @@
                                 onClick={() => runWorkbenchDefectInspection(targetCar.id, 'compression')}
                                 className="w-full py-2 bg-amber-600/20 hover:bg-amber-600 border border-amber-500/40 text-amber-300 hover:text-slate-950 font-bold rounded-xl text-[11px] active:scale-95 transition"
                               >
-                                Измерить компрессию (800 ₽)
+                                {targetCar.compressionDraft ? 'Продолжить замер' : 'Измерить компрессию (1 000 ₽)'}
                               </button>
+                            )}
+                            {Array.isArray(targetCar.compressionResult?.tags) && targetCar.compressionResult.tags.length > 0 && (
+                              <div className="text-[9px] text-slate-400 leading-snug">{targetCar.compressionResult.tags.join('; ')}</div>
                             )}
                           </div>
                         )}
@@ -38557,6 +40284,16 @@
                   </div>
                 </div>
               </div>
+            )}
+
+            {compressionGame && (
+              <CompressionGameModal
+                game={compressionGame}
+                onClose={() => setCompressionGame(null)}
+                onDraft={handleCompressionDraft}
+                onComplete={handleCompressionComplete}
+                onJumpStart={handleCompressionJumpStart}
+              />
             )}
 
             {/* МОДАЛЬНОЕ ОКНО ВЫПИСКИ ЭНЕРГОЗАТРАТ */}

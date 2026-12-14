@@ -96,6 +96,10 @@ F:\Project/
 | Сводные аргументы дефектов | корневой `index.html` | `buildBargainArgumentGroups` |
 | Подсказка «Скидка ≈ …» | корневой `index.html` | `getBargainArgumentHints` |
 | Веб-реклама РСЯ | корневой `index.html` | `WEB_AD_BLOCKS` / `ensureWebAdsSdk` |
+| Мини-игра компрессометра (HTML-шаблон) | корневой `index.html` | `<template id="compression-game-template">` |
+| Модалка замера компрессии (iframe srcdoc) | корневой `index.html` | `function CompressionGameModal` |
+| План/разбор замера компрессии | корневой `index.html` | `function getCompressionPlan` / `function evaluateCompressionResult` |
+| Аргумент «Замер компрессии» в торге | корневой `index.html` | `defectArgKey === 'compression'` / `case 'compression'` |
 
 **Производные копии `index.html`** (правятся ТОЛЬКО синхронизацией с корнем, см. следующий раздел):
 - `android/app/src/main/assets/index.html`
@@ -127,7 +131,7 @@ F:\Project/
 
 ## Версионирование (КРИТИЧНО для RuStore)
 
-Текущая версия: **1.0.8, `versionCode 129`** (2026-12-14). Перед заливкой всегда пересобирать `bundleRelease`: APK может быть новее AAB.
+Текущая версия: **1.0.8, `versionCode 130`** (2026-12-14). Перед заливкой всегда пересобирать `bundleRelease`: APK может быть новее AAB.
 
 При любом изменении, требующем новой сборки `.aab` / `.apk`:
 
@@ -211,6 +215,16 @@ cd android
 - Продавец в `sendChatMessage` понимает ключи групп: `cut` — тяжёлая скидка, `body` — по числу деталей/пруфу, `obd` — по числу ошибок, `minor` — щадящая, `legal`/`engine` — свои ветки.
 - При отправке группы в `usedDefectArgs` пишутся и ключ группы, и все входящие дефекты; аргумент расходуется один раз и не возвращается после отказа, каждое требование дефекта списывает 1 терпение (базово, плюс штрафы за ложную тревогу/оскорбления).
 - Оценка и маржа: бонусы (детейлинг +3%, PROS +5%, IT-Диагност, белая история) суммируются с потолком +12%; легализация даёт +5% к базе; итоговая оценка обычных рыночных лотов ограничена вложениями (`getCarMarketEstimate`: +30% к `buyPrice + repairSpent`; контейнер/аукцион/капсула не режутся; `ignoreCostCap` используется в `getBodyRepairQuote`). Потолок продажи — `getMarkupAnalysis`.
+
+### Компрессометр (мини-игра; только бюджетный класс)
+
+- Входы: `runCompressionTest` (осмотр) и `runWorkbenchDefectInspection(carId, 'compression')` (гараж) → `openCompressionGame` → `CompressionGameModal` (полноэкранная модалка, iframe `srcdoc` из `<template id="compression-game-template">`). Общение с мини-игрой — только `postMessage` (`COMPRESSION_INIT`, `COMPRESSION_DRAFT`, `COMPRESSION_JUMPSTART_REQUEST`, `COMPRESSION_RESULT`).
+- Цена: **1 000 ₽** на старте (осмотр/гараж/контрольный замер), списывается один раз; драфт хранится в `car.compressionDraft`, «Продолжить замер» бесплатно. «Прикурить» — **500 ₽** при АКБ ≤15% (+50% заряда; при нехватке кэша остаток уходит в `debt`).
+- Мини-игра: стартер до ПИК-такта (4 такта; 5 при загустителе), заряд АКБ 100→, нагрев стартера; масло +5 мл доступно при сухой просадке <11,2 бар; достоверность = докручен ПИК + АКБ на старте ≥35% + без перегрева; иначе `reliable:false` и «перемерь».
+- `getCompressionPlan(car)` строит faults из hidden: `ok`, `scoring` (→`cylinder_scoring`), `valve` (→`burnt_valve`, шипение/падение), `carbon` (→`carbon_deposit`), `rings` (новый hidden `pistonRings` → дефект `rings_wear`), `additive` (hidden `hasOilAdditiveTrick`, горячий ДВС, 5 тактов → `rings_wear` + загуститель). `evaluateCompressionResult(car, payload)` — авторитетный разбор сырых `readings` (не доверять `discountPercent` из iframe).
+- Генерация: `pistonRings[4]` (≈8–12% на бюджетках с большим пробегом), `hasOilAdditiveTrick` (≈6% / 12% у «Опытного перекупа» и «Срочника»); при загустителе все цилиндры `additive`, `pistonRings` все true. Флаги после замера: `hasRingsWear`, `hasOilAdditiveTrick`; `compressionResult.findings[{key, cylinders, pct}]`, `coveredDefects`, `trick`, `basePct`.
+- Торг: аргумент `compression` («Замер компрессии»): `burnt_valve` 14%/18% (1/2+ цил.), `cylinder_scoring` 10%/12%, `rings_wear` 9%/11% (+trick +3%/4% → 12–15%), `carbon_deposit` 5%/7%, `compression_unverified` 2%. Сумма `basePct` cap 25%; «Красноречие» +5% за ранг (в долях asking, как прочие аргументы), итог cap 25%; общий 30% asking, шаговый кап, пол. Дефекты из findings вычитаются из `engine`; при `verdict==='ok'` аргумент `engine` слабее ×0.75 и продавец парирует «сам же мерил». `compression` и его `defects` пишутся в `usedDefectArgs`.
+- Ремонт/оценка: `rings_wear` и `cylinder_scoring` лечатся `repairCylinderScoring` («Капремонт ЦПГ», цех Тир 3, скидка механика через `getRepairSpecMultiplier`), `burnt_valve`/`carbon_deposit` — `repairValveDefects`; после ремонта `compressionChecked=false`, `compressionData/Result/Draft=null`. `getCarMarketEstimate` (full) учитывает hidden `pistonRings`/`hasRingsWear` как mech `rings` (`getDefectBaseRepairCost('rings')`); `getAiRepairEstimate` включает капремонт колец. Достижения: `compression_check` (+3 000 ₽, +40 XP), `additive_caught` (+25 000 ₽, +90 XP).
 
 ### Реестр bridge (HTML → RN), обработчик `App.tsx`, отправка `index.html`
 

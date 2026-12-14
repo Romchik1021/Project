@@ -18,7 +18,9 @@ const exported = `
   getAllKnownDefects, getCarMarketEstimate, getPaintThickness, evaluateGostPlate,
   getPerkBonusValue, BALANCE_CONFIG, EQUIP_PRICES, ACHIEVEMENTS_DB, MARKET_TIER_UNLOCK,
   getSkillRankCost, getMaxSkillPointsPool, getSpentSkillPoints, SKILLS_DB, PLAYER_RANKS,
-  getCityBuyMod, getCityDemandMod, calculateCarrierQuote
+  getCityBuyMod, getCityDemandMod, calculateCarrierQuote,
+  getCompressionPlan, evaluateCompressionResult, formatCompressionFinding, formatDefectName,
+  buildBargainArgumentGroups, getBargainGroupPct, getBargainArgumentHints, getAiRepairEstimate
 };`;
 
 function el() {
@@ -254,6 +256,151 @@ okSrc('roundPrice helper', src.includes('function roundPrice(value)'));
 const detIdx = src.indexOf('detailingPrice');
 const detBlock = src.slice(detIdx, detIdx + 1500);
 okSrc('detailing is not a real repair', detIdx > 0 && !detBlock.includes('hasRealRepair'));
+
+// 10. Мини-игра компрессометра: план замеров, разбор сырых показаний, торг.
+const plan = E.getCompressionPlan({
+  id: 'plan-1',
+  hidden: {
+    cylinderScoring: [false, true, false, false],
+    valveDefects: [null, null, 'burnt_valve', null],
+    pistonCarbon: [1, 1, 1, 1],
+    pistonRings: [true, false, false, false],
+    hasOilAdditiveTrick: false,
+  },
+});
+ok('compression plan faults mapped', JSON.stringify(plan.faults) === JSON.stringify(['rings', 'scoring', 'valve', 'ok']), JSON.stringify(plan.faults));
+ok('compression plan cold normal', plan.hotEngine === false && plan.additive === false);
+const additivePlan = E.getCompressionPlan({ id: 'add', hidden: { hasOilAdditiveTrick: true, pistonRings: [true, true, true, true] } });
+ok('additive plan all cylinders hot', additivePlan.additive === true && additivePlan.hotEngine === true && additivePlan.faults.every((f) => f === 'additive'));
+const emptyPlan = E.getCompressionPlan({ id: 'empty', hidden: {} });
+ok('empty hidden plan ok', emptyPlan.faults.every((f) => f === 'ok'));
+
+const read = (dry, wet, extra = {}) => ({ dry, wet, dryReliable: true, wetReliable: true, oiled: wet !== null, leaking: false, ...extra });
+const evalRes = (readings, car = {}, payloadExtra = {}) => E.evaluateCompressionResult(car, { complete: true, readings: readings.map((r, i) => ({ cylinder: i + 1, ...r })), hotEngine: false, batteryLeft: 60, ...payloadExtra });
+
+const normalRes = evalRes([
+  read(12.2, null), read(12.4, null), read(12.4, null), read(12.2, null),
+]);
+ok('compression normal -> ok, no argument', normalRes.verdict === 'ok' && normalRes.basePct === 0 && normalRes.coveredDefects.length === 0);
+
+const valveRes = evalRes([
+  read(12.2, null), read(6.8, 7.0, { leaking: true, oiled: true }), read(12.4, null), read(12.2, null),
+]);
+ok('compression valve 1 cyl -> 14%', valveRes.findings.some((f) => f.key === 'burnt_valve' && Math.abs(f.pct - 0.14) < 1e-9) && Math.abs(valveRes.basePct - 0.14) < 1e-9, JSON.stringify(valveRes.findings));
+ok('compression valve covered in known defects', valveRes.coveredDefects.includes('burnt_valve'));
+
+const valve2Res = evalRes([
+  read(6.8, 7.0, { leaking: true }), read(7.0, 7.2, { leaking: true }), read(12.4, null), read(12.2, null),
+]);
+ok('compression valve 2 cyl -> 18%', Math.abs(valve2Res.basePct - 0.18) < 1e-9, valve2Res.basePct);
+
+const scoringRes = evalRes([read(7.0, 7.3), read(12.4, null), read(12.2, null), read(12.3, null)]);
+ok('compression scoring 1 cyl -> 10%', scoringRes.coveredDefects.includes('cylinder_scoring') && Math.abs(scoringRes.basePct - 0.10) < 1e-9, JSON.stringify(scoringRes.findings));
+const scoring2Res = evalRes([read(7.0, 7.3), read(7.2, 7.5), read(12.2, null), read(12.3, null)]);
+ok('compression scoring 2 cyl -> 12%', Math.abs(scoring2Res.basePct - 0.12) < 1e-9, scoring2Res.basePct);
+
+const carbonRes = evalRes([read(9.2, 9.6), read(12.4, null), read(12.2, null), read(12.3, null)]);
+ok('compression carbon 1 cyl -> 5%', carbonRes.coveredDefects.includes('carbon_deposit') && Math.abs(carbonRes.basePct - 0.05) < 1e-9, JSON.stringify(carbonRes.findings));
+
+const ringsRes = evalRes([read(7.8, 12.4), read(12.4, null), read(12.2, null), read(12.3, null)]);
+ok('compression rings 1 cyl -> 9%', ringsRes.coveredDefects.includes('rings_wear') && Math.abs(ringsRes.basePct - 0.09) < 1e-9 && ringsRes.trick === false, JSON.stringify(ringsRes.findings));
+
+const trickRes = evalRes(
+  [read(10.9, 12.8), read(10.9, 12.9), read(11.0, 13.0), read(10.8, 12.8)],
+  { hidden: { hasOilAdditiveTrick: true } },
+  { hotEngine: true }
+);
+ok('compression additive trick -> rings 15% + trick', trickRes.trick === true && Math.abs(trickRes.basePct - 0.15) < 1e-9 && trickRes.coveredDefects.includes('rings_wear'), trickRes.basePct + '/' + trickRes.trick);
+ok('compression trick tag present', trickRes.tags.join(';').includes('загуститель'));
+const trickOneRes = evalRes(
+  [read(10.9, 12.8), read(12.2, null), read(12.4, null), read(12.3, null)],
+  { hidden: { hasOilAdditiveTrick: true } },
+  { hotEngine: true }
+);
+ok('compression trick 1 cyl -> 12%', trickOneRes.trick === true && Math.abs(trickOneRes.basePct - 0.12) < 1e-9, trickOneRes.basePct);
+
+const unverifiedRes = evalRes([read(7.2, null, { oiled: false }), read(12.4, null), read(12.2, null), read(12.3, null)]);
+ok('compression low dry without oil -> 2% weak', unverifiedRes.verdict === 'negotiable' && unverifiedRes.coveredDefects.length === 0 && Math.abs(unverifiedRes.basePct - 0.02) < 1e-9 && unverifiedRes.findings.some((f) => f.key === 'compression_unverified'), JSON.stringify(unverifiedRes.findings));
+
+const unreliableRes = evalRes([
+  { dry: 7.2, wet: null, dryReliable: false, wetReliable: false, oiled: false, leaking: false },
+  read(12.4, null), read(12.2, null), read(12.3, null),
+]);
+ok('compression unreliable dry -> 2% weak partial', unreliableRes.quality === 'partial' && Math.abs(unreliableRes.basePct - 0.02) < 1e-9 && unreliableRes.verdict !== 'ok', JSON.stringify(unreliableRes.findings));
+
+const cappedRes = evalRes([
+  read(6.8, 7.0, { leaking: true }), read(7.0, 7.2, { leaking: true }),
+  read(7.8, 12.4), read(7.9, 12.5),
+]);
+ok('compression sum capped at 25%', Math.abs(cappedRes.basePct - 0.25) < 1e-9, cappedRes.basePct);
+const incompleteRes = E.evaluateCompressionResult({}, { complete: true, readings: [{ cylinder: 1, dry: 12.2, dryReliable: true }] });
+ok('compression incomplete rejected', incompleteRes.complete === false && incompleteRes.basePct === 0);
+
+ok('compression finding label', E.formatCompressionFinding({ key: 'rings_wear', cylinders: [2, 3] }).includes('колец') && E.formatCompressionFinding({ key: 'rings_wear', cylinders: [2] }).includes('#2'));
+ok('rings_wear defect name', typeof E.formatDefectName('rings_wear', {}) === 'string' && E.formatDefectName('rings_wear', {}).includes('колец'));
+
+// Торг: группа «Замер компрессии» и вычитание дефектов из общей группы «Двигатель».
+const compCar = {
+  askingPrice: 100000, seller: { stubbornness: 50 },
+  knownDefects: ['rings_wear', 'burnt_valve', 'engine_audio'],
+  compressionChecked: true,
+  compressionResult: {
+    complete: true, verdict: 'negotiable', trick: true, basePct: 0.25,
+    findings: [
+      { key: 'burnt_valve', cylinders: [2], pct: 0.14 },
+      { key: 'rings_wear', cylinders: [1, 3], pct: 0.15, trick: true },
+    ],
+  },
+};
+const groups = E.buildBargainArgumentGroups(compCar);
+const compGroup = groups.find((g) => g.key === 'compression');
+const engineGroup = groups.find((g) => g.key === 'engine');
+ok('bargain compression group exists', compGroup && Math.abs(compGroup.basePct - 0.25) < 1e-9 && compGroup.defects.includes('rings_wear') && compGroup.defects.includes('burnt_valve'), JSON.stringify(compGroup));
+ok('bargain engine excludes compression defects', engineGroup && engineGroup.defects.join(',') === 'engine_audio', JSON.stringify(engineGroup));
+const compGrowthCar = { ...compCar, compressionResult: { ...compCar.compressionResult, trick: false, basePct: 0.14, findings: [{ key: 'burnt_valve', cylinders: [2], pct: 0.14 }] }, knownDefects: ['burnt_valve'] };
+const compHints0 = E.getBargainArgumentHints(compGrowthCar, { perks: { bargain: 0 } }).find((g) => g.key === 'compression');
+const compHints5 = E.getBargainArgumentHints(compGrowthCar, { perks: { bargain: 5 } }).find((g) => g.key === 'compression');
+ok('bargain compression hint grows with bargain perk', compHints0 && compHints5 && compHints5.discount > compHints0.discount, (compHints0 && compHints0.discount) + ' -> ' + (compHints5 && compHints5.discount));
+const compPct5 = E.getBargainGroupPct(compGroup, compCar, { perks: { bargain: 5 } });
+ok('bargain compression pct capped at 25%', Math.abs(compPct5 - 0.25) < 1e-9, compPct5);
+const compUsedCar = { ...compCar, usedDefectArgs: ['compression', 'rings_wear', 'burnt_valve'] };
+const usedGroups = E.buildBargainArgumentGroups(compUsedCar);
+ok('bargain used compression group removed', !usedGroups.some((g) => g.key === 'compression'));
+const compBaseCar = { ...compCar, compressionResult: { ...compCar.compressionResult, trick: false, basePct: 0.14, findings: [{ key: 'burnt_valve', cylinders: [2], pct: 0.14 }] }, knownDefects: ['burnt_valve'] };
+const baseComp = E.buildBargainArgumentGroups(compBaseCar).find((g) => g.key === 'compression');
+ok('bargain compression base pct 14% at rank 0', Math.abs(E.getBargainGroupPct(baseComp, compBaseCar, { perks: {} }) - 0.14) < 1e-9);
+
+const normalCompCar = { askingPrice: 100000, seller: { stubbornness: 50 }, knownDefects: ['engine_audio'], compressionChecked: true, compressionResult: { complete: true, verdict: 'ok', findings: [] } };
+const engineNormal = normalCompCar.knownDefects.length ? { key: 'engine', defects: ['engine_audio'], basePct: 0 } : null;
+ok('normal compression weakens engine argument x0.75', Math.abs(E.getBargainGroupPct(engineNormal, normalCompCar, { perks: {} }) - 0.085 * 0.75) < 1e-9, E.getBargainGroupPct(engineNormal, normalCompCar, { perks: {} }));
+const engineNoComp = E.getBargainGroupPct(engineNormal, { askingPrice: 100000, knownDefects: [] }, { perks: {} });
+ok('engine argument unchanged without compression', Math.abs(engineNoComp - 0.085) < 1e-9);
+const weakHints = E.getBargainArgumentHints({ ...normalCompCar, usedDefectArgs: [] }, { perks: {} }).find((g) => g.key === 'engine');
+ok('normal compression hint shows engine discount', weakHints && weakHints.discount > 0);
+
+// Оценка и ремонт: кольца видны в полной оценке, ИИ-ремонт учитывает капремонт ЦПГ.
+const ringSample = E.generateCarLot(11, 'Москва', 'budget', 5);
+const ringClean = JSON.parse(JSON.stringify(ringSample));
+ringClean.hidden.pistonRings = [false, false, false, false];
+ringClean.hasRingsWear = false;
+const ringDirty = JSON.parse(JSON.stringify(ringSample));
+ringDirty.hidden.pistonRings = [true, false, false, false];
+ringDirty.hasRingsWear = true;
+const ringCleanEst = E.getCarMarketEstimate(ringClean).estimate;
+const ringDirtyEst = E.getCarMarketEstimate(ringDirty).estimate;
+ok('rings lower full market estimate', ringDirtyEst < ringCleanEst, ringDirtyEst + ' vs ' + ringCleanEst);
+const aiClean = E.getAiRepairEstimate({ ...ringClean, knownDefects: [], hasRingsWear: false, hidden: { ...ringClean.hidden, pistonRings: [false, false, false, false] } }, { perks: {}, mastery: {}, equipment: {} });
+const aiRings = E.getAiRepairEstimate({ ...ringClean, knownDefects: ['rings_wear'], hasRingsWear: true, hidden: { ...ringClean.hidden, pistonRings: [true, false, false, false] } }, { perks: {}, mastery: {}, equipment: {} });
+ok('AI repair estimate includes rings repair', aiRings > aiClean, aiRings + ' vs ' + aiClean);
+const achNew = Object.fromEntries(E.ACHIEVEMENTS_DB.map(a => [a.id, a]));
+ok('compression achievements registered', Boolean(achNew.compression_check && achNew.additive_caught));
+okSrc('compression modal template embedded', src.includes('id="compression-game-template"'));
+okSrc('compression modal used in JSX', src.includes('<CompressionGameModal'));
+okSrc('compression fee 1000 in inspect', src.includes('Компрессометр и работа обойдутся в 1 000 ₽'));
+okSrc('compression legacy 800 button removed', !src.includes('Измерить компрессию (800 ₽)'));
+okSrc('compression jumpstart 500', src.includes('Прикуривание АКБ') && src.includes("fromCash = Math.min(cashNow, 500)"));
+okSrc('compression group merged in bargaining', src.includes("defectArgKey === 'compression'") && src.includes("case 'compression': pct = Math.min(0.25"));
+okSrc('old instant workbench compression removed', !src.includes('Найдено: ${found.map(d => formatDefectName(d, car)).join')); 
 
 console.log(`\nSMOKE: ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

@@ -2409,6 +2409,1291 @@
 
   <div id="root" class="w-full flex justify-center items-center z-10"></div>
 
+    <!-- Шаблон мини-игры замера компрессии (адаптированная версия, в iframe srcdoc) -->
+    <template id="compression-game-template">
+<style>
+  :root {
+    --bg: #0f1216;
+    --panel: #181d24;
+    --panel-2: #212832;
+    --border: #2f3947;
+    --text: #eef2f7;
+    --muted: #8b97ac;
+    --accent: #f59e0b;
+    --green: #22c55e;
+    --red: #ef4444;
+    --blue: #38bdf8;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 8px;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 430px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .header {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .title-block h1 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .temp-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--blue);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    font-weight: 700;
+  }
+
+  .temp-badge.hot {
+    background: rgba(245, 158, 11, 0.14);
+    color: var(--accent);
+    border-color: rgba(245, 158, 11, 0.35);
+  }
+
+  .title-block span.sub {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .top-controls {
+    display: flex;
+    gap: 5px;
+  }
+
+  select, .btn-mini {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .gauge-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 8px 10px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .gauge-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .gauge-wrap {
+    width: 196px;
+    height: 122px;
+    flex-shrink: 0;
+  }
+
+  .side-meters {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .meter-box {
+    background: #11151b;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 6px 8px;
+  }
+
+  .meter-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .meter-bar {
+    width: 100%;
+    height: 6px;
+    background: #090b0f;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .meter-fill {
+    height: 100%;
+    width: 100%;
+    background: var(--green);
+    transition: width 0.18s ease, background 0.18s ease;
+  }
+
+  .digital-strip {
+    width: 100%;
+    margin-top: 4px;
+    background: #0b0e12;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .digital-left {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .digital-val {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  .digital-unit {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .peak-pill {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, 0.15);
+    color: var(--green);
+    border: 1px solid rgba(34, 197, 94, 0.4);
+    font-weight: 700;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+
+  .peak-pill.visible {
+    opacity: 1;
+  }
+
+  .hint-text {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: right;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cylinders-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 9px 10px;
+  }
+
+  .section-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 7px;
+    display: flex;
+    justify-content: space-between;
+    font-weight: 700;
+  }
+
+  .cyl-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .cyl-grid.cyl-6 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .cyl-btn {
+    background: var(--panel-2);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 7px 4px;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.08s ease, border-color 0.15s ease;
+  }
+
+  .cyl-btn:active {
+    transform: scale(0.97);
+  }
+
+  .cyl-btn.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
+  }
+
+  .cyl-btn.good {
+    border-color: rgba(34, 197, 94, 0.65);
+  }
+
+  .cyl-btn.warn {
+    border-color: rgba(239, 68, 68, 0.78);
+  }
+
+  .hose-dot {
+    position: absolute;
+    top: 4px;
+    left: 5px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+  }
+
+  .oil-badge {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    font-size: 10px;
+  }
+
+  .cyl-num {
+    font-size: 10px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .cyl-val {
+    font-size: 15px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cyl-sub {
+    font-size: 9.5px;
+    color: var(--muted);
+    min-height: 12px;
+  }
+
+  .controls-card {
+    display: grid;
+    grid-template-columns: 1fr 96px;
+    gap: 7px;
+  }
+
+  .starter-btn {
+    background: linear-gradient(180deg, #f59e0b, #d97706);
+    color: #111;
+    border: none;
+    border-radius: 12px;
+    padding: 13px 10px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25);
+    touch-action: none;
+  }
+
+  .starter-btn.cranking {
+    transform: scale(0.985);
+    filter: brightness(1.1);
+  }
+
+  .starter-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  .oil-btn {
+    background: var(--panel);
+    color: var(--blue);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 12px;
+    padding: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+  }
+
+  .oil-btn:disabled {
+    opacity: 0.34;
+    border-color: var(--border);
+    color: var(--muted);
+    cursor: not-allowed;
+  }
+
+  .verdict-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .verdict-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .verdict-title {
+    font-size: 12.5px;
+    font-weight: 800;
+  }
+
+  .discount-pill {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 7px;
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    white-space: nowrap;
+  }
+
+  .discount-pill.ok {
+    background: rgba(34, 197, 94, 0.15);
+    color: #86efac;
+    border-color: rgba(34, 197, 94, 0.35);
+  }
+
+  .verdict-desc {
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+
+  .tags-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 7px;
+    border-radius: 7px;
+    background: rgba(245, 158, 11, 0.14);
+    color: var(--accent);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+  }
+
+  .tag.bad {
+    background: rgba(239, 68, 68, 0.15);
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.4);
+  }
+
+  .tag.ok {
+    background: rgba(34, 197, 94, 0.15);
+    color: #86efac;
+    border-color: rgba(34, 197, 94, 0.35);
+  }
+
+  .finish-btn {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 9px 10px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    width: 100%;
+  }
+
+  .finish-btn.ready {
+    background: #17251d;
+    border-color: var(--green);
+    color: #bbf7d0;
+  }
+
+  .finish-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .jump-btn {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    gap: 6px;
+    padding: 8px 10px;
+    border-color: rgba(245, 158, 11, 0.45);
+    color: var(--accent);
+    font-size: 11.5px;
+  }
+</style>
+<div class="app">
+  <div class="header">
+    <div class="title-block">
+      <h1>
+        Замер компрессии
+        <span class="temp-badge" id="tempBadge">Холодный ДВС</span>
+      </h1>
+      <span class="sub" id="engineSubtitle">4 цил. • норма 12.0–13.5 бар</span>
+    </div>
+  </div>
+
+  <div class="gauge-card">
+    <div class="gauge-top">
+      <div class="gauge-wrap">
+        <svg viewBox="0 0 240 150" width="196" height="122">
+          <defs>
+            <linearGradient id="scaleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#ef4444" />
+              <stop offset="52%" stop-color="#f59e0b" />
+              <stop offset="72%" stop-color="#22c55e" />
+              <stop offset="100%" stop-color="#38bdf8" />
+            </linearGradient>
+          </defs>
+          <path d="M 28 128 A 92 92 0 1 1 212 128" fill="none" stroke="#262e3a" stroke-width="14" stroke-linecap="round" />
+          <path d="M 28 128 A 92 92 0 1 1 212 128" fill="none" stroke="url(#scaleGrad)" stroke-width="6" stroke-linecap="round" opacity="0.9" />
+          <g id="ticksGroup"></g>
+          <g id="needleGroup" transform="rotate(-120 120 122)">
+            <polygon points="117,122 120,40 123,122" fill="#ef4444" />
+            <circle cx="120" cy="122" r="9" fill="#1e242d" stroke="#94a3b8" stroke-width="2" />
+          </g>
+        </svg>
+      </div>
+
+      <div class="side-meters">
+        <div class="meter-box">
+          <div class="meter-head">
+            <span>ЗАРЯД АКБ</span>
+            <span id="batteryPct">100%</span>
+          </div>
+          <div class="meter-bar">
+            <div class="meter-fill" id="batteryFill"></div>
+          </div>
+        </div>
+
+        <div class="meter-box">
+          <div class="meter-head">
+            <span>НАГРЕВ СТАРТЕРА</span>
+            <span id="starterHeatPct">0%</span>
+          </div>
+          <div class="meter-bar">
+            <div class="meter-fill" id="starterHeatFill" style="width:0%;background:var(--blue)"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="digital-strip">
+      <div class="digital-left">
+        <span class="digital-val" id="digitalPressure">0.0</span>
+        <span class="digital-unit">БАР</span>
+        <span class="peak-pill" id="peakBadge">ПИК</span>
+      </div>
+      <div class="hint-text" id="statusHint">Зажми стартер до отметки ПИК</div>
+    </div>
+  </div>
+
+  <div class="cylinders-card">
+    <div class="section-label">
+      <span>Цилиндры (оранжевая точка = шланг вкручен)</span>
+      <span id="activeCylLabel">ЦИЛ #1</span>
+    </div>
+    <div class="cyl-grid" id="cylGrid"></div>
+  </div>
+
+  <div class="controls-card">
+    <button class="starter-btn" id="starterBtn">КРУТИТЬ СТАРТЕР</button>
+    <button class="oil-btn" id="oilBtn" disabled>
+      <span>💧 Масло</span>
+      <span style="font-size:9.5px;opacity:0.8">+5 мл</span>
+    </button>
+    <button class="oil-btn jump-btn" id="jumpBtn" disabled>
+      <span>⚡ Прикурить</span>
+      <span style="font-size:9.5px;opacity:0.8">500 ₽ · +50% АКБ</span>
+    </button>
+  </div>
+
+  <div class="verdict-card">
+    <div class="verdict-head">
+      <div class="verdict-title" id="verdictTitle">Замер не завершён</div>
+      <div class="discount-pill ok" id="discountPill">Торг: 0%</div>
+    </div>
+    <div class="verdict-desc" id="verdictDesc">Замерь все цилиндры. При просадке капни масла и перемерь, чтобы отличить кольца от клапанов.</div>
+    <div class="tags-row" id="tagsRow"></div>
+    <button class="finish-btn" id="finishBtn">Передать результат в торг</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const MAX_BAR = 16;
+  const MIN_ANGLE = -120;
+  const MAX_ANGLE = 120;
+  const STORAGE_KEY = 'baryga_compression_draft_v2';
+
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playCrankPulse(pitchScale = 1) {
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(90 * pitchScale, now);
+    osc.frequency.exponentialRampToValueAtTime(140 * pitchScale, now + 0.13);
+    osc.frequency.exponentialRampToValueAtTime(74 * pitchScale, now + 0.27);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.055, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.29);
+  }
+
+  function playHissSound(duration = 0.4) {
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.4));
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 3000;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    noise.start(now);
+  }
+
+  const ticksGroup = document.getElementById('ticksGroup');
+  for (let val = 0; val <= MAX_BAR; val += 2) {
+    const ratio = val / MAX_BAR;
+    const angleDeg = MIN_ANGLE + ratio * (MAX_ANGLE - MIN_ANGLE);
+    const rad = (angleDeg - 90) * (Math.PI / 180);
+    const x1 = 120 + Math.cos(rad) * 76;
+    const y1 = 122 + Math.sin(rad) * 76;
+    const x2 = 120 + Math.cos(rad) * 86;
+    const y2 = 122 + Math.sin(rad) * 86;
+    const tx = 120 + Math.cos(rad) * 63;
+    const ty = 122 + Math.sin(rad) * 63 + 3;
+
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', x1);
+    line.setAttribute('y1', y1);
+    line.setAttribute('x2', x2);
+    line.setAttribute('y2', y2);
+    line.setAttribute('stroke', '#cbd5e1');
+    line.setAttribute('stroke-width', '2');
+    ticksGroup.appendChild(line);
+
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('x', tx);
+    text.setAttribute('y', ty);
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('fill', '#94a3b8');
+    text.setAttribute('font-size', '10');
+    text.setAttribute('font-weight', '700');
+    text.textContent = val;
+    ticksGroup.appendChild(text);
+  }
+
+  const state = {
+    carId: 'demo_car',
+    cylCount: 4,
+    selectedCyl: 0,
+    battery: 100,
+    starterHeat: 0,
+    overheated: false,
+    hotEngine: false,
+    hasAdditiveTrick: false,
+    currentPressure: 0,
+    cranking: false,
+    crankStrokes: 0,
+    crankStartBattery: 100,
+    jumpPending: false,
+    crankTimer: null,
+    leakTimer: null,
+    cylinders: []
+  };
+
+  const needleGroup = document.getElementById('needleGroup');
+  const digitalPressure = document.getElementById('digitalPressure');
+  const peakBadge = document.getElementById('peakBadge');
+  const batteryFill = document.getElementById('batteryFill');
+  const batteryPct = document.getElementById('batteryPct');
+  const starterHeatFill = document.getElementById('starterHeatFill');
+  const starterHeatPct = document.getElementById('starterHeatPct');
+  const statusHint = document.getElementById('statusHint');
+  const cylGrid = document.getElementById('cylGrid');
+  const activeCylLabel = document.getElementById('activeCylLabel');
+  const starterBtn = document.getElementById('starterBtn');
+  const oilBtn = document.getElementById('oilBtn');
+  const jumpBtn = document.getElementById('jumpBtn');
+  const verdictTitle = document.getElementById('verdictTitle');
+  const verdictDesc = document.getElementById('verdictDesc');
+  const discountPill = document.getElementById('discountPill');
+  const tagsRow = document.getElementById('tagsRow');
+  const finishBtn = document.getElementById('finishBtn');
+  const tempBadge = document.getElementById('tempBadge');
+
+  // Плавное остывание стартера
+  setInterval(() => {
+    if (!state.cranking && state.starterHeat > 0) {
+      state.starterHeat = Math.max(0, state.starterHeat - 4);
+      if (state.overheated && state.starterHeat <= 40) {
+        state.overheated = false;
+        statusHint.textContent = 'Стартер остыл — можно крутить';
+        updateControls();
+      }
+      updateMetersUI();
+    }
+  }, 400);
+
+  function postToParent(msg) {
+    try {
+      if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*');
+    } catch (_) {}
+  }
+
+  function buildDraft() {
+    return {
+      carId: state.carId,
+      cylCount: 4,
+      selectedCyl: state.selectedCyl,
+      battery: Math.round(state.battery),
+      hotEngine: state.hotEngine,
+      hasAdditiveTrick: state.hasAdditiveTrick,
+      cylinders: state.cylinders.map((c) => ({ ...c }))
+    };
+  }
+
+  function saveDraft() {
+    postToParent({ type: 'COMPRESSION_DRAFT', draft: buildDraft() });
+  }
+
+  function setGaugePressure(bar, jitter = 0) {
+    state.currentPressure = Math.max(0, Math.min(MAX_BAR, bar));
+    const displayVal = Math.max(0, state.currentPressure + jitter);
+    const ratio = Math.min(1, displayVal / MAX_BAR);
+    const angle = MIN_ANGLE + ratio * (MAX_ANGLE - MIN_ANGLE);
+    needleGroup.setAttribute('transform', `rotate(${angle.toFixed(1)} 120 122)`);
+    digitalPressure.textContent = displayVal.toFixed(1);
+  }
+
+  function updateMetersUI() {
+    const b = Math.max(0, Math.round(state.battery));
+    batteryFill.style.width = `${b}%`;
+    batteryPct.textContent = `${b}%`;
+    batteryFill.style.background = b > 55 ? 'var(--green)' : b > 25 ? 'var(--accent)' : 'var(--red)';
+
+    const h = Math.min(100, Math.round(state.starterHeat));
+    starterHeatFill.style.width = `${h}%`;
+    starterHeatPct.textContent = `${h}%`;
+    starterHeatFill.style.background = h < 50 ? 'var(--blue)' : h < 82 ? 'var(--accent)' : 'var(--red)';
+  }
+
+  function buildEngineFromConfig(config, skipSave = false) {
+    stopCranking(true);
+    clearInterval(state.leakTimer);
+    const cfg = config || {};
+    state.carId = cfg.carId || ('car_' + Date.now());
+    state.cylCount = 4;
+    state.selectedCyl = 0;
+    state.battery = 100;
+    state.starterHeat = 0;
+    state.overheated = false;
+    state.jumpPending = false;
+    state.hasAdditiveTrick = Boolean(cfg.additive);
+    state.hotEngine = Boolean(cfg.hotEngine || state.hasAdditiveTrick);
+    setGaugePressure(0);
+    peakBadge.classList.remove('visible');
+
+    const faults = Array.isArray(cfg.faults) ? cfg.faults : [];
+    const baseNorm = +(12.2 + Math.random() * 1.0).toFixed(1);
+    const list = [0, 1, 2, 3].map((i) => {
+      const fault = state.hasAdditiveTrick ? 'additive' : (faults[i] || 'ok');
+      let dryTarget, wetTarget, leaking = false;
+      if (fault === 'scoring') {
+        dryTarget = +(6.8 + Math.random() * 0.5).toFixed(1);
+        wetTarget = +(dryTarget + 0.3).toFixed(1);
+      } else if (fault === 'valve') {
+        dryTarget = +(6.4 + Math.random() * 1.2).toFixed(1);
+        wetTarget = +(dryTarget + 0.2).toFixed(1);
+        leaking = true;
+      } else if (fault === 'carbon') {
+        dryTarget = +(8.7 + Math.random() * 1.5).toFixed(1);
+        wetTarget = +(dryTarget + 0.4).toFixed(1);
+      } else if (fault === 'rings') {
+        dryTarget = +(7.4 + Math.random() * 1.2).toFixed(1);
+        wetTarget = +(Math.max(baseNorm - 0.3 + (Math.random() - 0.5) * 0.2, dryTarget + 1.9)).toFixed(1);
+      } else if (fault === 'additive') {
+        dryTarget = +(10.8 + Math.random() * 0.3).toFixed(1);
+        wetTarget = +(Math.max(baseNorm - 0.2 + (Math.random() - 0.5) * 0.2, dryTarget + 1.9)).toFixed(1);
+      } else {
+        const jitter = (Math.random() - 0.5) * 0.4;
+        dryTarget = +(baseNorm + jitter).toFixed(1);
+        wetTarget = +(baseNorm + jitter + 0.3).toFixed(1);
+      }
+      return {
+        fault,
+        dryTarget,
+        wetTarget,
+        leaking,
+        dryMeasured: null,
+        wetMeasured: null,
+        dryReliable: false,
+        wetReliable: false,
+        oiled: false
+      };
+    });
+
+    state.cylinders = list;
+    tempBadge.textContent = state.hotEngine ? 'Прогрет (~85°C)' : 'Холодный ДВС';
+    tempBadge.className = state.hotEngine ? 'temp-badge hot' : 'temp-badge';
+    document.getElementById('engineSubtitle').textContent = '4 цил. • норма 12.0–13.5 бар';
+    statusHint.textContent = 'Зажми стартер до отметки ПИК';
+    updateMetersUI();
+    renderCylinders();
+    updateControls();
+    evaluateVerdict();
+    if (!skipSave) saveDraft();
+  }
+
+  function loadDraft(draft) {
+    if (!draft || draft.carId !== state.carId || !Array.isArray(draft.cylinders) || draft.cylinders.length !== 4) return false;
+    stopCranking(true);
+    clearInterval(state.leakTimer);
+    state.selectedCyl = Math.max(0, Math.min(3, Number(draft.selectedCyl) || 0));
+    state.battery = Math.max(0, Math.min(100, Number(draft.battery) || 0));
+    state.starterHeat = 0;
+    state.overheated = false;
+    state.jumpPending = false;
+    state.hasAdditiveTrick = Boolean(draft.hasAdditiveTrick);
+    state.hotEngine = Boolean(draft.hotEngine);
+    state.cylinders = draft.cylinders.map((c) => ({
+      fault: c.fault || 'ok',
+      dryTarget: Number(c.dryTarget) || 12.5,
+      wetTarget: Number(c.wetTarget) || 12.8,
+      leaking: Boolean(c.leaking),
+      dryMeasured: (c.dryMeasured === null || c.dryMeasured === undefined) ? null : Number(c.dryMeasured),
+      wetMeasured: (c.wetMeasured === null || c.wetMeasured === undefined) ? null : Number(c.wetMeasured),
+      dryReliable: Boolean(c.dryReliable),
+      wetReliable: Boolean(c.wetReliable),
+      oiled: Boolean(c.oiled)
+    }));
+    tempBadge.textContent = state.hotEngine ? 'Прогрет (~85°C)' : 'Холодный ДВС';
+    tempBadge.className = state.hotEngine ? 'temp-badge hot' : 'temp-badge';
+    const prev = state.cylinders[state.selectedCyl];
+    const shown = prev ? (prev.wetMeasured !== null ? prev.wetMeasured : (prev.dryMeasured ?? 0)) : 0;
+    setGaugePressure(shown);
+    peakBadge.classList.remove('visible');
+    statusHint.textContent = 'Замер восстановлен — продолжай';
+    updateMetersUI();
+    renderCylinders();
+    updateControls();
+    evaluateVerdict();
+    return true;
+  }
+
+  function initFromConfig(config, draft) {
+    buildEngineFromConfig(config, Boolean(draft));
+    if (draft) {
+      loadDraft(draft);
+      saveDraft();
+    }
+  }
+
+  function renderCylinders() {
+    cylGrid.className = state.cylCount === 6 ? 'cyl-grid cyl-6' : 'cyl-grid';
+    cylGrid.innerHTML = '';
+
+    state.cylinders.forEach((c, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cyl-btn';
+      if (idx === state.selectedCyl) btn.classList.add('active');
+
+      const shown = c.wetMeasured !== null ? c.wetMeasured : c.dryMeasured;
+      if (shown !== null) {
+        if (shown >= 11.2) btn.classList.add('good');
+        else btn.classList.add('warn');
+      }
+
+      let subText = 'не замер.';
+      if (c.wetMeasured !== null && c.dryMeasured !== null) {
+        subText = `${(c.dryReliable && c.wetReliable) ? '' : '⚠ '}сух ${c.dryMeasured.toFixed(1)} → ${c.wetMeasured.toFixed(1)}`;
+      } else if (c.dryMeasured !== null) {
+        subText = c.dryReliable ? (shown < 11.0 ? 'ниже нормы' : 'норма') : 'недостоверно';
+      }
+
+      btn.innerHTML = `
+        ${idx === state.selectedCyl ? '<span class="hose-dot" title="Шланг вкручен"></span>' : ''}
+        ${c.oiled ? '<span class="oil-badge">💧</span>' : ''}
+        <span class="cyl-num">ЦИЛ #${idx + 1}</span>
+        <span class="cyl-val">${shown !== null ? shown.toFixed(1) : '—.—'}</span>
+        <span class="cyl-sub">${subText}</span>
+      `;
+
+      btn.addEventListener('click', () => {
+        if (state.cranking) return;
+        clearInterval(state.leakTimer);
+        if (state.currentPressure > 1) playHissSound(0.22);
+        state.selectedCyl = idx;
+        peakBadge.classList.remove('visible');
+        const prev = c.wetMeasured !== null ? c.wetMeasured : (c.dryMeasured ?? 0);
+        setGaugePressure(prev);
+        activeCylLabel.textContent = `ЦИЛ #${idx + 1}`;
+        statusHint.textContent = c.oiled
+          ? `Цил. #${idx + 1} с маслом — крути стартер`
+          : `Шланг вкручен в цил. #${idx + 1}`;
+        renderCylinders();
+        updateControls();
+        saveDraft();
+      });
+
+      cylGrid.appendChild(btn);
+    });
+  }
+
+  function updateControls() {
+    const c = state.cylinders[state.selectedCyl];
+    activeCylLabel.textContent = `ЦИЛ #${state.selectedCyl + 1}`;
+    starterBtn.disabled = state.battery <= 4 || state.overheated;
+    jumpBtn.disabled = state.cranking || state.battery > 15 || state.jumpPending;
+
+    const canOil =
+      !state.cranking &&
+      c.dryMeasured !== null &&
+      c.dryMeasured < 11.2 &&
+      !c.oiled;
+    oilBtn.disabled = !canOil;
+  }
+
+  function startCranking() {
+    if (state.cranking || state.battery <= 4 || state.overheated) return;
+    ensureAudio();
+    clearInterval(state.leakTimer);
+
+    const c = state.cylinders[state.selectedCyl];
+    state.cranking = true;
+    state.crankStrokes = 0;
+    state.crankStartBattery = state.battery;
+    peakBadge.classList.remove('visible');
+    starterBtn.classList.add('cranking');
+    starterBtn.textContent = 'КРУТИМ... ОТПУСТИ НА ПИКЕ';
+    oilBtn.disabled = true;
+
+    const target = c.oiled ? c.wetTarget : c.dryTarget;
+    const batteryFactor = state.battery < 35 ? 0.88 : state.battery < 60 ? 0.95 : 1.0;
+    const effectiveTarget = +(target * batteryFactor).toFixed(1);
+
+    const doStroke = () => {
+      if (!state.cranking) return;
+      state.crankStrokes += 1;
+
+      if (state.crankStrokes <= 4) {
+        state.battery = Math.max(0, state.battery - 2.0);
+        state.starterHeat = Math.min(100, state.starterHeat + 8);
+      } else {
+        state.battery = Math.max(0, state.battery - 5.2);
+        state.starterHeat = Math.min(100, state.starterHeat + 18);
+      }
+      updateMetersUI();
+
+      // При густой присадке стрелка набирает давление вяло (5 тактов вместо 4)
+      const curve = state.hasAdditiveTrick
+        ? [0.32, 0.56, 0.78, 0.92, 1.0]
+        : [0.44, 0.74, 0.92, 1.0, 1.0];
+      const peakStroke = state.hasAdditiveTrick ? 5 : 4;
+      const mult = curve[Math.min(state.crankStrokes - 1, curve.length - 1)];
+      const nextVal = +(effectiveTarget * mult).toFixed(1);
+      const jitter = state.crankStrokes >= peakStroke ? (Math.random() - 0.5) * 0.22 : 0.12;
+
+      setGaugePressure(nextVal, jitter);
+      playCrankPulse(0.86 + (state.battery / 100) * 0.2);
+
+      if (state.crankStrokes === peakStroke) {
+        peakBadge.classList.add('visible');
+        statusHint.textContent = 'ПИК! Отпускай кнопку стартера';
+      } else if (state.crankStrokes > peakStroke) {
+        statusHint.textContent = 'Перекрут! Греется стартер!';
+      } else {
+        statusHint.textContent = `Такт ${state.crankStrokes}/${peakStroke} — набор давления...`;
+      }
+
+      if (state.starterHeat >= 100) {
+        state.overheated = true;
+        statusHint.textContent = 'Перегрев стартера! Жди остывания';
+        stopCranking(false);
+        return;
+      }
+
+      if (state.battery <= 4) {
+        stopCranking(false);
+      }
+    };
+
+    doStroke();
+    state.crankTimer = setInterval(doStroke, 420);
+  }
+
+  function stopCranking(silent = false) {
+    if (!state.cranking) return;
+    state.cranking = false;
+    clearInterval(state.crankTimer);
+    starterBtn.classList.remove('cranking');
+    starterBtn.textContent = 'КРУТИТЬ СТАРТЕР';
+
+    const c = state.cylinders[state.selectedCyl];
+    const recorded = +state.currentPressure.toFixed(1);
+    const peakStroke = state.hasAdditiveTrick ? 5 : 4;
+    const batteryAtStart = state.crankStartBattery ?? state.battery;
+    const reliable = state.crankStrokes >= peakStroke && !state.overheated && batteryAtStart >= 35;
+
+    if (!silent && state.crankStrokes > 0) {
+      if (c.oiled) {
+        if (reliable || c.wetMeasured === null || !c.wetReliable) {
+          c.wetMeasured = recorded;
+          c.wetReliable = reliable;
+        }
+      } else {
+        if (reliable || c.dryMeasured === null || !c.dryReliable) {
+          c.dryMeasured = recorded;
+          c.dryReliable = reliable;
+        }
+      }
+
+      if (!state.overheated) {
+        if (!reliable && state.crankStrokes < peakStroke) {
+          statusHint.textContent = `Рано отпустил (${recorded} бар) — недокачал, перемерь`;
+        } else if (!reliable && batteryAtStart < 35) {
+          statusHint.textContent = `АКБ просела (${Math.round(batteryAtStart)}%) — замер недостоверный`;
+        } else if (!reliable && state.overheated) {
+          statusHint.textContent = `Перегрев — замер недостоверный, перемерь`;
+        } else {
+          statusHint.textContent = `Зафиксировано ${recorded} бар в цил. #${state.selectedCyl + 1}`;
+        }
+      }
+
+      if (c.leaking && recorded > 3) {
+        playHissSound(0.45);
+        statusHint.textContent = `Травит воздух! Давление падает`;
+        let leakVal = recorded;
+        state.leakTimer = setInterval(() => {
+          leakVal = Math.max(2.0, +(leakVal - 0.35).toFixed(1));
+          setGaugePressure(leakVal);
+          if (leakVal <= 2.1) clearInterval(state.leakTimer);
+        }, 240);
+      }
+    }
+
+    renderCylinders();
+    updateControls();
+    evaluateVerdict();
+    saveDraft();
+  }
+
+  function addOilToCylinder() {
+    const c = state.cylinders[state.selectedCyl];
+    if (state.cranking || c.dryMeasured === null || c.oiled) return;
+    c.oiled = true;
+    peakBadge.classList.remove('visible');
+    setGaugePressure(0);
+    statusHint.textContent = `Залили 5 мл масла в цил. #${state.selectedCyl + 1}`;
+    renderCylinders();
+    updateControls();
+    saveDraft();
+  }
+
+  function computeResult() {
+    const measuredAll = state.cylinders.every((c) => c.dryMeasured !== null);
+    const values = state.cylinders.map((c) => c.dryMeasured).filter((v) => v !== null);
+
+    if (!measuredAll) {
+      return {
+        complete: false,
+        severity: 'incomplete',
+        verdict: 'incomplete',
+        discountPercent: 0,
+        title: `Замерено ${values.length} из 4 цилиндров`,
+        desc: 'Пройди все цилиндры. Если есть просадка — капни масла и перемерь.',
+        tags: [],
+        findings: [],
+        trick: false
+      };
+    }
+
+    const findings = [];
+    const unverified = [];
+    const ensure = (key) => {
+      let f = findings.find((x) => x.key === key);
+      if (!f) { f = { key, cylinders: [] }; findings.push(f); }
+      return f;
+    };
+
+    state.cylinders.forEach((c, i) => {
+      const cyl = i + 1;
+      if (!c.dryReliable) { unverified.push(cyl); return; }
+      if (c.dryMeasured >= 11.2) return;
+      if (c.wetMeasured === null || !c.wetReliable) { unverified.push(cyl); return; }
+      const diff = Math.round((c.wetMeasured - c.dryMeasured) * 10) / 10;
+      if (diff >= 1.5) ensure('rings_wear').cylinders.push(cyl);
+      else if (c.leaking) ensure('burnt_valve').cylinders.push(cyl);
+      else if (c.dryMeasured < 8.3) ensure('cylinder_scoring').cylinders.push(cyl);
+      else ensure('carbon_deposit').cylinders.push(cyl);
+    });
+
+    const maxV = Math.max(...values);
+    const minV = Math.min(...values);
+    const spread = +(maxV - minV).toFixed(1);
+    const reliableAll = state.cylinders.every((c) => c.dryReliable);
+    const allNormal = reliableAll && values.every((v) => v >= 11.2) && spread <= 1.5;
+    const trick = findings.some((f) => f.key === 'rings_wear') && state.hasAdditiveTrick;
+    let verdict = allNormal ? 'ok' : 'negotiable';
+
+    if (!allNormal && findings.length === 0) {
+      const weak = ensure('compression_unverified');
+      weak.cylinders = unverified.length
+        ? unverified
+        : state.cylinders.map((c, i) => ({ c, i })).filter((x) => x.c.dryMeasured < 11.2 || !x.c.dryReliable).map((x) => x.i + 1);
+      unverified.length = 0;
+    }
+
+    const labels = {
+      burnt_valve: 'прогар клапана / ГБЦ',
+      cylinder_scoring: 'задиры гильз',
+      rings_wear: 'износ / залегание колец',
+      carbon_deposit: 'закоксовка / нагар',
+      compression_unverified: 'замер без подтверждения'
+    };
+    const tags = [];
+    let discountPercent = 0;
+    findings.forEach((f) => {
+      const n = f.cylinders.length;
+      if (f.key === 'burnt_valve') f.pct = n >= 2 ? 18 : 14;
+      else if (f.key === 'cylinder_scoring') f.pct = n >= 2 ? 12 : 10;
+      else if (f.key === 'rings_wear') { f.pct = (n >= 2 ? 11 : 9) + (trick ? (n >= 2 ? 4 : 3) : 0); f.trick = trick; }
+      else if (f.key === 'carbon_deposit') f.pct = n >= 2 ? 7 : 5;
+      else if (f.key === 'compression_unverified') f.pct = 2;
+      else f.pct = 0;
+      discountPercent += f.pct;
+      const nums = f.cylinders.map((c) => `#${c}`).join(', ');
+      tags.push({
+        text: `${labels[f.key] || f.key}${nums ? ` (${nums})` : ''}`,
+        type: (f.key === 'burnt_valve' || f.key === 'cylinder_scoring') ? 'bad' : 'warn'
+      });
+    });
+    if (trick) tags.push({ text: 'Загуститель в масле — хитрость продавца', type: 'bad' });
+    if (!reliableAll) tags.push({ text: 'Часть замеров недостоверна — перемерь', type: 'warn' });
+    discountPercent = Math.min(25, discountPercent);
+
+    let title = '';
+    let desc = '';
+    let severity = 'negotiable';
+    if (allNormal) {
+      severity = 'ok';
+      title = `Мотор держит давление (разброс ${spread} бар)`;
+      desc = 'Все цилиндры в рабочем допуске. По компрессии аргументов на скидку нет.';
+      tags.length = 0;
+      tags.push({ text: `Компрессия в норме (${minV}–${maxV} бар)`, type: 'ok' });
+    } else {
+      const first = findings[0];
+      const firstKey = first ? first.key : '';
+      const nums = first ? first.cylinders.map((c) => `#${c}`).join(', ') : '';
+      if (trick) {
+        severity = 'walk_away';
+        title = `Уставшая ЦПГ + густая присадка (${nums})`;
+        desc = 'На горячую и с маслом давление выровнялось — продавец залил загуститель, чтобы скрыть износ колец.';
+      } else if (firstKey === 'burnt_valve') {
+        severity = 'walk_away';
+        title = `Критично: прогар клапана / ГБЦ (${nums})`;
+        desc = 'Масло не подняло давление, слышен свист — утечка через клапана или прокладку ГБЦ. Требуй дисконт на снятие головы.';
+      } else if (firstKey === 'cylinder_scoring') {
+        title = `Задиры гильз (${nums})`;
+        desc = 'Сухой замер низкий, масло давление почти не подняло — стенки цилиндров изношены. Аргумент для торга.';
+      } else if (firstKey === 'rings_wear') {
+        title = `Износ / залегание колец (${nums})`;
+        desc = 'С маслом компрессия выросла — виноваты поршневые кольца. Отличный аргумент сбить цену.';
+      } else if (firstKey === 'carbon_deposit') {
+        title = `Закоксовка / нагар (${nums})`;
+        desc = 'Компрессия просела, но масло не дало скачка — нагар на клапанах или поршнях. Торгуйся на чистку.';
+      } else {
+        title = `Просадка без подтверждения (${nums})`;
+        desc = 'Долей масла и перемерь — без этого продавец даст лишь пару процентов.';
+      }
+    }
+
+    return { complete: true, severity, verdict, discountPercent, title, desc, tags, findings, trick };
+  }
+
+  function evaluateVerdict() {
+    const res = computeResult();
+    verdictTitle.textContent = res.title;
+    verdictDesc.textContent = res.desc;
+    discountPill.textContent = `Торг: −${res.discountPercent}%`;
+    discountPill.className = res.discountPercent > 0 ? 'discount-pill' : 'discount-pill ok';
+    finishBtn.classList.toggle('ready', res.complete);
+    finishBtn.disabled = !res.complete;
+
+    tagsRow.innerHTML = '';
+    res.tags.forEach((t) => {
+      const span = document.createElement('span');
+      span.className = `tag ${t.type}`;
+      span.textContent = t.text;
+      tagsRow.appendChild(span);
+    });
+  }
+
+  function requestJumpStart() {
+    if (state.cranking || state.battery > 15 || state.jumpPending) return;
+    state.jumpPending = true;
+    updateControls();
+    statusHint.textContent = 'Прикуриваем...';
+    postToParent({ type: 'COMPRESSION_JUMPSTART_REQUEST' });
+  }
+
+  function applyJumpStart() {
+    state.battery = Math.min(100, state.battery + 50);
+    state.jumpPending = false;
+    updateMetersUI();
+    updateControls();
+    statusHint.textContent = 'Прикурили — АКБ +50%';
+    saveDraft();
+  }
+
+  starterBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (starterBtn.setPointerCapture) {
+      try { starterBtn.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    startCranking();
+  });
+  starterBtn.addEventListener('pointerup', () => stopCranking(false));
+  starterBtn.addEventListener('pointercancel', () => stopCranking(false));
+  starterBtn.addEventListener('lostpointercapture', () => stopCranking(false));
+
+  oilBtn.addEventListener('click', addOilToCylinder);
+  jumpBtn.addEventListener('click', requestJumpStart);
+
+  finishBtn.addEventListener('click', () => {
+    const res = computeResult();
+    if (!res.complete) return;
+    const payload = {
+      type: 'COMPRESSION_RESULT',
+      carId: state.carId,
+      complete: true,
+      hotEngine: state.hotEngine,
+      batteryLeft: Math.round(state.battery),
+      readings: state.cylinders.map((c, i) => ({
+        cylinder: i + 1,
+        dry: c.dryMeasured,
+        dryReliable: Boolean(c.dryReliable),
+        wet: c.wetMeasured,
+        wetReliable: Boolean(c.wetReliable),
+        oiled: Boolean(c.oiled),
+        leaking: Boolean(c.leaking)
+      }))
+    };
+    postToParent(payload);
+    statusHint.textContent = `Улики переданы в торг (−${res.discountPercent}%)`;
+  });
+
+  window.addEventListener('message', (ev) => {
+    const d = ev.data || {};
+    if (d.type === 'COMPRESSION_INIT') {
+      initFromConfig(d.config || {}, d.draft || null);
+    } else if (d.type === 'COMPRESSION_JUMPSTART_APPLIED') {
+      applyJumpStart();
+    } else if (d.type === 'COMPRESSION_JUMPSTART_DENIED') {
+      state.jumpPending = false;
+      updateControls();
+      statusHint.textContent = 'Не хватило денег на прикуривание';
+    }
+  });
+
+  // Снаружи (родитель) инициализирует мотор через window.initCompressionGame(config) или postMessage.
+  window.initCompressionGame = function(opts = {}) {
+    initFromConfig(opts.config || opts, opts.draft || null);
+  };
+
+  postToParent({ type: 'COMPRESSION_READY' });
+})();
+</script>
+    </template>
+
   <script>
     (function () {
       try {
@@ -3722,7 +5007,7 @@ function getMaxTravelDistByLevel(lvl) {
   return 99999;
 }
 const APP_VERSION = "1.0.8";
-const APP_VERSION_CODE = 129;
+const APP_VERSION_CODE = 130;
 const DEV_PANEL_ENABLED = false;
 function getAdEnergyReward(usedToday = 0) {
   const rewards = BALANCE_CONFIG.ENERGY.AD_ENERGY_REWARDS || [];
@@ -4249,7 +5534,9 @@ const ACHIEVEMENTS_DB = [
   { id: "auction_master", title: "\u0413\u0440\u043E\u0437\u0430 \u0430\u0443\u043A\u0446\u0438\u043E\u043D\u043E\u0432", desc: "\u041F\u0440\u043E\u043A\u0430\u0447\u0430\u0442\u044C \u043D\u0430\u0432\u044B\u043A \xAB\u0410\u0443\u043A\u0446\u0438\u043E\u043D\u0438\u0441\u0442\xBB \u0434\u043E \u043C\u0430\u043A\u0441\u0438\u043C\u0430\u043B\u044C\u043D\u043E\u0433\u043E 5-\u0433\u043E \u0440\u0430\u043D\u0433\u0430", reward: 12e4, xp: 180, icon: "fa-gavel" },
   { id: "auction_restorer", title: "\u0412\u0442\u043E\u0440\u043E\u0435 \u0434\u044B\u0445\u0430\u043D\u0438\u0435 \u043A\u043E\u0440\u0447\u0430", desc: "\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043A\u0443\u043F\u043B\u0435\u043D\u043D\u044B\u0439 \u043D\u0430 \u0430\u0443\u043A\u0446\u0438\u043E\u043D\u0435 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0432 \u0433\u0430\u0440\u0430\u0436\u0435 (\u0443\u0441\u0442\u0440\u0430\u043D\u0438\u0442\u044C \u0434\u0435\u0444\u0435\u043A\u0442\u044B)", reward: 4e4, xp: 140, icon: "fa-wrench" },
   { id: "valve_whisperer", title: "\u041A\u043B\u0430\u043F\u0430\u043D\u043D\u044B\u0439 \u0448\u0435\u043F\u0442\u0443\u043D", desc: "\u041E\u0431\u043D\u0430\u0440\u0443\u0436\u0438\u0442\u044C \u0434\u0435\u0444\u0435\u043A\u0442 \u043A\u043B\u0430\u043F\u0430\u043D\u0430 (\u043F\u0440\u043E\u0433\u0430\u0440 \u0438\u043B\u0438 \u043D\u0430\u0433\u0430\u0440) \u0447\u0435\u0440\u0435\u0437 \u044D\u043D\u0434\u043E\u0441\u043A\u043E\u043F", reward: 4e4, xp: 80, icon: "fa-microscope" },
-  { id: "cold_start_king", title: "\u0421\u0438\u0431\u0438\u0440\u0441\u043A\u0438\u0439 \u043F\u0443\u0441\u043A", desc: "\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u0438 \u043F\u0440\u043E\u0442\u0435\u0441\u0442\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0441\u0442\u0430\u0440\u044B\u0439 \u0434\u0438\u0437\u0435\u043B\u044C\u043D\u044B\u0439 \u0432\u043D\u0435\u0434\u043E\u0440\u043E\u0436\u043D\u0438\u043A \u0432 \u041D\u043E\u0432\u043E\u0441\u0438\u0431\u0438\u0440\u0441\u043A\u0435 \u0437\u0438\u043C\u043E\u0439", reward: 6e4, xp: 110, icon: "fa-snowflake" }
+  { id: "cold_start_king", title: "\u0421\u0438\u0431\u0438\u0440\u0441\u043A\u0438\u0439 \u043F\u0443\u0441\u043A", desc: "\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u0438 \u043F\u0440\u043E\u0442\u0435\u0441\u0442\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0441\u0442\u0430\u0440\u044B\u0439 \u0434\u0438\u0437\u0435\u043B\u044C\u043D\u044B\u0439 \u0432\u043D\u0435\u0434\u043E\u0440\u043E\u0436\u043D\u0438\u043A \u0432 \u041D\u043E\u0432\u043E\u0441\u0438\u0431\u0438\u0440\u0441\u043A\u0435 \u0437\u0438\u043C\u043E\u0439", reward: 6e4, xp: 110, icon: "fa-snowflake" },
+  { id: "compression_check", title: "\u0414\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u043F\u043E\u0434 \u043A\u043E\u043D\u0442\u0440\u043E\u043B\u0435\u043C", desc: "\u0412\u043F\u0435\u0440\u0432\u044B\u0435 \u0441\u043D\u044F\u0442\u044C \u0437\u0430\u043C\u0435\u0440 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u0438 \u043D\u0430 \u043E\u0441\u043C\u043E\u0442\u0440\u0435", reward: 3e3, xp: 40, icon: "fa-gauge-high" },
+  { id: "additive_caught", title: "\u0417\u0430\u0433\u0443\u0441\u0442\u0438\u0442\u0435\u043B\u044C \u0440\u0430\u0441\u043A\u0440\u044B\u0442", desc: "\u0420\u0430\u0441\u043A\u0443\u0441\u0438\u0442\u044C \u0445\u0438\u0442\u0440\u043E\u0441\u0442\u044C \u043F\u0440\u043E\u0434\u0430\u0432\u0446\u0430 \u0441 \u0433\u0443\u0441\u0442\u043E\u0439 \u043F\u0440\u0438\u0441\u0430\u0434\u043A\u043E\u0439 \u0432 \u043C\u0430\u0441\u043B\u0435", reward: 25e3, xp: 90, icon: "fa-flask" }
 ];
 const TRUNK_LOOT_CHANCE = 0.2;
 const EASTER_EGGS_POOL = [
@@ -5847,6 +7134,7 @@ const DEFECT_TITLES = {
   erased_errors: "\u042D\u0411\u0423: \u041E\u0448\u0438\u0431\u043A\u0438 \u0437\u0430\u0442\u0435\u0440\u0442\u044B \u043F\u0435\u0440\u0435\u0434 \u043F\u0440\u043E\u0434\u0430\u0436\u0435\u0439",
   masked_srs: "\u0411\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u044C: \u0421\u0442\u0440\u0435\u043B\u044F\u043D\u044B\u0435 \u043F\u043E\u0434\u0443\u0448\u043A\u0438 SRS (\u041E\u0431\u043C\u0430\u043D\u043A\u0430)",
   cylinder_scoring: "\u0426\u041F\u0413: \u041F\u0440\u043E\u0434\u043E\u043B\u044C\u043D\u044B\u0435 \u0437\u0430\u0434\u0438\u0440\u044B \u0432 \u0446\u0438\u043B\u0438\u043D\u0434\u0440\u0430\u0445",
+  rings_wear: "\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: \u0418\u0437\u043D\u043E\u0441 / \u0437\u0430\u043B\u0435\u0433\u0430\u043D\u0438\u0435 \u043F\u043E\u0440\u0448\u043D\u0435\u0432\u044B\u0445 \u043A\u043E\u043B\u0435\u0446",
   engine_audio: "\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: \u041F\u043E\u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0438\u0439 \u0441\u0442\u0443\u043A / \u0448\u0443\u043C\u044B",
   valves_slack: "\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: \u0426\u043E\u043A\u043E\u0442 \u0433\u0438\u0434\u0440\u043E\u043A\u043E\u043C\u043F\u0435\u043D\u0441\u0430\u0442\u043E\u0440\u043E\u0432 / \u0437\u0430\u0437\u043E\u0440\u044B \u043A\u043B\u0430\u043F\u0430\u043D\u043E\u0432",
   burnt_valve: "\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u044C: \u041F\u0440\u043E\u0433\u0430\u0440 \u043A\u043B\u0430\u043F\u0430\u043D\u0430",
@@ -6146,6 +7434,8 @@ function getDefectBaseRepairCost(defectType, car, detail = {}) {
       return detail.cost || (tier === "budget" ? 1200 : tier === "comfort" ? 3200 : 7500);
     case "cpg":
       return tier === "budget" ? 8500 : tier === "comfort" ? 22e3 : 45e3;
+    case "rings":
+      return tier === "budget" ? 15e3 : tier === "comfort" ? 3e4 : 6e4;
     case "gbc_emulsion":
       return tier === "budget" ? 5500 : tier === "comfort" ? 15e3 : tier === "business" ? 32e3 : 48e3;
     case "valves":
@@ -6393,6 +7683,9 @@ function getCarMarketEstimate(car, options = {}) {
     if (car.hasCylinderScuffs || car.hidden?.cylinderScoring?.some?.(Boolean)) {
       mechList.push({ type: "cpg", name: "\u0426\u041F\u0413 (\u0437\u0430\u0434\u0438\u0440\u044B \u0432 \u0446\u0438\u043B\u0438\u043D\u0434\u0440\u0430\u0445)" });
     }
+    if (car.hasRingsWear || car.hidden?.pistonRings?.some?.(Boolean)) {
+      mechList.push({ type: "rings", name: "\u0426\u041F\u0413 (\u0438\u0437\u043D\u043E\u0441 / \u0437\u0430\u043B\u0435\u0433\u0430\u043D\u0438\u0435 \u043F\u043E\u0440\u0448\u043D\u0435\u0432\u044B\u0445 \u043A\u043E\u043B\u0435\u0446)" });
+    }
     if (car.hasEmulsion || car.hidden?.engineSmoke) {
       mechList.push({ type: "gbc_emulsion", name: "\u0413\u0411\u0426 (\u044D\u043C\u0443\u043B\u044C\u0441\u0438\u044F \u0432 \u043C\u0430\u0441\u043B\u0435)" });
     }
@@ -6570,6 +7863,152 @@ function getCompressionDefects(car) {
   const heavyCarbon = carbon.filter((v) => Number(v) >= 4).length;
   if (heavyCarbon >= 2 && !defects.includes("carbon_deposit")) defects.push("carbon_deposit");
   return defects;
+}
+function getCompressionPlan(car) {
+  const hidden = car?.hidden || {};
+  const scoring = Array.isArray(hidden.cylinderScoring) ? hidden.cylinderScoring : [];
+  const valves = Array.isArray(hidden.valveDefects) ? hidden.valveDefects : [];
+  const carbon = Array.isArray(hidden.pistonCarbon) ? hidden.pistonCarbon : [];
+  const rings = Array.isArray(hidden.pistonRings) ? hidden.pistonRings : [];
+  const additive = Boolean(hidden.hasOilAdditiveTrick);
+  const faults = [0, 1, 2, 3].map((idx) => {
+    if (additive) return "additive";
+    if (scoring[idx]) return "scoring";
+    if (valves[idx] === "burnt_valve") return "valve";
+    if (valves[idx] === "carbon_deposit") return "carbon";
+    if (rings[idx]) return "rings";
+    if ((Number(carbon[idx]) || 0) >= 4) return "carbon";
+    return "ok";
+  });
+  return { carId: car?.id || "car", cylinders: 4, faults, hotEngine: additive, additive };
+}
+const COMPRESSION_FINDING_LABELS = {
+  burnt_valve: "\u043F\u0440\u043E\u0433\u0430\u0440 \u043A\u043B\u0430\u043F\u0430\u043D\u0430 / \u0413\u0411\u0426",
+  cylinder_scoring: "\u0437\u0430\u0434\u0438\u0440\u044B \u0433\u0438\u043B\u044C\u0437",
+  rings_wear: "\u0438\u0437\u043D\u043E\u0441 / \u0437\u0430\u043B\u0435\u0433\u0430\u043D\u0438\u0435 \u043A\u043E\u043B\u0435\u0446",
+  carbon_deposit: "\u0437\u0430\u043A\u043E\u043A\u0441\u043E\u0432\u043A\u0430 / \u043D\u0430\u0433\u0430\u0440",
+  compression_unverified: "\u0437\u0430\u043C\u0435\u0440 \u0431\u0435\u0437 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F"
+};
+function formatCompressionFinding(finding) {
+  const label = COMPRESSION_FINDING_LABELS[finding?.key] || finding?.key || "\u0434\u0435\u0444\u0435\u043A\u0442";
+  const cyls = Array.isArray(finding?.cylinders) ? finding.cylinders : [];
+  return cyls.length ? `${label} (\u0446\u0438\u043B. ${cyls.map((c) => `#${c}`).join(", ")})` : label;
+}
+function evaluateCompressionResult(car, payload) {
+  const readingsRaw = Array.isArray(payload?.readings) ? payload.readings : [];
+  const byCyl = {};
+  readingsRaw.forEach((r) => {
+    const c = Number(r?.cylinder);
+    if (c >= 1 && c <= 4) byCyl[c] = r;
+  });
+  const readings = [1, 2, 3, 4].map((cylinder) => {
+    const r = byCyl[cylinder] || {};
+    const dryNum = r.dry !== null && r.dry !== void 0 ? Number(r.dry) : NaN;
+    const wetNum = r.wet !== null && r.wet !== void 0 ? Number(r.wet) : NaN;
+    return {
+      cylinder,
+      dry: Number.isFinite(dryNum) ? Math.round(dryNum * 10) / 10 : null,
+      wet: Number.isFinite(wetNum) ? Math.round(wetNum * 10) / 10 : null,
+      dryReliable: Boolean(r.dryReliable),
+      wetReliable: Boolean(r.wetReliable),
+      oiled: Boolean(r.oiled),
+      leaking: Boolean(r.leaking)
+    };
+  });
+  const complete = readings.every((r) => r.dry !== null);
+  if (!complete) {
+    return {
+      complete: false,
+      verdict: "incomplete",
+      findings: [],
+      coveredDefects: [],
+      trick: false,
+      basePct: 0,
+      discountPct: 0,
+      tags: [],
+      quality: "incomplete",
+      readings,
+      hotEngine: Boolean(payload?.hotEngine),
+      batteryLeft: Number(payload?.batteryLeft) || 0
+    };
+  }
+  const findings = [];
+  const unverifiedCyls = [];
+  let trick = false;
+  const ensure = (key) => {
+    let f = findings.find((x) => x.key === key);
+    if (!f) {
+      f = { key, cylinders: [] };
+      findings.push(f);
+    }
+    return f;
+  };
+  readings.forEach((r) => {
+    if (!r.dryReliable) {
+      unverifiedCyls.push(r.cylinder);
+      return;
+    }
+    if (r.dry >= 11.2) return;
+    if (r.wet === null || !r.wetReliable) {
+      unverifiedCyls.push(r.cylinder);
+      return;
+    }
+    const diff = Math.round((r.wet - r.dry) * 10) / 10;
+    if (diff >= 1.5) {
+      if (payload?.hotEngine && car?.hidden?.hasOilAdditiveTrick) trick = true;
+      ensure("rings_wear").cylinders.push(r.cylinder);
+    } else if (r.leaking) {
+      ensure("burnt_valve").cylinders.push(r.cylinder);
+    } else if (r.dry < 8.3) {
+      ensure("cylinder_scoring").cylinders.push(r.cylinder);
+    } else {
+      ensure("carbon_deposit").cylinders.push(r.cylinder);
+    }
+  });
+  const vs = readings.map((r) => r.dry).filter((v) => v !== null);
+  const spread = vs.length ? Math.round((Math.max(...vs) - Math.min(...vs)) * 10) / 10 : 0;
+  const reliableAll = readings.every((r) => r.dryReliable);
+  const allNormal = reliableAll && readings.every((r) => r.dry >= 11.2) && spread <= 1.5;
+  let verdict = "negotiable";
+  if (allNormal) {
+    verdict = "ok";
+  } else if (!findings.length) {
+    const weak = ensure("compression_unverified");
+    weak.cylinders = unverifiedCyls.length ? Array.from(new Set(unverifiedCyls)) : readings.filter((r) => r.dry < 11.2 || !r.dryReliable).map((r) => r.cylinder);
+    unverifiedCyls.length = 0;
+  }
+  findings.forEach((f) => {
+    const n = f.cylinders.length;
+    if (f.key === "burnt_valve") f.pct = n >= 2 ? 0.18 : 0.14;
+    else if (f.key === "cylinder_scoring") f.pct = n >= 2 ? 0.12 : 0.1;
+    else if (f.key === "rings_wear") {
+      const base = n >= 2 ? 0.11 : 0.09;
+      f.trick = trick;
+      f.pct = Math.round((base + (trick ? n >= 2 ? 0.04 : 0.03 : 0)) * 100) / 100;
+    } else if (f.key === "carbon_deposit") f.pct = n >= 2 ? 0.07 : 0.05;
+    else if (f.key === "compression_unverified") f.pct = 0.02;
+    else f.pct = 0;
+  });
+  const rawSum = findings.reduce((s, f) => s + (Number(f.pct) || 0), 0);
+  const basePct = Math.min(0.25, Math.round(rawSum * 100) / 100);
+  const coveredDefects = findings.map((f) => f.key).filter((k) => k !== "compression_unverified");
+  const tags = findings.map((f) => formatCompressionFinding(f));
+  if (trick) tags.push("\u0437\u0430\u0433\u0443\u0441\u0442\u0438\u0442\u0435\u043B\u044C \u0432 \u043C\u0430\u0441\u043B\u0435 \u2014 \u0445\u0438\u0442\u0440\u043E\u0441\u0442\u044C \u043F\u0440\u043E\u0434\u0430\u0432\u0446\u0430");
+  if (!reliableAll) tags.push("\u0447\u0430\u0441\u0442\u044C \u0437\u0430\u043C\u0435\u0440\u043E\u0432 \u043D\u0435\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u043D\u0430");
+  return {
+    complete: true,
+    verdict,
+    findings,
+    coveredDefects,
+    trick,
+    basePct,
+    discountPct: Math.round(basePct * 100),
+    tags,
+    quality: reliableAll ? "ok" : "partial",
+    readings,
+    hotEngine: Boolean(payload?.hotEngine),
+    batteryLeft: Number(payload?.batteryLeft) || 0
+  };
 }
 function getFreelancePayout(order, playerObj) {
   const base = Number(order && order.price) || 0;
@@ -6879,6 +8318,11 @@ function generateCarLot(index = 1, forceCity = null, forceCategory = null, playe
   const isEV = specs.engineType === "electric";
   const cylinderScoringChance = isEV ? 0 : isBudgetCar ? 0.04 : displayedMileage > 18e4 ? 0.25 + Math.min(0.05, carAge * 3e-3) : Math.max(0.04, Math.min(0.18, displayedMileage / 18e4 * 0.12 + carAge / 30 * 0.06));
   const hasCutBody = Object.values(paint).some((v) => v > 1e3);
+  const sellerTypeStr = String(arch?.type || "");
+  const additiveSeller = sellerTypeStr.includes("\u041E\u043F\u044B\u0442\u043D\u044B\u0439 \u043F\u0435\u0440\u0435\u043A\u0443\u043F") || sellerTypeStr.includes("\u0421\u0440\u043E\u0447\u043D\u0438\u043A");
+  const oilAdditiveTrick = !isEV && isBudgetCar && Math.random() < (additiveSeller ? 0.12 : 0.06);
+  const ringWear = !isEV && isBudgetCar && !oilAdditiveTrick && Math.random() < (displayedMileage > 15e4 ? 0.12 : 0.08);
+  const ringWearIdx = Math.floor(Math.random() * 4);
   const hidden = {
     hasLegalBan: Math.random() < 0.15,
     hasPledge: !!arch.tricks?.hasPledge || Math.random() < 0.18,
@@ -6892,9 +8336,11 @@ function generateCarLot(index = 1, forceCity = null, forceCategory = null, playe
     ownerMatches: Math.random() >= 0.14,
     engineSmoke: isEV || isClassicCarb ? false : isBudgetCar ? Math.random() < 0.04 : Math.random() < 0.22,
     engineFault: isEV || isClassicCarb ? "normal" : Math.random() < 0.22 ? ["lifters", "chain", "bearing", "rod_knock"][Math.floor(Math.random() * 4)] : "normal",
-    cylinderScoring: isEV ? [false, false, false, false] : isBudgetCar ? [Math.random() < 0.03, false, false, false] : Array.from({ length: 4 }, () => Math.random() < cylinderScoringChance),
-    valveDefects: isEV ? [null, null, null, null] : isBudgetCar ? Array.from({ length: 4 }, () => Math.random() < 0.05 ? "burnt_valve" : null) : Array.from({ length: 4 }, () => Math.random() < 0.2 ? Math.random() < 0.5 ? "burnt_valve" : "carbon_deposit" : null),
-    pistonCarbon: isEV ? [0, 0, 0, 0] : Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 4)),
+    cylinderScoring: oilAdditiveTrick ? [false, false, false, false] : isEV ? [false, false, false, false] : isBudgetCar ? [Math.random() < 0.03, false, false, false] : Array.from({ length: 4 }, () => Math.random() < cylinderScoringChance),
+    valveDefects: oilAdditiveTrick ? [null, null, null, null] : isEV ? [null, null, null, null] : isBudgetCar ? Array.from({ length: 4 }, () => Math.random() < 0.05 ? "burnt_valve" : null) : Array.from({ length: 4 }, () => Math.random() < 0.2 ? Math.random() < 0.5 ? "burnt_valve" : "carbon_deposit" : null),
+    pistonCarbon: oilAdditiveTrick ? [1, 2, 1, 2] : isEV ? [0, 0, 0, 0] : Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 4)),
+    pistonRings: oilAdditiveTrick ? [true, true, true, true] : [0, 1, 2, 3].map((i) => ringWear && i === ringWearIdx),
+    hasOilAdditiveTrick: oilAdditiveTrick,
     isCut: hasCutBody,
     hasFoamSill: !!arch.tricks?.hiddenFoam,
     hasTwistedOdo: isClassicCarb ? false : !!arch.tricks?.twistedOdo,
@@ -8899,7 +10345,7 @@ const MarketSearchBar = React.memo(function MarketSearchBar2({ initialValue = ""
 const BARGAIN_CUT_KEYS = ["vinCut", "cut", "towerCut"];
 const BARGAIN_LEGAL_KEYS = ["legal", "pledge", "rsa_claim", "antifraud_vin", "vin_mismatch", "fake_seller", "duplicate_title", "twisted_odo"];
 const BARGAIN_OBD_KEYS = ["obd", "erased_errors", "masked_srs", "fuel_system", "injectors", "carb_jets", "mechanical_defect"];
-const BARGAIN_ENGINE_KEYS = ["rod_knock", "engine_audio", "cylinder_scoring", "smoke", "emulsion", "valves_slack", "burnt_valve", "carbon_deposit", "chain", "bearing", "lifters", "engine_swap"];
+const BARGAIN_ENGINE_KEYS = ["rod_knock", "engine_audio", "cylinder_scoring", "smoke", "emulsion", "valves_slack", "burnt_valve", "carbon_deposit", "chain", "bearing", "lifters", "engine_swap", "rings_wear"];
 const BARGAIN_MINOR_KEYS = ["salon_wear", "interior_wear", "suspension", "suspension_knock", "bodykit", "trim"];
 const BARGAIN_BODY_EXTRA_KEYS = ["bumper_scratch", "small_dent", "corrosion", "scratches", "dents"];
 const BARGAIN_BODY_EXTRA_TITLES = {
@@ -8959,6 +10405,29 @@ function buildBargainArgumentGroups(car) {
     const hasCutMeasurement = Object.values(car.probedParts).some((value) => /врезк|распил/i.test(String(value || "")));
     if (hasCutMeasurement) buckets.cut.push("cut");
   }
+  const compResult = car?.compressionResult;
+  let compressionGroup = null;
+  if (compResult && compResult.complete && Array.isArray(compResult.findings) && compResult.findings.length) {
+    const usedDef = new Set(car?.usedDefectArgs || []);
+    const covered = new Set(compResult.findings.map((f) => f.key).filter((k) => k !== "compression_unverified"));
+    if (covered.size) buckets.engine = buckets.engine.filter((k) => !covered.has(k));
+    const activeFindings = compResult.findings.filter((f) => f.key === "compression_unverified" ? !usedDef.has("compression") : !usedDef.has(f.key));
+    if (activeFindings.length && !usedDef.has("compression")) {
+      const basePct = Math.min(0.25, Math.round(activeFindings.reduce((s, f) => s + (Number(f.pct) || 0), 0) * 100) / 100);
+      if (basePct > 0) {
+        const hasTrickFinding = activeFindings.some((f) => f.key === "rings_wear" && f.trick);
+        compressionGroup = {
+          key: "compression",
+          name: "\u0417\u0430\u043C\u0435\u0440 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u0438",
+          detail: activeFindings.map(formatCompressionFinding).join("; ") + (hasTrickFinding ? " \xB7 \u0437\u0430\u0433\u0443\u0441\u0442\u0438\u0442\u0435\u043B\u044C \u0432 \u043C\u0430\u0441\u043B\u0435" : ""),
+          defects: activeFindings.map((f) => f.key),
+          basePct,
+          findings: activeFindings,
+          trick: hasTrickFinding
+        };
+      }
+    }
+  }
   const groups = [];
   if (buckets.cut.length) {
     groups.push({
@@ -8984,6 +10453,7 @@ function buildBargainArgumentGroups(car) {
       defects: buckets.engine
     });
   }
+  if (compressionGroup) groups.push(compressionGroup);
   if (buckets.obd.length) {
     const codes = (car?.obdErrors || []).filter((e) => e && e.code).map((e) => `${e.code}${e.name ? ": " + e.name : ""}`);
     const extra = buckets.obd.filter((k) => k !== "obd").map((k) => getDefectGroupText(k, car));
@@ -9018,20 +10488,32 @@ function getBargainGroupPct(group, car, player) {
   const lvl = Math.max(0, Math.min(5, Number(player?.perks?.bargain) || 0));
   const lawyer = Math.max(0, Math.min(5, Number(player?.perks?.lawyer) || 0));
   const n = Math.max(1, (group.defects || []).length);
+  let pct;
   switch (group.key) {
     case "cut":
-      return 0.12 + lvl * 0.04;
+      pct = 0.12 + lvl * 0.04;
+      break;
     case "legal":
-      return 0.09 + lvl * 0.05 + lawyer * 0.03;
+      pct = 0.09 + lvl * 0.05 + lawyer * 0.03;
+      break;
     case "engine":
-      return 0.085 + lvl * 0.05 + Math.min(0.02, 0.01 * (n - 1));
+      pct = 0.085 + lvl * 0.05 + Math.min(0.02, 0.01 * (n - 1));
+      break;
+    // «Красноречие»: как и для остальных аргументов, +5% (в долях asking) за ранг, потолок 25%.
+    case "compression":
+      pct = Math.min(0.25, (Number(group.basePct) || 0) + lvl * 0.05);
+      break;
     case "obd":
-      return 0.085 + lvl * 0.05 + Math.min(0.02, 5e-3 * Math.max(0, Math.max(n, (car?.obdErrors || []).length || 1) - 1));
+      pct = 0.085 + lvl * 0.05 + Math.min(0.02, 5e-3 * Math.max(0, Math.max(n, (car?.obdErrors || []).length || 1) - 1));
+      break;
     case "body":
-      return 0.04 + lvl * 0.05 + Math.min(0.03, 0.01 * (n - 1));
+      pct = 0.04 + lvl * 0.05 + Math.min(0.03, 0.01 * (n - 1));
+      break;
     default:
-      return 0.03 + lvl * 0.03;
+      pct = 0.03 + lvl * 0.03;
   }
+  if (group.key === "engine" && car?.compressionResult?.verdict === "ok") pct *= 0.75;
+  return pct;
 }
 function getBodyGroupFactor(group, car, player) {
   let factor = 1;
@@ -9122,9 +10604,9 @@ function getAiRepairEstimate(car, playerObj) {
   const hasP0016 = (car.obdErrors || []).some((e) => e && e.code === "P0016");
   const timingKnown = Boolean(hasP0016 || car.engineChecked);
   const coveredMechanical = Boolean(
-    car.hasCylinderScuffs || known.includes("cylinder_scoring") || car.hasRodKnock || car.hasEmulsion || car.hasValveDefect || timingKnown && (car.hidden?.engineFault === "chain" || car.hidden?.engineFault === "bearing") || car.hasInjectorClog || known.includes("carb_jets")
+    car.hasCylinderScuffs || known.includes("cylinder_scoring") || car.hasRingsWear || known.includes("rings_wear") || car.hasRodKnock || car.hasEmulsion || car.hasValveDefect || timingKnown && (car.hidden?.engineFault === "chain" || car.hidden?.engineFault === "bearing") || car.hasInjectorClog || known.includes("carb_jets")
   );
-  if (car.hasCylinderScuffs || known.includes("cylinder_scoring")) add(() => getCylinderRepairCost(car, playerObj));
+  if (car.hasCylinderScuffs || known.includes("cylinder_scoring") || car.hasRingsWear || known.includes("rings_wear")) add(() => getCylinderRepairCost(car, playerObj));
   if (car.hasRodKnock) add(() => getRodKnockRepairCost(car, playerObj));
   if (car.hasEmulsion || known.includes("smoke")) add(() => getGbcRepairCost(car, playerObj));
   if (car.hasValveDefect || known.includes("valves_slack")) add(() => getValveRepairCost(car, playerObj));
@@ -9166,14 +10648,21 @@ function buildAiAdvisorReport(car, playerObj) {
   const hasP0016 = codes.includes("P0016");
   const timingKnown = Boolean(hasP0016 || car.engineChecked);
   if (car.hasCylinderScuffs || known.includes("cylinder_scoring")) mech.push("\u0437\u0430\u0434\u0438\u0440\u044B \u0426\u041F\u0413");
+  if (car.hasRingsWear || known.includes("rings_wear")) mech.push("\u0438\u0437\u043D\u043E\u0441 \u043A\u043E\u043B\u0435\u0446");
   if (car.hasEmulsion || known.includes("smoke")) mech.push("\u044D\u043C\u0443\u043B\u044C\u0441\u0438\u044F (\u043F\u0440\u043E\u043A\u043B\u0430\u0434\u043A\u0430 \u0413\u0411\u0426)");
   if (car.hasValveDefect || known.includes("valves_slack")) mech.push("\u0446\u043E\u043A\u043E\u0442 \u043A\u043B\u0430\u043F\u0430\u043D\u043E\u0432");
+  if (known.includes("burnt_valve")) mech.push("\u043F\u0440\u043E\u0433\u0430\u0440 \u043A\u043B\u0430\u043F\u0430\u043D\u0430");
+  if (known.includes("carbon_deposit")) mech.push("\u043D\u0430\u0433\u0430\u0440/\u0437\u0430\u043A\u043E\u043A\u0441\u043E\u0432\u043A\u0430");
   if (car.hasRodKnock) mech.push("\u0441\u0442\u0443\u043A \u041A\u0428\u041C");
   if (timingKnown && car.hidden?.engineFault === "chain") mech.push("\u0440\u0430\u0441\u0442\u044F\u043D\u0443\u0442\u0430 \u0446\u0435\u043F\u044C \u0413\u0420\u041C");
   if (timingKnown && car.hidden?.engineFault === "bearing") mech.push("\u043F\u043E\u0434\u0448\u0438\u043F\u043D\u0438\u043A \u043D\u0430\u0432\u0435\u0441\u043D\u043E\u0433\u043E");
   if (car.hasInjectorClog) mech.push("\u0437\u0430\u0433\u0440\u044F\u0437\u043D\u0435\u043D\u044B \u0444\u043E\u0440\u0441\u0443\u043D\u043A\u0438");
   if (known.includes("carb_jets")) mech.push("\u043A\u0430\u0440\u0431\u044E\u0440\u0430\u0442\u043E\u0440/\u0436\u0438\u043A\u043B\u0451\u0440\u044B");
   if (mech.length) risks.push(`\u041C\u043E\u0442\u043E\u0440: ${mech.join(", ")}`);
+  if (car.compressionResult?.trick) risks.push("\u0412 \u043C\u0430\u0441\u043B\u0435 \u0437\u0430\u0433\u0443\u0441\u0442\u0438\u0442\u0435\u043B\u044C \u2014 \u043F\u0440\u043E\u0434\u0430\u0432\u0435\u0446 \u043C\u0430\u0441\u043A\u0438\u0440\u043E\u0432\u0430\u043B \u0438\u0437\u043D\u043E\u0441 \u043A\u043E\u043B\u0435\u0446; \u0437\u0430\u043C\u0435\u0440 \u0441 \u043C\u0430\u0441\u043B\u043E\u043C \u044D\u0442\u043E \u043F\u043E\u043A\u0430\u0437\u0430\u043B");
+  if (car.compressionResult?.verdict === "negotiable" && (car.compressionResult.findings || []).some((f) => f.key === "compression_unverified")) {
+    risks.push("\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044F: \u0437\u0430\u043C\u0435\u0440 \u043D\u0435 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D \u043C\u0430\u0441\u043B\u043E\u043C \u0438\u043B\u0438 \u043D\u0435\u0434\u043E\u0441\u0442\u043E\u0432\u0435\u0440\u0435\u043D \u2014 \u043F\u0440\u043E\u0434\u0430\u0432\u0435\u0446 \u043C\u043E\u0436\u0435\u0442 \u043E\u0442\u0431\u0438\u0442\u044C \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442");
+  }
   if (!car.engineChecked) risks.push("\u041C\u043E\u0442\u043E\u0440 \u043D\u0435 \u043F\u0440\u043E\u0441\u043B\u0443\u0448\u0430\u043D \u043F\u043E\u0434 \u043D\u0430\u0433\u0440\u0443\u0437\u043A\u043E\u0439 \u2014 \u0447\u0430\u0441\u0442\u044C \u0434\u0435\u0444\u0435\u043A\u0442\u043E\u0432 \u043C\u043E\u0436\u0435\u0442 \u0431\u044B\u0442\u044C \u0441\u043A\u0440\u044B\u0442\u0430 (\u0441\u0442\u0435\u0442\u043E\u0441\u043A\u043E\u043F/\u044D\u043D\u0434\u043E\u0441\u043A\u043E\u043F)");
   const legalTier = Math.max(Number(car.legalCheckedTier) || 0, ...(car.legalCheckedTiers || []).map(Number), 0);
   const legal = [];
@@ -9411,6 +10900,8 @@ function generateTutorialCheburekLot(forceCity = "\u041C\u043E\u0441\u043A\u0432
     mileageWasRolled: false,
     realMileageDelta: 0,
     cylinderScoring: [false, false, false, false],
+    pistonRings: [false, false, false, false],
+    hasOilAdditiveTrick: false,
     oilStatus: "normal"
   };
   const mechanicalDefect = {
@@ -10457,6 +11948,8 @@ function buildContainerCarInstance(template, ticketPrice, outcomeType, overrideP
       cylinderScoring: scoring === "severe" ? [true, true, false, false] : scoring === "medium" ? [true, false, false, false] : [false, false, false, false],
       valveDefects: valveDefect !== "none" ? [valveDefect, null, null, null] : [null, null, null, null],
       pistonCarbon: condition < 60 ? [3, 4, 3, 4] : [1, 2, 1, 2],
+      pistonRings: [false, false, false, false],
+      hasOilAdditiveTrick: false,
       engineFault: condition < 60 ? "lifters" : "normal",
       realMileageDelta: 0,
       obdModuleDelta: 0,
@@ -12039,6 +13532,71 @@ const MreoDepartmentHub = ({ player, setPlayer, garage, setGarage, settings, sfx
     )))))
   ));
 };
+function CompressionGameModal({ game, onClose, onDraft, onComplete, onJumpStart }) {
+  const iframeRef = useRef(null);
+  const srcdoc = useMemo(() => {
+    const tpl = typeof document !== "undefined" ? document.getElementById("compression-game-template") : null;
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"></head><body>' + (tpl ? tpl.innerHTML : "") + "</body></html>";
+  }, []);
+  const sendInit = () => {
+    const frame = iframeRef.current;
+    if (!frame || !frame.contentWindow || !game) return;
+    try {
+      frame.contentWindow.postMessage({ type: "COMPRESSION_INIT", config: game.config, draft: game.draft || null }, "*");
+    } catch (e) {
+    }
+  };
+  useEffect(() => {
+    const onMessage = (ev) => {
+      const frame = iframeRef.current;
+      if (!frame || ev.source !== frame.contentWindow) return;
+      const d = ev.data || {};
+      if (d.type === "COMPRESSION_DRAFT" && d.draft) {
+        onDraft(d.draft);
+        return;
+      }
+      if (d.type === "COMPRESSION_JUMPSTART_REQUEST") {
+        Promise.resolve(onJumpStart()).then((ok) => {
+          try {
+            frame.contentWindow.postMessage({ type: ok ? "COMPRESSION_JUMPSTART_APPLIED" : "COMPRESSION_JUMPSTART_DENIED" }, "*");
+          } catch (e) {
+          }
+        }).catch(() => {
+          try {
+            frame.contentWindow.postMessage({ type: "COMPRESSION_JUMPSTART_DENIED" }, "*");
+          } catch (e) {
+          }
+        });
+        return;
+      }
+      if (d.type === "COMPRESSION_RESULT" && d.complete) {
+        onComplete(d);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [onDraft, onJumpStart, onComplete]);
+  return /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[85] bg-slate-950 flex flex-col", role: "dialog", "aria-label": "\u0417\u0430\u043C\u0435\u0440 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u0438" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 px-3 py-2.5 border-b border-slate-800 bg-slate-900 shrink-0", style: { paddingTop: "max(10px, env(safe-area-inset-top))" } }, /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      type: "button",
+      "data-back-close": true,
+      "aria-label": "\u0417\u0430\u043A\u0440\u044B\u0442\u044C",
+      onClick: onClose,
+      className: "w-9 h-9 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 flex items-center justify-center active:scale-95 transition shrink-0"
+    },
+    /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-xmark" })
+  ), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-black text-white flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-gauge-high text-amber-400" }), /* @__PURE__ */ React.createElement("span", null, "\u0417\u0430\u043C\u0435\u0440 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u0438"), /* @__PURE__ */ React.createElement("span", { className: "text-[9px] font-mono text-slate-500" }, "1 000 \u20BD")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 truncate" }, game?.carLabel || "\u0411\u044E\u0434\u0436\u0435\u0442\u043D\u044B\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C")), /* @__PURE__ */ React.createElement("div", { className: "text-[9px] text-slate-500 text-right leading-tight" }, "\u0417\u0430\u043A\u0440\u044B\u0442\u044C \u2014 \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441", /* @__PURE__ */ React.createElement("br", null), "\u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0441\u044F")), /* @__PURE__ */ React.createElement(
+    "iframe",
+    {
+      ref: iframeRef,
+      title: "\u0417\u0430\u043C\u0435\u0440 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u0438",
+      srcDoc: srcdoc,
+      onLoad: sendInit,
+      className: "flex-1 w-full border-0 bg-slate-950"
+    }
+  ));
+}
 function App() {
   const [tutorialStep, setTutorialStep] = useState(() => {
     try {
@@ -12734,6 +14292,8 @@ function App() {
         cylinderScoring: type === "capsule" ? [false, false, false, false] : type === "classic" ? [false, false, Math.random() < 0.22, false] : [false, Math.random() < 0.35, false, Math.random() < 0.25],
         valveDefects: type === "capsule" ? [null, null, null, null] : type === "classic" ? [null, Math.random() < 0.25 ? "carbon_deposit" : null, null, null] : [Math.random() < 0.35 ? "burnt_valve" : null, Math.random() < 0.3 ? "carbon_deposit" : null, null, Math.random() < 0.25 ? "burnt_valve" : null],
         pistonCarbon: type === "capsule" ? [1, 1, 1, 1] : type === "classic" ? [2, 2, 3, 2] : [3, 4, 3, 4],
+        pistonRings: [false, false, false, false],
+        hasOilAdditiveTrick: false,
         engineFault: type === "capsule" ? "normal" : type === "classic" ? Math.random() < 0.25 ? "lifters" : "normal" : Math.random() < 0.45 ? "lifters" : "normal",
         bodyCondition: {
           hood: type === "capsule" ? "factory" : type === "barn" ? "putty" : "original",
@@ -14843,6 +16403,7 @@ function App() {
     }
   }, [tutorialActive, tutorialStep, activeApp, activeCar?.probedParts, paintGame]);
   const [endoscopeInspection, setEndoscopeInspection] = useState({ cylinder: 1, view: "wall", photos: [], brightness: 85, rotation: 0, autoRotate: false });
+  const [compressionGame, setCompressionGame] = useState(null);
   const [legalInspectionView, setLegalInspectionView] = useState({ loupe: false, tab: "pts" });
   const [freelanceOrders, setFreelanceOrders] = useState(() => generateFreelanceOrders("\u041D\u043E\u0432\u043E\u0441\u0438\u0431\u0438\u0440\u0441\u043A"));
   const [activeFreelanceOrder, setActiveFreelanceOrder] = useState(null);
@@ -15877,6 +17438,8 @@ function App() {
       if (ach.id === "auction_master" && type === "auction_master") unlocked = true;
       if (ach.id === "auction_restorer" && type === "auction_restorer") unlocked = true;
       if (ach.id === "valve_whisperer" && type === "valve_whisperer") unlocked = true;
+      if (ach.id === "compression_check" && type === "compression_check") unlocked = true;
+      if (ach.id === "additive_caught" && type === "additive_caught") unlocked = true;
       if (unlocked) {
         newUnlocked.push(ach);
         cashBonus += ach.reward;
@@ -18020,39 +19583,119 @@ function App() {
     completeStarterQuestStep(2);
     showPush("\u041E\u0448\u0438\u0431\u043A\u0438 \u0441\u0431\u0440\u043E\u0448\u0435\u043D\u044B", "\u0427\u0435\u043A \u0432\u0440\u0435\u043C\u0435\u043D\u043D\u043E \u0441\u0431\u0440\u043E\u0448\u0435\u043D \u0441\u043A\u0430\u043D\u0435\u0440\u043E\u043C ELM 327 \u043F\u0435\u0440\u0435\u0434 \u043F\u0440\u043E\u0434\u0430\u0436\u0435\u0439!");
   };
+  const updateCompressionCarBySource = (source, carId, updater) => {
+    if (source === "garage") setGarage((prev) => prev.map((c) => c.id === carId ? updater(c) : c));
+    else setMarketCars((prev) => prev.map((c) => c.id === carId ? updater(c) : c));
+  };
+  const openCompressionGame = (carId, source) => {
+    const list = source === "garage" ? garageRef.current || garage : marketCarsRef.current || marketCars;
+    const car = (list || []).find((c) => c.id === carId) || (activeCar && activeCar.id === carId ? activeCar : null);
+    if (!car) return false;
+    if (car.tier !== "budget") {
+      showPush("\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440", "\u0414\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043B\u044F \u0431\u044E\u0434\u0436\u0435\u0442\u043D\u043E\u0433\u043E \u043A\u043B\u0430\u0441\u0441\u0430.");
+      return false;
+    }
+    if (car.compressionChecked) {
+      showPush("\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044F \u0443\u0436\u0435 \u0438\u0437\u043C\u0435\u0440\u0435\u043D\u0430", "\u0420\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u044B \u0437\u0430\u043C\u0435\u0440\u043E\u0432 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B \u0432 \u043F\u0440\u043E\u0442\u043E\u043A\u043E\u043B\u0435 \u043E\u0441\u043C\u043E\u0442\u0440\u0430.");
+      return false;
+    }
+    const hasDraft = Boolean(car.compressionDraft);
+    if (!hasDraft && (player.cash || 0) < 1e3) {
+      showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0434\u0435\u043D\u0435\u0433", "\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440 \u0438 \u0440\u0430\u0431\u043E\u0442\u0430 \u043E\u0431\u043E\u0439\u0434\u0443\u0442\u0441\u044F \u0432 1 000 \u20BD.");
+      return false;
+    }
+    if (!hasDraft) {
+      sfx.playTap();
+      setPlayer((p) => ({ ...p, cash: Math.max(0, (p.cash || 0) - 1e3) }));
+      addBankRecord("expense", `\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440 (4 \u0446\u0438\u043B.): ${car.fullName}`, 1e3, "inspection");
+    }
+    setCompressionGame({
+      carId,
+      source,
+      config: getCompressionPlan(car),
+      draft: car.compressionDraft || null,
+      carLabel: `${car.fullName || "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C"}${car.city ? " \xB7 " + car.city : ""}`
+    });
+    return true;
+  };
+  const handleCompressionDraft = (draft) => {
+    if (!compressionGame) return;
+    const { carId, source } = compressionGame;
+    updateCompressionCarBySource(source, carId, (c) => ({ ...c, compressionDraft: draft }));
+  };
+  const handleCompressionJumpStart = () => {
+    if (!compressionGame) return false;
+    const cashNow = Math.max(0, Number(player.cash) || 0);
+    const fromCash = Math.min(cashNow, 500);
+    const toDebt = 500 - fromCash;
+    setPlayer((p) => ({ ...p, cash: Math.max(0, (p.cash || 0) - fromCash), debt: (p.debt || 0) + toDebt }));
+    addBankRecord("expense", `\u041F\u0440\u0438\u043A\u0443\u0440\u0438\u0432\u0430\u043D\u0438\u0435 \u0410\u041A\u0411: ${compressionGame.carLabel || "\u0437\u0430\u043C\u0435\u0440 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u0438"}`, 500, "inspection");
+    sfx.playTap();
+    showPush("\u26A1 \u041F\u0440\u0438\u043A\u0443\u0440\u0438\u043B\u0438!", toDebt > 0 ? `\u0421\u043F\u0438\u0441\u0430\u043D\u043E ${fromCash.toLocaleString()} \u20BD, ${toDebt.toLocaleString()} \u20BD \u0443\u0448\u043B\u0438 \u0432 \u0434\u043E\u043B\u0433. \u0410\u041A\u0411 +50%.` : "\u0421\u043F\u0438\u0441\u0430\u043D\u043E 500 \u20BD. \u0410\u041A\u0411 +50%.");
+    return true;
+  };
+  const handleCompressionComplete = (payload) => {
+    if (!compressionGame) return;
+    const { carId, source } = compressionGame;
+    const list = source === "garage" ? garageRef.current || garage : marketCarsRef.current || marketCars;
+    const car = (list || []).find((c) => c.id === carId);
+    if (!car) {
+      setCompressionGame(null);
+      return;
+    }
+    const result = evaluateCompressionResult(car, payload);
+    if (!result.complete) return;
+    const data = result.readings.map((r) => ({
+      cylinder: r.cylinder,
+      bar: r.dry,
+      dry: r.dry,
+      wet: r.wet,
+      dryReliable: r.dryReliable,
+      wetReliable: r.wetReliable,
+      oiled: r.oiled,
+      status: r.dry !== null && r.dry < 8 ? "critical" : r.dry !== null && r.dry < 10.5 ? "low" : "ok",
+      reliable: r.dryReliable
+    }));
+    const found = result.coveredDefects || [];
+    updateCompressionCarBySource(source, carId, (c) => ({
+      ...c,
+      compressionChecked: true,
+      compressionData: data,
+      compressionResult: result,
+      compressionDraft: null,
+      knownDefects: [.../* @__PURE__ */ new Set([...c.knownDefects || [], ...found])],
+      hasCylinderScuffs: found.includes("cylinder_scoring") || Boolean(c.hasCylinderScuffs),
+      hasValveDefect: found.includes("burnt_valve") || Boolean(c.hasValveDefect),
+      hasRingsWear: found.includes("rings_wear") || Boolean(c.hasRingsWear),
+      hasOilAdditiveTrick: Boolean(result.trick || c.hasOilAdditiveTrick)
+    }));
+    setCompressionGame(null);
+    triggerHaptic(20);
+    if (result.verdict === "ok") {
+      showPush("\u2713 \u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044F \u0432 \u043D\u043E\u0440\u043C\u0435", `\u0417\u0430\u043C\u0435\u0440\u044B: ${data.map((r) => r.dry !== null ? r.dry.toFixed(1) : "\u2014").join(" / ")} \u0431\u0430\u0440. \u0413\u0440\u0443\u0431\u044B\u0445 \u043F\u0440\u043E\u0431\u043B\u0435\u043C \u0426\u041F\u0413 \u0438 \u043A\u043B\u0430\u043F\u0430\u043D\u043E\u0432 \u043D\u0435 \u0432\u044B\u044F\u0432\u043B\u0435\u043D\u043E.`);
+    } else {
+      showPush("\u26A0\uFE0F \u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044F: \u0435\u0441\u0442\u044C \u0443\u043B\u0438\u043A\u0438", `${result.tags.slice(0, 3).join("; ")}${result.tags.length > 3 ? "\u2026" : ""}. \u0410\u0440\u0433\u0443\u043C\u0435\u043D\u0442 \xAB\u0417\u0430\u043C\u0435\u0440 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u0438\xBB \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0432 \u0442\u043E\u0440\u0433\u0435.`);
+    }
+    checkAchievements("compression_check");
+    if (result.trick) checkAchievements("additive_caught");
+  };
   const runCompressionTest = () => {
     if (!activeCar) return;
     if (activeCar.compressionChecked) {
       showPush("\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044F \u0443\u0436\u0435 \u0438\u0437\u043C\u0435\u0440\u0435\u043D\u0430", "\u0420\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u044B \u0437\u0430\u043C\u0435\u0440\u043E\u0432 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B \u0432 \u043F\u0440\u043E\u0442\u043E\u043A\u043E\u043B\u0435 \u043E\u0441\u043C\u043E\u0442\u0440\u0430.");
       return;
     }
-    const fee = 800;
-    if ((player.cash || 0) < fee) {
-      showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0434\u0435\u043D\u0435\u0433", `\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440 \u0438 \u0440\u0430\u0431\u043E\u0442\u0430 \u043E\u0431\u043E\u0439\u0434\u0443\u0442\u0441\u044F \u0432 ${fee.toLocaleString()} \u20BD.`);
+    if (activeCar.tier !== "budget") {
+      showPush("\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440", "\u0414\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043B\u044F \u0431\u044E\u0434\u0436\u0435\u0442\u043D\u043E\u0433\u043E \u043A\u043B\u0430\u0441\u0441\u0430.");
+      return;
+    }
+    const hasDraft = Boolean(activeCar.compressionDraft);
+    if (!hasDraft && (player.cash || 0) < 1e3) {
+      showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0434\u0435\u043D\u0435\u0433", "\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440 \u0438 \u0440\u0430\u0431\u043E\u0442\u0430 \u043E\u0431\u043E\u0439\u0434\u0443\u0442\u0441\u044F \u0432 1 000 \u20BD.");
       return;
     }
     ensureInspectionEnergy(activeCar, () => {
-      sfx.playTap();
-      setPlayer((p) => ({ ...p, cash: (p.cash || 0) - fee }));
-      addBankRecord("expense", `\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440 (4 \u0446\u0438\u043B.): ${activeCar.fullName}`, fee, "inspection");
-      const data = getCompressionData(activeCar);
-      const foundDefects = getCompressionDefects(activeCar);
-      const hasScoring = foundDefects.includes("cylinder_scoring");
-      const hasValve = foundDefects.includes("burnt_valve") || foundDefects.includes("carbon_deposit");
-      updateActiveCarState((car) => ({
-        ...car,
-        compressionChecked: true,
-        compressionData: data,
-        knownDefects: [.../* @__PURE__ */ new Set([...car.knownDefects || [], ...foundDefects])],
-        hasCylinderScuffs: hasScoring || Boolean(car.hasCylinderScuffs),
-        hasValveDefect: hasValve || Boolean(car.hasValveDefect)
-      }));
-      const low = data.filter((d) => d.status !== "ok").map((d) => `#${d.cylinder} (${d.bar.toFixed(1)} \u0431\u0430\u0440)`).join(", ");
-      if (foundDefects.length) {
-        showPush("\u26A0\uFE0F \u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044F \u043D\u0438\u0436\u0435 \u043D\u043E\u0440\u043C\u044B", `${low ? `\u0426\u0438\u043B\u0438\u043D\u0434\u0440\u044B ${low}. ` : ""}\u041D\u0430\u0439\u0434\u0435\u043D\u043E: ${foundDefects.map((d) => formatDefectName(d, activeCar)).join(", ")}.`);
-      } else {
-        showPush("\u2713 \u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044F \u0432 \u043D\u043E\u0440\u043C\u0435", `\u0417\u0430\u043C\u0435\u0440\u044B: ${data.map((d) => d.bar.toFixed(1)).join(" / ")} \u0431\u0430\u0440. \u0413\u0440\u0443\u0431\u044B\u0445 \u043F\u0440\u043E\u0431\u043B\u0435\u043C \u0426\u041F\u0413 \u0438 \u043A\u043B\u0430\u043F\u0430\u043D\u043E\u0432 \u043D\u0435 \u0432\u044B\u044F\u0432\u043B\u0435\u043D\u043E.`);
-      }
+      openCompressionGame(activeCar.id, "inspect");
     });
   };
   const runAiAdvisor = (car) => {
@@ -18090,7 +19733,7 @@ function App() {
     }
     const cost = getCylinderRepairCost(car, player);
     if (player.cash < cost) {
-      showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0434\u0435\u043D\u0435\u0433", `\u041D\u0430 \u0433\u0438\u043B\u044C\u0437\u043E\u0432\u043A\u0443 \u0431\u043B\u043E\u043A\u0430 \u0426\u041F\u0413 \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F ${cost.toLocaleString()} \u20BD.`);
+      showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0434\u0435\u043D\u0435\u0433", `\u041D\u0430 \u043A\u0430\u043F\u0440\u0435\u043C\u043E\u043D\u0442 \u0426\u041F\u0413 (\u0433\u0438\u043B\u044C\u0437\u043E\u0432\u043A\u0430/\u043A\u043E\u043B\u044C\u0446\u0430) \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F ${cost.toLocaleString()} \u20BD.`);
       return;
     }
     performAction("REPAIR_PART", () => {
@@ -18105,7 +19748,7 @@ function App() {
         rep: Math.min(5, p.rep + 0.15)
       }));
       setDailyStats((prev) => ({ ...prev, repairCosts: prev.repairCosts + cost }));
-      addBankRecord("expense", `\u041A\u0430\u043F\u0440\u0435\u043C\u043E\u043D\u0442 \u0426\u041F\u0413 (\u0433\u0438\u043B\u044C\u0437\u043E\u0432\u043A\u0430 \u0431\u043B\u043E\u043A\u0430): ${car.fullName}`, cost, "repair");
+      addBankRecord("expense", `\u041A\u0430\u043F\u0440\u0435\u043C\u043E\u043D\u0442 \u0426\u041F\u0413 (\u0433\u0438\u043B\u044C\u0437\u043E\u0432\u043A\u0430/\u043A\u043E\u043B\u044C\u0446\u0430): ${car.fullName}`, cost, "repair");
       addXP(60);
       if (isAuctionRestorationCar(car)) checkAchievements("auction_restorer");
       sfx.playCash();
@@ -18115,19 +19758,27 @@ function App() {
           hasRealRepair: true,
           ...c,
           hasCylinderScuffs: false,
+          hasRingsWear: false,
+          hasOilAdditiveTrick: false,
           endoscopeChecked: true,
+          compressionChecked: false,
+          compressionData: null,
+          compressionResult: null,
+          compressionDraft: null,
           repairSpent: (c.repairSpent || 0) + cost,
-          knownDefects: (c.knownDefects || []).filter((d) => d !== "cylinder_scoring"),
+          knownDefects: (c.knownDefects || []).filter((d) => d !== "cylinder_scoring" && d !== "rings_wear"),
           hidden: {
             ...c.hidden || {},
-            cylinderScoring: [false, false, false, false]
+            cylinderScoring: [false, false, false, false],
+            pistonRings: [false, false, false, false],
+            hasOilAdditiveTrick: false
           }
         };
         const diagnosed = syncCarDiagnostics(updated);
-        diagnosed.knownDefects = (diagnosed.knownDefects || []).filter((d) => d !== "cylinder_scoring");
+        diagnosed.knownDefects = (diagnosed.knownDefects || []).filter((d) => d !== "cylinder_scoring" && d !== "rings_wear");
         return syncCarPriceAfterRepair(diagnosed, player.level);
       }));
-      showPush("\u0426\u041F\u0413 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430!", "\u0417\u0430\u0434\u0438\u0440\u044B \u0433\u0438\u043B\u044C\u0437 \u0443\u0441\u0442\u0440\u0430\u043D\u0435\u043D\u044B. \u0411\u043B\u043E\u043A \u0437\u0430\u0433\u0438\u043B\u044C\u0437\u043E\u0432\u0430\u043D, \u043C\u043E\u0442\u043E\u0440 \u0448\u0435\u043F\u0447\u0435\u0442!");
+      showPush("\u0426\u041F\u0413 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430!", "\u0417\u0430\u0434\u0438\u0440\u044B \u0433\u0438\u043B\u044C\u0437 \u0443\u0441\u0442\u0440\u0430\u043D\u0435\u043D\u044B, \u043A\u043E\u043B\u044C\u0446\u0430 \u0437\u0430\u043C\u0435\u043D\u0435\u043D\u044B. \u041C\u043E\u0442\u043E\u0440 \u0448\u0435\u043F\u0447\u0435\u0442!");
     });
   };
   const repairGbcEmulsion = (carId) => {
@@ -18230,6 +19881,10 @@ function App() {
           hasRealRepair: true,
           ...c,
           hasValveDefect: false,
+          compressionChecked: false,
+          compressionData: null,
+          compressionResult: null,
+          compressionDraft: null,
           engineChecked: true,
           engineHealth: 100,
           engineDefect: null,
@@ -18514,7 +20169,11 @@ function App() {
       showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E", actionCheck.reason);
       return;
     }
-    const fee = checkType === "endoscope" ? 1500 : checkType === "compression" ? 800 : 500;
+    if (checkType === "compression") {
+      openCompressionGame(carId, "garage");
+      return;
+    }
+    const fee = checkType === "endoscope" ? 1500 : 500;
     if (player.cash < fee) {
       showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0434\u0435\u043D\u0435\u0433", `\u041D\u0430 \u043F\u0440\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435 \u0434\u0435\u0444\u0435\u043A\u0442\u043E\u0432\u043A\u0438 \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F ${fee.toLocaleString()} \u20BD.`);
       return;
@@ -18522,29 +20181,6 @@ function App() {
     setPlayer((p) => ({ ...p, cash: p.cash - fee }));
     addBankRecord("expense", `\u0414\u0435\u0444\u0435\u043A\u0442\u043E\u0432\u043A\u0430 \u0443\u0437\u043B\u0430 (${checkType}): ${car.fullName}`, fee, "inspection");
     sfx.playTap();
-    if (checkType === "compression") {
-      const data = getCompressionData(car);
-      const found = getCompressionDefects(car);
-      setGarage((prev) => prev.map((c) => {
-        if (c.id !== carId) return c;
-        return {
-          ...c,
-          compressionChecked: true,
-          compressionData: data,
-          knownDefects: [.../* @__PURE__ */ new Set([...c.knownDefects || [], ...found])],
-          hasCylinderScuffs: found.includes("cylinder_scoring") || Boolean(c.hasCylinderScuffs),
-          hasValveDefect: found.includes("burnt_valve") || found.includes("carbon_deposit") || Boolean(c.hasValveDefect)
-        };
-      }));
-      const low = data.filter((d) => d.status !== "ok").map((d) => `#${d.cylinder} (${d.bar.toFixed(1)} \u0431\u0430\u0440)`).join(", ");
-      if (found.length) {
-        triggerHaptic(20);
-        showPush("\u26A0\uFE0F \u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044F \u043D\u0438\u0436\u0435 \u043D\u043E\u0440\u043C\u044B", `${low ? `\u0426\u0438\u043B\u0438\u043D\u0434\u0440\u044B ${low}. ` : ""}\u041D\u0430\u0439\u0434\u0435\u043D\u043E: ${found.map((d) => formatDefectName(d, car)).join(", ")}.`);
-      } else {
-        showPush("\u2713 \u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044F \u0432 \u043D\u043E\u0440\u043C\u0435", `\u0417\u0430\u043C\u0435\u0440\u044B: ${data.map((d) => d.bar.toFixed(1)).join(" / ")} \u0431\u0430\u0440.`);
-      }
-      return;
-    }
     if (checkType === "endoscope") {
       const hasScuffs = Boolean(car.hidden?.cylinderScoring?.some(Boolean));
       setGarage((prev) => prev.map((c) => {
@@ -20420,7 +22056,51 @@ function App() {
             updatedAgreedPrice = displayFloor;
             reply = `\u042F \u0438 \u0442\u0430\u043A \u043C\u0430\u043A\u0441\u0438\u043C\u0430\u043B\u044C\u043D\u043E \u0443\u0441\u0442\u0443\u043F\u0438\u043B \u043F\u043E \u0431\u0430\u0437\u0430\u043C \u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430\u043C! \u041C\u0435\u043D\u044C\u0448\u0435 ${displayFloor.toLocaleString()} \u20BD \u043D\u0435 \u043E\u0442\u0434\u0430\u043C.`;
           }
+        } else if (defectArgKey === "compression") {
+          const compGroup = typeof buildBargainArgumentGroups === "function" ? buildBargainArgumentGroups(liveCar).find((g) => g.key === "compression") : null;
+          const bargainRank = Math.max(0, Math.min(5, Number(livePlayer?.perks?.bargain) || 0));
+          const compPct = Math.min(0.25, (Number(compGroup?.basePct ?? liveCar.compressionResult?.basePct) || 0) + bargainRank * 0.05);
+          const intended = roundPrice(Math.round(baseAsking * compPct * sellerConcessionFactor));
+          const flexibleFloor = roundPrice(Math.max(absoluteFloor, currentFloor * 0.9));
+          let appliedDrop = 0;
+          if (updatedAgreedPrice - intended >= flexibleFloor) {
+            updatedAgreedPrice = roundPrice(updatedAgreedPrice - intended);
+            appliedDrop = priceBeforeReply - updatedAgreedPrice;
+            currentFloor = Math.min(currentFloor, updatedAgreedPrice);
+          } else if (updatedAgreedPrice > flexibleFloor) {
+            updatedAgreedPrice = roundPrice(flexibleFloor);
+            appliedDrop = priceBeforeReply - updatedAgreedPrice;
+          } else {
+            updatedAgreedPrice = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
+            appliedDrop = 0;
+          }
+          const cr = liveCar.compressionResult || {};
+          const fkeys = (cr.findings || []).map((f) => f.key);
+          if (appliedDrop <= 0) {
+            const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
+            updatedAgreedPrice = displayFloor;
+            reply = `\u042F \u0438 \u0442\u0430\u043A \u043C\u0430\u043A\u0441\u0438\u043C\u0430\u043B\u044C\u043D\u043E \u0443\u0441\u0442\u0443\u043F\u0438\u043B \u0441 \u0443\u0447\u0451\u0442\u043E\u043C \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u044F \u043C\u043E\u0442\u043E\u0440\u0430! \u041D\u0438\u0436\u0435 ${displayFloor.toLocaleString()} \u20BD \u043D\u0435 \u043F\u043E\u0434\u0432\u0438\u043D\u0443\u0441\u044C.`;
+          } else {
+            const dropStr = appliedDrop.toLocaleString();
+            const priceStr = updatedAgreedPrice.toLocaleString();
+            if (cr.trick) {
+              reply = `\u0422\u044B \u0447\u0451, \u043C\u0430\u0441\u043B\u043E \u043A\u0430\u043F\u0430\u043B?.. \u0414\u0430 \u044F \u0437\u0430\u0433\u0443\u0441\u0442\u0438\u0442\u0435\u043B\u044C \u043F\u043B\u0435\u0441\u043D\u0443\u043B, \u0447\u0442\u043E\u0431 \u043D\u0435 \u0434\u044B\u043C\u0438\u043B\u0430! \u041B\u0430\u0434\u043D\u043E, \u0441\u043A\u0438\u043D\u0443 ${dropStr} \u20BD, \u0442\u043E\u043B\u044C\u043A\u043E \u043D\u0435 \u0442\u0440\u0435\u0437\u0432\u043E\u043D\u044C. \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${priceStr} \u20BD.`;
+            } else if (fkeys.includes("burnt_valve")) {
+              reply = `\u0422\u044B \u0447\u0435\u0433\u043E, \u0441 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440\u043E\u043C \u043F\u0440\u0438\u043F\u0451\u0440\u0441\u044F?.. \u041B\u0430\u0434\u043D\u043E, \u043A\u043B\u0430\u043F\u0430\u043D \u043F\u0440\u043E\u0433\u043E\u0440\u0435\u043B \u2014 \u0441\u043A\u0438\u043D\u0443 ${dropStr} \u20BD, \u043D\u043E \u0433\u043E\u043B\u043E\u0432\u0443 \u0441\u0430\u043C \u0434\u0435\u043B\u0430\u0442\u044C \u0431\u0443\u0434\u0435\u0448\u044C. \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${priceStr} \u20BD.`;
+            } else if (fkeys.includes("cylinder_scoring")) {
+              reply = `\u0414\u0430 \u043C\u043E\u0442\u043E\u0440 \u0448\u0435\u043F\u0447\u0435\u0442!.. \u0410, \u043D\u0443 \u0434\u0430, \u0437\u0430\u0434\u0438\u0440\u044B. \u0421\u043A\u0438\u043D\u0443 ${dropStr} \u20BD, \u043D\u043E \u044D\u0442\u043E \u0443\u0436\u0435 \u043D\u0435 \u043C\u043E\u044F \u0437\u0430\u0431\u043E\u0442\u0430. \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${priceStr} \u20BD.`;
+            } else if (fkeys.includes("rings_wear")) {
+              reply = `\u041A\u043E\u043B\u044C\u0446\u0430 \u043F\u043E\u0434\u0441\u0435\u043B\u0438, \u0431\u044B\u0432\u0430\u0435\u0442. \u0421\u043A\u0438\u043D\u0443 ${dropStr} \u20BD \u043D\u0430 \u0440\u0430\u0441\u043A\u043E\u043A\u0441\u043E\u0432\u043A\u0443 \u2014 \u0434\u0430\u043B\u044C\u0448\u0435 \u0441\u0430\u043C. \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${priceStr} \u20BD.`;
+            } else if (fkeys.includes("carbon_deposit")) {
+              reply = `\u041D\u0443, \u043D\u0430\u0433\u0430\u0440... \u0432\u0441\u044F\u043A\u043E\u0435 \u0431\u044B\u0432\u0430\u0435\u0442. \u0421\u043A\u0438\u043D\u0443 ${dropStr} \u20BD \u043D\u0430 \u0447\u0438\u0441\u0442\u043A\u0443, \u0438 \u0440\u0430\u0437\u043E\u0448\u043B\u0438\u0441\u044C. \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${priceStr} \u20BD.`;
+            } else if (fkeys.includes("compression_unverified")) {
+              reply = `\u0420\u0430\u043D\u043E \u043E\u0442\u043F\u0443\u0441\u0442\u0438\u043B \u0438\u043B\u0438 \u0431\u0435\u0437 \u043C\u0430\u0441\u043B\u0430 \u043C\u0435\u0440\u0438\u043B \u2014 \u044D\u0442\u043E \u043D\u0435 \u0437\u0430\u043C\u0435\u0440, \u0430 \u0433\u0430\u0434\u0430\u043D\u0438\u0435. \u041D\u0430, ${dropStr} \u20BD, \u0438 \u043D\u0435 \u043F\u0440\u0438\u0441\u0442\u0430\u0432\u0430\u0439. \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${priceStr} \u20BD.`;
+            } else {
+              reply = `\u0423\u043B\u0438\u043A\u0438 \u043F\u0440\u0438\u043D\u044F\u043B. \u0421\u043A\u0438\u043D\u0443 ${dropStr} \u20BD. \u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0437\u0430 ${priceStr} \u20BD.`;
+            }
+          }
         } else if (isTech) {
+          const normalCompressionCounter = defectArgKey === "engine" && liveCar.compressionResult?.verdict === "ok";
           let techDiscountPct = 0.085 + player.perks.bargain * 0.05;
           if (defectArgKey === "engine" && defectGroup) {
             techDiscountPct += Math.min(0.02, 0.01 * ((defectGroup.defects || []).length - 1));
@@ -20428,6 +22108,7 @@ function App() {
           if (defectArgKey === "obd") {
             techDiscountPct += Math.min(0.02, 5e-3 * Math.max(0, ((activeCar.obdErrors || []).length || 1) - 1));
           }
+          if (normalCompressionCounter) techDiscountPct *= 0.75;
           const discountAmount = roundPrice(Math.round(activeCar.askingPrice * techDiscountPct * sellerConcessionFactor));
           const flexibleFloor = roundPrice(Math.max(absoluteFloor, currentFloor * 0.9));
           if (updatedAgreedPrice - discountAmount >= flexibleFloor) {
@@ -20455,6 +22136,9 @@ function App() {
             const displayFloor = roundPrice(Math.min(currentFloor, updatedAgreedPrice));
             updatedAgreedPrice = displayFloor;
             reply = `\u042F \u0438 \u0442\u0430\u043A \u043C\u0430\u043A\u0441\u0438\u043C\u0430\u043B\u044C\u043D\u043E \u0443\u0441\u0442\u0443\u043F\u0438\u043B \u0441 \u0443\u0447\u0451\u0442\u043E\u043C \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u044F \u043C\u043E\u0442\u043E\u0440\u0430 \u0438 \u043A\u043E\u0440\u043E\u0431\u043A\u0438! \u041D\u0438\u0436\u0435 ${displayFloor.toLocaleString()} \u20BD \u043D\u0435 \u043F\u043E\u0434\u0432\u0438\u043D\u0443\u0441\u044C.`;
+          }
+          if (normalCompressionCounter) {
+            reply += " \u0421\u0430\u043C \u0436\u0435 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044E \u043C\u0435\u0440\u0438\u043B \u2014 \u043C\u043E\u0442\u043E\u0440 \u0432 \u043D\u043E\u0440\u043C\u0435.";
           }
         } else if (isOdo) {
           const odoDiscountPct = 0.075 + player.perks.bargain * 0.05;
@@ -23846,14 +25530,14 @@ function App() {
       },
       /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-hand-holding-droplet text-sm" }),
       /* @__PURE__ */ React.createElement("span", null, "\u0412\u044B\u043D\u0443\u0442\u044C \u0449\u0443\u043F \u043C\u0430\u0441\u043B\u0430 \u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u044D\u043C\u0443\u043B\u044C\u0441\u0438\u044E")
-    ))), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-camera-rotate text-emerald-400" }), /* @__PURE__ */ React.createElement("span", null, activeCar?.tier === "budget" ? "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0426\u041F\u0413" : "\u042D\u043D\u0434\u043E\u0441\u043A\u043E\u043F\u0438\u044F \u0426\u041F\u0413")), /* @__PURE__ */ React.createElement("span", { className: "text-[9px] font-mono text-emerald-400" }, activeCar?.tier === "budget" ? "\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440" : "HD 5.5 \u043C\u043C")), activeCar?.tier === "budget" ? /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950/80 rounded-xl border border-slate-800 text-[11px] text-slate-400 space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "text-amber-400 font-bold flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-gauge-high" }), /* @__PURE__ */ React.createElement("span", null, "\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440 \u0432\u043C\u0435\u0441\u0442\u043E \u044D\u043D\u0434\u043E\u0441\u043A\u043E\u043F\u0430")), /* @__PURE__ */ React.createElement("div", null, "\u041D\u0430 \u0431\u044E\u0434\u0436\u0435\u0442\u043D\u044B\u0445 \u043C\u043E\u0442\u043E\u0440\u0430\u0445 \u0437\u0430\u0434\u0438\u0440\u044B \u2014 \u0440\u0435\u0434\u043A\u043E\u0441\u0442\u044C, \u0430 \u0432\u043E\u0437\u0438\u0442\u044C\u0441\u044F \u0441 \u043F\u043E\u043B\u043D\u044B\u043C \u044D\u043D\u0434\u043E\u0441\u043A\u043E\u043F\u043E\u043C \u0438\u0437 12 \u043A\u0430\u0434\u0440\u043E\u0432 \u0432 \u044D\u0442\u043E\u043C \u043A\u043B\u0430\u0441\u0441\u0435 \u043D\u0435 \u043F\u0440\u0438\u043D\u044F\u0442\u043E. \u0427\u0435\u0442\u044B\u0440\u0435 \u0437\u0430\u043C\u0435\u0440\u0430 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u0438 \u043F\u043E\u043A\u0430\u0436\u0443\u0442 \u0433\u043B\u0430\u0432\u043D\u043E\u0435: \u0437\u0430\u0434\u0438\u0440\u044B \u0433\u0438\u043B\u044C\u0437, \u043D\u0435\u043F\u043B\u043E\u0442\u043D\u044B\u0435 \u043A\u043B\u0430\u043F\u0430\u043D\u044B \u0438 \u0441\u0438\u043B\u044C\u043D\u0443\u044E \u0437\u0430\u043A\u043E\u043A\u0441\u043E\u0432\u043A\u0443 \u043F\u043E\u0440\u0448\u043D\u0435\u0439."), activeCar?.compressionChecked && Array.isArray(activeCar.compressionData) ? /* @__PURE__ */ React.createElement("div", { className: "space-y-1" }, activeCar.compressionData.map((row) => /* @__PURE__ */ React.createElement("div", { key: row.cylinder, className: "flex items-center justify-between text-[10px] font-mono" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-500" }, "\u0426\u0438\u043B. #", row.cylinder), /* @__PURE__ */ React.createElement("span", { className: row.status === "critical" ? "text-rose-300 font-bold" : row.status === "low" ? "text-amber-300 font-bold" : "text-emerald-300" }, row.bar.toFixed(1), " \u0431\u0430\u0440 \xB7 ", row.status === "critical" ? "\u043A\u0440\u0438\u0442\u0438\u0447\u043D\u043E" : row.status === "low" ? "\u043D\u0438\u0436\u0435 \u043D\u043E\u0440\u043C\u044B" : "\u043D\u043E\u0440\u043C\u0430"))), /* @__PURE__ */ React.createElement("div", { className: "text-[9px] text-slate-500 leading-snug" }, "\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440 \u0432\u0438\u0434\u0438\u0442 \u0433\u0440\u0443\u0431\u044B\u0435 \u0434\u0435\u0444\u0435\u043A\u0442\u044B; \u0442\u043E\u043D\u043A\u0443\u044E \u043A\u0430\u0440\u0442\u0438\u043D\u0443 \u043F\u043E \u0441\u0442\u0435\u043D\u043A\u0430\u043C \u0434\u0430\u0451\u0442 \u044D\u043D\u0434\u043E\u0441\u043A\u043E\u043F \u2014 \u043E\u043D \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u043D\u0430 \u0430\u0432\u0442\u043E \u043A\u043B\u0430\u0441\u0441\u043E\u043C \u0432\u044B\u0448\u0435, \u0441 3 \u0443\u0440\u043E\u0432\u043D\u044F \u0438 \u043F\u0440\u0438 \u043D\u0430\u043B\u0438\u0447\u0438\u0438 \u043F\u0440\u0438\u0431\u043E\u0440\u0430.")) : /* @__PURE__ */ React.createElement(
+    ))), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-camera-rotate text-emerald-400" }), /* @__PURE__ */ React.createElement("span", null, activeCar?.tier === "budget" ? "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0426\u041F\u0413" : "\u042D\u043D\u0434\u043E\u0441\u043A\u043E\u043F\u0438\u044F \u0426\u041F\u0413")), /* @__PURE__ */ React.createElement("span", { className: "text-[9px] font-mono text-emerald-400" }, activeCar?.tier === "budget" ? "\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440" : "HD 5.5 \u043C\u043C")), activeCar?.tier === "budget" ? /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950/80 rounded-xl border border-slate-800 text-[11px] text-slate-400 space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "text-amber-400 font-bold flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-gauge-high" }), /* @__PURE__ */ React.createElement("span", null, "\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440 \u0432\u043C\u0435\u0441\u0442\u043E \u044D\u043D\u0434\u043E\u0441\u043A\u043E\u043F\u0430")), /* @__PURE__ */ React.createElement("div", null, "\u0417\u0430\u043C\u0435\u0440 \u2014 1 000 \u20BD. \u0414\u0435\u0440\u0436\u0438 \u0441\u0442\u0430\u0440\u0442\u0435\u0440 \u0434\u043E \u041F\u0418\u041A-\u0442\u0430\u043A\u0442\u0430, \u0441\u043B\u0435\u0434\u0438 \u0437\u0430 \u0410\u041A\u0411 \u0438 \u043D\u0430\u0433\u0440\u0435\u0432\u043E\u043C. \u041F\u0440\u043E\u0441\u0430\u0434\u043A\u0430? \u041A\u0430\u043F\u043D\u0438 \u043C\u0430\u0441\u043B\u0430 \u0438 \u043F\u0435\u0440\u0435\u043C\u0435\u0440\u044C: \u043A\u043E\u043B\u044C\u0446\u0430, \u043A\u043B\u0430\u043F\u0430\u043D\u044B \u0438 \u0437\u0430\u0434\u0438\u0440\u044B \u0433\u0438\u043B\u044C\u0437 \u0432\u044B\u0447\u0438\u0441\u043B\u044F\u044E\u0442\u0441\u044F \u043F\u043E-\u0440\u0430\u0437\u043D\u043E\u043C\u0443."), activeCar?.compressionChecked && Array.isArray(activeCar.compressionData) ? /* @__PURE__ */ React.createElement("div", { className: "space-y-1" }, activeCar.compressionData.map((row) => /* @__PURE__ */ React.createElement("div", { key: row.cylinder, className: "flex items-center justify-between text-[10px] font-mono" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-500" }, "\u0426\u0438\u043B. #", row.cylinder), /* @__PURE__ */ React.createElement("span", { className: row.status === "critical" ? "text-rose-300 font-bold" : row.status === "low" ? "text-amber-300 font-bold" : "text-emerald-300" }, row.bar !== null && row.bar !== void 0 ? row.bar.toFixed(1) : "\u2014", row.wet !== null && row.wet !== void 0 ? ` \u2192 ${row.wet.toFixed(1)} \u0441 \u043C\u0430\u0441\u043B\u043E\u043C` : " \u0431\u0430\u0440", " \xB7 ", row.status === "critical" ? "\u043A\u0440\u0438\u0442\u0438\u0447\u043D\u043E" : row.status === "low" ? "\u043D\u0438\u0436\u0435 \u043D\u043E\u0440\u043C\u044B" : "\u043D\u043E\u0440\u043C\u0430"))), Array.isArray(activeCar.compressionResult?.tags) && activeCar.compressionResult.tags.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "text-[9px] text-slate-400 leading-snug" }, activeCar.compressionResult.tags.join("; ")), activeCar.compressionResult?.verdict === "negotiable" && /* @__PURE__ */ React.createElement("div", { className: "text-[9px] text-amber-300/90 leading-snug" }, "\u0423\u043B\u0438\u043A\u0430 \u0434\u043B\u044F \u0442\u043E\u0440\u0433\u0430: \xAB\u0417\u0430\u043C\u0435\u0440 \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u0438\xBB \u0443\u0436\u0435 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u043F\u0440\u043E\u0434\u0430\u0432\u0446\u0443."), /* @__PURE__ */ React.createElement("div", { className: "text-[9px] text-slate-500 leading-snug" }, "\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440 \u0432\u0438\u0434\u0438\u0442 \u0433\u0440\u0443\u0431\u044B\u0435 \u0434\u0435\u0444\u0435\u043A\u0442\u044B; \u0442\u043E\u043D\u043A\u0443\u044E \u043A\u0430\u0440\u0442\u0438\u043D\u0443 \u043F\u043E \u0441\u0442\u0435\u043D\u043A\u0430\u043C \u0434\u0430\u0451\u0442 \u044D\u043D\u0434\u043E\u0441\u043A\u043E\u043F \u2014 \u043E\u043D \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u043D\u0430 \u0430\u0432\u0442\u043E \u043A\u043B\u0430\u0441\u0441\u043E\u043C \u0432\u044B\u0448\u0435, \u0441 3 \u0443\u0440\u043E\u0432\u043D\u044F \u0438 \u043F\u0440\u0438 \u043D\u0430\u043B\u0438\u0447\u0438\u0438 \u043F\u0440\u0438\u0431\u043E\u0440\u0430.")) : /* @__PURE__ */ React.createElement(
       "button",
       {
         onClick: runCompressionTest,
         disabled: !canInspectPhysicalCar,
         className: "w-full py-2 bg-amber-600 hover:bg-amber-500 text-slate-950 font-black rounded-xl text-[11px] active:scale-95 transition disabled:opacity-40"
       },
-      "\u0418\u0437\u043C\u0435\u0440\u0438\u0442\u044C \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044E (800 \u20BD)"
+      activeCar?.compressionDraft ? "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u0437\u0430\u043C\u0435\u0440" : "\u0418\u0437\u043C\u0435\u0440\u0438\u0442\u044C \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044E (1 000 \u20BD)"
     )) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-4 gap-1.5" }, [1, 2, 3, 4].map((cylinder) => /* @__PURE__ */ React.createElement("button", { key: cylinder, onClick: () => inspectCylinder(cylinder), disabled: !canUseEndoscope, className: `py-1.5 rounded-lg border text-[10px] font-mono disabled:opacity-40 ${endoscopeInspection.cylinder === cylinder ? "bg-emerald-950 border-emerald-400 text-emerald-300" : "bg-slate-950 border-slate-800 text-slate-400"}` }, "\u0426\u0438\u043B. #", cylinder))), /* @__PURE__ */ React.createElement(
       BorescopeViewer,
       {
@@ -24332,7 +26016,7 @@ function App() {
           const hasP00162 = (targetCar.obdErrors || []).some((e) => e && e.code === "P0016");
           const hasP0300 = (targetCar.obdErrors || []).some((e) => e && e.code === "P0300");
           const timingFault2 = targetCar.hidden?.engineFault;
-          const hasScoring = Boolean(targetCar.hasCylinderScuffs || targetCar.hidden?.cylinderScoring?.some?.(Boolean));
+          const hasScoring = Boolean(targetCar.hasCylinderScuffs || targetCar.hasRingsWear || targetCar.hidden?.cylinderScoring?.some?.(Boolean) || targetCar.hidden?.pistonRings?.some?.(Boolean));
           const rodFault = targetCar.hasRodKnock || targetCar.engineDefect === "rod_knock" || timingFault2 === "rod_knock";
           if (hasP0300 && (hasScoring || rodFault)) {
             if (hasScoring) {
@@ -24439,14 +26123,22 @@ function App() {
             className: "shrink-0 px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 rounded-xl text-[11px] font-bold transition active:scale-95"
           },
           "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C (1 500 \u20BD)"
-        )) : null, targetCar.tier === "budget" && /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950 border border-slate-800 rounded-2xl space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-slate-200 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-gauge-high text-amber-400" }), /* @__PURE__ */ React.createElement("span", null, "\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-500 font-mono" }, "\u0426\u041F\u0413 / \u043A\u043B\u0430\u043F\u0430\u043D\u044B")), targetCar.compressionChecked && Array.isArray(targetCar.compressionData) ? /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] font-mono" }, targetCar.compressionData.map((d) => /* @__PURE__ */ React.createElement("div", { key: d.cylinder, className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-500" }, "\u0426\u0438\u043B. #", d.cylinder), /* @__PURE__ */ React.createElement("span", { className: d.status === "critical" ? "text-rose-300 font-bold" : d.status === "low" ? "text-amber-300 font-bold" : "text-emerald-300" }, d.bar.toFixed(1), " \u0431\u0430\u0440")))) : /* @__PURE__ */ React.createElement(
+        )) : null, targetCar.hasRingsWear === true && /* @__PURE__ */ React.createElement("div", { className: "bg-amber-950/40 border border-amber-500/40 p-3 rounded-2xl space-y-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-amber-300 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-circle-notch text-amber-400" }), /* @__PURE__ */ React.createElement("span", null, "\u0418\u0437\u043D\u043E\u0441 / \u0437\u0430\u043B\u0435\u0433\u0430\u043D\u0438\u0435 \u043F\u043E\u0440\u0448\u043D\u0435\u0432\u044B\u0445 \u043A\u043E\u043B\u0435\u0446")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-amber-400/80 font-mono" }, "\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400" }, "\u0417\u0430\u043C\u0435\u0440 \u0441 \u043C\u0430\u0441\u043B\u043E\u043C \u043F\u043E\u043A\u0430\u0437\u0430\u043B \u0440\u043E\u0441\u0442 \u0434\u0430\u0432\u043B\u0435\u043D\u0438\u044F \u2014 \u043A\u043E\u043B\u044C\u0446\u0430\u043C \u043D\u0443\u0436\u043D\u0430 \u0440\u0430\u0441\u043A\u043E\u043A\u0441\u043E\u0432\u043A\u0430 \u0438\u043B\u0438 \u0437\u0430\u043C\u0435\u043D\u0430. \u041A\u0430\u043F\u0440\u0435\u043C\u043E\u043D\u0442 \u0426\u041F\u0413 \u0443\u0441\u0442\u0440\u0430\u043D\u044F\u0435\u0442 \u0438 \u0437\u0430\u043B\u0435\u0433\u0430\u043D\u0438\u0435 \u043A\u043E\u043B\u0435\u0446, \u0438 \u0437\u0430\u0434\u0438\u0440\u044B \u0433\u0438\u043B\u044C\u0437."), (player.equipment?.garageTier || 0) < 3 ? /* @__PURE__ */ React.createElement("button", { disabled: true, className: "w-full py-2 bg-slate-900 border border-slate-800 text-slate-500 font-bold rounded-xl text-xs cursor-not-allowed flex items-center justify-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-lock text-rose-400" }), /* @__PURE__ */ React.createElement("span", null, "\u041A\u0430\u043F\u0440\u0435\u043C\u043E\u043D\u0442 \u0426\u041F\u0413 (~", getCylinderRepairCost(targetCar, player).toLocaleString(), " \u20BD)")) : /* @__PURE__ */ React.createElement(
+          "button",
+          {
+            onClick: () => repairCylinderScoring(targetCar.id),
+            className: "w-full py-2 bg-gradient-to-r from-amber-600 to-orange-700 hover:from-amber-500 hover:to-orange-600 text-slate-950 font-bold rounded-xl text-xs active:scale-95 transition flex items-center justify-center gap-1.5"
+          },
+          /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-wrench" }),
+          /* @__PURE__ */ React.createElement("span", null, "\u041A\u0430\u043F\u0440\u0435\u043C\u043E\u043D\u0442 \u0426\u041F\u0413: \u043A\u043E\u043B\u044C\u0446\u0430/\u0433\u0438\u043B\u044C\u0437\u044B (~", getCylinderRepairCost(targetCar, player).toLocaleString(), " \u20BD)")
+        )), targetCar.tier === "budget" && /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950 border border-slate-800 rounded-2xl space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-slate-200 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-gauge-high text-amber-400" }), /* @__PURE__ */ React.createElement("span", null, "\u041A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u043E\u043C\u0435\u0442\u0440")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-500 font-mono" }, "\u0426\u041F\u0413 / \u043A\u043B\u0430\u043F\u0430\u043D\u044B")), targetCar.compressionChecked && Array.isArray(targetCar.compressionData) ? /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] font-mono" }, targetCar.compressionData.map((d) => /* @__PURE__ */ React.createElement("div", { key: d.cylinder, className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-500" }, "\u0426\u0438\u043B. #", d.cylinder), /* @__PURE__ */ React.createElement("span", { className: d.status === "critical" ? "text-rose-300 font-bold" : d.status === "low" ? "text-amber-300 font-bold" : "text-emerald-300" }, d.bar !== null && d.bar !== void 0 ? d.bar.toFixed(1) : "\u2014", d.wet !== null && d.wet !== void 0 ? ` \u2192 ${d.wet.toFixed(1)} \u0441 \u043C\u0430\u0441\u043B\u043E\u043C` : " \u0431\u0430\u0440")))) : /* @__PURE__ */ React.createElement(
           "button",
           {
             onClick: () => runWorkbenchDefectInspection(targetCar.id, "compression"),
             className: "w-full py-2 bg-amber-600/20 hover:bg-amber-600 border border-amber-500/40 text-amber-300 hover:text-slate-950 font-bold rounded-xl text-[11px] active:scale-95 transition"
           },
-          "\u0418\u0437\u043C\u0435\u0440\u0438\u0442\u044C \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044E (800 \u20BD)"
-        )), targetCar.hasEmulsion === true ? /* @__PURE__ */ React.createElement("div", { className: "bg-rose-950/40 border border-rose-500/40 p-3 rounded-2xl space-y-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-rose-300 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-droplet text-rose-400" }), /* @__PURE__ */ React.createElement("span", null, "\u0414\u0435\u0444\u0435\u043A\u0442 \u0413\u0411\u0426: \u044D\u043C\u0443\u043B\u044C\u0441\u0438\u044F / \u043F\u0440\u043E\u0433\u0430\u0440 \u043F\u0440\u043E\u043A\u043B\u0430\u0434\u043A\u0438")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-rose-400/80 font-mono" }, "\u0429\u0443\u043F \u043C\u0430\u0441\u043B\u0430")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400" }, "\u0410\u043D\u0442\u0438\u0444\u0440\u0438\u0437 \u043F\u043E\u043F\u0430\u0434\u0430\u0435\u0442 \u0432 \u043C\u0430\u0441\u043B\u044F\u043D\u044B\u0435 \u043A\u0430\u043D\u0430\u043B\u044B (\u0431\u0435\u043B\u0430\u044F \u044D\u043C\u0443\u043B\u044C\u0441\u0438\u044F). \u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u0434\u0435\u043C\u043E\u043D\u0442\u0430\u0436 \u0413\u0411\u0426, \u0448\u043B\u0438\u0444\u043E\u0432\u043A\u0430 \u043F\u0440\u0438\u0432\u0430\u043B\u043E\u0447\u043D\u043E\u0439 \u043F\u043B\u043E\u0441\u043A\u043E\u0441\u0442\u0438 \u0438 \u0437\u0430\u043C\u0435\u043D\u0430 \u043F\u0440\u043E\u043A\u043B\u0430\u0434\u043A\u0438."), (player.equipment?.garageTier || 0) < 3 ? /* @__PURE__ */ React.createElement("div", { className: "space-y-1" }, /* @__PURE__ */ React.createElement(
+          targetCar.compressionDraft ? "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u0437\u0430\u043C\u0435\u0440" : "\u0418\u0437\u043C\u0435\u0440\u0438\u0442\u044C \u043A\u043E\u043C\u043F\u0440\u0435\u0441\u0441\u0438\u044E (1 000 \u20BD)"
+        ), Array.isArray(targetCar.compressionResult?.tags) && targetCar.compressionResult.tags.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "text-[9px] text-slate-400 leading-snug" }, targetCar.compressionResult.tags.join("; "))), targetCar.hasEmulsion === true ? /* @__PURE__ */ React.createElement("div", { className: "bg-rose-950/40 border border-rose-500/40 p-3 rounded-2xl space-y-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-rose-300 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-droplet text-rose-400" }), /* @__PURE__ */ React.createElement("span", null, "\u0414\u0435\u0444\u0435\u043A\u0442 \u0413\u0411\u0426: \u044D\u043C\u0443\u043B\u044C\u0441\u0438\u044F / \u043F\u0440\u043E\u0433\u0430\u0440 \u043F\u0440\u043E\u043A\u043B\u0430\u0434\u043A\u0438")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-rose-400/80 font-mono" }, "\u0429\u0443\u043F \u043C\u0430\u0441\u043B\u0430")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400" }, "\u0410\u043D\u0442\u0438\u0444\u0440\u0438\u0437 \u043F\u043E\u043F\u0430\u0434\u0430\u0435\u0442 \u0432 \u043C\u0430\u0441\u043B\u044F\u043D\u044B\u0435 \u043A\u0430\u043D\u0430\u043B\u044B (\u0431\u0435\u043B\u0430\u044F \u044D\u043C\u0443\u043B\u044C\u0441\u0438\u044F). \u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u0434\u0435\u043C\u043E\u043D\u0442\u0430\u0436 \u0413\u0411\u0426, \u0448\u043B\u0438\u0444\u043E\u0432\u043A\u0430 \u043F\u0440\u0438\u0432\u0430\u043B\u043E\u0447\u043D\u043E\u0439 \u043F\u043B\u043E\u0441\u043A\u043E\u0441\u0442\u0438 \u0438 \u0437\u0430\u043C\u0435\u043D\u0430 \u043F\u0440\u043E\u043A\u043B\u0430\u0434\u043A\u0438."), (player.equipment?.garageTier || 0) < 3 ? /* @__PURE__ */ React.createElement("div", { className: "space-y-1" }, /* @__PURE__ */ React.createElement(
           "button",
           {
             disabled: true,
@@ -27256,7 +28948,16 @@ ${url}`;
         className: "py-2.5 px-3 rounded-xl bg-transparent hover:bg-slate-800/60 text-slate-400 font-bold text-xs transition active:scale-95 border border-slate-800"
       },
       "\u041D\u0435 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u0442\u044C"
-    )))), /* @__PURE__ */ React.createElement(
+    )))), compressionGame && /* @__PURE__ */ React.createElement(
+      CompressionGameModal,
+      {
+        game: compressionGame,
+        onClose: () => setCompressionGame(null),
+        onDraft: handleCompressionDraft,
+        onComplete: handleCompressionComplete,
+        onJumpStart: handleCompressionJumpStart
+      }
+    ), /* @__PURE__ */ React.createElement(
       EnergyStatementModal,
       {
         isOpen: energyStatementState.isOpen,
