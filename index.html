@@ -14839,9 +14839,10 @@
       const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
       const [isExitGameModalOpen, setIsExitGameModalOpen] = useState(false);
       // Модалка «Оставьте отзыв в RuStore»: 1 раз, уровни 3–6, после закрытия чека дня.
-      // Награды за сам отзыв нет: приложение не может проверить факт публикации,
-      // а «бонус за открытие магазина» был бы эксплойтом и стимулированием отзывов.
+      // Награда одна на сейв (флаг reviewAskState: 'rewarded'); факт публикации
+      // приложение проверить не может, поэтому награда фактически за переход в RuStore.
       const [reviewAskOpen, setReviewAskOpen] = useState(false);
+      const [reviewStoreOpened, setReviewStoreOpened] = useState(false);
       const [exportSaveModalOpen, setExportSaveModalOpen] = useState(false);
       const [exportSaveCode, setExportSaveCode] = useState('');
       const [importSaveModalOpen, setImportSaveModalOpen] = useState(false);
@@ -17268,8 +17269,8 @@
       const isAdCoolingDown = () => Date.now() - lastAdAtRef.current < AD_COOLDOWN_MS;
       const adCooldownLeftSec = () => Math.max(0, Math.ceil((AD_COOLDOWN_MS - (Date.now() - lastAdAtRef.current)) / 1000));
 
-      // Просьба об отзыве в RuStore: показываем после закрытия чека дня, уровни 3–6.
-      // Без награды: нажимать «Оценить» можно один раз, дальше не дёргаем.
+      // Просьба об отзыве в RuStore: показываем после закрытия чека дня, уровни 3–6,
+      // награда +20 000 ₽ и +1 SP — строго один раз на профиль.
       const maybeShowReviewAsk = () => {
         const p = playerRef.current;
         if (!p || !p.hasCompletedIntro) return;
@@ -17277,20 +17278,32 @@
         const lvl = Number(p.level) || 1;
         if (lvl < 3 || lvl > 6) return;
         const st = p.reviewAskState;
-        if (st === 'rewarded' || st === 'never' || st === 'opened') return;
+        if (st === 'rewarded' || st === 'never') return;
         if (st === 'later' && (Number(p.day) || 1) <= (Number(p.reviewAskDay) || 0)) return;
+        setReviewStoreOpened(false);
         setReviewAskOpen(true);
       };
       const openReviewStore = () => {
         if (sfx?.playTap) sfx.playTap();
-        setPlayer(prev => ({ ...prev, reviewAskState: 'opened' }));
-        setReviewAskOpen(false);
         if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
           window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'OPEN_REVIEW' }));
         } else {
           try { window.open('https://www.rustore.ru/catalog/app/com.baryga.game', '_blank'); } catch (_) {}
         }
-        showPush('Спасибо за поддержку!', 'Если оставите отзыв в RuStore — это очень поможет игре.');
+        setReviewStoreOpened(true);
+      };
+      const claimReviewReward = () => {
+        if (sfx?.playSuccess) sfx.playSuccess();
+        setPlayer(prev => ({
+          ...prev,
+          cash: (prev.cash || 0) + 20000,
+          skillPoints: Math.min(getMaxSkillPointsPool(), (prev.skillPoints || 0) + 1),
+          reviewAskState: 'rewarded'
+        }));
+        addBankRecord('income', 'Бонус за отзыв в RuStore', 20000, 'other');
+        setReviewAskOpen(false);
+        setReviewStoreOpened(false);
+        showPush('Спасибо за поддержку!', '+20 000 ₽ и +1 очко навыков начислено.');
       };
       const postponeReviewAsk = () => {
         if (sfx?.playTap) sfx.playTap();
@@ -38428,17 +38441,32 @@
                   </div>
 
                   <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800 text-xs text-slate-300 leading-relaxed">
-                    Оставьте отзыв в RuStore — для одиночного разработчика это лучшая мотивация и шанс быть замеченным. Без наград и условий: просто по-человечески, если игра зашла.
+                    Оставьте отзыв в RuStore — для одиночного разработчика это лучшая мотивация и шанс быть замеченным.
+                    В благодарность: <span className="text-emerald-400 font-bold">+20 000 ₽</span> и <span className="text-amber-400 font-bold">+1 очко навыков</span> (один раз на профиль).
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={openReviewStore}
-                    className="w-full py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black rounded-2xl text-xs flex items-center justify-center gap-2 active:scale-95 shadow-lg shadow-amber-950/40 transition"
-                  >
-                    <i className="fa-solid fa-arrow-up-right-from-square"></i>
-                    <span>Оценить в RuStore</span>
-                  </button>
+                  {!reviewStoreOpened ? (
+                    <button
+                      type="button"
+                      onClick={openReviewStore}
+                      className="w-full py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black rounded-2xl text-xs flex items-center justify-center gap-2 active:scale-95 shadow-lg shadow-amber-950/40 transition"
+                    >
+                      <i className="fa-solid fa-arrow-up-right-from-square"></i>
+                      <span>Оценить в RuStore</span>
+                    </button>
+                  ) : (
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={claimReviewReward}
+                        className="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black rounded-2xl text-xs flex items-center justify-center gap-2 active:scale-95 shadow-lg shadow-emerald-950/40 transition"
+                      >
+                        <i className="fa-solid fa-gift"></i>
+                        <span>Забрать награду</span>
+                      </button>
+                      <p className="text-center text-[10px] text-slate-500">Спасибо! Награда ждёт, даже если отложите отзыв.</p>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 gap-2">
                     <button

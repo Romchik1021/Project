@@ -76,6 +76,7 @@
 - fix(ads): `YandexAdsModule` — второй `showRewarded` по тому же placement получает `E_BUSY`, pending Promise больше не перезаписывается; `showing` снимается на всех исходах показа.
 - fix(security): WebView — разбор URL и точное сравнение hostname (без `startsWith`), allowlist для `OPEN_OAUTH` (только `oauth.yandex.ru`/`login.yandex.ru`/`oauth.telegram.org`/`t.me`), `allowFileAccessFromFileURLs=false`; `allowUniversalAccessFromFileURLs` оставлен для облачных fetch с file-origin.
 - fix(review): убран эксплойт «награда за открытие RuStore» — просьба об отзыве без награды, после перехода не дёргает (`reviewAskState: opened`).
+- fix(review): возвращена награда за отзыв (+20 000 ₽ и +1 очко навыков, один раз на профиль, `reviewAskState: rewarded`) по просьбе; факт публикации не проверяется, награда фактически за переход в RuStore.
 - chore(cloud): `save.js` пишет серверную предыдущую копию `saves/<userKey>.prev.json` перед перезаписью; задеплоено.
 - chore(ci): добавлен GitHub Actions workflow (XML-манифест, `node --check` cloud functions, `check_undeclared`, `sync_assets` + проверка синхронизации, зеркало сайта, `release_smoke`); `release_smoke.js` — портативные пути, `check_undeclared` — глобал `Ya`; README обновлён (1.0.8/123, ссылки).
 
