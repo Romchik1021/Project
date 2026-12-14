@@ -20,7 +20,8 @@
 - docs: AGENTS/HANDOVER — мост `CLOUD_FETCH`, WebView-флаги, lifecycle и Telegram-лимиты; README — актуальные счётчики проверок.
 - chore(cloud): `save.js` пишет серверную предыдущую копию `saves/<userKey>.prev.json` перед перезаписью; задеплоено.
 - chore(ci): добавлен GitHub Actions workflow (XML-манифест, `node --check` cloud functions, `check_undeclared`, `sync_assets` + проверка синхронизации, зеркало сайта, `release_smoke`); `release_smoke.js` — портативные пути, `check_undeclared` — глобал `Ya`; README обновлён (1.0.8/123, ссылки).
-- chore(release): пересобраны APK/AAB 1.0.8 (129) — AAB SHA-256 `77B66B54…` (51 484 854 Б), APK `B839AF13…` (106 727 004 Б); versionCode 129, versionName 1.0.8.
+- chore(release): пересобраны APK/AAB 1.0.8 (129) — AAB SHA-256 `26BCE7E8…` (51 484 910 Б), APK `F31E581E…` (106 727 956 Б); versionCode 129, versionName 1.0.8.
+- fix(ui): переписано описание компрессометра на осмотре — без «эндоскоп не окупается» и «без прибора»; блок для бюджеток называется «Проверка ЦПГ», понятнее про грубые дефекты и условия эндоскопа.
 
 ## [1.0.8] — 2026-12-11 (123)
 

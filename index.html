@@ -20759,7 +20759,7 @@
 
       const inspectCylinder = (cylinder, view = endoscopeInspection.view) => {
         if (isBudgetTier) {
-          showPush('Эндоскоп не окупается', 'Для бюджетного класса эндоскопия не окупается: шанс задиров ~3% на цилиндр. Используйте компрессометр на осмотре и щуп/стетоскоп.');
+          showPush('Для бюджетного класса — компрессометр', 'Эндоскоп здесь не предусмотрен: проверьте ЦПГ и клапаны компрессометром (800 ₽), а также щупом и стетоскопом.');
           return;
         }
         if (!canUseEndoscope) {
@@ -20778,7 +20778,7 @@
 
       const captureEndoscopeFrame = (defectType = null, viewOverride = null) => {
         if (isBudgetTier) {
-          showPush('Эндоскоп не окупается', 'Для бюджетного класса эндоскопия не окупается: шанс задиров ~3% на цилиндр. Используйте компрессометр на осмотре и щуп/стетоскоп.');
+          showPush('Для бюджетного класса — компрессометр', 'Эндоскоп здесь не предусмотрен: проверьте ЦПГ и клапаны компрессометром (800 ₽), а также щупом и стетоскопом.');
           return;
         }
         if (!canUseEndoscope) {
@@ -30082,17 +30082,17 @@
                       <div className="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-3">
 
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5"><i className="fa-solid fa-camera-rotate text-emerald-400"></i><span>Эндоскопия ЦПГ</span></span>
-                          <span className="text-[9px] font-mono text-emerald-400">{activeCar?.tier === 'budget' ? 'Не требуется' : 'HD 5.5 мм'}</span>
+                          <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5"><i className="fa-solid fa-camera-rotate text-emerald-400"></i><span>{activeCar?.tier === 'budget' ? 'Проверка ЦПГ' : 'Эндоскопия ЦПГ'}</span></span>
+                          <span className="text-[9px] font-mono text-emerald-400">{activeCar?.tier === 'budget' ? 'Компрессометр' : 'HD 5.5 мм'}</span>
                         </div>
                         {activeCar?.tier === 'budget' ? (
                           <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800 text-[11px] text-slate-400 space-y-2">
                             <div className="text-amber-400 font-bold flex items-center gap-1.5">
                               <i className="fa-solid fa-gauge-high"></i>
-                              <span>Эндоскоп не окупается — компрессометр</span>
+                              <span>Компрессометр вместо эндоскопа</span>
                             </div>
                             <div>
-                              У бюджетных чугунных моторов задиры редки (~3 % на цилиндр), а полный эндоскоп с 12 фото — дорогое удовольствие. Быстрая проверка ЦПГ и клапанов: 4 замера компрессии без прибора.
+                              На бюджетных моторах задиры — редкость, а возиться с полным эндоскопом из 12 кадров в этом классе не принято. Четыре замера компрессии покажут главное: задиры гильз, неплотные клапаны и сильную закоксовку поршней.
                             </div>
                             {activeCar?.compressionChecked && Array.isArray(activeCar.compressionData) ? (
                               <div className="space-y-1">
@@ -30104,7 +30104,7 @@
                                     </span>
                                   </div>
                                 ))}
-                                <div className="text-[9px] text-slate-500 leading-snug">Компрессометр ловит только грубые дефекты. Точную картину задиров даёт эндоскоп (доступен с класса Comfort).</div>
+                                <div className="text-[9px] text-slate-500 leading-snug">Компрессометр видит грубые дефекты; тонкую картину по стенкам даёт эндоскоп — он доступен на авто классом выше, с 3 уровня и при наличии прибора.</div>
                               </div>
                             ) : (
                               <button
