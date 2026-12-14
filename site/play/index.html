@@ -5090,9 +5090,9 @@
     }
 
     const CITIES_DB = [
-      { id: 'nsk', name: 'Новосибирск', dist: 3226, minLvl: 4, lat: 55.0084, lon: 82.9357 },
-      { id: 'omsk', name: 'Омск', dist: 2577, minLvl: 3, lat: 54.9885, lon: 73.3242 },
-      { id: 'krs', name: 'Красноярск', dist: 4001, minLvl: 4, lat: 56.0153, lon: 92.8932 },
+      { id: 'nsk', name: 'Новосибирск', dist: 3226, minLvl: 1, lat: 55.0084, lon: 82.9357 },
+      { id: 'omsk', name: 'Омск', dist: 2577, minLvl: 1, lat: 54.9885, lon: 73.3242 },
+      { id: 'krs', name: 'Красноярск', dist: 4001, minLvl: 2, lat: 56.0153, lon: 92.8932 },
       { id: 'ekb', name: 'Екатеринбург', dist: 1664, minLvl: 2, lat: 56.8389, lon: 60.6057 },
       { id: 'sam', name: 'Самара', dist: 1095, minLvl: 2, lat: 53.1959, lon: 50.1002 },
       { id: 'kzn', name: 'Казань', dist: 830, minLvl: 1, lat: 55.8304, lon: 49.0661 },
@@ -5102,10 +5102,10 @@
       { id: 'tver', name: 'Тверь', dist: 182, minLvl: 1, lat: 56.8587, lon: 35.9176 },
       { id: 'spb', name: 'Санкт-Петербург', dist: 706, minLvl: 1, lat: 59.9343, lon: 30.3351 },
       { id: 'krd', name: 'Краснодар', dist: 1348, minLvl: 2, lat: 45.0355, lon: 38.9754 },
-      { id: 'nvr', name: 'Новороссийск', dist: 1493, minLvl: 2, lat: 44.7154, lon: 37.7619 },
-      { id: 'blg', name: 'Благовещенск', dist: 7560, minLvl: 6, lat: 50.2796, lon: 127.5405 },
-      { id: 'khb', name: 'Хабаровск', dist: 8244, minLvl: 6, lat: 48.4827, lon: 135.0838 },
-      { id: 'vld', name: 'Владивосток', dist: 8715, minLvl: 6, lat: 43.1155, lon: 131.8855 },
+      { id: 'nvr', name: 'Новороссийск', dist: 1493, minLvl: 1, lat: 44.7154, lon: 37.7619 },
+      { id: 'blg', name: 'Благовещенск', dist: 7560, minLvl: 2, lat: 50.2796, lon: 127.5405 },
+      { id: 'khb', name: 'Хабаровск', dist: 8244, minLvl: 1, lat: 48.4827, lon: 135.0838 },
+      { id: 'vld', name: 'Владивосток', dist: 8715, minLvl: 1, lat: 43.1155, lon: 131.8855 },
     ];
 
     function resolveCityIdentityStrict(value) {
@@ -5203,7 +5203,7 @@
     }
 
     const APP_VERSION = '1.0.8';
-    const APP_VERSION_CODE = 130;
+    const APP_VERSION_CODE = 131;
     // В релизной сборке dev-панель недоступна даже по PIN. Для отладки поставить true.
     const DEV_PANEL_ENABLED = false;
 
@@ -5643,6 +5643,14 @@
       const city = typeof resolveCityIdentityStrict === 'function' ? resolveCityIdentityStrict(cityName) : null;
       if (!city || city.name !== farm.cityName) return 0;
       return Math.max(0, Math.min(4, (Number(farm.days) || 1) - 1));
+    }
+
+    // Единый множитель скорости сбыта: спрос города × горячая точка ÷ вычерпанность.
+    // Используется и в оценке экспозиции, и в лид-днях, и в реальных ночных звонках.
+    function getSaleDemandMod(car, cityName) {
+      const tier = car?.tier || car?.category || 'budget';
+      const city = cityName || car?.currentCity || car?.city || '';
+      return getCityDemandMod(city) * getHotSpotDemandBonus(city, tier) / (1 + getFarmFatigue(city) * 0.05);
     }
 
     const EQUIP_PRICES = {
@@ -8970,7 +8978,7 @@
 
       // Региональный спрос, горячие точки и «вычерпанность» рынка влияют на скорость сбыта
       const dealCity = car?.currentCity || car?.city || '';
-      const demandMod = getCityDemandMod(dealCity) * getHotSpotDemandBonus(dealCity, tier) / (1 + getFarmFatigue(dealCity) * 0.05);
+      const demandMod = getSaleDemandMod(car, dealCity);
       if (demandMod !== 1) {
         estimatedSeconds = Math.max(8, Math.round(estimatedSeconds / demandMod));
         callChancePerTick = Math.min(0.9, callChancePerTick * demandMod);
@@ -8992,7 +9000,7 @@
 
     // Сколько игровых дней машина может висеть на продаже до первого звонка.
     // Это не таймер и не показывается игроку: объявление просто живёт своей жизнью.
-    function getListingLeadDays(car, playerLevel = 1, homeCluster = '') {
+    function getListingLeadDays(car, playerLevel = 1, homeCluster = '', deterministic = false) {
       const tier = car?.tier || car?.category || 'budget';
       const baseDays = {
         budget: 1,
@@ -9020,13 +9028,12 @@
       if (car?.isPromoted) days = Math.max(1, days - 1);
       if (homeCluster === 'central') days = Math.max(1, days - 1);
 
-      // Региональный спрос и горячие точки ускоряют/тормозят первый звонок
+      // Региональный спрос, горячие точки и вычерпанность рынка ускоряют/тормозят первый звонок
       const leadCity = car?.currentCity || car?.city || '';
-      const leadDemand = getCityDemandMod(leadCity) * getHotSpotDemandBonus(leadCity, tier);
-      if (leadDemand > 1) days = Math.max(1, Math.round(days / leadDemand));
-      else if (leadDemand < 1) days += 1;
-
-      return Math.max(1, days + Math.floor(Math.random() * 2));
+      const leadDemand = getSaleDemandMod(car, leadCity);
+      if (leadDemand > 0) days = days / leadDemand;
+      days += deterministic ? 0.5 : Math.floor(Math.random() * 2);
+      return Math.max(0.5, Math.round(days * 10) / 10);
     }
 
     function getSearchKeyword(make, model) {
@@ -9537,10 +9544,10 @@
 
     function generateTimeCapsuleCar(cityName) {
       const retroModels = [
-        { make: 'Vzlet', model: 'Classic 07', year: 1988, ask: 120000, val: 290000, color: '#dc2626', engine: '1.5 МТ (72 л.с.)' },
-        { make: 'BF', model: 'Beatles 1965', year: 1985, ask: 180000, val: 420000, color: '#0ea5e9', engine: '2.4 МТ (90 л.с.)' },
-        { make: 'RUNE', model: 'Cheburek 2101', year: 1979, ask: 95000, val: 260000, color: '#eab308', engine: '1.2 МТ (64 л.с.)' },
-        { make: 'Obey', model: '80 B4 1996', year: 1989, ask: 190000, val: 380000, color: '#334155', engine: '1.8 МТ (90 л.с.)' }
+        { make: 'Vzlet', model: 'Classic 07', year: 1988, val: 290000, color: '#dc2626', engine: '1.5 МТ (72 л.с.)' },
+        { make: 'BF', model: 'Beatles 1965', year: 1985, val: 420000, color: '#0ea5e9', engine: '2.4 МТ (90 л.с.)' },
+        { make: 'RUNE', model: 'Cheburek 2101', year: 1979, val: 260000, color: '#eab308', engine: '1.2 МТ (64 л.с.)' },
+        { make: 'Obey', model: '80 B4 1996', year: 1989, val: 380000, color: '#334155', engine: '1.8 МТ (90 л.с.)' }
       ];
       const choice = retroModels[Math.floor(Math.random() * retroModels.length)];
       const askPrice = Math.round((choice.val * 0.85) / 1000) * 1000;
@@ -9602,9 +9609,9 @@
 
     function generateAviationLuxuryCar(cityName) {
       const vipModels = [
-        { make: 'Pfister', model: '811 Turbo S 2021', year: 2021, ask: 6800000, val: 9200000, color: '#38bdf8', engine: '3.8 PDK (650 л.с.)' },
-        { make: 'Ubermacht', model: 'W4 F82', year: 2018, ask: 5400000, val: 7800000, color: '#0284c7', engine: '4.4 AT (600 л.с.)' },
-        { make: 'Benefactor', model: 'ASG P-One', year: 2022, ask: 8200000, val: 12600000, color: '#94a3b8', engine: '4.0 V8 Biturbo (585 л.с.)' }
+        { make: 'Pfister', model: '811 Turbo S 2021', year: 2021, val: 9200000, color: '#38bdf8', engine: '3.8 PDK (650 л.с.)' },
+        { make: 'Ubermacht', model: 'W4 F82', year: 2018, val: 7800000, color: '#0284c7', engine: '4.4 AT (600 л.с.)' },
+        { make: 'Benefactor', model: 'ASG P-One', year: 2022, val: 12600000, color: '#94a3b8', engine: '4.0 V8 Biturbo (585 л.с.)' }
       ];
       const choice = vipModels[Math.floor(Math.random() * vipModels.length)];
       const askPrice = Math.round((choice.val * 0.92) / 1000) * 1000;
@@ -20215,6 +20222,65 @@
         }
       }, [player.cash, player.soldCount, player.rep, player.garageCapacity, player.subscribers, player.boughtCities, player.originalRepairsCount, player.contractsCompleted, player.equipment, player.collectedCars]);
 
+      // P1 F4: поездка, пересекающая полночь, должна проходить ночной аудит.
+      // Раньше addTime лишь двигал день/час, а аренда, стоянка, проценты,
+      // прибытие автовозов и ночной детейлинг оставались необработанными.
+      const advanceTravelTime = (mins, label = '') => {
+        const lp = playerRef.current || player;
+        const totalMinutes = (Number(lp.hour) || 0) * 60 + (Number(lp.minute) || 0) + Math.max(0, mins);
+        const nights = Math.floor(totalMinutes / (24 * 60));
+        const startDay = Number(lp.day) || 1;
+        if (nights <= 0) {
+          setPlayer(p => ({ ...p, hour: Math.floor(totalMinutes / 60), minute: totalMinutes % 60 }));
+          return null;
+        }
+        let cashNow = Number(lp.cash) || 0;
+        let debtNow = Number(lp.debt) || 0;
+        let currentGarage = (garageRef.current || garage || []).map(car => ({ ...car }));
+        let currentDeliveries = Array.isArray(deliveriesRef.current) ? deliveriesRef.current : (Array.isArray(deliveries) ? deliveries : []);
+        const currentBranches = branchesRef.current || branches || {};
+        const summary = {
+          nights: 0, startDay, endDay: startDay + nights,
+          rent: 0, remoteBranchesRent: 0, holdingFee: 0, loanInterest: 0, blogIncome: 0,
+          carrierCashDelta: 0, detailingCost: 0, incidents: [], arrived: [], detailingActions: []
+        };
+        for (let i = 1; i <= nights; i++) {
+          const nightDay = startDay + i;
+          const nightPlayer = { ...lp, cash: cashNow, debt: debtNow, bankLoan: debtNow, garageCars: currentGarage, branches: currentBranches };
+          const overnight = BALANCE_CONFIG.calculateOvernightDeductions(nightPlayer);
+          if (overnight.rent > 0) addBankRecord('expense', `Аренда гаража (ночь в пути, день ${nightDay})`, overnight.rent, 'other');
+          if (overnight.remoteBranchesRent > 0) addBankRecord('expense', `Аренда филиалов (ночь в пути, день ${nightDay})`, overnight.remoteBranchesRent, 'other');
+          if (overnight.holdingFee > 0) addBankRecord('expense', `Стоянка автопарка (ночь в пути, день ${nightDay})`, overnight.holdingFee, 'other');
+          if (overnight.loanInterest > 0) addBankRecord('expense', `Проценты по кредиту (ночь в пути, день ${nightDay})`, overnight.loanInterest, 'other');
+          if (overnight.blogIncome > 0) addBankRecord('income', `Доход от блога (ночь в пути, день ${nightDay})`, overnight.blogIncome, 'other');
+          summary.rent += overnight.rent; summary.remoteBranchesRent += overnight.remoteBranchesRent;
+          summary.holdingFee += overnight.holdingFee; summary.loanInterest += overnight.loanInterest; summary.blogIncome += overnight.blogIncome;
+
+          const transit = processCarrierTransitNight(currentDeliveries, currentGarage, nightPlayer, nightDay);
+          (transit.bankRecords || []).forEach(rec => addBankRecord(rec.type, rec.desc, rec.amount, rec.category || 'other'));
+          summary.carrierCashDelta += Number(transit.cashDelta) || 0;
+          summary.incidents.push(...(transit.incidents || []));
+          summary.arrived.push(...(transit.arrivingDeliveries || []));
+
+          const cashAfterTransit = cashNow + overnight.netFlow + (Number(transit.cashDelta) || 0);
+          const detailing = processBranchDetailingNight(currentBranches, transit.finalGarage || currentGarage, { cash: cashAfterTransit });
+          (detailing.bankRecords || []).forEach(rec => addBankRecord(rec.type, rec.desc, rec.amount, rec.category || 'repairs'));
+          summary.detailingCost += Number(detailing.totalCost) || 0;
+          summary.detailingActions.push(...(detailing.detailingActions || []));
+
+          currentGarage = detailing.updatedGarage || transit.finalGarage || currentGarage;
+          currentDeliveries = transit.remainingDeliveries || currentDeliveries;
+          const cashAfterNight = cashAfterTransit - (Number(detailing.totalCost) || 0);
+          if (cashAfterNight < 0) { debtNow += -cashAfterNight; cashNow = 0; } else { cashNow = cashAfterNight; }
+          summary.nights += 1;
+        }
+        const dayMinutes = totalMinutes % (24 * 60);
+        setPlayer(p => ({ ...p, day: startDay + nights, hour: Math.floor(dayMinutes / 60), minute: dayMinutes % 60, cash: cashNow, debt: debtNow }));
+        setGarage(currentGarage);
+        setDeliveries(currentDeliveries);
+        return summary;
+      };
+
       const addTime = (mins, label = '') => {
         setPlayer(p => {
           const totalMinutes = p.hour * 60 + p.minute + Math.max(0, mins);
@@ -20471,24 +20537,28 @@
 
         // 2.4. Объявления живут по игровым дням, а не по секундам.
         // В первый же день после публикации звонка может не быть — машина имеет право повисеть.
-        const listedForCall = (garageRef.current || garage || []).filter(car => car && car.isListed && !car.isSold && !car.reservedDeposit);
-        const callCandidates = listedForCall.filter(car => {
-          const listedDay = Number(car.listingDay);
-          const daysListed = Number.isFinite(listedDay) ? Math.max(0, nextD - listedDay) : 2;
-          const leadDays = Math.max(1, Number(car.listingLeadDays) || 2);
-          return daysListed >= leadDays;
-        });
+        // Лид-дни и шанс звонка считаем по актуальному спросу (город/горячая точка/вычерпанность),
+        // а не по снимку listingLeadDays на момент выставления.
+        setTimeout(() => {
+          const callPlayer = playerRef.current || player;
+          const liveGarage = garageRef.current || garage || [];
+          const listedForCall = liveGarage.filter(car => car && car.isListed && !car.isSold && !car.reservedDeposit);
+          const callCandidates = listedForCall.map(car => {
+            const listedDay = Number(car.listingDay);
+            const daysListed = Number.isFinite(listedDay) ? Math.max(0, nextD - listedDay) : 2;
+            const liveLeadDays = Math.max(0.5, Number(getListingLeadDays(car, callPlayer.level, callPlayer.homeCluster, true)) || 2);
+            return { car, daysListed, liveLeadDays, demandMod: getSaleDemandMod(car, car.currentCity || car.city || '') };
+          }).filter(item => item.daysListed >= item.liveLeadDays);
 
-        if (callCandidates.length > 0) {
-          const candidate = callCandidates[Math.floor(Math.random() * callCandidates.length)];
-          const listedDay = Number(candidate.listingDay);
-          const daysListed = Number.isFinite(listedDay) ? Math.max(0, nextD - listedDay) : 2;
-          const leadDays = Math.max(1, Number(candidate.listingLeadDays) || 2);
-          const callChance = Math.min(0.85, 0.35 + Math.max(0, daysListed - leadDays) * 0.15);
-          if (Math.random() < callChance) {
-            setTimeout(() => triggerBuyerCallForCar(candidate), 1200);
+          if (callCandidates.length > 0) {
+            const pick = callCandidates[Math.floor(Math.random() * callCandidates.length)];
+            const baseChance = Math.min(0.85, 0.35 + Math.max(0, pick.daysListed - pick.liveLeadDays) * 0.15);
+            const callChance = Math.min(0.9, baseChance * pick.demandMod);
+            if (Math.random() < callChance) {
+              setTimeout(() => triggerBuyerCallForCar(pick.car), 1200);
+            }
           }
-        }
+        }, 60);
 
         // 2.5. Разрешение броней: покупатель забирает авто за вычетом задатка
         const nextDayNum = nextD;
@@ -24849,9 +24919,13 @@
           ...p,
           travelEventKeys: [...(Array.isArray(p.travelEventKeys) ? p.travelEventKeys : []), eventKey].slice(-100)
         }));
+        const eventDay = Number(eventPlayer?.day) || 1;
+        const roadLootDays = eventPlayer?.roadLootDays || {};
 
         if (mode === 'poputka') {
           const roll = Math.random();
+          const capsuleLastDay = Number(roadLootDays.capsule) || 0;
+          const capsuleReady = !capsuleLastDay || (eventDay - capsuleLastDay) >= 3;
           if (roll < 0.35) {
             setActiveTravelEvent({
               mode: 'poputka',
@@ -24868,7 +24942,7 @@
                 setActiveTravelEvent(null);
               }
             });
-          } else if (roll < 0.70) {
+          } else if (roll < 0.38 && capsuleReady) {
             setActiveTravelEvent({
               mode: 'poputka',
               type: 'capsule',
@@ -24880,6 +24954,7 @@
               onAction: () => {
                 const capsule = generateTimeCapsuleCar(targetCity);
                 setMarketCars(prev => [capsule, ...prev]);
+                setPlayer(p => ({ ...p, roadLootDays: { ...(p.roadLootDays || {}), capsule: eventDay } }));
                 sfx.playSuccess?.();
                 showPush('Скрытый лот открыт!', `В г. ${targetCity} добавлен эксклюзив: ${capsule.fullName}!`);
                 setActiveTravelEvent(null);
@@ -24977,7 +25052,11 @@
           }
         } else if (mode === 'plane') {
           const roll = Math.random();
-          if (roll < 0.50) {
+          const vipLastDay = Number(roadLootDays.vip) || 0;
+          const luxuryUnlockLevel = (typeof MARKET_TIER_UNLOCK !== 'undefined' && MARKET_TIER_UNLOCK.luxury) || 10;
+          const luxuryUnlocked = (Number(eventPlayer?.level) || 1) >= luxuryUnlockLevel;
+          const vipReady = luxuryUnlocked && (!vipLastDay || (eventDay - vipLastDay) >= 5);
+          if (roll < 0.03 && vipReady) {
             setActiveTravelEvent({
               mode: 'plane',
               type: 'vip_auction',
@@ -24989,6 +25068,7 @@
               onAction: () => {
                 const vipCar = generateAviationLuxuryCar(targetCity);
                 setMarketCars(prev => [vipCar, ...prev]);
+                setPlayer(p => ({ ...p, roadLootDays: { ...(p.roadLootDays || {}), vip: eventDay } }));
                 sfx.playSuccess?.();
                 showPush('VIP-лот открыт!', `В г. ${targetCity} появился закрытый аукционный лот: ${vipCar.fullName}!`);
                 setActiveTravelEvent(null);
@@ -25030,8 +25110,9 @@
         const focusCarId = completedTravel.targetedCarId;
         const totalMinutes = completedTravel.pendingTimeMinutes || (mode === 'plane' ? 120 : (mode === 'train' ? 540 : 840));
 
-        // 1. Advance time & city
-        addTime(totalMinutes, `Прибытие в г. ${targetCity}`);
+        // 1. Advance time & city (с ночным аудитом, если рейс пересёк полночь)
+        const nightSummary = advanceTravelTime(totalMinutes, `Прибытие в г. ${targetCity}`);
+        if (nightSummary && nightSummary.nights > 0) setDailyStats(initialDailyStats);
         setPlayer(p => ({ ...p, currentCity: targetCity }));
 
         // 2. Refresh freelance in destination city
@@ -25131,7 +25212,8 @@
           modeName: completedTravel.modeName || (mode === 'plane' ? 'Самолёт' : (mode === 'train' ? 'Поезд' : 'Попутка')),
           travelTimeMinutes: totalMinutes,
           carOutcome,
-          appliedBuff
+          appliedBuff,
+          nightSummary
         });
 
         setFlightTerminalOpen(false);
@@ -25425,7 +25507,9 @@
       const sortedCitiesForTravel = useMemo(() => {
         return CITIES_DB.filter(c => c.name !== player.currentCity).map(city => {
           const dist = getDistance(player.currentCity, city.name);
-          const isLocked = dist > getMaxTravelDistByLevel(player.level) || (player.level || 1) < (city.minLvl || 1);
+          const distLocked = dist > getMaxTravelDistByLevel(player.level);
+          const levelLocked = (player.level || 1) < (city.minLvl || 1);
+          const isLocked = distLocked || levelLocked;
           const logDiscount = Math.max(0.40, 1 - ((player.perks.logistics || 0) * 0.10));
           const hasFlight = dist >= 200;
           const planeCost = hasFlight ? Math.max(1500, Math.round((5000 + dist * 4.8) * logDiscount)) : 0;
@@ -25434,7 +25518,7 @@
           const planeEnergy = BALANCE_CONFIG.calculateTravel('plane', dist).energy;
           const trainEnergy = BALANCE_CONFIG.calculateTravel('train', dist).energy;
           const poputkaEnergy = BALANCE_CONFIG.calculateTravel('car', dist).energy;
-          return { ...city, dist, isLocked, hasFlight, planeCost, trainCost, poputkaCost, planeEnergy, trainEnergy, poputkaEnergy, planeLocked: (player.level || 1) < 6, trainLocked: (player.level || 1) < 3 };
+          return { ...city, dist, isLocked, distLocked, levelLocked, hasFlight, planeCost, trainCost, poputkaCost, planeEnergy, trainEnergy, poputkaEnergy, planeLocked: (player.level || 1) < 6, trainLocked: (player.level || 1) < 3 };
         }).sort((a, b) => a.dist - b.dist);
       }, [player.currentCity, player.level, player.perks.logistics]);
 
@@ -27849,6 +27933,31 @@
                     <div className="text-[10px] text-slate-300 leading-snug">{travelArrivalSummary.appliedBuff.desc}</div>
                   </div>
                 )}
+
+                {/* P1 F4: ночной аудит за дни, прошедшие в пути */}
+                {travelArrivalSummary.nightSummary && travelArrivalSummary.nightSummary.nights > 0 && (() => {
+                  const ns = travelArrivalSummary.nightSummary;
+                  return (
+                    <div className="p-3 rounded-2xl bg-slate-950/80 border border-sky-500/30 text-[10px] text-slate-300 space-y-1">
+                      <div className="font-black text-sky-300 flex items-center gap-1.5">
+                        <i className="fa-solid fa-moon"></i>
+                        <span>Ночёвок в пути: {ns.nights} (день {ns.startDay} → {ns.endDay})</span>
+                      </div>
+                      <div className="leading-snug">
+                        Аренда гаража {ns.rent.toLocaleString()} ₽ · филиалы {ns.remoteBranchesRent.toLocaleString()} ₽ · стоянка {ns.holdingFee.toLocaleString()} ₽ · проценты {ns.loanInterest.toLocaleString()} ₽ · блог +{ns.blogIncome.toLocaleString()} ₽
+                      </div>
+                      {ns.arrived && ns.arrived.length > 0 && (
+                        <div className="text-emerald-300">Автовозы доставили: {ns.arrived.map(d => d.carSnapshot?.fullName || d.carName || 'авто').slice(0, 3).join(', ')}</div>
+                      )}
+                      {ns.incidents && ns.incidents.length > 0 && (
+                        <div className="text-amber-300">События в пути: {ns.incidents.slice(0, 3).map(inc => inc.title || inc.type).join('; ')}</div>
+                      )}
+                      {ns.detailingCost > 0 && (
+                        <div>Детейлинг филиалов: −{ns.detailingCost.toLocaleString()} ₽</div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="text-[10px] text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 px-3 py-1.5 rounded-xl text-center font-bold">
                   ✓ Заявки автоподбора в г. {travelArrivalSummary.city} полностью обновлены!
@@ -36303,7 +36412,9 @@
                           {c.isLocked ? (
                             <div className="text-[11px] text-amber-400/90 font-medium flex items-center gap-1.5 py-1 bg-slate-950/60 px-3 rounded-xl border border-slate-800 travel-locked-badge">
                               <i className="fa-solid fa-lock text-xs"></i>
-                              <span>Требуется более высокий уровень (Макс: {getMaxTravelDistByLevel(player.level)} км)</span>
+                              <span>{c.levelLocked
+                                ? `Нужен ${c.minLvl} уровень города (у вас ${player.level || 1})`
+                                : `Далеко: ${formatNumber(c.dist)} км, максимум ${getMaxTravelDistByLevel(player.level)} км`}</span>
                             </div>
                           ) : (
                             <div className="grid grid-cols-3 gap-1.5 text-center">

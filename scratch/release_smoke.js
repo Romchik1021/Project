@@ -20,7 +20,9 @@ const exported = `
   getSkillRankCost, getMaxSkillPointsPool, getSpentSkillPoints, SKILLS_DB, PLAYER_RANKS,
   getCityBuyMod, getCityDemandMod, calculateCarrierQuote,
   getCompressionPlan, evaluateCompressionResult, formatCompressionFinding, formatDefectName,
-  buildBargainArgumentGroups, getBargainGroupPct, getBargainArgumentHints, getAiRepairEstimate
+  buildBargainArgumentGroups, getBargainGroupPct, getBargainArgumentHints, getAiRepairEstimate,
+  CITIES_DB, getDistance, getMaxTravelDistByLevel, getSaleDemandMod, getHotSpotDemandBonus, getFarmFatigue,
+  getListingLeadDays, calculateDealExposure, generateTimeCapsuleCar, generateAviationLuxuryCar
 };`;
 
 function el() {
@@ -401,6 +403,42 @@ okSrc('compression legacy 800 button removed', !src.includes('Измерить �
 okSrc('compression jumpstart 500', src.includes('Прикуривание АКБ') && src.includes("fromCash = Math.min(cashNow, 500)"));
 okSrc('compression group merged in bargaining', src.includes("defectArgKey === 'compression'") && src.includes("case 'compression': pct = Math.min(0.25"));
 okSrc('old instant workbench compression removed', !src.includes('Найдено: ${found.map(d => formatDefectName(d, car)).join')); 
+
+// 11. Транспортный аудит (P0/P1): событийные лоты, доступность городов, спрос, ночной аудит.
+const starterCities = ['Москва', 'Подольск', 'Тверь', 'Владивосток', 'Хабаровск', 'Благовещенск', 'Новосибирск', 'Омск', 'Красноярск', 'Самара', 'Казань', 'Краснодар'];
+const noDirections = starterCities.filter(origin => !E.CITIES_DB.some(c => c.name !== origin && c.minLvl <= 1 && E.getDistance(origin, c.name) <= E.getMaxTravelDistByLevel(1)));
+ok('travel: every starter city has >=1 direction at level 1', noDirections.length === 0, noDirections.join(', '));
+ok('travel: far-east cities not all locked to level 6', E.CITIES_DB.filter(c => ['Владивосток', 'Хабаровск', 'Благовещенск'].includes(c.name)).every(c => c.minLvl <= 2), JSON.stringify(E.CITIES_DB.filter(c => ['Владивосток', 'Хабаровск', 'Благовещенск'].includes(c.name)).map(c => c.name + ':' + c.minLvl)));
+const capsule = E.generateTimeCapsuleCar('Тверь');
+const vip = E.generateAviationLuxuryCar('Тверь');
+ok('travel: capsule asking is 85% of market (not deep discount)', Math.abs(capsule.askingPrice / capsule.marketValue - 0.85) < 0.01, capsule.askingPrice + '/' + capsule.marketValue);
+ok('travel: vip asking is 92% of market', Math.abs(vip.askingPrice / vip.marketValue - 0.92) < 0.01, vip.askingPrice + '/' + vip.marketValue);
+okSrc('travel: capsule event chance lowered to 3%', src.includes('} else if (roll < 0.38 && capsuleReady) {'));
+okSrc('travel: vip event chance lowered to 3% + luxury unlock gate', src.includes('if (roll < 0.03 && vipReady) {') && src.includes('MARKET_TIER_UNLOCK.luxury') && src.includes('luxuryUnlocked'));
+okSrc('travel: road loot cooldowns persisted', src.includes('roadLootDays: { ...(p.roadLootDays || {}), capsule: eventDay }') && src.includes('roadLootDays: { ...(p.roadLootDays || {}), vip: eventDay }') && src.includes('(eventDay - capsuleLastDay) >= 3') && src.includes('(eventDay - vipLastDay) >= 5'));
+
+ctx.__marketCtx = { hotSpot: null, farm: null, day: 5 };
+const demandCar = { tier: 'budget', currentCity: 'Москва', city: 'Москва', marketValue: 100000, govPrice: 100000, askingPrice: 100000, customSellingPrice: 100000, mods: {}, hidden: {} };
+const leadBaseMoscow = E.getListingLeadDays(demandCar, 5, '', true);
+ctx.__marketCtx = { hotSpot: null, farm: null, day: 5 };
+const leadBaseVld = E.getListingLeadDays({ ...demandCar, currentCity: 'Владивосток', city: 'Владивосток' }, 5, '', true);
+ok('demand: Moscow lead days shorter than Vladivostok', leadBaseMoscow < leadBaseVld, leadBaseMoscow + ' vs ' + leadBaseVld);
+ctx.__marketCtx = { hotSpot: { cityName: 'Москва', tier: 'any', bonusPct: 20, expiresDay: 6 }, farm: null, day: 5 };
+const leadHot = E.getListingLeadDays(demandCar, 5, '', true);
+ctx.__marketCtx = { hotSpot: null, farm: { cityName: 'Москва', days: 5 }, day: 5 };
+const leadFatigued = E.getListingLeadDays(demandCar, 5, '', true);
+ok('demand: hot spot speeds up and farm fatigue slows lead days', leadHot < leadBaseMoscow && leadFatigued > leadBaseMoscow, 'base=' + leadBaseMoscow + ' hot=' + leadHot + ' fatigue=' + leadFatigued);
+const modPlain = (ctx.__marketCtx = { hotSpot: null, farm: null, day: 5 }, E.getSaleDemandMod(demandCar, 'Москва'));
+ctx.__marketCtx = { hotSpot: null, farm: { cityName: 'Москва', days: 5 }, day: 5 };
+const modFatigue = E.getSaleDemandMod(demandCar, 'Москва');
+ok('demand: getSaleDemandMod includes farm fatigue', modFatigue < modPlain, modPlain + ' -> ' + modFatigue);
+ctx.__marketCtx = { hotSpot: null, farm: null, day: 5 };
+okSrc('demand: live call loop recomputes lead days and multiplies chance', src.includes('liveLeadDays') && src.includes('const callChance = Math.min(0.9, baseChance * pick.demandMod)') && src.includes('getListingLeadDays(car, callPlayer.level, callPlayer.homeCluster, true)'));
+
+okSrc('travel nights: advanceTravelTime performs overnight audit', src.includes('const advanceTravelTime = (mins, label = \'\')') && src.includes('processCarrierTransitNight(currentDeliveries, currentGarage, nightPlayer, nightDay)') && src.includes('BALANCE_CONFIG.calculateOvernightDeductions(nightPlayer)'));
+okSrc('travel nights: arrival uses advanceTravelTime and passes summary', src.includes('const nightSummary = advanceTravelTime(totalMinutes, `Прибытие в г. ${targetCity}`);') && src.includes('appliedBuff,') && src.includes('nightSummary') && src.includes('setTravelArrivalSummary({'));
+okSrc('travel nights: arrival modal shows night summary', src.includes('Ночёвок в пути: {ns.nights}'));
+okSrc('travel lock: distinct level vs distance reasons', src.includes('levelLocked') && src.includes('distLocked') && src.includes('Нужен ${c.minLvl} уровень города'));
 
 console.log(`\nSMOKE: ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);
