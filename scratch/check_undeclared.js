@@ -29,6 +29,7 @@ const globalsDts = `
   declare const ReactDOM: any;
   declare const html2canvas: any;
   declare const tailwind: any;
+  declare const Ya: any;
 `;
 
 const options = {

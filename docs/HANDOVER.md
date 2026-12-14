@@ -12,10 +12,10 @@
 ## Облачные сохранения
 
 - Yandex Cloud Functions: `baryga-save` (`d4etoecmad2llsgscqa8`), `baryga-load` (`d4e94jevqkpkgl71bdib`), `baryga-auth` (`d4e3sqf0sjr549kp296r`), `baryga-bot` (`d4e3js6vdh9j4fojc112`); бакет `baryga-game`, SA `aje9k7t2hpaed5v1aua1`.
-- Ключи: `saves/<userKey>.json`; коды входа `saves/auth/codes/<6 digits>.json` (TTL 10 минут). Лимит сейва `MAX_SAVE_BYTES = 3670016`.
+- Ключи: `saves/<userKey>.json` (+ предыдущая копия `saves/<userKey>.prev.json`); коды входа `saves/auth/codes/<8 digits>.json` (TTL 5 минут), rate-limit `saves/auth/rl/`. Лимит сейва `MAX_SAVE_BYTES = 3670016`.
 - Провайдеры: `telegram` (Login Widget), `telegram_bot` (Mini App/HMAC, 30 дней), `yandex` (`login.yandex.ru/info`). Клиентские ошибки: `auth`, `storage`, `internal`, `too_large`, `network`.
 - Загрузка при наличии обоих сейвов показывает `cloudConflict`: «облако / локальное / отмена».
-- **Telegram:** кнопка создаёт 6-значный код, открывает `https://t.me/Baryga_autoBot/app?startapp=<code>`; страница `site/play/tgapp.html` подтверждает `initData` через `baryga-auth.confirm`. Webhook бота не работает (Telegram → Yandex Cloud timeout), поэтому `/start`-сценарий не основной; код входа виден в настройках.
+- **Telegram:** кнопка создаёт 8-значный код, открывает `https://t.me/Baryga_autoBot/app?startapp=<code>`; страница `site/play/tgapp.html` подтверждает `initData` через `baryga-auth.confirm`. В `baryga-auth` лимиты по IP (start 5/мин, confirm 20/мин, status 60/мин), confirm одноразовый/идемпотентный для того же Telegram-id, status удаляет код после выдачи. Webhook бота не работает (Telegram → Yandex Cloud timeout), поэтому `/start`-сценарий не основной; код входа виден в настройках.
 - **Яндекс:** `site/play/oauth-bridge.html`; на мобильном сайте — в той же вкладке, в приложении — внешний браузер + `baryga://oauth/yandex`.
 - Внешняя настройка Telegram: в @BotFather для @Baryga_autoBot должен быть указан Mini App URL `https://romchik1021.github.io/play/tgapp.html` (short name `app`).
 
@@ -51,7 +51,7 @@
 3. **РСЯ Rewarded**: получить доступ через поддержку, создать два Mobile-блока на каждый сайт, прислать `R-A-…` ID; вставить в `WEB_AD_BLOCKS` (при двух доменах — выбор по `location.hostname`).
 4. **Сквозной тест облака** «телефон ↔ сайт» живым аккаунтом (Яндекс/Telegram) — синтетические проверки проходили, но реальный кросс-девайс не подтверждён.
 5. **RuStore**: черновик 1.0.8 (123) не опубликован; залить свежий AAB, проверить notes/маркировку рекламы/комментарий модератору; `assets/promo/` отсутствует — обновить скриншоты.
-6. **B5**: WebView ограничен доменами игры, mixed content запрещён, внешние ссылки уходят в браузер; `allowUniversalAccessFromFileURLs` оставлен для облачных fetch — проверить на устройстве.
+6. **B5**: WebView ограничен точными hostname игры (без startsWith), mixed content запрещён, внешние ссылки уходят в браузер; `allowFileAccessFromFileURLs` выключен, `allowUniversalAccessFromFileURLs` оставлен для облачных fetch с file-origin — проверить на устройстве (альтернатива — проксировать облачные запросы через RN-мост).
 7. **`docs/HANDOVER.md`** обновлён этим файлом; `docs/BUG_AUDIT_2026-12-06.md` — исторический, не переписывать.
 
 ## Тесты, которые уже прогонялись
@@ -72,5 +72,4 @@
 
 - `AGENTS.md` (v7) читают DeepSeek Harness и Kimi Code CLI — правила не зависят от инструмента.
 - Контекст сессии не переносится: этот файл + `AGENTS.md` + `CHANGELOG.md` заменяют историю.
-
 

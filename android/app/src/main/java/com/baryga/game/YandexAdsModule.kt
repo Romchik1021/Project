@@ -35,6 +35,7 @@ class YandexAdsModule(private val appContext: ReactApplicationContext) :
     private val loading = mutableSetOf<String>()
     private val loadWaiters = mutableMapOf<String, MutableList<Promise>>()
     private val pendingShows = mutableMapOf<String, Promise>()
+    private val showing = mutableSetOf<String>()
 
     override fun getName(): String = "YandexAds"
 
@@ -114,6 +115,13 @@ class YandexAdsModule(private val appContext: ReactApplicationContext) :
             }
             Log.d(tag, "show requested $placement")
 
+            // Один показ на placement за раз: иначе второй запрос перезаписывал
+            // pendingShows и первый Promise зависал без награды/ошибки.
+            if (showing.contains(placement) || pendingShows.containsKey(placement)) {
+                promise.reject("E_BUSY", "Rewarded ad is already loading or showing for $placement")
+                return@onUi
+            }
+
             val ad = loaded.remove(placement)
             if (ad != null) {
                 showAd(placement, ad, promise)
@@ -130,6 +138,7 @@ class YandexAdsModule(private val appContext: ReactApplicationContext) :
             promise.reject("E_ACTIVITY", "No current activity")
             return
         }
+        showing.add(placement)
 
         var rewarded = false
         var settled = false
@@ -145,6 +154,7 @@ class YandexAdsModule(private val appContext: ReactApplicationContext) :
                     settled = true
                     promise.reject("E_SHOW", error.toString())
                 }
+                showing.remove(placement)
                 ad.setAdEventListener(null)
                 startLoad(placement)
             }
@@ -156,11 +166,13 @@ class YandexAdsModule(private val appContext: ReactApplicationContext) :
                         settled = true
                         promise.resolve(true)
                     }
+                    showing.remove(placement)
                     ad.setAdEventListener(null)
                     startLoad(placement)
                 } else {
                     // Даём SDK короткое окно на поздний onRewarded после закрытия.
                     uiHandler.postDelayed({
+                        showing.remove(placement)
                         if (!settled) {
                             settled = true
                             if (rewarded) {
@@ -192,6 +204,7 @@ class YandexAdsModule(private val appContext: ReactApplicationContext) :
                 settled = true
                 promise.reject("E_SHOW", t.message ?: "Failed to show ad")
             }
+            showing.remove(placement)
             ad.setAdEventListener(null)
             startLoad(placement)
         }

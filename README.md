@@ -6,7 +6,7 @@
   <img src="assets/icon.png" width="96" alt="Иконка игры">
 </p>
 
-**Версия:** 1.0.7 (versionCode 115)  
+**Версия:** 1.0.8 (versionCode 123)  
 **Платформа:** Android (Expo + React Native WebView)
 
 ## Возможности
@@ -43,8 +43,8 @@
 ├── scratch/
 │   ├── sync_assets.js                # Синхронизация артефактов
 │   ├── check_undeclared.js           # Проверка JSX/TS-ошибок
-│   ├── verify_all_fixes.js           # Релизный чек-лист (160 проверок)
-│   ├── release_smoke.js              # VM smoke-тест (184 проверки)
+│   ├── verify_all_fixes.js           # Релизный чек-лист (см. актуальность проверок)
+│   ├── release_smoke.js              # VM smoke-тест (портативные пути)
 │   └── verify_all.js                 # Обёртка над чек-листом
 ├── assets/                           # Иконки, сплэш
 ├── app.json / eas.json               # Конфигурация Expo и EAS
@@ -115,8 +115,8 @@ keyPassword=<ваш пароль>
 
 ```bash
 node scratch/check_undeclared.js   # 0 ошибок TS2304/2552/2588/2451
-node scratch/verify_all_fixes.js   # 137 проверок
-node scratch/release_smoke.js      # 184 VM-проверки
+node scratch/verify_all_fixes.js   # релизный чек-лист
+node scratch/release_smoke.js      # VM smoke-тест
 ```
 
 Дополнительно проверьте, что артефакты совпадают:
@@ -142,16 +142,16 @@ node -e "const fs=require('fs');const t=fs.readFileSync('src/assets/htmlContent.
 
 - Версия хранится одновременно в `package.json`, `app.json`, `android/app/build.gradle` и футере игры.
 - Перед новым релизом поднимите `version` и `versionCode` во всех местах, затем соберите APK.
-- История изменений — в `CHANGELOG.md`, релизные заметки RuStore — в `RUSTORE_UPDATE_NOTES.md`.
+- История изменений — в `CHANGELOG.md`, релизные заметки RuStore — в `RUSTORE_UPDATE_NOTES_<versionCode>.md`.
 
 ## Документация
 
 - [CHANGELOG.md](CHANGELOG.md)
 - [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
 - [RUSTORE_RELEASE_CHECKLIST.md](RUSTORE_RELEASE_CHECKLIST.md)
-- [RUSTORE_UPDATE_NOTES.md](RUSTORE_UPDATE_NOTES.md)
-- [AUDIT_REPORT.md](AUDIT_REPORT.md)
-- [openspec/](openspec/) — спецификации и запросы на изменение
+- [RUSTORE_UPDATE_NOTES_123.md](RUSTORE_UPDATE_NOTES_123.md)
+- [docs/HANDOVER.md](docs/HANDOVER.md) — состояние проекта и открытые задачи
+- [docs/AUDIT_2026-12-11.md](docs/AUDIT_2026-12-11.md) — аудит и планы исправлений
 
 ## Лицензия
 

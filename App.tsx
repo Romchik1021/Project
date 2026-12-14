@@ -32,6 +32,28 @@ const SaveTransfer = NativeModules.SaveTransfer;
 // Если deep link пришёл раньше, чем WebView смонтировался — кладём в очередь и шлём при готовности.
 let pendingOAuthUrl: string | null = null;
 
+// Домены игры и разбор URL без startsWith-эвристик: «https://romchik1021.github.io.evil.example»
+// не должен считаться разрешённым только из-за совпадения префикса.
+const GAME_HOSTS = ['romchik1021.github.io', 'baryga-game.website.yandexcloud.net'];
+const parseUrlParts = (raw: string) => {
+  const m = /^([a-z][a-z0-9+.-]*):\/\/([^/?#]*)([^?#]*)/i.exec(String(raw || '').trim());
+  if (!m) return null;
+  const protocol = m[1].toLowerCase();
+  let host = m[2].toLowerCase();
+  const at = host.lastIndexOf('@');
+  if (at >= 0) host = host.slice(at + 1);
+  if (host.startsWith('[')) host = host.replace(/^\[|\](:\d+)?$/g, '');
+  else host = host.replace(/:\d+$/, '');
+  return { protocol, host, path: m[3] || '' };
+};
+const isAllowedOAuthUrl = (raw: string) => {
+  const u = parseUrlParts(raw);
+  if (!u || u.protocol !== 'https') return null;
+  if (u.host === 'oauth.telegram.org' || u.host === 't.me' || u.host === 'telegram.me') return { ...u, kind: 'telegram' };
+  if (u.host === 'oauth.yandex.ru' || u.host === 'login.yandex.ru') return { ...u, kind: 'yandex' };
+  return null;
+};
+
 const handleOAuthDeepLink = (url: string | null, webViewRef: any) => {
   try {
     if (!url || url.indexOf('baryga://oauth/') !== 0) return;
@@ -184,7 +206,10 @@ export default function App() {
         javaScriptEnabled={true}
         domStorageEnabled={true}
         allowFileAccess={true}
-        allowFileAccessFromFileURLs={true}
+        allowFileAccessFromFileURLs={false}
+        // Локальные ассеты грузятся с file:///android_asset, а облачные сейвы — fetch'ем
+        // на HTTPS из file-origin: без universal-доступа Android WebView блокирует такие
+        // запросы даже при CORS `*`. Локальный XHR к файлам игре не нужен.
         allowUniversalAccessFromFileURLs={true}
         allowsInlineMediaPlayback={true}
         mediaPlaybackRequiresUserAction={false}
@@ -200,10 +225,10 @@ export default function App() {
           // возвращаем токен в игру и не даём WebView уйти с локальной страницы.
           // Кастомная схема baryga:// оставлена как запасной вариант.
           const url: string = request.url || '';
+          const parts = parseUrlParts(url);
           const isYandexRedirect =
-            url.startsWith('baryga://oauth/yandex') ||
-            (url.startsWith('https://romchik1021.github.io/play/') && url.indexOf('access_token=') !== -1) ||
-            (url.startsWith('https://baryga-game.website.yandexcloud.net/play/') && url.indexOf('access_token=') !== -1);
+            (parts?.protocol === 'baryga' && parts.host === 'oauth' && parts.path === '/yandex') ||
+            (parts?.protocol === 'https' && GAME_HOSTS.includes(parts.host) && parts.path.startsWith('/play/') && url.indexOf('access_token=') !== -1);
           if (isYandexRedirect) {
             const m = url.match(/access_token=([^&]+)/);
             const token = m ? decodeURIComponent(m[1]) : '';
@@ -213,10 +238,9 @@ export default function App() {
             return false;
           }
           const isAllowedHost =
-            url.startsWith('file://') ||
+            parts?.protocol === 'file' ||
             url.startsWith('about:') ||
-            url.startsWith('https://romchik1021.github.io') ||
-            url.startsWith('https://baryga-game.website.yandexcloud.net');
+            (parts?.protocol === 'https' && GAME_HOSTS.includes(parts.host));
           if (/^(https?:|tg:)/i.test(url) && !isAllowedHost) {
             Linking.openURL(url).catch(() => { });
             return false;
@@ -291,9 +315,13 @@ export default function App() {
 
           if (data?.type === 'OPEN_OAUTH' && data.url) {
             const oauthTarget = String(data.url);
+            const validated = isAllowedOAuthUrl(oauthTarget);
+            if (!validated) {
+              return; // не открываем неожиданные OAuth-ссылки из WebView
+            }
             // Telegram открываем внутри приложения: внешний браузер у части устройств
             // закрывается через секунду. Яндекс по-прежнему во внешнем браузере.
-            if (oauthTarget.indexOf('oauth.telegram.org') !== -1) {
+            if (validated.kind === 'telegram' && validated.host === 'oauth.telegram.org') {
               setOauthUrl(oauthTarget);
             } else {
               try { await Linking.openURL(oauthTarget); } catch (_) { }

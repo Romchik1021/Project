@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: AndroidManifest is valid XML
+        run: python3 -c "import xml.etree.ElementTree as ET; ET.parse('android/app/src/main/AndroidManifest.xml')"
+      - name: Cloud functions syntax
+        run: for f in cloud-saves/*.js; do node --check "$f"; done
+      - name: JSX declarations check
+        run: node scratch/check_undeclared.js
+      - name: Sync generated assets
+        run: node scratch/sync_assets.js
+      - name: Generated assets are in sync
+        run: git diff --exit-code -- android/app/src/main/assets/index.html src/assets/htmlContent.ts
+      - name: Site mirror is in sync
+        run: node -e "const fs=require('fs');const a=fs.readFileSync('index.html','utf8').replace(/\r\n/g,'\n');const b=fs.readFileSync('site/play/index.html','utf8').replace(/\r\n/g,'\n');if(a!==b){console.error('site/play/index.html != index.html');process.exit(1)}console.log('site mirror OK')"
+      - name: Release smoke test
+        run: node scratch/release_smoke.js

@@ -192,11 +192,11 @@ cd android
 
 - Клиент: `CLOUD_SAVE` в `index.html`; `saveUrl`, `loadUrl`, `authUrl`, `yandexClientId`, `yandexRedirectUri`.
 - Функции Yandex Cloud Functions: `baryga-save` (`d4etoecmad2llsgscqa8`), `baryga-load` (`d4e94jevqkpkgl71bdib`), `baryga-auth` (`d4e3sqf0sjr549kp296r`), `baryga-bot` (`d4e3js6vdh9j4fojc112`); бакет `baryga-game`, SA `aje9k7t2hpaed5v1aua1`.
-- Ключи: `saves/<userKey>.json`; коды входа — `saves/auth/codes/<6 digits>.json` (TTL 10 минут).
+- Ключи: `saves/<userKey>.json` (+ серверная предыдущая копия `saves/<userKey>.prev.json` при сохранении); коды входа — `saves/auth/codes/<8 digits>.json` (TTL 5 минут), rate-limit в `saves/auth/rl/`.
 - Провайдеры: `telegram` (Login Widget, `authData.hash`), `telegram_bot` (подпись Mini App/bot HMAC, 30 дней), `yandex` (`login.yandex.ru/info`).
 - Лимит сейва: `MAX_SAVE_BYTES = 3670016` (потолок платформы на тело запроса); больше — `413`/фоллбэк.
 - `handleCloudLoad` при наличии обоих сейвов открывает `cloudConflict` с выбором «облако / локальное / отмена»; в облако пишется только после явного выбора.
-- Telegram: кнопка создаёт 6-значный код, открывает `t.me/Baryga_autoBot/app?startapp=<code>`; Mini App `site/play/tgapp.html` подтверждает `initData` через `baryga-auth.confirm`. Webhook бота не используется (Telegram → Yandex Cloud недоступен), поэтому `/start`-бот-сценарий не основной.
+- Telegram: кнопка создаёт 8-значный код, открывает `t.me/Baryga_autoBot/app?startapp=<code>`; Mini App `site/play/tgapp.html` подтверждает `initData` через `baryga-auth.confirm`. `baryga-auth`: лимиты по IP (start 5/мин, confirm 20/мин, status 60/мин), confirm одноразовый/идемпотентный для того же Telegram-id, status удаляет код после выдачи. Webhook бота не используется (Telegram → Yandex Cloud недоступен), поэтому `/start`-бот-сценарий не основной.
 - Яндекс: OAuth через `site/play/oauth-bridge.html`; на мобильном сайте — в той же вкладке, в приложении — внешний браузер + deep link `baryga://oauth/yandex`.
 - Ошибки клиенту: `auth`, `storage`, `internal`, `too_large`, `network`, `http_<code>`.
 
@@ -319,5 +319,4 @@ Headless Edge + CDP + V8-парсинг всех сборок + TS-трансп�
 
 ---
 *Версия 7. Обновлено: 2026-12-09. Подготовлено для Романа Суркова.*
-
 

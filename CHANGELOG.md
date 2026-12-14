@@ -70,6 +70,14 @@
 - fix(balance): бонусы (детейлинг/PROS/IT-Диагност/белая история) суммируются с потолком +12%, легализация даёт +5% вместо +35%, итоговая оценка обычных лотов ограничена вложениями (+30%; контейнер/аукцион/капсула не режутся) — навар на дорогих лотах возвращается из +129% в коридор ~35–50%.
 - fix(ui): подписи максимальной наценки приведены к одной точности (+13.5% вместо расхождения с «+14%»); карточка шаринга показывает ремонт отдельно, а «Сделка дня» и «Продажи на авторынке» в суточном аудите учитывают ништяк и сходятся с чистым наваром.
 - chore(assets): `sync_assets.js` и зеркало `site/play/index.html` обновлены из корня.
+- fix(android): `AndroidManifest.xml` — JSX-комментарий заменён на корректный XML `<!-- -->`; сборка не падала (AAPT2 игнорирует текст), но манифест был невалиден по XML.
+- fix(save): импорт сейва при ошибке записи возвращает прежние значения затронутых ключей вместо их удаления; повреждённая схема больше не пишется поверх текущего прогресса.
+- fix(cloud): Telegram-вход — 8-значный код, TTL 5 минут, rate-limit по IP (start 5/мин, confirm 20/мин, status 60/мин), confirm одноразовый/идемпотентный для того же Telegram-id, status удаляет код после выдачи; `tgapp.html` и опрос в игре обновлены, auth/bot задеплоены в Yandex Cloud Functions.
+- fix(ads): `YandexAdsModule` — второй `showRewarded` по тому же placement получает `E_BUSY`, pending Promise больше не перезаписывается; `showing` снимается на всех исходах показа.
+- fix(security): WebView — разбор URL и точное сравнение hostname (без `startsWith`), allowlist для `OPEN_OAUTH` (только `oauth.yandex.ru`/`login.yandex.ru`/`oauth.telegram.org`/`t.me`), `allowFileAccessFromFileURLs=false`; `allowUniversalAccessFromFileURLs` оставлен для облачных fetch с file-origin.
+- fix(review): убран эксплойт «награда за открытие RuStore» — просьба об отзыве без награды, после перехода не дёргает (`reviewAskState: opened`).
+- chore(cloud): `save.js` пишет серверную предыдущую копию `saves/<userKey>.prev.json` перед перезаписью; задеплоено.
+- chore(ci): добавлен GitHub Actions workflow (XML-манифест, `node --check` cloud functions, `check_undeclared`, `sync_assets` + проверка синхронизации, зеркало сайта, `release_smoke`); `release_smoke.js` — портативные пути, `check_undeclared` — глобал `Ya`; README обновлён (1.0.8/123, ссылки).
 
 ## [1.0.8] — 2026-12-11 (128)
 

@@ -5,7 +5,7 @@ const { s3Request } = require('./common');
 
 const BOT = process.env.TELEGRAM_BOT_TOKEN;
 const SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
-const TTL_MS = 10 * 60 * 1000;
+const TTL_MS = 5 * 60 * 1000;
 const KEY = (code) => `auth/codes/${code}.json`;
 
 function sendMessage(chatId, text) {
@@ -98,7 +98,7 @@ exports.handler = async (event) => {
       return { statusCode: 200, body: 'ok' };
     }
     if (Date.now() - Number(data.createdAt || 0) > TTL_MS) {
-      sendMessage(msg.chat.id, 'Код истёк (10 минут). Нажмите «Через Telegram» в игре ещё раз.');
+      sendMessage(msg.chat.id, 'Код истёк (5 минут). Нажмите «Через Telegram» в игре ещё раз.');
       return { statusCode: 200, body: 'ok' };
     }
 

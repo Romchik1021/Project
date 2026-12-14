@@ -1,9 +1,11 @@
 // Предрелизный smoke-тест: загружает игру в VM и проверяет ключевые функции.
 const fs = require('fs');
 const vm = require('vm');
-const ts = require('F:/Project/node_modules/typescript');
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const ts = require(path.join(ROOT, 'node_modules', 'typescript'));
 
-const html = fs.readFileSync('F:/Project/index.html', 'utf8');
+const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const tag = '<script type="text/babel">';
 const jsx = html.slice(html.indexOf(tag) + tag.length, html.lastIndexOf('</script>'));
 const code = ts.transpileModule(jsx, {
@@ -105,7 +107,7 @@ for (let lvl = 1; lvl <= 60; lvl++) {
   ok('xp grows on lvl ' + lvl, xp > prevXp, xp + ' vs ' + prevXp);
   prevXp = xp;
 }
-ok('xp lvl1 = 120', E.getRequiredXP(1) === 120, E.getRequiredXP(1));
+  ok('xp lvl1 = 100', E.getRequiredXP(1) === 100, E.getRequiredXP(1));
 
 // 3. Генерация машин
 let genOk = true;
@@ -206,7 +208,7 @@ ok('carrier batch discount 20%', q1.allowed && q2.allowed && q2.cost < q1.cost &
 ok('floor budget 0.82', P.MIN_FLOOR_BY_TIER.budget === 0.82, P.MIN_FLOOR_BY_TIER.budget);
 ok('floor luxury 0.94', P.MIN_FLOOR_BY_TIER.luxury === 0.94);
 ok('equip gauge 25/70k', E.EQUIP_PRICES.gaugeTier[1] === 25000 && E.EQUIP_PRICES.gaugeTier[2] === 70000);
-ok('equip obd 18/85/250k', E.EQUIP_PRICES.obdTier[1] === 18000 && E.EQUIP_PRICES.obdTier[2] === 85000 && E.EQUIP_PRICES.obdTier[3] === 250000);
+  ok('equip obd 18/60/300k', E.EQUIP_PRICES.obdTier[1] === 18000 && E.EQUIP_PRICES.obdTier[2] === 60000 && E.EQUIP_PRICES.obdTier[3] === 300000);
 ok('equip garage 110/180/400k', E.EQUIP_PRICES.garageTier[1] === 110000 && E.EQUIP_PRICES.garageTier[2] === 180000 && E.EQUIP_PRICES.garageTier[3] === 400000);
 ok('market unlock', E.MARKET_TIER_UNLOCK.budget === 1 && E.MARKET_TIER_UNLOCK.comfort === 2 && E.MARKET_TIER_UNLOCK.business === 4 && E.MARKET_TIER_UNLOCK.premium === 6 && E.MARKET_TIER_UNLOCK.sport === 8 && E.MARKET_TIER_UNLOCK.luxury === 10);
 

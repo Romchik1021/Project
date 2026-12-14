@@ -17,6 +17,15 @@ module.exports.handler = async (event) => {
     const payload = JSON.stringify({ ...save, cloudSavedAt: Date.now() });
     if (Buffer.byteLength(payload) > MAX_SAVE_BYTES) return json(413, { ok: false, error: 'too_large' });
 
+    // Серверная предыдущая копия: если новая запись окажется битой/неудачной,
+    // старый прогресс можно вернуть из saves/<userKey>.prev.json.
+    try {
+      const prev = await s3Request('GET', `${userKey}.json`);
+      if (prev.status === 200 && prev.body) {
+        await s3Request('PUT', `${userKey}.prev.json`, prev.body);
+      }
+    } catch (e) { /* бэкап best-effort: сохранение важнее */ }
+
     const r = await s3Request('PUT', `${userKey}.json`, payload);
     if (r.status !== 200) return json(502, { ok: false, error: 'storage' });
 
