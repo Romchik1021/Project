@@ -25,7 +25,7 @@ const exported = `
   getListingLeadDays, calculateDealExposure, generateTimeCapsuleCar, generateAviationLuxuryCar,
   getSellerBargainFloors, getSellerFloorSummary, getMaxMarkupForTier, getSaleAccounting,
   getCarEcuProfile, getCarSpecs, getCarDiagInfo, getMarkupAnalysis
-  , getPatienceStars
+  , getPatienceStars, getProCodingCost, getLegalizationFee, generateContractData, getFreelancePayout, getPlateScrapMarkup
 };`;
 
 function el() {
@@ -522,6 +522,39 @@ okSrc('toast: inspect padding measured from real toast height', src.includes('co
 okSrc('travel: branch rent respects city minLvl', src.includes('Для аренды филиала в г. ${city.name} нужен ${city.minLvl} уровень города'));
 okSrc('travel: short train uses high-speed and is not slower than poputka', src.includes('const trainSpeed = dist <= 150 ? 140 : 90;') && src.includes('Math.max(dist <= 150 ? 40 : 60, Math.round((dist / trainSpeed) * 60))'));
 okSrc('contracts: sale and reward accounted in dailyStats/bestDeal/totalProfit', src.includes('const contractProfit = Math.max(0, profit) + contractReward;') && src.includes('carSalesRevenue: (prev.carSalesRevenue || 0) + totalIncome') && src.includes('bestDeal: (!prev.bestDeal || contractProfit > prev.bestDeal.profit) ? contractDeal : prev.bestDeal') && src.includes('totalProfit: p.totalProfit + contractProfit'));
+
+// 14. Аудит экономики: P0 ГРЗ-распил, P1 допы/контракты/бонусы/OBD, P2 флаги/блог.
+okSrc('economy P0: plate scrap pays markup, not inflated value', src.includes('markup: Number(plateItem.markup) || 15000') && src.includes("const plateBase = itemKey === 'plate'") && src.includes('getPlateScrapMarkup(car) || Number(income) || 0') && src.includes("partOutItem(targetCar.id, 'plate', plateVal)"));
+okSrc('economy P1 F2: mods count in estimate and part-out pays 50%', src.includes('const modsExtra = Math.max(0, Number(car.mods?.audio?.value) || 0)') && src.includes('Аудио и диски: +') && src.includes('const wheelsSell = Math.round(wheelsVal * 0.5);') && src.includes('const audioSell = Math.round(audioVal * 0.5);') && src.includes("partOutItem(targetCar.id, 'wheels', wheelsSell)") && src.includes("partOutItem(targetCar.id, 'sub', audioSell)"));
+okSrc('economy P1 F3: contracts reward 4%, offer+reward within saleLimit, paid/limited reroll', src.includes('const reward = Math.round((budget * 0.04) / 1000) * 1000;') && src.includes('const offerCap = Math.max(1000, saleLimit - contractReward);') && src.includes('const targetPrice = Math.min(offerCap,') && src.includes('const refreshCost = 3000;') && src.includes('if (usedToday >= 2)'));
+okSrc('economy P1 F4: coding/legal/original fees are proportional', src.includes('function getProCodingCost(car)') && src.includes('const codingCost = getProCodingCost(targetCar);') && src.includes('function getLegalizationFee(car)') && src.includes('const fee = getLegalizationFee(car);') && src.includes('carPriceBasis * 0.01') && src.includes('getProCodingCost(targetCar).toLocaleString()'));
+okSrc('economy P1 F5: ELM reset refreshes price; major/vip can uncover deception', src.includes('// P1 F5: после сброса ошибок пересчитываем цену/пол') && src.includes("buyer.type === 'major' || buyer.type === 'vip'"));
+okSrc('economy P2 F8: capsule/VIP marked as special resale', src.includes("specialTag: 'Капсула времени',") && src.includes('specialTag: \'VIP-Аукцион\',') && src.includes('isCapsule: true') && src.includes('isAuctionCar: true'));
+okSrc('economy P2 F9: blog video costs 5 energy', src.includes('const blogEnergyCost = 5;') && src.includes('energy: Math.max(0, (p.energy || 0) - blogEnergyCost)'));
+
+const modsSample = { tier: 'business', category: 'business', pricingModel: 2, buyPrice: 0, repairSpent: 0, baseMarketValue: 1000000, marketValue: 1000000, govPrice: 1000000, currentValue: 1000000, hidden: {}, paint: {} };
+const estNoMods = E.getCarMarketEstimate({ ...modsSample, mods: {} }).estimate;
+const estWithMods = E.getCarMarketEstimate({ ...modsSample, mods: { hasSub: true, hasWheels: true, audio: { value: 50000 }, wheels: { value: 100000 } } }).estimate;
+ok('economy: audio+wheels add 150k to market estimate', estWithMods - estNoMods === 150000, estWithMods + ' vs ' + estNoMods);
+ok('economy: pro coding cost 1% (min 5k)', E.getProCodingCost({ currentValue: 50000000 }) === 500000 && E.getProCodingCost({ currentValue: 100000 }) === 5000, E.getProCodingCost({ currentValue: 50000000 }) + '/' + E.getProCodingCost({ currentValue: 100000 }));
+ok('economy: legalization fee 1% (min 50k)', E.getLegalizationFee({ baseMarketValue: 50000000 }) === 500000 && E.getLegalizationFee({ baseMarketValue: 100000 }) === 50000, E.getLegalizationFee({ baseMarketValue: 50000000 }) + '/' + E.getLegalizationFee({ baseMarketValue: 100000 }));
+const economyContract = E.generateContractData('c1', 0, 10);
+ok('economy: contract reward is 4% of budget', economyContract.reward === Math.round((economyContract.budget * 0.04) / 1000) * 1000, economyContract.reward + '/' + economyContract.budget);
+ok('economy: freelance payout boosted ×1.75', E.getFreelancePayout({ price: 1000 }, { perks: {} }) === 1750, E.getFreelancePayout({ price: 1000 }, { perks: {} }));
+okSrc('economy P2 F6: garage auction start 140-180k, buyout +45k', src.includes('const startPrice = 140000 + Math.floor(Math.random() * 5) * 10000;') && src.includes('buyoutPrice: startPrice + 45000'));
+okSrc('economy P2 F7: body repair quote respects real cost cap', src.includes('const estimateBefore = getCarMarketEstimate(car).estimate;') && src.includes('bodyParts: simBody }).estimate;') && !src.includes('getCarMarketEstimate(car, { ignoreCostCap: true }).estimate'));
+okSrc('economy P2 F11: holding fee 0.08%/day', src.includes('Math.round(carValue * 0.0008)'));
+const legacyPlateMarkup = E.getPlateScrapMarkup({ mods: { coolPlateObj: { plate: 'М555ММ154', title: 'Три пятёрки', value: 240000 } } });
+ok('economy leftovers: legacy titled plate computes markup from text, not inflated value', legacyPlateMarkup > 0 && legacyPlateMarkup < 240000, legacyPlateMarkup);
+const foundPlateMarkup = E.getPlateScrapMarkup({ mods: { coolPlateObj: { plate: 'А777МР777', title: 'Спецсерия АМР', value: 30000 } } });
+ok('economy regression: trunk-found plate payout capped by stored value', foundPlateMarkup === 30000, foundPlateMarkup);
+okSrc('economy regression: new found plate stores markup=bonus', src.includes('value: bonus,') && src.includes('markup: bonus,') && src.includes('return Math.min(Number(ev.markup), Number(obj.value) || Number(ev.markup));'));
+okSrc('economy leftovers: legacy plate fallback used by partOut and both UIs', src.includes('getPlateScrapMarkup(car) || Number(income) || 0') && src.includes('Number(plateObj.markup) || Number(plateObj.value)') === false && src.includes('getPlateScrapMarkup(selectedCar)') && src.includes('getPlateScrapMarkup(targetCar)'));
+okSrc('economy leftovers: carb original adds 1% car value', src.includes('const basis = Math.max(100000, Number(car?.currentValue) || 0, Number(car?.marketValue) || 0, Number(car?.baseMarketValue) || 0);') && src.includes('final += Math.round(basis * 0.01);'));
+okSrc('economy leftovers: all buyers cut for stripped mods', src.includes('if (hasStripped) {') && src.includes('const dislikesStripped =') && src.includes('const cutPct = dislikesStripped ?'));
+okSrc('economy leftovers: totalModsVal uses 50% sell values in both UIs', src.includes('(selectedCar.mods?.hasWheels ? wheelsSell : 0) + (selectedCar.mods?.hasSub ? audioSell : 0)') && src.includes('(targetCar.mods?.hasWheels ? wheelsSell : 0) + (targetCar.mods?.hasSub ? audioSell : 0)'));
+okSrc('economy leftovers: freelance UI uses payout helper and updated promo', src.includes('getFreelancePayout(activeFreelanceOrder, player).toLocaleString()') && src.includes('3 500 – 9 000 ₽') && !src.includes('2 000 – 5 000 ₽'));
+okSrc('economy leftovers: coding/legalization added to repairSpent; contract refusal uses targetPrice', src.includes('repairSpent: (Number(c.repairSpent) || 0) + codingCost') && src.includes('repairSpent: (Number(c.repairSpent) || 0) + fee') && src.includes('if (targetPrice > contract.budget * 1.08'));
 
 console.log(`\nSMOKE: ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

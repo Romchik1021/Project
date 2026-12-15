@@ -131,7 +131,7 @@ F:\Project/
 
 ## Версионирование (КРИТИЧНО для RuStore)
 
-Текущая версия: **1.0.8, `versionCode 136`** (2026-12-15). Перед заливкой всегда пересобирать `bundleRelease`: APK может быть новее AAB.
+Текущая версия: **1.0.8, `versionCode 137`** (2026-12-15). Перед заливкой всегда пересобирать `bundleRelease`: APK может быть новее AAB.
 
 При любом изменении, требующем новой сборки `.aab` / `.apk`:
 
@@ -216,7 +216,7 @@ cd android
 - Навык `perks.bargain`: 0–2 — вилка `X–Y ₽`, 3+ — точное `X ₽`; если `currentFloor` достигнут — подсказка «Торг исчерпан — продавец на дне», но аргумент остаётся кликабельным: продавец откажет или уступит по своим правилам.
 - Продавец в `sendChatMessage` понимает ключи групп: `cut` — тяжёлая скидка, `body` — по числу деталей/пруфу, `obd` — по числу ошибок, `minor` — щадящая, `legal`/`engine` — свои ветки.
 - При отправке группы в `usedDefectArgs` пишутся и ключ группы, и все входящие дефекты; аргумент расходуется один раз и не возвращается после отказа, каждое требование дефекта списывает 1 терпение (базово, плюс штрафы за ложную тревогу/оскорбления).
-- Оценка и маржа: бонусы (детейлинг +3%, PROS +5%, IT-Диагност, белая история) суммируются с потолком +12%; легализация даёт +5% к базе; `car.easterEgg` не входит в `foundBonus` (его стоимость начисляется отдельным `eggBonus` при продаже). Итоговая оценка обычных рыночных лотов ограничена вложениями (`getCarMarketEstimate`: +30% к `buyPrice + repairSpent`; контейнер/аукцион/капсула не режутся; `ignoreCostCap` используется в `getBodyRepairQuote`). `getMarkupAnalysis`: для обычных лотов с известной `buyPrice` `maxAllowedRub` не выше +35% к `effectiveCost`; `getMaxMarkupForTier` всегда использует актуальную модель (legacy 20–30% отключена); `maxAllowedMarketPct` — фактический процент потолка к рынку для кнопки.
+- Оценка и маржа: бонусы (детейлинг +3%, PROS +5%, IT-Диагност, белая история) суммируются с потолком +12%; легализация даёт +5% к базе; `car.easterEgg` не входит в `foundBonus` (его стоимость начисляется отдельным `eggBonus` при продаже). Итоговая оценка обычных рыночных лотов ограничена вложениями (`getCarMarketEstimate`: +30% к `buyPrice + repairSpent`; контейнер/аукцион/капсула не режутся). `getMarkupAnalysis`: для обычных лотов с известной `buyPrice` `maxAllowedRub` не выше +35% к `effectiveCost`; `getMaxMarkupForTier` всегда использует актуальную модель (legacy 20–30% отключена); `maxAllowedMarketPct` — фактический процент потолка к рынку для кнопки.
 - Продажа: `getSaleAccounting(car, offer)` — единый расчёт `baseCost = buyPrice(fallback .85 оценки) + repairSpent`, `grossSale = offer + eggBonus`, `finalPayment = roundPrice(offer − reservedDeposit + eggBonus)`, `profit = max(0, offer − baseCost) + eggBonus`, `marginPct`. Используется в прямой продаже покупателю и в сдаче перекупам (там eggBonus = 0); `bestDeal` обновляется и для перекупов; аукционный бокс пишет `carsBought +1` и банк-категорию `car_buy`. `grossSale` включает задаток, полученный ранее (банк/кэш при бронировании), `finalPayment` — к зачислению в момент сделки.
 
 ### ЭБУ и SRS (факты)
@@ -235,6 +235,13 @@ cd android
 - КАСКО: `INSURANCE_RATE = 0.0005` (0.05%, минимум 500 ₽), выплата при сколах `max(7500, carVal*0.005)`. В пути чат/покупка заблокированы; кнопка «Объявления» ставит фильтр на город назначения. `validateSelfDrive` проверяет `city.minLvl` и `getMaxTravelDistByLevel`.
 - Ночная ротация: `nextHotSpot`/`nextFarmCity` считаются до `setPlayer`, `window.__marketCtx` обновляется сразу — новые лоты и звонки той же ночи видят актуальный спрос. Тост измеряется `ResizeObserver`; отступ экрана осмотра — по реальной высоте тоста.
 - `handleRentBranch` проверяет `city.minLvl`; поезд: ≤150 км — 140 км/ч (мин. 40 мин), иначе 90 км/ч (мин. 60 мин). Контрактная продажа пишет `carsSold/carSalesRevenue/dealProfit/bestDeal` и добавляет гонорар в `totalProfit`.
+
+### Экономика (после аудита 137)
+
+- ГРЗ: `handleMountPlateToCar` пишет `coolPlateObj.markup`; `partOutItem('plate')` платит `markup`, не `value`; UI «Продать» показывает `markup`.
+- Допы: `getCarMarketEstimate` включает `mods.audio/wheels.value`; распил платит 50% (`wheelsSell/audioSell`). Контракты: гонорар 4% бюджета, `offerCap = saleLimit − reward`; `refreshContracts` — 3 000 ₽ и ≤2/день (`contractRerollDay/Count`). PROS-кодинг — `getProCodingCost` (1%, мин. 5k) + 10⚡; легализация — `getLegalizationFee` (1%, мин. 50k) + 15⚡; оригинальный ремонт — +1% стоимости. ELM-сброс вызывает `syncCarPriceAfterRepair`; обманку вскрывают major/vip/busy/family/drifter.
+- P2: гаражный аукцион старт 140–180k, блиц +45k; `getBodyRepairQuote` без `ignoreCostCap`; фриланс ×1.75; стоянка 0.08%/сутки; капсула/VIP — `isCapsule/isAuctionCar`; ролик блога 5⚡.
+- Legacy-номера без `markup` считаются `getPlateScrapMarkup` по тексту; карбюраторный «оригинал» тоже +1% стоимости. Срез за снятые допы — у всех покупателей; `totalModsVal` и фриланс-UI используют фактические выплаты; `codingCost`/`fee` входят в `repairSpent`; отказ контракта проверяет `targetPrice`.
 
 ### Компрессометр (мини-игра; только бюджетный класс)
 

@@ -5007,7 +5007,7 @@ function getMaxTravelDistByLevel(lvl) {
   return 99999;
 }
 const APP_VERSION = "1.0.8";
-const APP_VERSION_CODE = 136;
+const APP_VERSION_CODE = 137;
 const DEV_PANEL_ENABLED = false;
 function getAdEnergyReward(usedToday = 0) {
   const rewards = BALANCE_CONFIG.ENERGY.AD_ENERGY_REWARDS || [];
@@ -5420,7 +5420,7 @@ const BALANCE_CONFIG = {
     const garageList = Array.isArray(player.garageCars) ? player.garageCars : Array.isArray(player.garage) ? player.garage : [];
     const holdingFee = garageList.reduce((sum, car) => {
       const carValue = Number(car?.marketValue || car?.currentValue || car?.buyPrice || car?.price) || 0;
-      return sum + Math.max(BALANCE_CONFIG.OVERNIGHT_EXPENSES.HOLDING_FEE_PER_CAR, Math.round(carValue * 2e-4));
+      return sum + Math.max(BALANCE_CONFIG.OVERNIGHT_EXPENSES.HOLDING_FEE_PER_CAR, Math.round(carValue * 8e-4));
     }, 0);
     const loanInterest = Math.round((player.bankLoan || player.debt || 0) * BALANCE_CONFIG.OVERNIGHT_EXPENSES.LOAN_DAILY_INTEREST_RATE);
     const blogIncome = Math.round((player.subscribers || 0) * 3);
@@ -7520,7 +7520,10 @@ function getCheckEngineRepairCost(car, player, isOriginal = false) {
   const multiplier = CHECK_ENGINE_TIER_MULT[car?.tier] || 1;
   const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
   let cost = Math.round((err?.cost || 7500) * multiplier * discount * (1 - parts));
-  if (isOriginal) cost = Math.round(cost * 1.35);
+  if (isOriginal) {
+    const carPriceBasis = Math.max(1e5, Number(car?.currentValue) || 0, Number(car?.marketValue) || 0, Number(car?.baseMarketValue) || 0);
+    cost = Math.round(cost * 1.35 + carPriceBasis * 0.01);
+  }
   if (garageTier === 0) cost = Math.round(cost * 1.4);
   return cost;
 }
@@ -7580,7 +7583,12 @@ function getCarbRepairCost(car, player, isOriginal = false) {
   const def = car?.mechanicalDefect && typeof car.mechanicalDefect === "object" ? car.mechanicalDefect : { cost: 4200 };
   const parts = BALANCE_CONFIG.getRepairPartsDiscount(player?.mastery);
   let cost = isOriginal ? def?.cost || 4200 : Math.round((def?.cost || 4200) * 0.7);
-  return Math.round(cost * (1 - parts) * getRepairSpecMultiplier(player));
+  let final = Math.round(cost * (1 - parts) * getRepairSpecMultiplier(player));
+  if (isOriginal) {
+    const basis = Math.max(1e5, Number(car?.currentValue) || 0, Number(car?.marketValue) || 0, Number(car?.baseMarketValue) || 0);
+    final += Math.round(basis * 0.01);
+  }
+  return final;
 }
 function getCarSymptomHint(car) {
   if (!car || car.isEV || typeof getCarSpecs === "function" && car.engineType === "electric") return null;
@@ -7761,7 +7769,11 @@ function getCarMarketEstimate(car, options = {}) {
   if (foundBonus > 0) {
     breakdown.push(`\u041D\u0430\u0445\u043E\u0434\u043A\u0438 \u0432 \u0441\u0430\u043B\u043E\u043D\u0435/\u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0435: +${foundBonus.toLocaleString()} \u20BD`);
   }
-  let estimate = roundPrice(Math.round(baseMarket * conditionFactor * bonusMultiplier + plateBonus + foundBonus));
+  const modsExtra = Math.max(0, Number(car.mods?.audio?.value) || 0) + Math.max(0, Number(car.mods?.wheels?.value) || 0);
+  if (modsExtra > 0) {
+    breakdown.push(`\u0410\u0443\u0434\u0438\u043E \u0438 \u0434\u0438\u0441\u043A\u0438: +${modsExtra.toLocaleString()} \u20BD`);
+  }
+  let estimate = roundPrice(Math.round(baseMarket * conditionFactor * bonusMultiplier + plateBonus + foundBonus + modsExtra));
   const costBasis = (Number(car.buyPrice) || 0) + (Number(car.repairSpent) || 0);
   const isSpecialResale = Boolean(
     car.isContainerCar || car.fromAuction || car.isAuctionCar || car.isCapsule || car.isJackpot || car.type === "jackpot" || car.type === "capsule"
@@ -7817,7 +7829,7 @@ function getBodyRepairQuote(car, partsToFix, playerObj, isBulk = false) {
   const base = calcBodyRepairCost(partsToFix, playerObj, isBulk);
   if (!car || !partsToFix || partsToFix.length === 0) return base;
   try {
-    const estimateBefore = getCarMarketEstimate(car, { ignoreCostCap: true }).estimate;
+    const estimateBefore = getCarMarketEstimate(car).estimate;
     const simPaint = { ...car.paint || {} };
     const simProbed = { ...car.probedParts || {} };
     const simBody = { ...car.bodyParts || getCarBodyParts(car) };
@@ -7826,7 +7838,7 @@ function getBodyRepairQuote(car, partsToFix, playerObj, isBulk = false) {
       simProbed[p.id] = "115 \u043C\u043A\u043C (Fe)";
       simBody[p.id] = { ...p, thickness: 115, status: "factory", cost: 0 };
     });
-    const estimateAfter = getCarMarketEstimate({ ...car, paint: simPaint, probedParts: simProbed, bodyParts: simBody }, { ignoreCostCap: true }).estimate;
+    const estimateAfter = getCarMarketEstimate({ ...car, paint: simPaint, probedParts: simProbed, bodyParts: simBody }).estimate;
     const valueGain = Math.max(0, estimateAfter - estimateBefore);
     return Math.max(base, Math.round(valueGain * 0.9));
   } catch (e) {
@@ -8011,7 +8023,7 @@ function evaluateCompressionResult(car, payload) {
 function getFreelancePayout(order, playerObj) {
   const base = Number(order && order.price) || 0;
   const rank = Math.max(0, Math.min(5, Number(playerObj?.perks?.garage_boss) || 0));
-  return Math.round(base * (1 + rank * 0.15));
+  return Math.round(base * 1.75 * (1 + rank * 0.15));
 }
 function getMarkupAnalysis(car, sellingPrice, baseCost, playerLevel = 1, options = {}) {
   const marketEstimate = getCarMarketEstimate(car, options);
@@ -8161,6 +8173,34 @@ function getPatienceStars(car) {
     text: `${"\u2605".repeat(filled)}${"\u2606".repeat(empty)}${value > 5 ? ` +${value - 5}` : ""}`
   };
 }
+function getProCodingCost(car) {
+  const basis = Math.max(1e5, Number(car?.currentValue) || 0, Number(car?.marketValue) || 0, Number(car?.buyPrice) || 0);
+  return Math.max(5e3, Math.round(basis * 0.01 / 500) * 500);
+}
+function getLegalizationFee(car) {
+  const basis = Math.max(5e4, Number(car?.baseMarketValue) || 0, Number(car?.marketValue) || 0, Number(car?.currentValue) || 0);
+  return Math.max(5e4, Math.round(basis * 0.01 / 500) * 500);
+}
+function getPlateScrapMarkup(car) {
+  const obj = car?.mods?.coolPlateObj;
+  if (!obj) return 0;
+  const explicit = Number(obj.markup);
+  if (explicit > 0) return explicit;
+  if (obj.title || car?.plateTitle) {
+    const compact = String(obj.plate || car?.customPlate || car?.plateNumber || "").replace(/\s+/g, "");
+    const m = compact.match(/^([А-ЯЁA-Z])(\d{3})([А-ЯЁA-Z])([А-ЯЁA-Z])(\d{2,3})$/);
+    if (m) {
+      try {
+        const ev = evaluateGostPlate(m[1], m[2], m[3], m[4], m[5]);
+        if (ev && Number(ev.markup) > 0) {
+          return Math.min(Number(ev.markup), Number(obj.value) || Number(ev.markup));
+        }
+      } catch (e) {
+      }
+    }
+  }
+  return Number(obj.value) || 0;
+}
 function calculateDealExposure(car, sellingPrice, baseCost, playerLevel = 1) {
   const { estimate: effectiveMarket } = getCarMarketEstimate(car);
   const cost = Math.max(1e3, Number(baseCost) || Number(car?.agreedPrice) || 5e4);
@@ -8297,7 +8337,7 @@ function generateContractData(id, slotIndex = 0, playerLevel = 1) {
   const targetFullName = `${matchedTmpl.make} ${matchedTmpl.model}`;
   const targetSearch = getSearchKeyword(matchedTmpl.make, matchedTmpl.model);
   const budget = Math.round(matchedTmpl.maxPrice * (1.08 + Math.random() * 0.12) / 5e3) * 5e3;
-  const reward = Math.round(budget * 0.08 / 1e3) * 1e3;
+  const reward = Math.round(budget * 0.04 / 1e3) * 1e3;
   const clientStyle = ["urgent", "careful", "bargain", "premium"][Math.floor(Math.random() * 4)];
   return {
     id,
@@ -8770,6 +8810,7 @@ function generateTimeCapsuleCar(cityName) {
     patience: 5,
     description: "\u0414\u0435\u0434\u0443\u0448\u043A\u0438\u043D\u0430 \u043B\u0430\u0441\u0442\u043E\u0447\u043A\u0430! \u0412\u0441\u044E \u0436\u0438\u0437\u043D\u044C \u043F\u0440\u043E\u0441\u0442\u043E\u044F\u043B\u0430 \u0432 \u0441\u0443\u0445\u043E\u043C \u0433\u0430\u0440\u0430\u0436\u0435 \u043D\u0430 \u043A\u043E\u043B\u043E\u0434\u043A\u0430\u0445. \u0417\u0430\u0432\u043E\u0434\u0441\u043A\u043E\u0439 \u043E\u043A\u0440\u0430\u0441, \u0440\u043E\u0434\u043D\u043E\u0439 \u0445\u0440\u043E\u043C, \u0437\u0430\u043F\u0430\u0445 \u0441\u043E\u0432\u0435\u0442\u0441\u043A\u043E\u0433\u043E \u0434\u0435\u0440\u043C\u0430\u0442\u0438\u043D\u0430 \u0432 \u0441\u0430\u043B\u043E\u043D\u0435. \u041D\u0438 \u0433\u0440\u0430\u043C\u043C\u0430 \u0448\u043F\u0430\u043A\u043B\u0451\u0432\u043A\u0438!",
     specialTag: "\u041A\u0430\u043F\u0441\u0443\u043B\u0430 \u0432\u0440\u0435\u043C\u0435\u043D\u0438",
+    isCapsule: true,
     paint: {
       hood: 110,
       roof: 105,
@@ -8844,6 +8885,7 @@ function generateAviationLuxuryCar(cityName) {
     patience: 6,
     description: "\u041B\u043E\u0442 \u0437\u0430\u043A\u0440\u044B\u0442\u043E\u0433\u043E \u0430\u0432\u0438\u0430\u0446\u0438\u043E\u043D\u043D\u043E\u0433\u043E \u0430\u0443\u043A\u0446\u0438\u043E\u043D\u0430 \u0431\u0438\u0437\u043D\u0435\u0441-\u0430\u0432\u0438\u0430\u0446\u0438\u0438. \u041F\u043E\u043B\u043D\u043E\u0441\u0442\u044C\u044E \u0434\u0438\u043B\u0435\u0440\u0441\u043A\u0430\u044F \u0438\u0441\u0442\u043E\u0440\u0438\u044F, \u043A\u0435\u0440\u0430\u043C\u0438\u043A\u0430, 1 \u0432\u043B\u0430\u0434\u0435\u043B\u0435\u0446, \u0438\u0434\u0435\u0430\u043B\u044C\u043D\u043E\u0435 \u0442\u0435\u0445\u043D\u0438\u0447\u0435\u0441\u043A\u043E\u0435 \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435. \u0421\u0440\u043E\u0447\u043D\u0430\u044F \u043B\u0438\u043A\u0432\u0438\u0434\u0430\u0446\u0438\u044F \u043B\u0438\u0437\u0438\u043D\u0433\u043E\u0432\u043E\u0433\u043E \u043F\u0430\u0440\u043A\u0430.",
     specialTag: "VIP-\u0410\u0443\u043A\u0446\u0438\u043E\u043D",
+    isAuctionCar: true,
     paint: {
       hood: 125,
       roof: 115,
@@ -13223,6 +13265,8 @@ const MreoDepartmentHub = ({ player, setPlayer, garage, setGarage, settings, sfx
             ...c.mods && c.mods.coolPlateObj || {},
             plate: plateItem.fullText,
             value: effectiveBonus,
+            // P0: база для «распила» — исходный markup номера, а не раздутый бонус оценки.
+            markup: Number(plateItem.markup) || 15e3,
             title: plateItem.title
           }
         };
@@ -13305,7 +13349,7 @@ const MreoDepartmentHub = ({ player, setPlayer, garage, setGarage, settings, sfx
       if (typeof showPush === "function") showPush("\u041B\u0438\u043C\u0438\u0442 \u0431\u0430\u0437\u044B \u0413\u0418\u0411\u0414\u0414", "\u0412 \u0434\u0435\u043D\u044C \u043C\u043E\u0436\u043D\u043E \u0441\u043D\u044F\u0442\u044C \u0430\u0440\u0435\u0441\u0442 \u043C\u0430\u043A\u0441\u0438\u043C\u0443\u043C \u0441 1 \u0430\u0432\u0442\u043E!");
       return;
     }
-    const fee = 5e4;
+    const fee = getLegalizationFee(car);
     const energyCost = 15;
     if ((player?.energy || 0) < energyCost) {
       if (sfx2?.playError) sfx2.playError();
@@ -13314,7 +13358,7 @@ const MreoDepartmentHub = ({ player, setPlayer, garage, setGarage, settings, sfx
     }
     if ((player?.cash || 0) < fee) {
       if (sfx2?.playError) sfx2.playError();
-      if (typeof showPush === "function") showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0441\u0440\u0435\u0434\u0441\u0442\u0432", "\u0413\u043E\u0441\u043F\u043E\u0448\u043B\u0438\u043D\u0430 \u0437\u0430 \u0441\u043D\u044F\u0442\u0438\u0435 \u0437\u0430\u043F\u0440\u0435\u0442\u0430 \u0424\u0421\u0421\u041F \u2014 50 000 \u20BD!");
+      if (typeof showPush === "function") showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0441\u0440\u0435\u0434\u0441\u0442\u0432", `\u0413\u043E\u0441\u043F\u043E\u0448\u043B\u0438\u043D\u0430 \u0437\u0430 \u0441\u043D\u044F\u0442\u0438\u0435 \u0437\u0430\u043F\u0440\u0435\u0442\u0430 \u0424\u0421\u0421\u041F \u2014 ${fee.toLocaleString()} \u20BD!`);
       return;
     }
     if (typeof setPlayer === "function") {
@@ -13333,7 +13377,7 @@ const MreoDepartmentHub = ({ player, setPlayer, garage, setGarage, settings, sfx
         if (c.id !== car.id) return c;
         const cleanHidden = { ...c.hidden || {}, hasLegalBan: false, hasPledge: false, isDuplicateTitle: false };
         const boostedVal = Math.round(getCarBaseMarketValue(c) * 1.05);
-        return { ...c, hidden: cleanHidden, isLegalBanned: false, baseMarketValue: boostedVal, marketValue: boostedVal, currentValue: boostedVal };
+        return { ...c, hidden: cleanHidden, isLegalBanned: false, baseMarketValue: boostedVal, marketValue: boostedVal, currentValue: boostedVal, repairSpent: (Number(c.repairSpent) || 0) + fee };
       }));
     }
     if (typeof addBankRecord === "function") {
@@ -13530,7 +13574,9 @@ const MreoDepartmentHub = ({ player, setPlayer, garage, setGarage, settings, sfx
       onClick: () => handleLegalizeGarageCar(car),
       className: "px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-black text-xs shrink-0"
     },
-    "\u0421\u043D\u044F\u0442\u044C \u0437\u0430\u043F\u0440\u0435\u0442 (50 000 \u20BD + 15 \u26A1)"
+    "\u0421\u043D\u044F\u0442\u044C \u0437\u0430\u043F\u0440\u0435\u0442 (",
+    getLegalizationFee(car).toLocaleString(),
+    " \u20BD + 15 \u26A1)"
   )))), /* @__PURE__ */ React.createElement("div", { className: "p-3 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-black text-slate-300 uppercase flex items-center justify-between" }, /* @__PURE__ */ React.createElement("span", null, "\u0412\u0445\u043E\u0434\u044F\u0449\u0438\u0435 \u043A\u043B\u0438\u0435\u043D\u0442\u044B (\u041E\u043A\u043D\u043E \u21161)"), /* @__PURE__ */ React.createElement("span", { className: "text-amber-400 font-mono" }, ticketsLeft, "/2 \u0442\u0430\u043B\u043E\u043D\u0430")), /* @__PURE__ */ React.createElement("div", { className: "space-y-2" }, dailyOrders.map((order) => {
     const isDone = completedOrders.includes(order.id);
     const netProfit = order.reward - order.fee;
@@ -14419,7 +14465,7 @@ function App() {
       "\u041A\u043E\u043E\u043F\u0435\u0440\u0430\u0442\u0438\u0432 \xAB\u0428\u0438\u043D\u043D\u0438\u043A\xBB"
     ];
     const gsk = gskNames[Math.floor(Math.random() * gskNames.length)];
-    const startPrice = 18e4 + Math.floor(Math.random() * 5) * 1e4;
+    const startPrice = 14e4 + Math.floor(Math.random() * 5) * 1e4;
     const allRivals = [
       { name: "\u041C\u0438\u0445\u0430\u043B\u044B\u0447 \u0441\u043E \u0441\u0442\u0430\u043F\u0435\u043B\u044F", maxBudget: startPrice + 15e3 + Math.floor(Math.random() * 2e4), aggression: 0.65 },
       { name: "\u0412\u0430\u0441\u044F \xAB\u041B\u043E\u043C\u0431\u0430\u0440\u0434\xBB", maxBudget: startPrice + 2e4 + Math.floor(Math.random() * 25e3), aggression: 0.6 },
@@ -14438,7 +14484,7 @@ function App() {
       gsk,
       abandonedYears: Math.floor(Math.random() * 18) + 8,
       startPrice,
-      buyoutPrice: startPrice + 75e3,
+      buyoutPrice: startPrice + 45e3,
       currentBid: initialBid,
       highestBidder: leadingRival.name,
       isPlayerLeading: false,
@@ -17259,10 +17305,11 @@ function App() {
     let buyerOffer = Math.round(selected.offer * buyerMoodFactor);
     selected.patience = Math.max(2, selected.patience + (Math.random() < 0.35 ? -1 : Math.random() < 0.3 ? 1 : 0));
     const hasStripped = car.strippedMods && car.strippedMods.length > 0;
-    if (hasStripped && (selected.type === "young" || selected.type === "drifter" || selected.type === "major" || selected.type === "clean" || selected.type === "pro")) {
-      const cutPct = 0.08 + Math.random() * 0.07;
+    if (hasStripped) {
+      const dislikesStripped = selected.type === "young" || selected.type === "drifter" || selected.type === "major" || selected.type === "clean" || selected.type === "pro";
+      const cutPct = dislikesStripped ? 0.08 + Math.random() * 0.07 : 0.05 + Math.random() * 0.06;
       buyerOffer = Math.round(buyerOffer * (1 - cutPct));
-      selected.patience = Math.max(1, selected.patience - (Math.random() < 0.5 ? 2 : 1));
+      if (dislikesStripped) selected.patience = Math.max(1, selected.patience - (Math.random() < 0.5 ? 2 : 1));
     }
     const highTierSaleDiscount = getHighTierSaleDiscount(car.tier || car.category);
     buyerOffer = Math.round(buyerOffer * highTierSaleDiscount);
@@ -19646,6 +19693,7 @@ function App() {
           ...c.mods && c.mods.coolPlateObj || {},
           plate: plate.fullText,
           value: bonus,
+          markup: bonus,
           title: plate.title
         }
       };
@@ -19758,12 +19806,13 @@ function App() {
     setPlayer((p) => ({ ...p, cash: p.cash - 500 }));
     setGarage((prev) => prev.map((c) => {
       if (c.id === carId) {
-        return {
+        const updated = {
           ...c,
           mods: { ...c.mods || {}, checkTaped: false, elmCleared: true },
           obdErrors: [],
           knownDefects: (c.knownDefects || []).filter((d) => d !== "obd")
         };
+        return syncCarPriceAfterRepair(updated, player.level);
       }
       return c;
     }));
@@ -20615,7 +20664,8 @@ function App() {
     if (itemKey === "plate" && !canRemovePlate) return;
     sfx.playCash();
     const bonusDismantle = 1 + player.perks.dismantle * 0.2;
-    const finalIncome = Math.max(0, Math.round((Number(income) || 0) * bonusDismantle));
+    const plateBase = itemKey === "plate" ? getPlateScrapMarkup(car) || Number(income) || 0 : Number(income) || 0;
+    const finalIncome = Math.max(0, Math.round(plateBase * bonusDismantle));
     setPlayer((p) => ({ ...p, cash: p.cash + finalIncome, totalProfit: p.totalProfit + finalIncome }));
     addBankRecord("income", `\u0420\u0430\u0441\u043F\u0438\u043B \u0434\u043E\u043F\u043E\u0432: ${itemKey.toUpperCase()}`, finalIncome, "part_out");
     setGarage((prev) => prev.map((c) => {
@@ -20687,7 +20737,13 @@ function App() {
       });
       return;
     }
-    setPlayer((p) => ({ ...p, energy: Math.max(0, (p.energy || 0) - codingEnergy) }));
+    const codingCost = getProCodingCost(targetCar);
+    if ((Number(player.cash) || 0) < codingCost) {
+      showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0441\u0440\u0435\u0434\u0441\u0442\u0432", `\u041A\u043E\u0434\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u0435 \u042D\u0411\u0423 \u0441\u0442\u043E\u0438\u0442 ${codingCost.toLocaleString()} \u20BD (1% \u0441\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u0438 \u0430\u0432\u0442\u043E, \u043C\u0438\u043D. 5 000 \u20BD).`);
+      return;
+    }
+    setPlayer((p) => ({ ...p, cash: Math.max(0, (Number(p.cash) || 0) - codingCost), energy: Math.max(0, (p.energy || 0) - codingEnergy) }));
+    addBankRecord("expense", `PROS-\u043A\u043E\u0434\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u0435 \u042D\u0411\u0423: ${targetCar.fullName}`, codingCost, "repair");
     if (codingEnergy > 0) {
       setEnergyLossEffect({ cost: codingEnergy, timestamp: Date.now() });
       logEnergyTransaction({
@@ -20698,7 +20754,7 @@ function App() {
         amount: codingEnergy
       });
     }
-    setDailyStats((prev) => ({ ...prev, energySpent: prev.energySpent + codingEnergy }));
+    setDailyStats((prev) => ({ ...prev, energySpent: prev.energySpent + codingEnergy, repairCosts: (prev.repairCosts || 0) + codingCost }));
     sfx.playAiChime();
     const itLevel = Math.max(0, Math.min(5, Number(player.perks?.it_diagnostic) || 0));
     setGarage((prev) => prev.map((c) => {
@@ -20707,14 +20763,15 @@ function App() {
           ...c,
           isCodedExtra: true,
           hasProCertificate: true,
-          prosItBoost: 1 + itLevel * 0.03
+          prosItBoost: 1 + itLevel * 0.03,
+          repairSpent: (Number(c.repairSpent) || 0) + codingCost
         };
         return syncCarPriceAfterRepair(updated, player.level);
       }
       return c;
     }));
     checkAchievements("ecu_hacker");
-    showPush("PROS \u0410\u0434\u0430\u043F\u0442\u0430\u0446\u0438\u044F!", `\u0410\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u043D\u044B \u0441\u043A\u0440\u044B\u0442\u044B\u0435 \u043E\u043F\u0446\u0438\u0438 (+8..15% \u043A \u0446\u0435\u043D\u0435${itLevel > 0 ? `, IT-\u0414\u0438\u0430\u0433\u043D\u043E\u0441\u0442: \u0435\u0449\u0451 +${Math.round(itLevel * 3)}%` : ""}) \u0438 \u0441\u0433\u0435\u043D\u0435\u0440\u0438\u0440\u043E\u0432\u0430\u043D \u042D\u043A\u0441\u043F\u0435\u0440\u0442\u043D\u044B\u0439 \u0441\u0435\u0440\u0442\u0438\u0444\u0438\u043A\u0430\u0442!`);
+    showPush("PROS \u0410\u0434\u0430\u043F\u0442\u0430\u0446\u0438\u044F!", `\u0410\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u043D\u044B \u0441\u043A\u0440\u044B\u0442\u044B\u0435 \u043E\u043F\u0446\u0438\u0438 (+8..15% \u043A \u0446\u0435\u043D\u0435${itLevel > 0 ? `, IT-\u0414\u0438\u0430\u0433\u043D\u043E\u0441\u0442: \u0435\u0449\u0451 +${Math.round(itLevel * 3)}%` : ""}), \u0441\u0433\u0435\u043D\u0435\u0440\u0438\u0440\u043E\u0432\u0430\u043D \u042D\u043A\u0441\u043F\u0435\u0440\u0442\u043D\u044B\u0439 \u0441\u0435\u0440\u0442\u0438\u0444\u0438\u043A\u0430\u0442. \u0421\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C: ${codingCost.toLocaleString()} \u20BD + ${codingEnergy}\u26A1.`);
   };
   const handleLegacyAmnesty = (carId) => {
     if (!tryAcquireActionLock(600)) return;
@@ -22737,6 +22794,16 @@ function App() {
           isUncovered = true;
           checkName = '\u0426\u0435\u043D\u0438\u0442\u0435\u043B\u044C \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u043B \u0441\u0432\u043E\u0439 \u0441\u043A\u0430\u043D\u0435\u0440 \u0438 \u043D\u0430\u0448\u0451\u043B \u043E\u0431\u043C\u0430\u043D\u043A\u0443: "\u042F \u0438\u0441\u043A\u0430\u043B \u0447\u0435\u0441\u0442\u043D\u0443\u044E \u043C\u0430\u0448\u0438\u043D\u0443!"';
         }
+      } else if (buyer.type === "major" || buyer.type === "vip") {
+        if (Math.random() < (buyer.type === "vip" ? 0.3 : 0.25)) {
+          isUncovered = true;
+          checkName = "\u0421\u043E\u0441\u0442\u043E\u044F\u0442\u0435\u043B\u044C\u043D\u044B\u0439 \u043A\u043B\u0438\u0435\u043D\u0442 \u043F\u0440\u0438\u0432\u0451\u043B \u0441\u0432\u043E\u0435\u0433\u043E \u0442\u0435\u0445\u0441\u043F\u0435\u0446\u0430 \u2014 \u043E\u0431\u043C\u0430\u043D\u043A\u0430 \u043F\u0440\u0438\u0431\u043E\u0440\u043A\u0438/\u042D\u0411\u0423 \u0432\u0441\u043A\u0440\u044B\u0442\u0430!";
+        }
+      } else if (["busy", "family", "drifter"].includes(buyer.type)) {
+        if (Math.random() < 0.1) {
+          isUncovered = true;
+          checkName = "\u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044C \u0437\u0430\u043C\u0435\u0442\u0438\u043B \u0441\u043B\u0435\u0434\u044B \u0432\u043C\u0435\u0448\u0430\u0442\u0435\u043B\u044C\u0441\u0442\u0432\u0430 \u0432 \u043F\u0440\u0438\u0431\u043E\u0440\u043A\u0443 \u0438 \u043E\u0442\u043A\u0430\u0437\u0430\u043B\u0441\u044F \u043E\u0442 \u0441\u0434\u0435\u043B\u043A\u0438.";
+        }
       }
       if (isUncovered) {
         sfx.playBuzzer();
@@ -22912,6 +22979,11 @@ function App() {
       showPush("\u041B\u0438\u043C\u0438\u0442 \u0432\u0438\u0434\u0435\u043E", "\u0412\u044B \u0443\u0436\u0435 \u0441\u043D\u044F\u043B\u0438 \u0432\u044B\u043F\u0443\u0441\u043A \u0441\u0435\u0433\u043E\u0434\u043D\u044F! \u041D\u043E\u0432\u044B\u0439 \u0440\u043E\u043B\u0438\u043A \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u043D\u0430 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u0434\u0435\u043D\u044C.");
       return;
     }
+    const blogEnergyCost = 5;
+    if ((player.energy || 0) < blogEnergyCost) {
+      showPush("\u041C\u0430\u043B\u043E \u044D\u043D\u0435\u0440\u0433\u0438\u0438", `\u0414\u043B\u044F \u0441\u044A\u0451\u043C\u043A\u0438 \u0440\u043E\u043B\u0438\u043A\u0430 \u043D\u0443\u0436\u043D\u043E ${blogEnergyCost}\u26A1.`);
+      return;
+    }
     const mediaBonus = 1 + (player.perks.media || 0) * 0.25;
     let newSubs = 0;
     let adIncome = 0;
@@ -22953,8 +23025,10 @@ function App() {
       subscribers: p.subscribers + newSubs,
       cash: p.cash + adIncome,
       rep: Math.min(5, p.rep + repBonus),
-      lastVideoDay: p.day
+      lastVideoDay: p.day,
+      energy: Math.max(0, (p.energy || 0) - blogEnergyCost)
     }));
+    setDailyStats((prev) => ({ ...prev, energySpent: (prev.energySpent || 0) + blogEnergyCost }));
     addBankRecord("income", `\u041C\u043E\u043D\u0435\u0442\u0438\u0437\u0430\u0446\u0438\u044F: ${theme === "hypercar" ? "\u041E\u0431\u0437\u043E\u0440 \u0441\u043F\u043E\u0440\u0442\u043A\u0430\u0440\u0430" : theme === "trashcar" ? "\u041E\u0436\u0438\u0432\u043B\u0435\u043D\u0438\u0435 \u0430\u0432\u0442\u043E\u0445\u043B\u0430\u043C\u0430" : "\u0411\u0443\u0434\u043D\u0438 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430"} (+${newSubs} \u0441\u0430\u0431\u043E\u0432)`, adIncome, "blog");
     addXP(theme === "hypercar" ? 60 : theme === "trashcar" ? 45 : 30);
     showPush(titleMsg, descMsg);
@@ -23023,6 +23097,7 @@ function App() {
     const contractMarketValue = contractMarketInfo.estimate || Number(car.currentValue) || Number(car.marketValue) || 5e4;
     const baseCost = (car.buyPrice || Math.round(contractMarketValue * 0.85)) + (car.repairSpent || 0);
     const saleLimit = getMarkupAnalysis(car, contractMarketValue, baseCost, player.level).maxAllowedRub;
+    const contractReward = Number(contract.reward) || 0;
     const conditionFactor = Math.max(0.76, Math.min(
       1.06,
       1 - defectsCount * 0.035 + (car.isOriginalServiced ? 0.04 : 0) + (car.isCodedExtra ? 0.03 : 0)
@@ -23036,16 +23111,16 @@ function App() {
     const [minFactor, maxFactor] = styleRanges[contract.clientStyle] || styleRanges.careful;
     const clientFactor = minFactor + Math.random() * (maxFactor - minFactor);
     const tierDiscount = getHighTierSaleDiscount(car.tier || car.category);
-    const targetPrice = Math.min(saleLimit, Math.round(contractMarketValue * clientFactor * conditionFactor * tierDiscount / 1e3) * 1e3);
+    const offerCap = Math.max(1e3, saleLimit - contractReward);
+    const targetPrice = Math.min(offerCap, Math.round(contractMarketValue * clientFactor * conditionFactor * tierDiscount / 1e3) * 1e3);
     const customPrice = Number(car.customSellingPrice) || targetPrice;
-    if (customPrice > contract.budget * 1.08 && Math.random() < 0.55) {
+    if (targetPrice > contract.budget * 1.08 && Math.random() < 0.55) {
       sfx.playBuzzer();
       showPush("\u041A\u043B\u0438\u0435\u043D\u0442 \u043E\u0442\u043A\u0430\u0437\u0430\u043B\u0441\u044F", `${contract.client} \u043D\u0435 \u0433\u043E\u0442\u043E\u0432 \u043F\u043B\u0430\u0442\u0438\u0442\u044C \u0431\u043E\u043B\u044C\u0448\u0435 ${contract.budget.toLocaleString()} \u20BD \u0437\u0430 \u044D\u0442\u043E\u0442 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C.`);
       return;
     }
     const offer = Math.max(1e3, Math.min(contract.budget, targetPrice));
     const profit = offer - baseCost;
-    const contractReward = Number(contract.reward) || 0;
     const totalIncome = offer + contractReward;
     const contractProfit = Math.max(0, profit) + contractReward;
     const contractDeal = {
@@ -23084,13 +23159,32 @@ function App() {
     showPush("\u041A\u043B\u0438\u0435\u043D\u0442 \u0437\u0430\u0431\u0440\u0430\u043B \u0430\u0432\u0442\u043E!", `${car.fullName}: ${offer.toLocaleString()} \u20BD + \u0433\u043E\u043D\u043E\u0440\u0430\u0440 ${contract.reward.toLocaleString()} \u20BD.`);
   };
   const refreshContracts = () => {
+    const livePlayer = playerRef.current || player;
+    const today = Number(livePlayer?.day) || 1;
+    const usedToday = Number(livePlayer?.contractRerollDay) === today ? Number(livePlayer?.contractRerollCount) || 0 : 0;
+    if (usedToday >= 2) {
+      showPush("\u041B\u0438\u043C\u0438\u0442 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0439", "\u0417\u0430\u043A\u0430\u0437\u044B \u0430\u0432\u0442\u043E\u043F\u043E\u0434\u0431\u043E\u0440\u0430 \u043C\u043E\u0436\u043D\u043E \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u043D\u0435 \u0431\u043E\u043B\u0435\u0435 2 \u0440\u0430\u0437 \u0432 \u0434\u0435\u043D\u044C.");
+      return;
+    }
+    const refreshCost = 3e3;
+    if ((Number(livePlayer?.cash) || 0) < refreshCost) {
+      showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0441\u0440\u0435\u0434\u0441\u0442\u0432", `\u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u0437\u0430\u043A\u0430\u0437\u043E\u0432 \u0441\u0442\u043E\u0438\u0442 ${refreshCost.toLocaleString()} \u20BD.`);
+      return;
+    }
     sfx.playTap();
+    setPlayer((p) => ({
+      ...p,
+      cash: Math.max(0, (Number(p.cash) || 0) - refreshCost),
+      contractRerollDay: today,
+      contractRerollCount: usedToday + 1
+    }));
+    addBankRecord("expense", "\u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u0437\u0430\u043A\u0430\u0437\u043E\u0432 \u0430\u0432\u0442\u043E\u043F\u043E\u0434\u0431\u043E\u0440\u0430", refreshCost, "other");
     setContracts([
       generateContractData("c1", 0, typeof player !== "undefined" && player?.level ? player.level : 1),
       generateContractData("c2", 1, typeof player !== "undefined" && player?.level ? player.level : 1),
       generateContractData("c3", 2, typeof player !== "undefined" && player?.level ? player.level : 1)
     ]);
-    showPush("\u0417\u0430\u043A\u0430\u0437\u044B \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u044B", "\u041A\u043B\u0438\u0435\u043D\u0442\u0441\u043A\u0430\u044F \u0431\u0430\u0437\u0430 \u0430\u0432\u0442\u043E\u043F\u043E\u0434\u0431\u043E\u0440\u0430 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0430!");
+    showPush("\u0417\u0430\u043A\u0430\u0437\u044B \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u044B", `\u041A\u043B\u0438\u0435\u043D\u0442\u0441\u043A\u0430\u044F \u0431\u0430\u0437\u0430 \u0430\u0432\u0442\u043E\u043F\u043E\u0434\u0431\u043E\u0440\u0430 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0430 (\u2212${refreshCost.toLocaleString()} \u20BD)!`);
   };
   const findContractCarOnMarket = (searchTarget) => {
     sfx.playTap();
@@ -25371,12 +25465,14 @@ function App() {
         const cityDist = getDistance(player.currentCity, selCarCity);
         const geoLabel = isSelectedCarLocal ? `\u{1F4CD} \u0433. ${selCarCity} \u2022 \u0412 \u0432\u0430\u0448\u0435\u043C \u0433\u043E\u0440\u043E\u0434\u0435` : `\u{1F4CD} \u0433. ${selCarCity} \u2022 ${cityDist.toLocaleString()} \u043A\u043C \u043E\u0442 \u0432\u0430\u0441`;
         const wheelsVal = selectedCar2.mods?.wheels?.value || (selectedCar2.mods?.hasWheels ? 35e3 : 3e3);
+        const wheelsSell = Math.round(wheelsVal * 0.5);
         const wheelsName = selectedCar2.mods?.wheels?.name || (selectedCar2.mods?.hasWheels ? "R18 \u041A\u043E\u0432\u0430\u043D\u044B\u0435 Vossen CV3" : "R13/R14 \u0417\u0430\u0432\u043E\u0434\u0441\u043A\u0438\u0435 \u0448\u0442\u0430\u043C\u043F\u044B");
         const audioVal = selectedCar2.mods?.audio?.value || (selectedCar2.mods?.hasSub ? 28e3 : 1500);
+        const audioSell = Math.round(audioVal * 0.5);
         const audioName = selectedCar2.mods?.audio?.name || (selectedCar2.mods?.hasSub ? "Pride Quattro + \u0421\u0430\u0431\u0432\u0443\u0444\u0435\u0440" : "\u0428\u0442\u0430\u0442\u043D\u044B\u0435 \u0434\u0438\u043D\u0430\u043C\u0438\u043A\u0438");
-        const plateVal = selectedCar2.mods?.coolPlateObj?.value || (selectedCar2.mods?.hasCoolPlate ? 45e3 : 0);
+        const plateVal = selectedCar2.mods?.coolPlateObj ? getPlateScrapMarkup(selectedCar2) : selectedCar2.mods?.hasCoolPlate ? 45e3 : 0;
         const plateName = getCarPlateNumber(selectedCar2);
-        const totalModsVal = (selectedCar2.mods?.hasWheels ? wheelsVal : 0) + (selectedCar2.mods?.hasSub ? audioVal : 0) + (selectedCar2.mods?.hasCoolPlate ? plateVal : 0);
+        const totalModsVal = (selectedCar2.mods?.hasWheels ? wheelsSell : 0) + (selectedCar2.mods?.hasSub ? audioSell : 0) + (selectedCar2.mods?.hasCoolPlate ? plateVal : 0);
         const isSelectedCarInspected = isCarInspected(selectedCar2);
         const probedCount = getMeasuredBodyZones(selectedCar2).length;
         const hasLegalBan = selectedCar2.hidden?.hasLegalBan;
@@ -26059,12 +26155,15 @@ function App() {
         };
         const tier = TIER_META[targetCar.tier] || { label: "\u041A\u043B\u0430\u0441\u0441\u0438\u043A\u0430", bg: "bg-slate-800", text: "text-slate-300", border: "border-slate-700" };
         const wheelsVal = Math.max(0, targetCar.mods?.wheels?.value || (targetCar.mods?.hasWheels ? 35e3 : 3e3));
+        const wheelsSell = Math.round(wheelsVal * 0.5);
         const wheelsName = targetCar.mods?.wheels?.name || (targetCar.mods?.hasWheels ? "R18 \u041A\u043E\u0432\u0430\u043D\u044B\u0435 Vossen CV3" : "R13/R14 \u0417\u0430\u0432\u043E\u0434\u0441\u043A\u0438\u0435 \u0448\u0442\u0430\u043C\u043F\u044B");
         const audioVal = Math.max(0, targetCar.mods?.audio?.value || (targetCar.mods?.hasSub ? 28e3 : 1500));
+        const audioSell = Math.round(audioVal * 0.5);
         const audioName = targetCar.mods?.audio?.name || (targetCar.mods?.hasSub ? "Pride Quattro + \u0421\u0430\u0431\u0432\u0443\u0444\u0435\u0440" : "\u0428\u0442\u0430\u0442\u043D\u044B\u0435 \u0434\u0438\u043D\u0430\u043C\u0438\u043A\u0438");
-        const plateVal = Math.max(0, targetCar.mods?.coolPlateObj?.value || (targetCar.mods?.hasCoolPlate ? 45e3 : 0));
+        const plateObj = targetCar.mods?.coolPlateObj;
+        const plateVal = plateObj ? Math.max(0, getPlateScrapMarkup(targetCar)) : targetCar.mods?.hasCoolPlate ? 45e3 : 0;
         const plateName = getCarPlateNumber(targetCar);
-        const totalModsVal = (targetCar.mods?.hasWheels ? wheelsVal : 0) + (targetCar.mods?.hasSub ? audioVal : 0) + (targetCar.mods?.hasCoolPlate ? plateVal : 0);
+        const totalModsVal = (targetCar.mods?.hasWheels ? wheelsSell : 0) + (targetCar.mods?.hasSub ? audioSell : 0) + (targetCar.mods?.hasCoolPlate ? plateVal : 0);
         const probedCount = getMeasuredBodyZones(targetCar).length;
         const hasErrors = targetCar.obdErrors && targetCar.obdErrors.length > 0;
         const hasP0016 = (targetCar.obdErrors || []).some((e) => e && e.code === "P0016");
@@ -26231,20 +26330,20 @@ function App() {
         )), garageModalTab === "workbench" && /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-1 xl:grid-cols-2 gap-4" }, /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xl space-y-3.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs font-bold" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-wrench" })), /* @__PURE__ */ React.createElement("h4", { className: "text-sm font-black text-white" }, "\u0412\u0435\u0440\u0441\u0442\u0430\u043A: \u0441\u043D\u044F\u0442\u0438\u0435 \u043D\u0438\u0448\u0442\u044F\u043A\u043E\u0432")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-400" }, "\u0414\u0435\u043C\u043E\u043D\u0442\u0430\u0436 \u0432 \u0433\u0430\u0440\u0430\u0436\u0435")), /* @__PURE__ */ React.createElement("div", { className: "space-y-2 text-xs" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center p-3 rounded-xl bg-slate-950 border border-slate-800/80" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0 pr-2" }, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400" }, "\u041A\u043E\u043B\u0451\u0441\u0430 / \u0414\u0438\u0441\u043A\u0438:"), /* @__PURE__ */ React.createElement("div", { className: `font-bold truncate ${targetCar.mods?.hasWheels ? "text-emerald-400" : "text-slate-300"}` }, wheelsName)), targetCar.mods?.hasWheels ? /* @__PURE__ */ React.createElement(
           "button",
           {
-            onClick: () => partOutItem(targetCar.id, "wheels", wheelsVal),
+            onClick: () => partOutItem(targetCar.id, "wheels", wheelsSell),
             className: "min-h-[36px] py-2 px-3 text-xs font-bold rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5 bg-amber-500/20 hover:bg-amber-500 border border-amber-500/40 hover:border-amber-400 text-amber-300 hover:text-slate-950 shrink-0"
           },
           "\u0421\u043D\u044F\u0442\u044C (+",
-          wheelsVal.toLocaleString(),
+          wheelsSell.toLocaleString(),
           " \u20BD)"
         ) : /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-500" }, "\u0428\u0442\u0430\u043C\u043F\u044B (\u0437\u0430\u0432\u043E\u0434)")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center p-3 rounded-xl bg-slate-950 border border-slate-800/80" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0 pr-2" }, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400" }, "\u0410\u0443\u0434\u0438\u043E\u0441\u0438\u0441\u0442\u0435\u043C\u0430 / \u0421\u0430\u0431\u0432\u0443\u0444\u0435\u0440:"), /* @__PURE__ */ React.createElement("div", { className: `font-bold truncate ${targetCar.mods?.hasSub ? "text-emerald-400" : "text-slate-300"}` }, audioName)), targetCar.mods?.hasSub ? /* @__PURE__ */ React.createElement(
           "button",
           {
-            onClick: () => partOutItem(targetCar.id, "sub", audioVal),
+            onClick: () => partOutItem(targetCar.id, "sub", audioSell),
             className: "min-h-[36px] py-2 px-3 text-xs font-bold rounded-xl active:scale-95 transition flex items-center justify-center gap-1.5 bg-amber-500/20 hover:bg-amber-500 border border-amber-500/40 hover:border-amber-400 text-amber-300 hover:text-slate-950 shrink-0"
           },
           "\u0421\u043D\u044F\u0442\u044C \u0441\u0430\u0431 (+",
-          audioVal.toLocaleString(),
+          audioSell.toLocaleString(),
           " \u20BD)"
         ) : /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-500" }, "\u0428\u0442\u0430\u0442\u043D\u044B\u0435 \u0434\u0438\u043D\u0430\u043C\u0438\u043A\u0438")), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center p-3 rounded-xl bg-slate-950 border border-slate-800/80" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0 pr-2" }, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400" }, "\u0413\u043E\u0441\u043D\u043E\u043C\u0435\u0440 \u0422\u0421:"), /* @__PURE__ */ React.createElement("div", { className: `font-bold font-mono truncate ${targetCar.mods?.hasCoolPlate ? "text-amber-400" : "text-slate-300"}` }, plateName)), targetCar.mods?.hasCoolPlate ? /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5 shrink-0" }, /* @__PURE__ */ React.createElement(
           "button",
@@ -26533,7 +26632,7 @@ function App() {
             className: "w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/20 active:scale-95 transition flex items-center justify-center gap-1.5 disabled:opacity-40"
           },
           /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-bolt" }),
-          /* @__PURE__ */ React.createElement("span", null, "\u041A\u043E\u0434\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u042D\u0411\u0423 (+5..20% \u043A \u0446\u0435\u043D\u0435 \xB7 ", BALANCE_CONFIG.getActionEnergyCost("PRO_CODING", player.mastery), "\u26A1)")
+          /* @__PURE__ */ React.createElement("span", null, "\u041A\u043E\u0434\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u042D\u0411\u0423 (+5..20% \u043A \u0446\u0435\u043D\u0435 \xB7 ", getProCodingCost(targetCar).toLocaleString(), " \u20BD \xB7 ", BALANCE_CONFIG.getActionEnergyCost("PRO_CODING", player.mastery), "\u26A1)")
         )), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2 text-xs" }, /* @__PURE__ */ React.createElement("div", { className: "p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-400 text-[10px]" }, "\u0417\u0430\u043C\u0435\u0440 \u041B\u041A\u041F:"), /* @__PURE__ */ React.createElement("span", { className: `font-bold font-mono ${probedCount > 0 ? "text-sky-400" : "text-slate-500"}` }, probedCount > 0 ? `${probedCount} / ${getBodyZones(targetCar).length} \u0437\u043E\u043D` : `0 / ${getBodyZones(targetCar).length} \u0437\u043E\u043D`)), /* @__PURE__ */ React.createElement("div", { className: "p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-400 text-[10px]" }, "\u041F\u0422\u0421:"), /* @__PURE__ */ React.createElement("span", { className: `font-bold ${!isPtsChecked ? "text-slate-400" : isDublikat ? "text-amber-400" : "text-emerald-400"}` }, !isPtsChecked ? "\u041D\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043E" : isDublikat ? "\u0414\u0443\u0431\u043B\u0438\u043A\u0430\u0442 (-10%)" : "\u041E\u0440\u0438\u0433\u0438\u043D\u0430\u043B"))))), garageModalTab === "report" && /* @__PURE__ */ React.createElement("div", { className: "space-y-4" }, /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xl space-y-3.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center flex-wrap gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-sm font-bold" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-file-invoice" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h4", { className: "text-sm font-black text-white" }, "\u0410\u0432\u0442\u043E\u0442\u0435\u043A\u0430: \u0421\u0445\u0435\u043C\u0430 \u043F\u043E\u0432\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0439 \u0438 \u0440\u0430\u0441\u0447\u0451\u0442\u043E\u0432"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400" }, "\u041A\u043E\u043C\u043F\u043B\u0435\u043A\u0441\u043D\u044B\u0439 \u043E\u0442\u0447\u0451\u0442 \u043F\u043E \u043A\u0443\u0437\u043E\u0432\u0443, \u0414\u0422\u041F \u0438 \u0431\u0430\u0437\u0430\u043C \u0434\u0430\u043D\u043D\u044B\u0445"))), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-bold px-2 py-0.5 rounded-lg bg-sky-950/80 border border-sky-500/40 text-sky-300" }, probedCount > 0 ? `\u0417\u0430\u043C\u0435\u0440\u0435\u043D\u043E: ${probedCount} / ${getBodyZones(targetCar).length} \u0437\u043E\u043D` : "\u041E\u0441\u043C\u043E\u0442\u0440 \u043D\u0435 \u043D\u0430\u0447\u0430\u0442"), /* @__PURE__ */ React.createElement("span", { className: `text-[10px] font-bold px-2 py-0.5 rounded-lg border ${!isPtsChecked ? "bg-slate-950 border-slate-800 text-slate-400" : isDublikat ? "bg-amber-950/80 border-amber-500/50 text-amber-300" : "bg-emerald-950/80 border-emerald-500/50 text-emerald-300"}` }, !isPtsChecked ? "\u041F\u0422\u0421: \u041D\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D" : isDublikat ? "\u041F\u0422\u0421: \u0414\u0443\u0431\u043B\u0438\u043A\u0430\u0442" : "\u041F\u0422\u0421: \u041E\u0440\u0438\u0433\u0438\u043D\u0430\u043B"))), /* @__PURE__ */ React.createElement("div", { className: "bg-slate-950/90 border border-slate-800 rounded-2xl p-4 flex flex-col items-center relative overflow-hidden" }, (() => {
           const carParts = targetCar?.bodyParts || (typeof bodyParts !== "undefined" ? bodyParts : {}) || {};
           const probed = targetCar?.probedParts || {};
@@ -27645,7 +27744,7 @@ function App() {
         /* @__PURE__ */ React.createElement("div", { className: `w-11 h-11 rounded-2xl flex items-center justify-center text-lg shrink-0 ${isUnlocked ? "bg-amber-500/20 text-amber-400 border border-amber-500/40" : "bg-slate-800 text-slate-600"}` }, /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${ach.icon}` })),
         /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("div", { className: "text-xs font-bold text-white truncate" }, ach.title), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-mono font-bold text-emerald-400" }, "+", ach.reward.toLocaleString(), " \u20BD \xB7 +", ach.xp, " XP")), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 mt-0.5" }, ach.desc))
       );
-    }))), activeApp === "freelance_orders" && /* @__PURE__ */ React.createElement("div", { className: "flex-1 flex flex-col h-full min-h-0 overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950 border-b border-slate-800 flex justify-between items-center shrink-0 gap-2" }, /* @__PURE__ */ React.createElement("button", { onClick: navigateBack, className: "font-bold text-xs text-slate-400 hover:text-white flex items-center gap-1.5 shrink-0 active:scale-95 transition" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-arrow-left" }), " \u041D\u0430\u0437\u0430\u0434"), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5 hidden sm:flex" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-clipboard-check text-teal-400" }), /* @__PURE__ */ React.createElement("span", { className: "font-bold text-xs text-white uppercase tracking-wider" }, "\u0417\u0430\u044F\u0432\u043A\u0438 \u043D\u0430 \u043E\u0441\u043C\u043E\u0442\u0440")), /* @__PURE__ */ React.createElement(EnergyWidget, { player, onBuyCoffee: handleBuyCoffee, energyLossEffect, onOpenStatement: () => setEnergyStatementState({ isOpen: true, day: "all" }) })), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col" }, /* @__PURE__ */ React.createElement("div", { className: "bg-gradient-to-br from-teal-950/90 via-slate-900/90 to-slate-950 p-4 rounded-3xl border border-teal-500/40 shadow-xl space-y-2.5 freelance-promo-card" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-start" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-2xl bg-teal-500/20 border border-teal-500/40 flex items-center justify-center text-teal-400 text-lg shadow-inner" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-user-doctor" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h2", { className: "text-sm font-black text-white" }, "\u0412\u044B\u0435\u0437\u0434\u043D\u0430\u044F \u0434\u0438\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u043A\u0430"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-teal-300 font-bold flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", null, "\u{1F4CD} \u0413\u043E\u0440\u043E\u0434: ", player.currentCity), /* @__PURE__ */ React.createElement("span", null, "\u2022 \u0417\u0430\u0440\u0430\u0431\u043E\u0442\u043E\u043A \u0441 0 \u20BD")))), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-mono bg-teal-500/20 text-teal-300 border border-teal-500/40 px-2 py-0.5 rounded-lg font-bold" }, freelanceOrders.filter((o) => o.status === "pending").length, " \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0445")), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-300 leading-relaxed" }, "\u0427\u0430\u0441\u0442\u043D\u044B\u0435 \u043F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u0438 \u043F\u0440\u043E\u0441\u044F\u0442 \u043E\u043F\u044B\u0442\u043D\u043E\u0433\u043E \u043F\u043E\u0434\u0431\u043E\u0440\u0449\u0438\u043A\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u0447\u0443\u0436\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043F\u0435\u0440\u0435\u0434 \u0441\u0434\u0435\u043B\u043A\u043E\u0439. \u041E\u0441\u043C\u0430\u0442\u0440\u0438\u0432\u0430\u0439\u0442\u0435 \u043A\u0443\u0437\u043E\u0432, \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0439\u0442\u0435 \u0441\u043A\u0430\u043D\u0435\u0440 \u0438\u043B\u0438 \u043F\u0440\u043E\u0431\u0438\u0432\u0430\u0439\u0442\u0435 \u0431\u0430\u0437\u044B \u0431\u0435\u0437 \u0432\u043B\u043E\u0436\u0435\u043D\u0438\u0439 \u0438 \u0437\u0430\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u0439\u0442\u0435 \u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u0433\u043E\u043D\u043E\u0440\u0430\u0440 2 000 \u2013 5 000 \u20BD!")), /* @__PURE__ */ React.createElement("div", { className: "space-y-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center px-1" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-slate-400 uppercase tracking-wider" }, "\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0435 \u0437\u0430\u043A\u0430\u0437\u044B \u0432 \u0433. ", player.currentCity), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-500" }, "\u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u0440\u0430\u0437 \u0432 \u0441\u0443\u0442\u043A\u0438")), freelanceOrders.length === 0 && /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 p-6 rounded-2xl text-center space-y-2" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-calendar-check text-slate-600 text-3xl" }), /* @__PURE__ */ React.createElement("div", { className: "text-xs font-bold text-slate-400" }, "\u041D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0432\u0441\u0435 \u0437\u0430\u044F\u0432\u043A\u0438 \u0432 \u0433\u043E\u0440\u043E\u0434\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D\u044B"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-500" }, "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0421\u043B\u0435\u0434. \u0434\u0435\u043D\u044C\xBB \u043D\u0430 \u0433\u043B\u0430\u0432\u043D\u043E\u043C \u044D\u043A\u0440\u0430\u043D\u0435 \u0438\u043B\u0438 \u043F\u043E\u0441\u0435\u0442\u0438\u0442\u0435 \u0434\u0440\u0443\u0433\u043E\u0439 \u0433\u043E\u0440\u043E\u0434.")), freelanceOrders.map((order) => {
+    }))), activeApp === "freelance_orders" && /* @__PURE__ */ React.createElement("div", { className: "flex-1 flex flex-col h-full min-h-0 overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "p-3 bg-slate-950 border-b border-slate-800 flex justify-between items-center shrink-0 gap-2" }, /* @__PURE__ */ React.createElement("button", { onClick: navigateBack, className: "font-bold text-xs text-slate-400 hover:text-white flex items-center gap-1.5 shrink-0 active:scale-95 transition" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-arrow-left" }), " \u041D\u0430\u0437\u0430\u0434"), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5 hidden sm:flex" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-clipboard-check text-teal-400" }), /* @__PURE__ */ React.createElement("span", { className: "font-bold text-xs text-white uppercase tracking-wider" }, "\u0417\u0430\u044F\u0432\u043A\u0438 \u043D\u0430 \u043E\u0441\u043C\u043E\u0442\u0440")), /* @__PURE__ */ React.createElement(EnergyWidget, { player, onBuyCoffee: handleBuyCoffee, energyLossEffect, onOpenStatement: () => setEnergyStatementState({ isOpen: true, day: "all" }) })), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col" }, /* @__PURE__ */ React.createElement("div", { className: "bg-gradient-to-br from-teal-950/90 via-slate-900/90 to-slate-950 p-4 rounded-3xl border border-teal-500/40 shadow-xl space-y-2.5 freelance-promo-card" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-start" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-2xl bg-teal-500/20 border border-teal-500/40 flex items-center justify-center text-teal-400 text-lg shadow-inner" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-user-doctor" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h2", { className: "text-sm font-black text-white" }, "\u0412\u044B\u0435\u0437\u0434\u043D\u0430\u044F \u0434\u0438\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u043A\u0430"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-teal-300 font-bold flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", null, "\u{1F4CD} \u0413\u043E\u0440\u043E\u0434: ", player.currentCity), /* @__PURE__ */ React.createElement("span", null, "\u2022 \u0417\u0430\u0440\u0430\u0431\u043E\u0442\u043E\u043A \u0441 0 \u20BD")))), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-mono bg-teal-500/20 text-teal-300 border border-teal-500/40 px-2 py-0.5 rounded-lg font-bold" }, freelanceOrders.filter((o) => o.status === "pending").length, " \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0445")), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-300 leading-relaxed" }, "\u0427\u0430\u0441\u0442\u043D\u044B\u0435 \u043F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u0438 \u043F\u0440\u043E\u0441\u044F\u0442 \u043E\u043F\u044B\u0442\u043D\u043E\u0433\u043E \u043F\u043E\u0434\u0431\u043E\u0440\u0449\u0438\u043A\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u0447\u0443\u0436\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043F\u0435\u0440\u0435\u0434 \u0441\u0434\u0435\u043B\u043A\u043E\u0439. \u041E\u0441\u043C\u0430\u0442\u0440\u0438\u0432\u0430\u0439\u0442\u0435 \u043A\u0443\u0437\u043E\u0432, \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0439\u0442\u0435 \u0441\u043A\u0430\u043D\u0435\u0440 \u0438\u043B\u0438 \u043F\u0440\u043E\u0431\u0438\u0432\u0430\u0439\u0442\u0435 \u0431\u0430\u0437\u044B \u0431\u0435\u0437 \u0432\u043B\u043E\u0436\u0435\u043D\u0438\u0439 \u0438 \u0437\u0430\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u0439\u0442\u0435 \u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u0433\u043E\u043D\u043E\u0440\u0430\u0440 3 500 \u2013 9 000 \u20BD!")), /* @__PURE__ */ React.createElement("div", { className: "space-y-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center px-1" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-slate-400 uppercase tracking-wider" }, "\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0435 \u0437\u0430\u043A\u0430\u0437\u044B \u0432 \u0433. ", player.currentCity), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-500" }, "\u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u0440\u0430\u0437 \u0432 \u0441\u0443\u0442\u043A\u0438")), freelanceOrders.length === 0 && /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900 border border-slate-800 p-6 rounded-2xl text-center space-y-2" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-calendar-check text-slate-600 text-3xl" }), /* @__PURE__ */ React.createElement("div", { className: "text-xs font-bold text-slate-400" }, "\u041D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0432\u0441\u0435 \u0437\u0430\u044F\u0432\u043A\u0438 \u0432 \u0433\u043E\u0440\u043E\u0434\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D\u044B"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-500" }, "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0421\u043B\u0435\u0434. \u0434\u0435\u043D\u044C\xBB \u043D\u0430 \u0433\u043B\u0430\u0432\u043D\u043E\u043C \u044D\u043A\u0440\u0430\u043D\u0435 \u0438\u043B\u0438 \u043F\u043E\u0441\u0435\u0442\u0438\u0442\u0435 \u0434\u0440\u0443\u0433\u043E\u0439 \u0433\u043E\u0440\u043E\u0434.")), freelanceOrders.map((order) => {
       const isDone = order.status === "completed";
       return /* @__PURE__ */ React.createElement(
         "div",
@@ -28311,7 +28410,7 @@ function App() {
       },
       /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-ship text-xs" }),
       /* @__PURE__ */ React.createElement("span", null, "\u041A\u043E\u043D\u0442\u0435\u0439\u043D\u0435\u0440\u044B")
-    )), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-emerald-500/30 text-emerald-400 font-mono text-xs font-black shadow-inner shrink-0" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-wallet text-[11px]" }), /* @__PURE__ */ React.createElement("span", null, player.cash.toLocaleString(), " \u20BD"))), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 space-y-4 custom-scrollbar pb-20 flex flex-col" }, incomeTab === "freelance" && /* @__PURE__ */ React.createElement("div", { className: "space-y-4" }, /* @__PURE__ */ React.createElement("div", { className: `p-4 rounded-3xl border shadow-xl space-y-2.5 ${settings.theme === "light" ? "bg-gradient-to-r from-teal-50 to-emerald-100/70 border-teal-200" : "bg-gradient-to-br from-teal-950/90 via-slate-900/90 to-slate-950 border-teal-500/40"}` }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-start" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-2xl bg-teal-500/20 border border-teal-500/40 flex items-center justify-center text-teal-500 text-lg shadow-inner" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-user-doctor" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h2", { className: `text-sm ${settings.theme === "light" ? "text-teal-950 font-black" : "text-teal-300 font-black"}` }, "\u0412\u044B\u0435\u0437\u0434\u043D\u0430\u044F \u0434\u0438\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u043A\u0430 \u0438 \u043F\u043E\u0434\u0431\u043E\u0440"), /* @__PURE__ */ React.createElement("div", { className: `text-[10px] font-bold flex items-center gap-1 ${settings.theme === "light" ? "text-teal-900/80" : "text-slate-300"}` }, /* @__PURE__ */ React.createElement("span", null, "\u{1F4CD} \u0413\u043E\u0440\u043E\u0434: ", player.currentCity), /* @__PURE__ */ React.createElement("span", null, "\u2022 \u0417\u0430\u0440\u0430\u0431\u043E\u0442\u043E\u043A \u0441 0 \u20BD")))), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-mono bg-teal-500/20 text-teal-600 border border-teal-500/40 px-2 py-0.5 rounded-lg font-bold" }, freelanceOrders.filter((o) => o.status === "pending").length, " \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0445")), /* @__PURE__ */ React.createElement("p", { className: `text-[11px] leading-relaxed ${settings.theme === "light" ? "text-teal-900/80" : "text-slate-300"}` }, "\u0427\u0430\u0441\u0442\u043D\u044B\u0435 \u043F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u0438 \u043F\u0440\u043E\u0441\u044F\u0442 \u043E\u043F\u044B\u0442\u043D\u043E\u0433\u043E \u043F\u043E\u0434\u0431\u043E\u0440\u0449\u0438\u043A\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u0447\u0443\u0436\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043F\u0435\u0440\u0435\u0434 \u0441\u0434\u0435\u043B\u043A\u043E\u0439. \u041E\u0441\u043C\u0430\u0442\u0440\u0438\u0432\u0430\u0439\u0442\u0435 \u043A\u0443\u0437\u043E\u0432, \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0439\u0442\u0435 \u0441\u043A\u0430\u043D\u0435\u0440 \u0438\u043B\u0438 \u043F\u0440\u043E\u0431\u0438\u0432\u0430\u0439\u0442\u0435 \u0431\u0430\u0437\u044B \u0431\u0435\u0437 \u0432\u043B\u043E\u0436\u0435\u043D\u0438\u0439 \u0438 \u0437\u0430\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u0439\u0442\u0435 \u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u0433\u043E\u043D\u043E\u0440\u0430\u0440 2 000 \u2013 5 000 \u20BD!")), /* @__PURE__ */ React.createElement("div", { className: "space-y-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center px-1" }, /* @__PURE__ */ React.createElement("span", { className: `text-xs font-bold uppercase tracking-wider ${settings.theme === "light" ? "text-slate-600" : "text-slate-400"}` }, "\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0435 \u0437\u0430\u043A\u0430\u0437\u044B \u0432 \u0433. ", player.currentCity), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-500" }, "\u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u0440\u0430\u0437 \u0432 \u0441\u0443\u0442\u043A\u0438")), freelanceOrders.length === 0 && /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900/80 border border-slate-800 p-6 rounded-2xl text-center space-y-2" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-calendar-check text-slate-600 text-3xl" }), /* @__PURE__ */ React.createElement("div", { className: "text-xs font-bold text-slate-400" }, "\u041D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0432\u0441\u0435 \u0437\u0430\u044F\u0432\u043A\u0438 \u0432 \u0433\u043E\u0440\u043E\u0434\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D\u044B"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-500" }, "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0421\u043B\u0435\u0434. \u0434\u0435\u043D\u044C\xBB \u043D\u0430 \u0433\u043B\u0430\u0432\u043D\u043E\u043C \u044D\u043A\u0440\u0430\u043D\u0435 \u0438\u043B\u0438 \u043F\u043E\u0441\u0435\u0442\u0438\u0442\u0435 \u0434\u0440\u0443\u0433\u043E\u0439 \u0433\u043E\u0440\u043E\u0434.")), freelanceOrders.map((order) => {
+    )), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-emerald-500/30 text-emerald-400 font-mono text-xs font-black shadow-inner shrink-0" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-wallet text-[11px]" }), /* @__PURE__ */ React.createElement("span", null, player.cash.toLocaleString(), " \u20BD"))), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 space-y-4 custom-scrollbar pb-20 flex flex-col" }, incomeTab === "freelance" && /* @__PURE__ */ React.createElement("div", { className: "space-y-4" }, /* @__PURE__ */ React.createElement("div", { className: `p-4 rounded-3xl border shadow-xl space-y-2.5 ${settings.theme === "light" ? "bg-gradient-to-r from-teal-50 to-emerald-100/70 border-teal-200" : "bg-gradient-to-br from-teal-950/90 via-slate-900/90 to-slate-950 border-teal-500/40"}` }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-start" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-2xl bg-teal-500/20 border border-teal-500/40 flex items-center justify-center text-teal-500 text-lg shadow-inner" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-user-doctor" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h2", { className: `text-sm ${settings.theme === "light" ? "text-teal-950 font-black" : "text-teal-300 font-black"}` }, "\u0412\u044B\u0435\u0437\u0434\u043D\u0430\u044F \u0434\u0438\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u043A\u0430 \u0438 \u043F\u043E\u0434\u0431\u043E\u0440"), /* @__PURE__ */ React.createElement("div", { className: `text-[10px] font-bold flex items-center gap-1 ${settings.theme === "light" ? "text-teal-900/80" : "text-slate-300"}` }, /* @__PURE__ */ React.createElement("span", null, "\u{1F4CD} \u0413\u043E\u0440\u043E\u0434: ", player.currentCity), /* @__PURE__ */ React.createElement("span", null, "\u2022 \u0417\u0430\u0440\u0430\u0431\u043E\u0442\u043E\u043A \u0441 0 \u20BD")))), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-mono bg-teal-500/20 text-teal-600 border border-teal-500/40 px-2 py-0.5 rounded-lg font-bold" }, freelanceOrders.filter((o) => o.status === "pending").length, " \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0445")), /* @__PURE__ */ React.createElement("p", { className: `text-[11px] leading-relaxed ${settings.theme === "light" ? "text-teal-900/80" : "text-slate-300"}` }, "\u0427\u0430\u0441\u0442\u043D\u044B\u0435 \u043F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u0438 \u043F\u0440\u043E\u0441\u044F\u0442 \u043E\u043F\u044B\u0442\u043D\u043E\u0433\u043E \u043F\u043E\u0434\u0431\u043E\u0440\u0449\u0438\u043A\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u0447\u0443\u0436\u043E\u0439 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043F\u0435\u0440\u0435\u0434 \u0441\u0434\u0435\u043B\u043A\u043E\u0439. \u041E\u0441\u043C\u0430\u0442\u0440\u0438\u0432\u0430\u0439\u0442\u0435 \u043A\u0443\u0437\u043E\u0432, \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0439\u0442\u0435 \u0441\u043A\u0430\u043D\u0435\u0440 \u0438\u043B\u0438 \u043F\u0440\u043E\u0431\u0438\u0432\u0430\u0439\u0442\u0435 \u0431\u0430\u0437\u044B \u0431\u0435\u0437 \u0432\u043B\u043E\u0436\u0435\u043D\u0438\u0439 \u0438 \u0437\u0430\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u0439\u0442\u0435 \u0440\u0430\u0437\u043E\u0432\u044B\u0439 \u0433\u043E\u043D\u043E\u0440\u0430\u0440 3 500 \u2013 9 000 \u20BD!")), /* @__PURE__ */ React.createElement("div", { className: "space-y-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center px-1" }, /* @__PURE__ */ React.createElement("span", { className: `text-xs font-bold uppercase tracking-wider ${settings.theme === "light" ? "text-slate-600" : "text-slate-400"}` }, "\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0435 \u0437\u0430\u043A\u0430\u0437\u044B \u0432 \u0433. ", player.currentCity), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-500" }, "\u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u0440\u0430\u0437 \u0432 \u0441\u0443\u0442\u043A\u0438")), freelanceOrders.length === 0 && /* @__PURE__ */ React.createElement("div", { className: "bg-slate-900/80 border border-slate-800 p-6 rounded-2xl text-center space-y-2" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-calendar-check text-slate-600 text-3xl" }), /* @__PURE__ */ React.createElement("div", { className: "text-xs font-bold text-slate-400" }, "\u041D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0432\u0441\u0435 \u0437\u0430\u044F\u0432\u043A\u0438 \u0432 \u0433\u043E\u0440\u043E\u0434\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D\u044B"), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-500" }, "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0421\u043B\u0435\u0434. \u0434\u0435\u043D\u044C\xBB \u043D\u0430 \u0433\u043B\u0430\u0432\u043D\u043E\u043C \u044D\u043A\u0440\u0430\u043D\u0435 \u0438\u043B\u0438 \u043F\u043E\u0441\u0435\u0442\u0438\u0442\u0435 \u0434\u0440\u0443\u0433\u043E\u0439 \u0433\u043E\u0440\u043E\u0434.")), freelanceOrders.map((order) => {
       const isDone = order.status === "completed";
       return /* @__PURE__ */ React.createElement(
         "div",
@@ -28435,7 +28534,7 @@ function App() {
         className: "w-7 h-7 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-xs"
       },
       /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-xmark" })
-    )), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col" }, /* @__PURE__ */ React.createElement("div", { className: "bg-emerald-950/40 border border-emerald-500/30 p-3 rounded-2xl flex justify-between items-center" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-emerald-300 font-bold uppercase" }, "\u041E\u043F\u043B\u0430\u0442\u0430 \u043F\u043E\u0441\u043B\u0435 \u0441\u0434\u0430\u0447\u0438 \u043E\u0442\u0447\u0451\u0442\u0430:"), /* @__PURE__ */ React.createElement("div", { className: "text-xs text-slate-300" }, activeFreelanceOrder.title)), /* @__PURE__ */ React.createElement("div", { className: "text-base font-black text-emerald-400 font-mono" }, "+", activeFreelanceOrder.price.toLocaleString(), " \u20BD")), activeFreelanceOrder.zones && /* @__PURE__ */ React.createElement("div", { className: "bg-slate-950 border border-slate-800 p-3.5 rounded-2xl space-y-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-amber-400 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-ruler-combined" }), /* @__PURE__ */ React.createElement("span", null, "\u0417\u0430\u043C\u0435\u0440 \u041B\u041A\u041F \u043A\u0443\u0437\u043E\u0432\u0430 (4 \u0442\u043E\u0447\u043A\u0438)")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-mono text-slate-400" }, "\u0417\u0430\u043C\u0435\u0440\u0435\u043D\u043E: ", Object.keys(freelanceZoneMeasurements).length, " / ", activeFreelanceOrder.zones.length)), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2" }, activeFreelanceOrder.zones.map((zone) => {
+    )), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col" }, /* @__PURE__ */ React.createElement("div", { className: "bg-emerald-950/40 border border-emerald-500/30 p-3 rounded-2xl flex justify-between items-center" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-emerald-300 font-bold uppercase" }, "\u041E\u043F\u043B\u0430\u0442\u0430 \u043F\u043E\u0441\u043B\u0435 \u0441\u0434\u0430\u0447\u0438 \u043E\u0442\u0447\u0451\u0442\u0430:"), /* @__PURE__ */ React.createElement("div", { className: "text-xs text-slate-300" }, activeFreelanceOrder.title)), /* @__PURE__ */ React.createElement("div", { className: "text-base font-black text-emerald-400 font-mono" }, "+", getFreelancePayout(activeFreelanceOrder, player).toLocaleString(), " \u20BD")), activeFreelanceOrder.zones && /* @__PURE__ */ React.createElement("div", { className: "bg-slate-950 border border-slate-800 p-3.5 rounded-2xl space-y-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold text-amber-400 flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-ruler-combined" }), /* @__PURE__ */ React.createElement("span", null, "\u0417\u0430\u043C\u0435\u0440 \u041B\u041A\u041F \u043A\u0443\u0437\u043E\u0432\u0430 (4 \u0442\u043E\u0447\u043A\u0438)")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-mono text-slate-400" }, "\u0417\u0430\u043C\u0435\u0440\u0435\u043D\u043E: ", Object.keys(freelanceZoneMeasurements).length, " / ", activeFreelanceOrder.zones.length)), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2" }, activeFreelanceOrder.zones.map((zone) => {
       const measured = freelanceZoneMeasurements[zone.name];
       return /* @__PURE__ */ React.createElement(
         "button",
@@ -28481,7 +28580,7 @@ function App() {
           className: `w-full py-3 text-white font-black rounded-2xl text-xs flex items-center justify-center gap-2 shadow-xl transition ${canSubmit ? "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-emerald-950/50 active:scale-95" : "bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed opacity-80"}`
         },
         /* @__PURE__ */ React.createElement("i", { className: `fa-solid ${canSubmit ? "fa-paper-plane" : "fa-lock"}` }),
-        /* @__PURE__ */ React.createElement("span", null, canSubmit ? `\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043E\u0442\u0447\u0451\u0442 \u043A\u043B\u0438\u0435\u043D\u0442\u0443 \u0438 \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C ${activeFreelanceOrder.price.toLocaleString()} \u20BD` : `\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u0435 \u0432\u0441\u0435 \u044D\u0442\u0430\u043F\u044B \u043E\u0441\u043C\u043E\u0442\u0440\u0430 (${[
+        /* @__PURE__ */ React.createElement("span", null, canSubmit ? `\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043E\u0442\u0447\u0451\u0442 \u043A\u043B\u0438\u0435\u043D\u0442\u0443 \u0438 \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C ${getFreelancePayout(activeFreelanceOrder, player).toLocaleString()} \u20BD` : `\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u0435 \u0432\u0441\u0435 \u044D\u0442\u0430\u043F\u044B \u043E\u0441\u043C\u043E\u0442\u0440\u0430 (${[
           hasZones && !zonesDone ? `\u041B\u041A\u041F ${Object.keys(freelanceZoneMeasurements).length}/${activeFreelanceOrder.zones.length}` : null,
           hasEcu && !ecuDone ? "\u042D\u0411\u0423" : null,
           hasLegal && !legalDone ? "\u0411\u0430\u0437\u044B" : null
