@@ -5203,7 +5203,7 @@
     }
 
     const APP_VERSION = '1.0.8';
-    const APP_VERSION_CODE = 134;
+    const APP_VERSION_CODE = 135;
     // В релизной сборке dev-панель недоступна даже по PIN. Для отладки поставить true.
     const DEV_PANEL_ENABLED = false;
 
@@ -5512,7 +5512,7 @@
         BASE_FEE: 7000,           // Базовая подача автовоза
         KM_RATE: 18,              // Рублей за 1 км пути
         VALUE_RATE: 0.0025,       // 0.25% от рыночной стоимости авто (базовый логистический сбор)
-        INSURANCE_RATE: 0.0015,   // 0.15% от стоимости авто за полное КАСКО рейса
+        INSURANCE_RATE: 0.0005,   // 0.05% от стоимости авто за КАСКО рейса (мин. 500 ₽)
         EXPRESS_MULTIPLIER: 1.5,  // Срочный тариф (+50% к цене, -1 день к доставке, мин. 1 день)
         SPEED_BRACKETS: [
           { maxKm: 600, days: 1 },       // Пригород / соседний регион (Подольск - Москва)
@@ -10276,7 +10276,7 @@
         BASE_FEE: 7000,
         KM_RATE: 18,
         VALUE_RATE: 0.0025,
-        INSURANCE_RATE: 0.0015,
+        INSURANCE_RATE: 0.0005,
         EXPRESS_MULTIPLIER: 1.5,
         SPEED_BRACKETS: [
           { maxKm: 600, days: 1 },
@@ -10292,7 +10292,7 @@
       }
 
       const carVal = Number(car.currentValue || car.marketValue || car.buyPrice || 100000);
-      const insuranceCost = isInsured ? Math.round(carVal * (cfg.INSURANCE_RATE || 0.0015)) : 0;
+      const insuranceCost = isInsured ? Math.max(500, Math.round(carVal * (cfg.INSURANCE_RATE || 0.0005))) : 0;
       // Пакетная скидка: если по этому маршруту уже едет автовоз игрока, попутная подача дешевле на 20%
       const batchDiscount = (Number(batchCount) || 0) >= 1 ? 0.8 : 1;
       const baseFreight = (cfg.BASE_FEE + distanceKm * cfg.KM_RATE + carVal * cfg.VALUE_RATE) * (isExpress ? cfg.EXPRESS_MULTIPLIER : 1) * batchDiscount;
@@ -10920,6 +10920,23 @@
         };
       }
       const distanceKm = getDistance(curCarCity.name, targetCity.name);
+      // P2 F9: своим ходом — те же уровневые/дистанционные рамки, что у билетов.
+      const selfDriveLevel = Number(player?.level) || 1;
+      if (selfDriveLevel < (targetCity.minLvl || 1)) {
+        return {
+          allowed: false,
+          reason: 'CITY_LEVEL_LOCKED',
+          message: `Для перегона в г. ${targetCity.name} нужен ${targetCity.minLvl} уровень города (у вас ${selfDriveLevel}).`
+        };
+      }
+      const selfDriveMaxDist = getMaxTravelDistByLevel(selfDriveLevel);
+      if (distanceKm > selfDriveMaxDist) {
+        return {
+          allowed: false,
+          reason: 'DISTANCE_LIMIT',
+          message: `Своим ходом до г. ${targetCity.name} — ${distanceKm} км, а ваш уровень (${selfDriveLevel}) позволяет до ${selfDriveMaxDist} км.`
+        };
+      }
       const fuelCost = Math.round(distanceKm * 8);
       const energyCost = 25;
       if ((player?.cash || 0) < fuelCost) {
@@ -18273,6 +18290,22 @@
       const [targetedCarId, setTargetedCarId] = useState(null);
       const [marketAiAnalysisIds, setMarketAiAnalysisIds] = useState({});
       const [pushToast, setPushToast] = useState(null);
+      const [pushToastHeight, setPushToastHeight] = useState(0);
+      const pushToastRef = useRef(null);
+      useEffect(() => {
+        if (!pushToast) { setPushToastHeight(0); return; }
+        const el = pushToastRef.current;
+        if (!el) return;
+        const measure = () => setPushToastHeight(el.offsetHeight || 0);
+        measure();
+        if (typeof ResizeObserver !== 'undefined') {
+          const ro = new ResizeObserver(measure);
+          ro.observe(el);
+          return () => ro.disconnect();
+        }
+        window.addEventListener('resize', measure);
+        return () => window.removeEventListener('resize', measure);
+      }, [pushToast]);
       const pushToastTimerRef = useRef(null);
       const pushDedupeRef = useRef({ key: '', at: 0, category: '' });
 
@@ -20575,51 +20608,51 @@
           addBankRecord('income', 'Подработка на СТО (Антикризис)', emergencyGrant, 'other');
         }
 
+        // P2 F17: считаем горячую точку и вычерпанность ДО setPlayer и сразу обновляем
+        // window.__marketCtx, чтобы ночная ротация рынка видела актуальный контекст.
+        const ctxPlayer = playerRef.current || player;
+        const nextCityName = ctxPlayer.currentCity || 'Москва';
+        let nextHotSpot = ctxPlayer.hotSpot || null;
+        if (nextHotSpot && (Number(nextHotSpot.expiresDay) || 0) < nextD) nextHotSpot = null;
+        if (!nextHotSpot && Math.random() < 0.4) {
+          const otherCities = CITIES_DB.filter(c => c.name !== nextCityName);
+          const pick = otherCities[Math.floor(Math.random() * otherCities.length)];
+          if (pick) {
+            const tierKeys = ['any', 'budget', 'comfort', 'business', 'sport'];
+            const tierLabels = { any: 'на все авто', budget: 'на бюджетные авто', comfort: 'на комфорт-класс', business: 'на бизнес-класс', sport: 'на спорткары' };
+            const hsTier = tierKeys[Math.floor(Math.random() * tierKeys.length)];
+            nextHotSpot = {
+              cityName: pick.name,
+              tier: hsTier,
+              bonusPct: 12 + Math.floor(Math.random() * 9),
+              expiresDay: nextD + 2
+            };
+            const hsCopy = nextHotSpot;
+            setTimeout(() => showPush('🔥 Горячая точка!', `В городе ${hsCopy.cityName} ажиотаж: покупатели активнее на ${hsCopy.bonusPct}% (${tierLabels[hsCopy.tier]}). Привозите — звонки пойдут быстрее!`), 600);
+          }
+        }
+        const prevFarmNext = ctxPlayer.farmCity || null;
+        const nextFarmCity = (prevFarmNext && prevFarmNext.cityName === nextCityName)
+          ? { cityName: nextCityName, days: (Number(prevFarmNext.days) || 1) + 1 }
+          : { cityName: nextCityName, days: 1 };
+        if (nextFarmCity.days === 3) {
+          setTimeout(() => showPush('Рынок вычерпан', `Вы ${nextFarmCity.days} дн. подряд в городе ${nextCityName}: цены продавцов растут, звонки редеют. Смените город!`), 900);
+        }
+        window.__marketCtx = { hotSpot: nextHotSpot, farm: nextFarmCity, day: nextD };
+
         setPlayer(p => {
           const nextDayVal = p.day + 1;
           const seasons = ['Зима ❄️', 'Весна 🌱', 'Лето ☀️', 'Осень 🍂'];
           const seasonIndex = (Math.floor((nextDayVal - 1) / 7) + 2) % seasons.length;
           const curSeason = seasons[seasonIndex];
-
-          // Горячая точка спроса: раз в 2-3 дня случайный город получает ажиот на класс авто
-          let hotSpot = p.hotSpot || null;
-          if (hotSpot && (Number(hotSpot.expiresDay) || 0) < nextDayVal) hotSpot = null;
-          if (!hotSpot && Math.random() < 0.4) {
-            const otherCities = CITIES_DB.filter(c => c.name !== (p.currentCity || ''));
-            const pick = otherCities[Math.floor(Math.random() * otherCities.length)];
-            if (pick) {
-              const tierKeys = ['any', 'budget', 'comfort', 'business', 'sport'];
-              const tierLabels = { any: 'на все авто', budget: 'на бюджетные авто', comfort: 'на комфорт-класс', business: 'на бизнес-класс', sport: 'на спорткары' };
-              const hsTier = tierKeys[Math.floor(Math.random() * tierKeys.length)];
-              hotSpot = {
-                cityName: pick.name,
-                tier: hsTier,
-                bonusPct: 12 + Math.floor(Math.random() * 9),
-                expiresDay: nextDayVal + 2
-              };
-              const hsCopy = hotSpot;
-              setTimeout(() => showPush('🔥 Горячая точка!', `В городе ${hsCopy.cityName} ажиотаж: покупатели активнее на ${hsCopy.bonusPct}% (${tierLabels[hsCopy.tier]}). Привозите — звонки пойдут быстрее!`), 600);
-            }
-          }
-
-          // Вычерпанность рынка: дни подряд в одном городе продавцы дорожают, покупатели остывают
-          const curCityName = p.currentCity || 'Москва';
-          const prevFarm = p.farmCity || null;
-          const farmCity = (prevFarm && prevFarm.cityName === curCityName)
-            ? { cityName: curCityName, days: (Number(prevFarm.days) || 1) + 1 }
-            : { cityName: curCityName, days: 1 };
-          if (farmCity.days === 3) {
-            setTimeout(() => showPush('Рынок вычерпан', `Вы ${farmCity.days} дн. подряд в городе ${curCityName}: цены продавцов растут, звонки редеют. Смените город!`), 900);
-          }
-
           return {
             ...p,
             day: nextDayVal,
             season: curSeason,
             cash: p.cash + emergencyGrant,
             emergencyGrantsUsed: (Number(p.emergencyGrantsUsed) || 0) + (emergencyGrant > 0 ? 1 : 0),
-            hotSpot,
-            farmCity
+            hotSpot: nextHotSpot,
+            farmCity: nextFarmCity
           };
         });
 
@@ -23962,9 +23995,9 @@
         const baseFee = BALANCE_CONFIG?.CARRIER?.BASE_FEE || 7000;
         const kmRate = BALANCE_CONFIG?.CARRIER?.KM_RATE || 18;
         const valueRate = BALANCE_CONFIG?.CARRIER?.VALUE_RATE || 0.0025;
-        const insuranceRate = BALANCE_CONFIG?.CARRIER?.INSURANCE_RATE || 0.0015;
+                        const insuranceRate = BALANCE_CONFIG?.CARRIER?.INSURANCE_RATE || 0.0005;
         const logisticsFee = Math.round(carVal * valueRate);
-        const kaskoFee = Math.round(carVal * insuranceRate);
+                        const kaskoFee = Math.max(500, Math.round(carVal * insuranceRate));
         const kmFee = Math.round(distanceKm * kmRate);
         const arrivalDay = (Number(player.day) || 1) + (quote?.days || 1);
 
@@ -24107,7 +24140,7 @@
                         <span>Страхование рейса (КАСКО):</span>
                       </span>
                       <span className="text-[10px] font-mono text-emerald-400 font-bold">
-                        0.15% • +{kaskoFee.toLocaleString()} ₽
+                        0.05% • +{kaskoFee.toLocaleString()} ₽
                       </span>
                     </label>
 
@@ -24143,7 +24176,7 @@
                           </div>
                           <div className="text-[10px] text-slate-400 mt-0.5 leading-snug">
                             {carrierIsInsured
-                              ? 'Выплата 7 500 ₽ при сколах ЛКП от встречного гравия'
+                              ? 'Выплата при сколах ЛКП: 0.5% стоимости (мин. 7 500 ₽)'
                               : 'Риск сколов ЛКП за ваш счёт (потребуется покраска детали)'}
                           </div>
                         </div>
@@ -24193,7 +24226,7 @@
                           <div className="flex justify-between text-emerald-400 font-bold pt-0.5">
                             <span className="flex items-center gap-1">
                               <i className="fa-solid fa-shield-halved text-[10px]"></i>
-                              <span>КАСКО рейса (0.15%):</span>
+                              <span>КАСКО рейса (0.05%, мин. 500 ₽):</span>
                             </span>
                             <span className="font-mono">+{kaskoFee.toLocaleString()} ₽</span>
                           </div>
@@ -25388,7 +25421,7 @@
         }
 
         let cost = 0;
-        const logDiscount = Math.max(0.40, 1 - ((player.perks.logistics || 0) * 0.10));
+        const logDiscount = Math.max(0.50, 1 - ((player.perks.logistics || 0) * 0.10));
         const normalizedMode = (mode === 'blabla') ? 'poputka' : mode;
         let waitSec = 15;
         let gameMinutes = 120;
@@ -25638,7 +25671,7 @@
           const distLocked = dist > getMaxTravelDistByLevel(player.level);
           const levelLocked = (player.level || 1) < (city.minLvl || 1);
           const isLocked = distLocked || levelLocked;
-          const logDiscount = Math.max(0.40, 1 - ((player.perks.logistics || 0) * 0.10));
+          const logDiscount = Math.max(0.50, 1 - ((player.perks.logistics || 0) * 0.10));
           const hasFlight = dist >= 200;
           const planeCost = hasFlight ? Math.max(1500, Math.round((5000 + dist * 4.8) * logDiscount)) : 0;
           const trainCost = Math.max(700, Math.round((2200 + dist * 2.2) * logDiscount));
@@ -25696,6 +25729,10 @@
       }, [marketCars, marketFilter, player.currentCity, targetedCarId, tutorialStep]);
 
       const sendChatMessage = (text, defectArgKey = null) => {
+        if ((travelStateRef.current || travelState)?.inTransit) {
+          showPush('Вы в пути', 'Торг с продавцом доступен только после прибытия в город. Дождитесь окончания рейса.');
+          return;
+        }
         // P0: один вход за раз. Пока продавец «печатает» (800 мс), второй клик/ввод
         // не должен стартовать параллельный ответ от устаревшего снимка activeCar.
         const guard = tradeArgGuardRef.current;
@@ -28043,7 +28080,7 @@
                   </div>
                   <h3 className="text-base font-black text-white">Прибытие в г. {travelArrivalSummary.city}!</h3>
                   <div className="text-[11px] text-slate-400">
-                    Транспорт: <strong className="text-sky-300">{travelArrivalSummary.modeName}</strong> • В пути: {Math.round(travelArrivalSummary.travelTimeMinutes / 60)} ч игрового времени
+                    Транспорт: <strong className="text-sky-300">{travelArrivalSummary.modeName}</strong> • В пути: {travelArrivalSummary.travelTimeMinutes >= 60 ? `${Math.round(travelArrivalSummary.travelTimeMinutes / 60)} ч` : `${travelArrivalSummary.travelTimeMinutes} мин`} игрового времени
                   </div>
                 </div>
 
@@ -28118,6 +28155,7 @@
           {/* ТОСТ ОПОВЕЩЕНИЙ (КЛИКАБЕЛЕН ДЛЯ ПЕРЕХОДА В ШТОРКУ ПРИ НАЛИЧИИ ID) */}
           {pushToast && (
             <div
+              ref={pushToastRef}
               onClick={() => {
                 if (pushToast.id) {
                   const notif = (notifications || []).find(n => n.id === pushToast.id);
@@ -31191,7 +31229,10 @@
 
                 {/* Скролл-контейнер контента осмотра: при всплывающем уведомлении
                     сверху добавляем отступ, чтобы тост не перекрывал верхний блок */}
-                <div className={`flex-1 min-h-0 overflow-y-auto space-y-4 custom-scrollbar pb-32 px-4 ${pushToast ? 'pt-[96px]' : 'pt-4'}`}>
+                <div
+                  className="flex-1 min-h-0 overflow-y-auto space-y-4 custom-scrollbar pb-32 px-4"
+                  style={{ paddingTop: pushToast ? Math.max(96, (typeof window !== 'undefined' && window.innerWidth >= 640 ? 96 : 82) + pushToastHeight + 12) : 16 }}
+                >
                   <div className="flex flex-col md:flex-row gap-4 fold-split-screen">
                     {/* КОЛОНКА 1: Визуальный осмотр кузова, толщиномер и звук мотора */}
                     <div className="w-full md:w-1/2 min-w-0 flex flex-col space-y-4 md:overflow-y-auto custom-scrollbar md:pr-1">
@@ -36427,7 +36468,13 @@
                             </button>
 
                             <button
-                              onClick={() => navigateToApp('market')}
+                              onClick={() => {
+                                if ((travelStateRef.current || travelState)?.inTransit) {
+                                  const destCity = (travelStateRef.current || travelState).targetCity;
+                                  setMarketFilter(prev => ({ ...prev, city: destCity }));
+                                }
+                                navigateToApp('market');
+                              }}
                               className="p-3 bg-slate-900 border border-slate-800 hover:border-amber-500/50 rounded-2xl text-left space-y-1 active:scale-95 transition"
                             >
                               <div className="text-amber-400 text-base"><i className="fa-solid fa-car"></i></div>

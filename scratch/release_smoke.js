@@ -512,6 +512,13 @@ okSrc('travel: branch free slots use canonical helper', src.includes('const free
 okSrc('travel: road event pauses countdown and arrival leaves updater', src.includes('if (activeTravelEventRef.current) return;') && src.includes('completeTravelArrival(prev);') && src.includes('const prev = travelStateRef.current;'));
 okSrc('travel: self-drive blocks reserved/contract car', src.includes("reason: 'CAR_RESERVED'") && src.includes('car.reservedDeposit || car.reservedBuyer || car.reservedOffer || car.contractId || car.isReserved'));
 okSrc('travel: purchase blocked while in transit', src.includes('Покупка автомобиля доступна только после прибытия в город'));
+okSrc('travel: chat blocked in transit; market button targets destination', src.includes('Торг с продавцом доступен только после прибытия в город') && src.includes('setMarketFilter(prev => ({ ...prev, city: destCity }))'));
+okSrc('travel: self-drive respects city level and distance limit', src.includes("reason: 'CITY_LEVEL_LOCKED'") && src.includes("reason: 'DISTANCE_LIMIT'") && src.includes('const selfDriveMaxDist = getMaxTravelDistByLevel(selfDriveLevel);'));
+okSrc('travel: marketCtx updated before night rotation', src.includes('window.__marketCtx = { hotSpot: nextHotSpot, farm: nextFarmCity, day: nextD };') && src.indexOf('window.__marketCtx = { hotSpot: nextHotSpot') < src.indexOf('// 3. Ротация рынка:'));
+okSrc('travel: arrival duration shows minutes under one hour', src.includes('travelTimeMinutes >= 60 ? `${Math.round(travelArrivalSummary.travelTimeMinutes / 60)} ч` : `${travelArrivalSummary.travelTimeMinutes} мин`'));
+okSrc('travel: logistics discount clamp matches max rank', src.includes('const logDiscount = Math.max(0.50, 1 - ((player.perks.logistics || 0) * 0.10));') && !src.includes('Math.max(0.40, 1 - ((player.perks.logistics || 0) * 0.10))'));
+okSrc('travel: KASKO rate 0.05% with 500 min and proportional payout text', src.includes('INSURANCE_RATE: 0.0005') && src.includes('Math.max(500, Math.round(carVal * (cfg.INSURANCE_RATE || 0.0005)))') && src.includes('0.5% стоимости (мин. 7 500 ₽)') && src.includes('0.05%'));
+okSrc('toast: inspect padding measured from real toast height', src.includes('const [pushToastHeight, setPushToastHeight]') && src.includes('pushToastHeight + 12') && src.includes('ref={pushToastRef}'));
 
 console.log(`\nSMOKE: ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);
