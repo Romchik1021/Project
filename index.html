@@ -5203,7 +5203,7 @@
     }
 
     const APP_VERSION = '1.0.8';
-    const APP_VERSION_CODE = 132;
+    const APP_VERSION_CODE = 133;
     // В релизной сборке dev-панель недоступна даже по PIN. Для отладки поставить true.
     const DEV_PANEL_ENABLED = false;
 
@@ -8987,6 +8987,18 @@
       return { asking, archFloorPct, absoluteFloor, softFloor, flexibleFloor, currentFloor: softFloor };
     }
 
+    // P2: 0 звёзд — это «в ЧС», а не повод показать seller.maxPatience (старый `||`).
+    // Больше 5 (психолог/свежий вид) показываем как 5 звёзд + остаток.
+    function getPatienceStars(car) {
+      const value = Math.max(0, Math.round(Number(car?.patience ?? car?.seller?.maxPatience ?? 0)));
+      const filled = Math.min(5, value);
+      const empty = Math.max(0, 5 - value);
+      return {
+        value,
+        text: `${'★'.repeat(filled)}${'☆'.repeat(empty)}${value > 5 ? ` +${value - 5}` : ''}`
+      };
+    }
+
     function calculateDealExposure(car, sellingPrice, baseCost, playerLevel = 1) {
       const { estimate: effectiveMarket } = getCarMarketEstimate(car);
       const cost = Math.max(1000, Number(baseCost) || Number(car?.agreedPrice) || 50000);
@@ -12038,7 +12050,7 @@
                 <span>{argsOpen ? '▴' : '▾'}</span>
               </button>
               {argsOpen && (
-                <div className="absolute bottom-full left-0 right-0 mb-1 max-h-44 overflow-y-auto bg-slate-900 border border-slate-700 rounded-xl p-1.5 space-y-1 z-30 shadow-2xl">
+                <div className="absolute bottom-full left-0 right-0 mb-1 max-h-[45dvh] overflow-y-auto overscroll-contain bg-slate-900 border border-slate-700 rounded-xl p-1.5 space-y-1 z-[60] shadow-2xl">
                   {unusedDefects.map(g => {
                     const exhausted = !(g.discount > 0);
                     const badgeColor = (g.key === 'cut' || g.key === 'engine')
@@ -12063,7 +12075,7 @@
                         className={`w-full text-left px-2 py-1.5 rounded-lg text-[10px] font-bold border transition ${exhausted ? 'opacity-50 cursor-not-allowed' : 'active:scale-95'} ${badgeColor}`}
                       >
                         <div className="truncate">{g.name}</div>
-                        <div className="text-[8px] font-normal opacity-70 truncate">{g.detail}</div>
+                        <div className="text-[8px] font-normal opacity-70 line-clamp-2 whitespace-normal break-words">{g.detail}</div>
                         <div className="text-[9px] font-normal opacity-80">{g.discountLabel}</div>
                       </button>
                     );
@@ -16150,6 +16162,8 @@
         freelanceEarnings: 0,
         repairCosts: 0,
         travelCosts: 0,
+        carrierCosts: 0,
+        fuelCosts: 0,
         coffeeCosts: 0,
         fineCosts: 0,
         inspectionsCount: 0,
@@ -19172,7 +19186,8 @@
 
       useEffect(() => {
         setActiveInspectingPart(null);
-        setEndoscopeInspection({ cylinder: 1, view: 'wall', photos: [], brightness: 85, rotation: 0, autoRotate: false });
+        const savedPhotos = Array.isArray(activeCar?.endoscopePhotos) ? activeCar.endoscopePhotos.slice(0, 12) : [];
+        setEndoscopeInspection({ cylinder: 1, view: 'wall', photos: savedPhotos, brightness: 85, rotation: 0, autoRotate: false });
       }, [activeCarId]);
 
       // Высокопроизводительная плавная анимация бегунка толщиномера (60–120+ FPS без лагов React)
@@ -20385,7 +20400,8 @@
 
         const totalIncome = dailyStats.carSalesRevenue + dailyStats.freelanceEarnings + overnight.blogIncome;
         const totalExpenses = dailyStats.carPurchaseCosts + dailyStats.repairCosts +
-          dailyStats.travelCosts + dailyStats.coffeeCosts + (dailyStats.fineCosts || 0) + overnight.totalExpenses;
+          dailyStats.travelCosts + (dailyStats.carrierCosts || 0) + (dailyStats.fuelCosts || 0) +
+          dailyStats.coffeeCosts + (dailyStats.fineCosts || 0) + overnight.totalExpenses;
         const netDayProfit = totalIncome - totalExpenses;
 
         if (overnight.rent > 0) {
@@ -22568,6 +22584,9 @@
           updateActiveCarState(car => ({
             ...car,
             endoscopeChecked: true,
+            endoscopeSource: 'market',
+            endoscopePhotoCount: endoscopeInspection.photos.length,
+            endoscopePhotos: endoscopeInspection.photos.slice(0, 12),
             hasCylinderScuffs: hasCapturedScoring || Boolean(car.hasCylinderScuffs) || Boolean(car.hidden?.cylinderScoring?.some?.(Boolean)),
             hasValveDefect: hasCapturedValve || Boolean(car.hasValveDefect),
             knownDefects: defects
@@ -22967,12 +22986,15 @@
             if (c.id !== carId) return c;
             const updated = {
               hasRealRepair: true,
-              ...c,
-              hasCylinderScuffs: false,
-              hasRingsWear: false,
-              hasOilAdditiveTrick: false,
-              endoscopeChecked: true,
-              compressionChecked: false,
+            ...c,
+            hasCylinderScuffs: false,
+            hasRingsWear: false,
+            hasOilAdditiveTrick: false,
+            endoscopeChecked: true,
+            endoscopeSource: 'repair',
+            endoscopePhotoCount: 0,
+            endoscopePhotos: [],
+            compressionChecked: false,
               compressionData: null,
               compressionResult: null,
               compressionDraft: null,
@@ -23426,10 +23448,13 @@
             if (c.id !== carId) return c;
             const defs = [...(c.knownDefects || [])];
             if (hasScuffs && !defs.includes('cylinder_scoring')) defs.push('cylinder_scoring');
-            return {
-              ...c,
-              endoscopeChecked: true,
-              hasCylinderScuffs: hasScuffs,
+          return {
+            ...c,
+            endoscopeChecked: true,
+            endoscopeSource: 'workbench',
+            endoscopePhotoCount: 0,
+            endoscopePhotos: [],
+            hasCylinderScuffs: hasScuffs,
               knownDefects: defs
             };
           }));
@@ -23827,6 +23852,7 @@
         // 2. Запись расхода в банк
         const insTag = quote.isInsured ? ' [КАСКО]' : '';
         addBankRecord('expense', `Автовоз: ${quote.fromCity.name} → ${quote.toCity.name}${insTag}`, quote.cost, 'other');
+        setDailyStats(prev => ({ ...prev, carrierCosts: (prev.carrierCosts || 0) + quote.cost }));
 
         // 3. Создание доставки в deliveries
         const deliveryId = 'del_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6);
@@ -24433,6 +24459,11 @@
                           cash: p.cash - result.fuelCost,
                           energy: Math.max(0, (p.energy ?? 100) - result.energyCost),
                           currentCity: result.targetBranch.cityName || result.targetBranch.cityId
+                        }));
+                        setDailyStats(prev => ({
+                          ...prev,
+                          fuelCosts: (prev.fuelCosts || 0) + result.fuelCost,
+                          energySpent: (prev.energySpent || 0) + result.energyCost
                         }));
 
                         // Записываем энергию и банк
@@ -25190,6 +25221,7 @@
         const isDepositPaid = completedTravel.isDepositPaid;
         const focusCarId = completedTravel.targetedCarId;
         const totalMinutes = completedTravel.pendingTimeMinutes || (mode === 'plane' ? 120 : (mode === 'train' ? 540 : 840));
+        const travelHoursLabel = `${Math.max(1, Math.round(totalMinutes / 60))} ч`;
 
         // 1. Advance time & city (с ночным аудитом, если рейс пересёк полночь)
         const nightSummary = advanceTravelTime(totalMinutes, `Прибытие в г. ${targetCity}`);
@@ -25221,7 +25253,7 @@
                 carOutcome = {
                   status: 'intercepted',
                   title: '❌ Лот перехвачен перекупом!',
-                  text: `Пока вы тряслись в дороге (${mode === 'poputka' ? '14 часов на попутке' : 'на поезде'}), местный шустрый перекуп забрал ${foundCar.fullName}! Объявление снято.`,
+                  text: `Пока вы тряслись в дороге (${mode === 'poputka' ? `${travelHoursLabel} на попутке` : 'на поезде'}), местный шустрый перекуп забрал ${foundCar.fullName}! Объявление снято.`,
                   car: foundCar
                 };
                 setMarketCars(prev => prev.filter(c => c.id !== focusCarId));
@@ -25272,7 +25304,7 @@
           appliedBuff = {
             type: 'hand_shaking',
             label: 'Дрожь в руках от попутки',
-            desc: 'После 14 часов в убитой машине бегунок толщиномера на первом осмотре движется на 35% быстрее, а зона сужена на 25%.',
+            desc: `После ${travelHoursLabel} в убитой машине бегунок толщиномера на первом осмотре движется на 35% быстрее, а зона сужена на 25%.`,
             inspectionsLeft: 1
           };
           setTravelBuff(appliedBuff);
@@ -25298,6 +25330,8 @@
         });
 
         setFlightTerminalOpen(false);
+        setActiveTravelEvent(null);
+        setTargetedCarId(null);
         setTravelState(null);
       };
 
@@ -25361,7 +25395,7 @@
           }
           cost = Math.max(1500, Math.round((5000 + dist * 4.8) * logDiscount));
           waitSec = 15;
-          gameMinutes = 120;
+          gameMinutes = Math.max(120, Math.round((dist / 800) * 60));
         } else if (normalizedMode === 'train') {
           if ((player.level || 1) < 3) {
             showPush('Ж/д кассы закрыты', 'Поезд доступен с 3 уровня. Пока добирайтесь попуткой — дёшево и сурово.');
@@ -25369,7 +25403,7 @@
           }
           cost = Math.max(700, Math.round((2200 + dist * 2.2) * logDiscount));
           waitSec = 35;
-          gameMinutes = 540;
+          gameMinutes = Math.max(240, Math.round((dist / 90) * 60));
         } else if (normalizedMode === 'poputka') {
           cost = Math.max(350, Math.round((1400 + dist * 1.5) * logDiscount));
           waitSec = 60;
@@ -25408,10 +25442,11 @@
         const modeName = normalizedMode === 'poputka' ? 'Попутка' : (normalizedMode === 'train' ? groundTitle : 'Самолёт');
         addBankRecord('expense', `Билет в г. ${cityObj.name} (${modeName})`, cost, 'tickets');
 
-        const focusCarId = carIdToFocus || targetedCarId || null;
-        if (focusCarId) {
-          setTargetedCarId(focusCarId);
-        }
+        // P2: цель не должна «прилипать» к билету в другой город.
+        const targetedCarObj = targetedCarId ? marketCars.find(c => c.id === targetedCarId) : null;
+        const focusCarId = carIdToFocus || (targetedCarObj && targetedCarObj.city === cityObj.name ? targetedCarId : null);
+        if (focusCarId) setTargetedCarId(focusCarId);
+        else if (targetedCarId) setTargetedCarId(null);
 
         setTravelState({
           inTransit: true,
@@ -30701,7 +30736,6 @@
 
                       const sellerArch = selectedCar?.seller?.type || selectedCar?.seller?.archetype || (selectedCar?.isContainerCar ? 'СВХ / Конфискат' : 'Собственник');
                       const sellerName = selectedCar?.seller?.name || (selectedCar?.isContainerCar ? 'Таможенный конфискат' : 'Частный продавец');
-                      const patienceCount = selectedCar?.patience || selectedCar?.seller?.maxPatience || 3;
                       const isHardBargain = (selectedCar?.seller?.stubbornness || 50) > 60;
 
                       const profitMarginPct = selectedCarPrice > 0 ? Math.round((selectedCarEstProfit / selectedCarPrice) * 100) : 0;
@@ -30993,7 +31027,7 @@
                                   <div>
                                     <div className="text-xs font-bold text-white">{sellerName}</div>
                                     <div className="text-[10px] text-slate-400">
-                                      {sellerArch} • Терпение: <span className="text-amber-400">{'★'.repeat(Math.max(0, Math.min(5, patienceCount || 0)))}{'☆'.repeat(Math.max(0, 5 - Math.min(5, Math.max(0, patienceCount || 0))))}</span>
+                          {sellerArch} • Терпение: <span className="text-amber-400">{getPatienceStars(selectedCar).text}</span>
                                     </div>
                                   </div>
                                 </div>
@@ -31187,7 +31221,7 @@
                           </div>
                           <div>
                             <div className="text-xs font-bold text-white">{activeCar?.seller?.name || (activeCar?.isContainerCar ? 'Таможенный конфискат' : 'Частный продавец')}</div>
-                            <div className="text-[10px] text-slate-400">{activeCar?.seller?.type || 'Конфискат'} • Терпение: <span className="text-amber-400">{'★'.repeat(Math.max(0, Math.min(5, activeCar?.patience ?? activeCar?.seller?.maxPatience ?? 0)))}{'☆'.repeat(Math.max(0, 5 - Math.min(5, Math.max(0, activeCar?.patience ?? activeCar?.seller?.maxPatience ?? 0))))}</span></div>
+                            <div className="text-[10px] text-slate-400">{activeCar?.seller?.type || 'Конфискат'} • Терпение: <span className="text-amber-400">{getPatienceStars(activeCar).text}</span></div>
                           </div>
                         </div>
                         <button
@@ -31483,7 +31517,7 @@
                                   {Math.round(engineRpm)} ОБ/МИН
                                 </span>
                               </div>
-                              <span className="text-[10px] text-slate-300 font-medium truncate">
+                              <span className="text-[10px] text-slate-300 font-medium whitespace-nowrap">
                                 {engineRpm > 5800 ? '🔥 Отсечка (Redline)' : engineRpm > 2000 ? '⚡ Под нагрузкой' : '✓ Холостой ход'}
                               </span>
                               <span className="text-[9px] font-mono text-slate-400 mt-0.5">
@@ -31730,15 +31764,15 @@
                                 : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
                                 }`}
                             >
-                              <span className="truncate flex items-center gap-1.5">
-                                <i className={`fa-solid ${node.icon} text-sky-400`}></i>
-                                {node.title}
+                              <span className="flex items-center gap-1.5 min-w-0 flex-1">
+                                <i className={`fa-solid ${node.icon} text-sky-400 shrink-0`}></i>
+                                <span className="truncate">{node.title}</span>
                               </span>
                               {engineInspection.inspectedNodes?.[node.key] === 'warning' && (
-                                <span className="ml-1 text-rose-400 font-black text-xs shrink-0">⚠️</span>
+                                <span className="ml-1.5 text-rose-400 font-black text-xs shrink-0">⚠️</span>
                               )}
                               {engineInspection.inspectedNodes?.[node.key] === 'clean' && (
-                                <span className="ml-1 text-emerald-400 font-black text-xs shrink-0">✓</span>
+                                <span className="ml-1.5 text-emerald-400 font-black text-xs shrink-0">✓</span>
                               )}
                             </button>
                           ))}
@@ -32064,10 +32098,15 @@
 
                             {(() => {
                               const endoscopeFrames = endoscopeInspection.photos.length;
-                              const endoscopeCredited = Boolean(activeCar.endoscopeChecked) && endoscopeFrames > 0;
+                              const endoscopeSource = activeCar.endoscopeSource || (endoscopeFrames > 0 ? 'market' : null);
+                              const endoscopeCredited = Boolean(activeCar.endoscopeChecked) && (endoscopeFrames > 0 || endoscopeSource === 'workbench' || endoscopeSource === 'repair');
                               const endoscopeReady = canUseEndoscope && endoscopeFrames > 0;
                               const btnLabel = endoscopeCredited
-                                ? '✓ Эндоскопия занесена в протокол'
+                                ? (endoscopeFrames > 0
+                                  ? '✓ Эндоскопия занесена в протокол'
+                                  : endoscopeSource === 'repair'
+                                    ? '✓ Проверено при капремонте ЦПГ'
+                                    : '✓ Проверено в гараже (без фото)')
                                 : !canUseEndoscope
                                   ? 'Эндоскопия: уровень 3 + прибор'
                                   : endoscopeFrames === 0
@@ -32084,7 +32123,11 @@
                       <div className="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2">
 
                         <div className="flex items-center justify-between"><span className="text-xs font-bold text-slate-300 uppercase tracking-wider"><i className="fa-solid fa-microchip text-sky-400 mr-1.5"></i>OBD-II сканер блоков</span><span className="text-[9px] font-mono text-sky-300">Тир {player.equipment?.obdTier || 0}/3</span></div>
-                        <div className="text-[10px] text-slate-500">ECU • TCU • SRS • ABS: сравнение пробега и поиск ошибок</div>
+                        <div className="text-[10px] text-slate-500">
+                          {activeCar.hasEcu === false
+                            ? 'ЭБУ отсутствует — OBD-сканер недоступен'
+                            : `${(activeCar.obdModules?.length ? activeCar.obdModules : [{ id: 'ecu' }, { id: 'abs' }]).map(m => String(m.id).toUpperCase()).join(' • ')}: сравнение пробега и поиск ошибок`}
+                        </div>
                         <button onClick={scanOBDWithScanner} disabled={activeCar.obdChecked} className={`w-full py-2 rounded-xl text-[10px] font-black transition disabled:opacity-45 ${activeCar.obdChecked ? 'bg-slate-900 border border-slate-800 text-slate-500' : (player.equipment?.obdTier || 0) >= 1 ? 'bg-sky-950 border border-sky-500/50 text-sky-300 hover:border-sky-400 active:scale-95' : 'bg-amber-950/40 border border-amber-500/40 text-amber-300 hover:border-amber-400 active:scale-95'}`}>{activeCar.obdChecked ? '✓ OBD-проверка завершена' : (player.equipment?.obdTier || 0) >= 1 ? 'Запустить сканирование' : 'Купите ELM 327 (18 000 ₽)'}</button>
                       </div>
 
@@ -32261,10 +32304,7 @@
                     {/* На смартфонах показываем шкалу терпения вместо энергии */}
                     <div className="text-right">
                       <div className="text-[9px] text-slate-400 font-medium">Терпение продавца:</div>
-                      <div className="text-amber-400 font-bold text-xs tracking-widest">
-                        {'★'.repeat(Math.max(0, Math.min(5, activeCar?.patience ?? activeCar?.seller?.maxPatience ?? 0)))}
-                        {'☆'.repeat(Math.max(0, 5 - Math.min(5, Math.max(0, activeCar?.patience ?? activeCar?.seller?.maxPatience ?? 0))))}
-                      </div>
+                      <div className="text-amber-400 font-bold text-xs tracking-widest">{getPatienceStars(activeCar).text}</div>
                     </div>
                   </div>
 
@@ -34320,7 +34360,8 @@
                         });
 
                         const incomingDeliveries = (deliveries || []).filter(d => d.status === 'in_carrier_delivery' && d.toBranchId === branch.id);
-                        const freeSlotsCount = Math.max(0, branch.capacity - branchCars.length - incomingDeliveries.length);
+                        // P2: тот же расчёт, что у покупки/автовоза — иначе карточка обещает слот, а покупка его не видит.
+                        const freeSlotsCount = getBranchFreeSlotsWithIncoming(branches, garage, deliveries, branch.id);
                         const isPlayerHere = resolveCityIdentity(player.currentCity).id === branch.cityId;
 
                         const expCfg = BALANCE_CONFIG.BRANCHES?.EXPANSION;
@@ -36322,7 +36363,7 @@
                                   </span>
                                 ) : (
                                   <span className="text-amber-400 font-bold text-[10px]">
-                                    {travelState.mode === 'poputka' ? 'Риск перехвата 38%' : 'Риск перехвата 12%'}
+                            {travelState.mode === 'poputka' ? 'Риск перехвата 38%' : travelState.mode === 'train' ? 'Риск перехвата 12%' : 'Риск перехвата 2%'}
                                   </span>
                                 )}
                               </div>
@@ -40205,6 +40246,22 @@
                           <span>Межгород (Билеты):</span>
                           <span className="font-mono font-bold text-rose-400">
                             -{dailyReportModal.stats.travelCosts.toLocaleString()} ₽
+                          </span>
+                        </div>
+                      )}
+                      {(dailyReportModal.stats.carrierCosts || 0) > 0 && (
+                        <div className="flex justify-between text-slate-300 text-[11px]">
+                          <span>Автовозы:</span>
+                          <span className="font-mono font-bold text-rose-400">
+                            -{dailyReportModal.stats.carrierCosts.toLocaleString()} ₽
+                          </span>
+                        </div>
+                      )}
+                      {(dailyReportModal.stats.fuelCosts || 0) > 0 && (
+                        <div className="flex justify-between text-slate-300 text-[11px]">
+                          <span>Бензин (своим ходом):</span>
+                          <span className="font-mono font-bold text-rose-400">
+                            -{dailyReportModal.stats.fuelCosts.toLocaleString()} ₽
                           </span>
                         </div>
                       )}

@@ -6,7 +6,7 @@
   <img src="assets/icon.png" width="96" alt="Иконка игры">
 </p>
 
-**Версия:** 1.0.8 (versionCode 132)
+**Версия:** 1.0.8 (versionCode 133)
 **Платформа:** Android (Expo + React Native WebView)
 
 ## Возможности
@@ -116,7 +116,7 @@ keyPassword=<ваш пароль>
 ```bash
 node scratch/check_undeclared.js   # 0 ошибок TS2304/2552/2588/2451
 node scratch/verify_all_fixes.js   # 160 проверок
-node scratch/release_smoke.js      # 269 VM-проверок
+node scratch/release_smoke.js      # 285 VM-проверок
 ```
 
 Дополнительно проверьте, что артефакты совпадают:
@@ -149,7 +149,7 @@ node -e "const fs=require('fs');const t=fs.readFileSync('src/assets/htmlContent.
 - [CHANGELOG.md](CHANGELOG.md)
 - [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
 - [RUSTORE_RELEASE_CHECKLIST.md](RUSTORE_RELEASE_CHECKLIST.md)
-- [RUSTORE_UPDATE_NOTES_132.md](RUSTORE_UPDATE_NOTES_132.md)
+- [RUSTORE_UPDATE_NOTES_133.md](RUSTORE_UPDATE_NOTES_133.md)
 - [docs/HANDOVER.md](docs/HANDOVER.md) — состояние проекта и открытые задачи
 - [docs/AUDIT_2026-12-11.md](docs/AUDIT_2026-12-11.md) — аудит и планы исправлений
 

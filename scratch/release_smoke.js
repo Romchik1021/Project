@@ -25,6 +25,7 @@ const exported = `
   getListingLeadDays, calculateDealExposure, generateTimeCapsuleCar, generateAviationLuxuryCar,
   getSellerBargainFloors, getSellerFloorSummary, getMaxMarkupForTier, getSaleAccounting,
   getCarEcuProfile, getCarSpecs, getCarDiagInfo, getMarkupAnalysis
+  , getPatienceStars
 };`;
 
 function el() {
@@ -485,6 +486,29 @@ const appraisal = E.getMarkupAnalysis(appraisalCar, 150000, 100000, 1);
 ok('margin: ordinary-lot maxAllowed capped at +35% to cost', appraisal.maxAllowedRub <= 135000, appraisal.maxAllowedRub + ' vs ' + appraisal.effectiveMarket);
 okSrc('margin: garage valuation uses full estimate (same as buyers)', !src.includes('getCarMarketEstimate(targetCar, { onlyKnownDefects: true })') && !src.includes('getMarkupAnalysis(targetCar, sellingPrice, baseCost, player.level, { onlyKnownDefects: true })'));
 okSrc('margin: egg excluded from appraisal foundBonus', src.includes('// P1: car.easterEgg не входит в оценку') && !src.includes('...(car.easterEgg ? [car.easterEgg] : [])'));
+
+// 13. P2/P3: звёзды терпения, эндоскоп, вёрстка, риск/время поездок, дневной отчёт.
+const starsZero = E.getPatienceStars({ patience: 0, seller: { maxPatience: 5 } });
+const starsPlus = E.getPatienceStars({ patience: 7 });
+ok('patience: 0 stars stays 0 (no maxPatience fallback)', starsZero.value === 0 && starsZero.text === '☆☆☆☆☆', starsZero.text);
+ok('patience: >5 shows stars plus remainder', starsPlus.value === 7 && starsPlus.text.endsWith('+2'), starsPlus.text);
+okSrc('patience: all seller cards use getPatienceStars', src.includes('getPatienceStars(selectedCar).text') && src.includes('getPatienceStars(activeCar).text') && !src.includes('patienceCount = selectedCar?.patience ||'));
+
+okSrc('endoscope: protocol photos saved in car and restored on car change', src.includes('endoscopePhotos: endoscopeInspection.photos.slice(0, 12)') && src.includes('activeCar?.endoscopePhotos') && src.includes("endoscopeSource: 'market'"));
+okSrc('endoscope: garage/repair source does not show 0/12 as unverified', src.includes("endoscopeSource === 'workbench' || endoscopeSource === 'repair'") && src.includes('Проверено в гараже (без фото)'));
+okSrc('obd UI: module list is dynamic / no ECU message', src.includes('ЭБУ отсутствует — OBD-сканер недоступен') && src.includes('activeCar.obdModules?.length ? activeCar.obdModules'));
+
+okSrc('args dropdown: above sticky header, taller, detail wraps', src.includes('max-h-[45dvh] overflow-y-auto overscroll-contain') && src.includes('z-[60]') && src.includes('line-clamp-2 whitespace-normal break-words'));
+okSrc('stethoscope: node title truncates separately, icons/check do not squeeze', src.includes('flex items-center gap-1.5 min-w-0 flex-1') && src.includes('<span className="truncate">{node.title}</span>') && src.includes('ml-1.5 text-emerald-400 font-black text-xs shrink-0'));
+okSrc('stethoscope: idle status no longer truncated', src.includes('font-medium whitespace-nowrap'));
+
+okSrc('travel: intercept risk UI matches 2/12/38', src.includes("travelState.mode === 'train' ? 'Риск перехвата 12%' : 'Риск перехвата 2%'"));
+okSrc('travel: plane/train time distance-based', src.includes('gameMinutes = Math.max(120, Math.round((dist / 800) * 60))') && src.includes('gameMinutes = Math.max(240, Math.round((dist / 90) * 60))'));
+okSrc('travel: poputka texts use actual hours', src.includes('${travelHoursLabel} на попутке') && src.includes('После ${travelHoursLabel} в убитой машине'));
+okSrc('travel: stale target cleared on other city/arrival', src.includes('targetedCarObj && targetedCarObj.city === cityObj.name') && src.includes('else if (targetedCarId) setTargetedCarId(null);'));
+okSrc('travel: arrival clears road event overlay', src.includes('setActiveTravelEvent(null);') && src.includes('setTargetedCarId(null);'));
+okSrc('travel: carrier/fuel expenses in daily stats and report', src.includes('carrierCosts: (prev.carrierCosts || 0) + quote.cost') && src.includes('fuelCosts: (prev.fuelCosts || 0) + result.fuelCost') && src.includes('dailyReportModal.stats.carrierCosts') && src.includes('dailyReportModal.stats.fuelCosts'));
+okSrc('travel: branch free slots use canonical helper', src.includes('const freeSlotsCount = getBranchFreeSlotsWithIncoming(branches, garage, deliveries, branch.id);'));
 
 console.log(`\nSMOKE: ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);
