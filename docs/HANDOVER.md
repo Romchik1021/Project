@@ -1,75 +1,36 @@
-# HANDOVER — передача проекта «Барыга: Автоимперия»
+# HANDOVER — «Барыга: Автоимперия»
 
-Дата снимка: **2026-12-15**. Ветка: `main`. Версия: **`versionCode 137`, `versionName 1.0.8`**. Свежий AAB — **23:49**: аудит экономики P0/P1/P2 + остатки (ГРЗ-распил → markup, legacy/багажные номера, допы в оценке и 50% при распиле, контракты 4%/лимит/3k, бонусы 1%, ELM sync, аукцион, cost-cap ремонта, блог 5⚡, фриланс, стоянка); размер **51 534 072** байт, SHA-256 `B51CC1C3B0FE75839ECCC0038376BCD343F4BA1C7EDE892287BC258D2E74CC56`. Свежий APK — **23:49**; размер **106 952 772** байт, SHA-256 `633F7A40C6C8441DB90EE15057759C8989666A03EC9168AD8BCFA01218DE38B2`. Залить AAB в RuStore; APK — для локального теста.
+Дата снимка: **2026-12-15**. Ветка: `main`. Версия: **`versionCode 124`, `versionName 1.0.8`**. Свежий AAB — **23:56**, размер **51 534 080** байт, SHA-256 `DD8E2F408CE72EEE539B327BB64BFFB98A664DDF6187947AB26EE886B394A566`. Свежий APK — **23:56**, размер **106 953 060** байт, SHA-256 `DBF4A39839F642D6F3CBEB8478AA9B57F4BFAE09EB894790332228CC1BEF5994`. Залить AAB в RuStore; APK — для локального теста.
 
 ## Что это за проект
 
 - React Native (Expo bare) + HTML5-игра в `WebView` (`App.tsx`), Android `com.baryga.game`, релиз в RuStore (AAB).
-- **Корневой `index.html` — источник правды** HTML-игры. Производные: `site/play/index.html`, `android/app/src/main/assets/index.html`, `src/assets/htmlContent.ts` (собираются `scratch/sync_assets.js`, зеркало сайта — вручную).
+- **Корневой `index.html` — источник правды** HTML-игры. Производные: `site/play/index.html`, `android/app/src/main/assets/index.html`, `src/assets/htmlContent.ts` (пересборка `node scratch/sync_assets.js`, зеркало сайта — вручную).
 - Сейвы: `.baryga` (JSON → base64/gzip), ключ `baryga_ultimate_v18_save`; локально + опционально облако.
 - Нативный слой: `YandexAds` (rewarded), `SaveTransfer` (SAF export/import).
 
-## Облачные сохранения
+## Состав релиза 1.0.8 (124)
 
-- Yandex Cloud Functions: `baryga-save` (`d4etoecmad2llsgscqa8`), `baryga-load` (`d4e94jevqkpkgl71bdib`), `baryga-auth` (`d4e3sqf0sjr549kp296r`), `baryga-bot` (`d4e3js6vdh9j4fojc112`); бакет `baryga-game`, SA `aje9k7t2hpaed5v1aua1`.
-- Ключи: `saves/<userKey>.json` (+ предыдущая копия `saves/<userKey>.prev.json`); коды входа `saves/auth/codes/<8 digits>.json` (TTL 5 минут), rate-limit `saves/auth/rl/`. Лимит сейва `MAX_SAVE_BYTES = 3670016`.
-- Провайдеры: `telegram` (Login Widget), `telegram_bot` (Mini App/HMAC, 30 дней), `yandex` (`login.yandex.ru/info`). Клиентские ошибки: `auth`, `storage`, `internal`, `too_large`, `network`.
-- Загрузка при наличии обоих сейвов показывает `cloudConflict`: «облако / локальное / отмена».
-- **Telegram:** кнопка создаёт 8-значный код, открывает `https://t.me/Baryga_autoBot/app?startapp=<code>`; страница `site/play/tgapp.html` подтверждает `initData` через `baryga-auth.confirm`. В `baryga-auth` лимиты по IP (start 5/мин, confirm 20/мин, status 60/мин), confirm одноразовый/идемпотентный для того же Telegram-id, status удаляет код после выдачи. Webhook бота не работает (Telegram → Yandex Cloud timeout), поэтому `/start`-сценарий не основной; код входа виден в настройках.
-- **Яндекс:** `site/play/oauth-bridge.html`; на мобильном сайте — в той же вкладке, в приложении — внешний браузер + `baryga://oauth/yandex`.
-- Внешняя настройка Telegram: в @BotFather для @Baryga_autoBot должен быть указан Mini App URL `https://romchik1021.github.io/play/tgapp.html` (short name `app`).
+- **Торг:** единые полы `getSellerBargainFloors`, последовательные аргументы, подсказки/placeholder от реального пола, блокировка ввода на время ответа, честные звёзды терпения.
+- **Поездки:** событийные лоты 3% + кулдауны + VIP с 10 ур.; доступные направления с 1 ур.; единый спрос/горячие точки/вычерпанность в звонках и ротации; ночной аудит в пути; пауза таймера на событии; КАСКО 0.05%/500 ₽ (выплата 0.5%/7 500 ₽); блокировка чата/покупки в пути; самоход с `minLvl`/дистанцией и без брони; тост по реальной высоте.
+- **Осмотр/ЭБУ:** `getCarEcuProfile`, реальные `obdModules`, SRS только при подушках, OBD-скан без ЭБУ заблокирован; эндоскоп хранит кадры/источник проверки; OG-подписи и вёрстка аргументов/стетоскопа исправлены.
+- **Деньги:** единый `getSaleAccounting`, коридор +35% к вложениям для обычных лотов, актуальная наценка, `easterEgg` один раз; контрактный учёт; закрыт P0 «номер ГРЗ → перевес → распил» (`markup`, legacy/багажные через `getPlateScrapMarkup`), допы в оценке и 50% при распиле, скидка за снятые допы у всех покупателей; контракты 4% + общий cost-cap + платный лимит реролла; PROS-кодинг/легализация/оригинал — 1% стоимости; ELM sync; аукцион 140–180k/+45k; фриланс ×1.75; стоянка 0.08%/сутки; авторолик 5⚡; капсула/VIP — спец-лоты.
+- **Проверки:** `release_smoke` 323/323, `verify_all_fixes` 160/160, `check_undeclared` — 0 ошибок; APK `versionCode=124`, `versionName=1.0.8`, встроенный `assets/index.html` совпадает с ассетом.
 
-## Торг
+## Что осталось / ручная проверка
 
-- `buildBargainArgumentGroups(car)` — сводные аргументы: `cut` (распил/врезка), `legal` (документы), `engine` (мотор/КПП), `obd` (диагностика), `body` (кузов: окрас/шпатлёвка/притёртости/коррозия), `minor` (салон/обвес/ходовая). Распил не смешивается с кузовом.
-- Полы — `getSellerBargainFloors(car)` (`softFloor`, `absoluteFloor`, `flexibleFloor`); `sendChatMessage` отказывает только на `absoluteFloor`, ветки ограничивают шаг до 0.85–0.92 soft; ref-лок 1000 мс и блокировка ввода при `isSellerTyping`.
-- `getBargainArgumentHints(car, player)` — от `askingPrice`, потолок 30%, запас до `flexibleFloor`, учёт `agreedPrice` и `seller.stubbornness`, округление до 500 ₽; навык `perks.bargain` 0–2 даёт вилку, 3+ — точное значение; на дне — подсказка «Торг исчерпан».
-- Продавец понимает ключи групп: `cut` — тяжёлая скидка, `body` — по числу деталей/пруфу, `obd` — по числу ошибок, `minor` — щадящая, `legal`/`engine` — отдельные ветки. Группа списывает одно терпение и помечает все входящие дефекты использованными.
+- **Устройство/WebView:** реальный торг, эндоскоп/стетоскоп, длинный рейс через полночь, мини-игра компрессометра.
+- **RuStore:** AAB 1.0.8 (124) готов к загрузке; после загрузки проверить notes/маркировку рекламы/комментарий модератору.
+- **Не критично:** продавцы на рынке всё ещё формируют asking без стоимости `mods.audio/wheels` (оценка покупателя их уже включает — ROI ограничен 1.35×cost); старые багажные номера без `markup` с суммой меньше `value` при распиле могут заплатить меньше прежнего (безопасная сторона).
+- В git остаётся чужой dirty-файл `scratch/run_100_bots.js` — не трогать.
 
-## Реклама
+## Быстрые команды
 
-- Android: нативные блоки `R-M-20514138-1/-2`, `AD_COOLDOWN_MS = 2.5 мин`.
-- Веб/PWA: `WEB_AD_BLOCKS` (Rewarded `R-A-…`), `isWebAdsConfigured(placement)`, `ensureWebAdsSdk()` ждёт SDK до 12 секунд, `showWebRewardedAd` с `onRewarded`. Сейчас в `WEB_AD_BLOCKS` заглушки `R-A-XXXXXX-1/2` — на сайте рекламы нет, работает рублёвый фоллбэк.
-- `ads.txt` лежит в корне GitHub Pages и в корне бакета `baryga-game`; сайты РСЯ: `romchik1021.github.io` (ID 20601157), `baryga-game.website.yandexcloud.net` (ID 20601807). Формат Rewarded для веба включается только поддержкой РСЯ; после включения нужны два блока на сайт (Mobile) и их ID.
+```powershell
+node scratch/sync_assets.js       # пересобрать производные из корня
+node scratch/release_smoke.js     # 323 проверки
+node scratch/verify_all_fixes.js  # 160 проверок
+cd android; .\gradlew.bat bundleRelease assembleRelease
+```
 
-## Что сделано (последние задачи)
-
-- `fix` P0: повторный замер без XP, сон только при энергии ≤10, гаражный аукцион 1 бокс/день и джекпот 5%, одно дорожное событие на маршрут/день, PROS 10 ⚡ и кап +20%.
-- `fix` P1: пол торга 70% asking (скидка ≤30%), «мягкое дно» не блокирует аргументы, защита от двойного тапа и возврат аргумента при отказе, терпение/«Психолог»/«Свежий вид», группа «Распил/врезка», «Механик» −20%, 76 SP к 50, кап XP за сделку, достижения, оборудование Launch 60k/PROS 300k.
-- `fix` P2: `garageSlots`/`garageCapacity`, лимит филиалов по уровню, ночной долг вместо обнуления кэша, двойной учёт номера, горячие точки, обучение торгу, XP-бар 50, `CITIES_DB.minLvl`.
-- `fix` P2: новый сплэш (размытый арт + крупный брендинг, без мелких иконок и фейковых процентов), подсказка в поле торга, «Бюджет ремонта» в сервисном посте.
-- `fix` P0–P2: торг (планка продавца и шаги скидок), единая база цены, новый сплэш, бюджет ремонта, вычитка текстов.
-- `feat` ИИ-Совет и анализ ИИ на рынке: реальный порог входа от полов продавца, чистая прибыль с учётом ремонта и дисконта тира, риски по данным осмотра, тактика по архетипу; совет стоит 1 ⚡.
-- `fix` Эндоскоп: ракурс «Поршень» находит задир юбки и нагар/закоксовку; «Зафиксировать результаты» больше не путает клапанные фото с задирами ЦПГ.
-- `feat` Компрессометр: 800 ₽, 4 замера компрессии на осмотре и в гараже для бюджетного класса — задиры гильз, дефекты клапанов, сильная закоксовка поршней; текст «чугунные моторы не подвержены задирам» убран.
-- `fix` Сплэш: постер переведён на JPEG `assets/splash.jpg` (763 КБ вместо PNG 2,29 МБ), ссылки в `index.html`/`App.tsx`/`app.json` обновлены; удалены неиспользуемые нативные дровейблы `res/drawable/splashscreen*.png` (минус ~1,5 МБ к APK/AAB).
-- `chore(release)`: versionCode 123, CHANGELOG, RUSTORE_UPDATE_NOTES_123, HANDOVER.
-
-## Открытые задачи
-
-1. **Залить AAB 1.0.8 (137) в RuStore** — `android/app/build/outputs/bundle/release/app-release.aab` от 23:44, SHA-256 `FBEC9880…`; создать/заполнить версию 137 (старые не трогать), notes — `RUSTORE_UPDATE_NOTES_137.md`, «Что нового» — `docs/DEV_BLOG_1_0_8_137.md`.
-2. **BotFather**: указать Mini App URL `https://romchik1021.github.io/play/tgapp.html` (short name `app`), иначе Telegram-вход не откроется автоматически.
-3. **РСЯ Rewarded**: получить доступ через поддержку, создать два Mobile-блока на каждый сайт, прислать `R-A-…` ID; вставить в `WEB_AD_BLOCKS` (при двух доменах — выбор по `location.hostname`).
-4. **Сквозной тест облака** «телефон ↔ сайт» живым аккаунтом (Яндекс/Telegram) — синтетические проверки проходили, но реальный кросс-девайс не подтверждён.
-5. **RuStore**: черновик не опубликован; залить свежий AAB 130, проверить notes/маркировку рекламы/комментарий модератору; `assets/promo/` отсутствует — обновить скриншоты. Проверить на устройстве мини-игру компрессометра (iframe srcdoc в WebView, touch-удержание стартера, звук), прикуривание (списание 500 ₽/долг), торг аргументом, ремонт колец и отсутствие регрессий.
-6. **B5**: WebView ограничен точными hostname игры (без startsWith), mixed content запрещён, внешние ссылки уходят в браузер; `allowFileAccessFromFileURLs=false` и `allowUniversalAccessFromFileURLs=false`, облачные запросы идут через нативный мост `CLOUD_FETCH` (allowlist 3 функций, чанки для больших сейвов) — проверить на устройстве.
-7. **`docs/HANDOVER.md`** обновлён этим файлом; `docs/BUG_AUDIT_2026-12-06.md` — исторический, не переписывать.
-
-## Тесты, которые уже прогонялись
-
-- Headless Edge + CDP: группировка аргументов, потолок 30%, вилка/точное значение, «Торг исчерпан» на `currentFloor`; ранее — навигация/свайп/Back.
-- V8/esbuild-парсинг android-ассета и `htmlContent.ts`: 0 ошибок; aapt2 APK — `versionCode="123"`, `versionName="1.0.8"`; AAB SHA-256 `58473CFC…`; APK `123` — SHA-256 `ADB24D25…`. Yandex Mobile Ads SDK: `8.8.0` (Gradle releaseRuntimeClasspath).
-- Облако: синтетические Telegram/Яндекс-сессии, `save → 200`, `load → 200`, `too_large`/`auth` обрабатываются.
-
-## Правила, которые нельзя ломать
-
-- Не трогать `release.keystore`, `keystore.properties`, разрешения `AndroidManifest.xml` (только `INTERNET`, `VIBRATE`), не подключать CDN (кроме ленивого РСЯ `context.js`).
-- Любая правка корневого `index.html` → `node scratch/sync_assets.js` → зеркало `site/play/index.html` → проверка идентичности.
-- Схема сейва меняется только с миграцией; `SAVE_KEY`/`settings.*` не переименовывать.
-- `versionCode` не трогать для нерелизных патчей; перед RuStore — `bundleRelease`.
-- Веб-реклама без реальных `R-A-…` ID не показывается; не выдавать заглушки за рабочие.
-
-## Переход на другой AI-инструмент
-
-- `AGENTS.md` (v7) читают DeepSeek Harness и Kimi Code CLI — правила не зависят от инструмента.
-- Контекст сессии не переносится: этот файл + `AGENTS.md` + `CHANGELOG.md` заменяют историю.
+Витрины: `site/play/index.html` → `scratch/ghpages/play/index.html` (репозиторий витрины) + `yc storage s3 cp ... s3://baryga-game/play/index.html`.

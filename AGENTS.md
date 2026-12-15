@@ -131,7 +131,7 @@ F:\Project/
 
 ## Версионирование (КРИТИЧНО для RuStore)
 
-Текущая версия: **1.0.8, `versionCode 137`** (2026-12-15). Перед заливкой всегда пересобирать `bundleRelease`: APK может быть новее AAB.
+Текущая версия: **1.0.8, `versionCode 124`** (2026-12-15). Перед заливкой всегда пересобирать `bundleRelease`: APK может быть новее AAB.
 
 При любом изменении, требующем новой сборки `.aab` / `.apk`:
 
@@ -236,7 +236,7 @@ cd android
 - Ночная ротация: `nextHotSpot`/`nextFarmCity` считаются до `setPlayer`, `window.__marketCtx` обновляется сразу — новые лоты и звонки той же ночи видят актуальный спрос. Тост измеряется `ResizeObserver`; отступ экрана осмотра — по реальной высоте тоста.
 - `handleRentBranch` проверяет `city.minLvl`; поезд: ≤150 км — 140 км/ч (мин. 40 мин), иначе 90 км/ч (мин. 60 мин). Контрактная продажа пишет `carsSold/carSalesRevenue/dealProfit/bestDeal` и добавляет гонорар в `totalProfit`.
 
-### Экономика (после аудита 137)
+### Экономика (факты)
 
 - ГРЗ: `handleMountPlateToCar` пишет `coolPlateObj.markup`; `partOutItem('plate')` платит `markup`, не `value`; UI «Продать» показывает `markup`.
 - Допы: `getCarMarketEstimate` включает `mods.audio/wheels.value`; распил платит 50% (`wheelsSell/audioSell`). Контракты: гонорар 4% бюджета, `offerCap = saleLimit − reward`; `refreshContracts` — 3 000 ₽ и ≤2/день (`contractRerollDay/Count`). PROS-кодинг — `getProCodingCost` (1%, мин. 5k) + 10⚡; легализация — `getLegalizationFee` (1%, мин. 50k) + 15⚡; оригинальный ремонт — +1% стоимости. ELM-сброс вызывает `syncCarPriceAfterRepair`; обманку вскрывают major/vip/busy/family/drifter.

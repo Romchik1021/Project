@@ -555,6 +555,12 @@ okSrc('economy leftovers: all buyers cut for stripped mods', src.includes('if (h
 okSrc('economy leftovers: totalModsVal uses 50% sell values in both UIs', src.includes('(selectedCar.mods?.hasWheels ? wheelsSell : 0) + (selectedCar.mods?.hasSub ? audioSell : 0)') && src.includes('(targetCar.mods?.hasWheels ? wheelsSell : 0) + (targetCar.mods?.hasSub ? audioSell : 0)'));
 okSrc('economy leftovers: freelance UI uses payout helper and updated promo', src.includes('getFreelancePayout(activeFreelanceOrder, player).toLocaleString()') && src.includes('3 500 – 9 000 ₽') && !src.includes('2 000 – 5 000 ₽'));
 okSrc('economy leftovers: coding/legalization added to repairSpent; contract refusal uses targetPrice', src.includes('repairSpent: (Number(c.repairSpent) || 0) + codingCost') && src.includes('repairSpent: (Number(c.repairSpent) || 0) + fee') && src.includes('if (targetPrice > contract.budget * 1.08'));
+(() => {
+  const partialStart = src.indexOf('const partialCar = {');
+  const sellerStart = src.indexOf('const sellerView = getCarMarketEstimate(partialCar', partialStart);
+  const partialBlock = partialStart >= 0 && sellerStart > partialStart ? src.slice(partialStart, sellerStart) : '';
+  ok('economy: sellerView asking includes audio/wheels mods', partialBlock.includes('audio,') && partialBlock.includes('wheels,') && partialBlock.includes('hasSub: Boolean(audio && audio.value > 0)'), partialBlock.length);
+})();
 
 console.log(`\nSMOKE: ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);
