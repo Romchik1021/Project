@@ -503,7 +503,7 @@ okSrc('stethoscope: node title truncates separately, icons/check do not squeeze'
 okSrc('stethoscope: idle status no longer truncated', src.includes('font-medium whitespace-nowrap'));
 
 okSrc('travel: intercept risk UI matches 2/12/38', src.includes("travelState.mode === 'train' ? 'Риск перехвата 12%' : 'Риск перехвата 2%'"));
-okSrc('travel: plane/train time distance-based', src.includes('gameMinutes = Math.max(120, Math.round((dist / 800) * 60))') && src.includes('gameMinutes = Math.max(240, Math.round((dist / 90) * 60))'));
+okSrc('travel: plane/train time distance-based', src.includes('gameMinutes = Math.max(120, Math.round((dist / 800) * 60))') && src.includes('const trainSpeed = dist <= 150 ? 140 : 90;') && src.includes('Math.round((dist / trainSpeed) * 60)'));
 okSrc('travel: poputka texts use actual hours', src.includes('${travelHoursLabel} на попутке') && src.includes('После ${travelHoursLabel} в убитой машине'));
 okSrc('travel: stale target cleared on other city/arrival', src.includes('targetedCarObj && targetedCarObj.city === cityObj.name') && src.includes('else if (targetedCarId) setTargetedCarId(null);'));
 okSrc('travel: arrival clears road event overlay', src.includes('setActiveTravelEvent(null);') && src.includes('setTargetedCarId(null);'));
@@ -519,6 +519,9 @@ okSrc('travel: arrival duration shows minutes under one hour', src.includes('tra
 okSrc('travel: logistics discount clamp matches max rank', src.includes('const logDiscount = Math.max(0.50, 1 - ((player.perks.logistics || 0) * 0.10));') && !src.includes('Math.max(0.40, 1 - ((player.perks.logistics || 0) * 0.10))'));
 okSrc('travel: KASKO rate 0.05% with 500 min and proportional payout text', src.includes('INSURANCE_RATE: 0.0005') && src.includes('Math.max(500, Math.round(carVal * (cfg.INSURANCE_RATE || 0.0005)))') && src.includes('0.5% стоимости (мин. 7 500 ₽)') && src.includes('0.05%'));
 okSrc('toast: inspect padding measured from real toast height', src.includes('const [pushToastHeight, setPushToastHeight]') && src.includes('pushToastHeight + 12') && src.includes('ref={pushToastRef}'));
+okSrc('travel: branch rent respects city minLvl', src.includes('Для аренды филиала в г. ${city.name} нужен ${city.minLvl} уровень города'));
+okSrc('travel: short train uses high-speed and is not slower than poputka', src.includes('const trainSpeed = dist <= 150 ? 140 : 90;') && src.includes('Math.max(dist <= 150 ? 40 : 60, Math.round((dist / trainSpeed) * 60))'));
+okSrc('contracts: sale and reward accounted in dailyStats/bestDeal/totalProfit', src.includes('const contractProfit = Math.max(0, profit) + contractReward;') && src.includes('carSalesRevenue: (prev.carSalesRevenue || 0) + totalIncome') && src.includes('bestDeal: (!prev.bestDeal || contractProfit > prev.bestDeal.profit) ? contractDeal : prev.bestDeal') && src.includes('totalProfit: p.totalProfit + contractProfit'));
 
 console.log(`\nSMOKE: ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

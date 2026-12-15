@@ -5007,7 +5007,7 @@ function getMaxTravelDistByLevel(lvl) {
   return 99999;
 }
 const APP_VERSION = "1.0.8";
-const APP_VERSION_CODE = 135;
+const APP_VERSION_CODE = 136;
 const DEV_PANEL_ENABLED = false;
 function getAdEnergyReward(usedToday = 0) {
   const rewards = BALANCE_CONFIG.ENERGY.AD_ENERGY_REWARDS || [];
@@ -21879,7 +21879,8 @@ function App() {
       }
       cost = Math.max(700, Math.round((2200 + dist * 2.2) * logDiscount));
       waitSec = 35;
-      gameMinutes = Math.max(240, Math.round(dist / 90 * 60));
+      const trainSpeed = dist <= 150 ? 140 : 90;
+      gameMinutes = Math.max(dist <= 150 ? 40 : 60, Math.round(dist / trainSpeed * 60));
     } else if (normalizedMode === "poputka") {
       cost = Math.max(350, Math.round((1400 + dist * 1.5) * logDiscount));
       waitSec = 60;
@@ -21982,6 +21983,10 @@ function App() {
     }
     const cost = city.id && BALANCE_CONFIG.BRANCHES?.COSTS?.[city.id] || BALANCE_CONFIG.BRANCHES?.DEFAULT_COST || 15e4;
     const livePlayer = playerRef.current || player;
+    if ((livePlayer?.level || 1) < (city.minLvl || 1)) {
+      showPush("\u0413\u043E\u0440\u043E\u0434 \u0437\u0430\u043A\u0440\u044B\u0442", `\u0414\u043B\u044F \u0430\u0440\u0435\u043D\u0434\u044B \u0444\u0438\u043B\u0438\u0430\u043B\u0430 \u0432 \u0433. ${city.name} \u043D\u0443\u0436\u0435\u043D ${city.minLvl} \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u0433\u043E\u0440\u043E\u0434\u0430 (\u0443 \u0432\u0430\u0441 ${livePlayer?.level || 1}).`);
+      return;
+    }
     const distanceKm = getDistance(livePlayer?.currentCity || "\u041C\u043E\u0441\u043A\u0432\u0430", city.name);
     const maxDistanceKm = getMaxTravelDistByLevel(livePlayer?.level || 1);
     if (distanceKm > maxDistanceKm) {
@@ -23040,12 +23045,21 @@ function App() {
     }
     const offer = Math.max(1e3, Math.min(contract.budget, targetPrice));
     const profit = offer - baseCost;
-    const totalIncome = offer + contract.reward;
+    const contractReward = Number(contract.reward) || 0;
+    const totalIncome = offer + contractReward;
+    const contractProfit = Math.max(0, profit) + contractReward;
+    const contractDeal = {
+      carName: car.fullName,
+      profit: contractProfit,
+      salePrice: totalIncome,
+      buyPrice: baseCost,
+      marginPct: Math.round(contractProfit / Math.max(1, baseCost) * 100)
+    };
     sfx.playCash();
     setPlayer((p) => ({
       ...p,
       cash: p.cash + totalIncome,
-      totalProfit: p.totalProfit + Math.max(0, profit),
+      totalProfit: p.totalProfit + contractProfit,
       soldCount: (p.soldCount || 0) + 1,
       contractsCompleted: (p.contractsCompleted || 0) + 1,
       rep: Math.min(5, p.rep + (profit >= 0 ? 0.12 : 0.03))
@@ -23056,6 +23070,13 @@ function App() {
     setContracts((prev) => prev.map((c) => c.id === contractId ? { ...c, done: true, soldCar: car.fullName, finalOffer: offer } : c));
     addBankRecord("income", `\u041F\u0440\u043E\u0434\u0430\u0436\u0430 \u043A\u043B\u0438\u0435\u043D\u0442\u0443: ${car.fullName}`, offer, "car_sale");
     addBankRecord("income", `\u0413\u043E\u043D\u043E\u0440\u0430\u0440 \u0430\u0432\u0442\u043E\u043F\u043E\u0434\u0431\u043E\u0440\u0430: ${contract.client}`, contract.reward, "contract");
+    setDailyStats((prev) => ({
+      ...prev,
+      carsSold: (prev.carsSold || 0) + 1,
+      carSalesRevenue: (prev.carSalesRevenue || 0) + totalIncome,
+      dealProfit: (prev.dealProfit || 0) + contractProfit,
+      bestDeal: !prev.bestDeal || contractProfit > prev.bestDeal.profit ? contractDeal : prev.bestDeal
+    }));
     addXP(profit >= 0 ? 60 : 35);
     checkAchievements("first_deal");
     if (profit > 0 && Math.round(profit / Math.max(1, baseCost) * 100) >= 25) checkAchievements("profit_max", 25);

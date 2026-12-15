@@ -5203,7 +5203,7 @@
     }
 
     const APP_VERSION = '1.0.8';
-    const APP_VERSION_CODE = 135;
+    const APP_VERSION_CODE = 136;
     // В релизной сборке dev-панель недоступна даже по PIN. Для отладки поставить true.
     const DEV_PANEL_ENABLED = false;
 
@@ -25445,7 +25445,8 @@
           }
           cost = Math.max(700, Math.round((2200 + dist * 2.2) * logDiscount));
           waitSec = 35;
-          gameMinutes = Math.max(240, Math.round((dist / 90) * 60));
+          const trainSpeed = dist <= 150 ? 140 : 90;
+          gameMinutes = Math.max(dist <= 150 ? 40 : 60, Math.round((dist / trainSpeed) * 60));
         } else if (normalizedMode === 'poputka') {
           cost = Math.max(350, Math.round((1400 + dist * 1.5) * logDiscount));
           waitSec = 60;
@@ -25560,6 +25561,10 @@
         }
         const cost = (city.id && BALANCE_CONFIG.BRANCHES?.COSTS?.[city.id]) || BALANCE_CONFIG.BRANCHES?.DEFAULT_COST || 150000;
         const livePlayer = playerRef.current || player;
+        if ((livePlayer?.level || 1) < (city.minLvl || 1)) {
+          showPush('Город закрыт', `Для аренды филиала в г. ${city.name} нужен ${city.minLvl} уровень города (у вас ${livePlayer?.level || 1}).`);
+          return;
+        }
         const distanceKm = getDistance(livePlayer?.currentCity || 'Москва', city.name);
         const maxDistanceKm = getMaxTravelDistByLevel(livePlayer?.level || 1);
         if (distanceKm > maxDistanceKm) {
@@ -26755,13 +26760,22 @@
 
         const offer = Math.max(1000, Math.min(contract.budget, targetPrice));
         const profit = offer - baseCost;
-        const totalIncome = offer + contract.reward;
+        const contractReward = Number(contract.reward) || 0;
+        const totalIncome = offer + contractReward;
+        const contractProfit = Math.max(0, profit) + contractReward;
+        const contractDeal = {
+          carName: car.fullName,
+          profit: contractProfit,
+          salePrice: totalIncome,
+          buyPrice: baseCost,
+          marginPct: Math.round((contractProfit / Math.max(1, baseCost)) * 100)
+        };
 
         sfx.playCash();
         setPlayer(p => ({
           ...p,
           cash: p.cash + totalIncome,
-          totalProfit: p.totalProfit + Math.max(0, profit),
+          totalProfit: p.totalProfit + contractProfit,
           soldCount: (p.soldCount || 0) + 1,
           contractsCompleted: (p.contractsCompleted || 0) + 1,
           rep: Math.min(5.0, p.rep + (profit >= 0 ? 0.12 : 0.03))
@@ -26772,6 +26786,13 @@
         setContracts(prev => prev.map(c => c.id === contractId ? { ...c, done: true, soldCar: car.fullName, finalOffer: offer } : c));
         addBankRecord('income', `Продажа клиенту: ${car.fullName}`, offer, 'car_sale');
         addBankRecord('income', `Гонорар автоподбора: ${contract.client}`, contract.reward, 'contract');
+        setDailyStats(prev => ({
+          ...prev,
+          carsSold: (prev.carsSold || 0) + 1,
+          carSalesRevenue: (prev.carSalesRevenue || 0) + totalIncome,
+          dealProfit: (prev.dealProfit || 0) + contractProfit,
+          bestDeal: (!prev.bestDeal || contractProfit > prev.bestDeal.profit) ? contractDeal : prev.bestDeal
+        }));
         addXP(profit >= 0 ? 60 : 35);
         checkAchievements('first_deal');
         if (profit > 0 && Math.round((profit / Math.max(1, baseCost)) * 100) >= 25) checkAchievements('profit_max', 25);
