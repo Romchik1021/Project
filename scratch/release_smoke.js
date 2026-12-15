@@ -509,6 +509,9 @@ okSrc('travel: stale target cleared on other city/arrival', src.includes('target
 okSrc('travel: arrival clears road event overlay', src.includes('setActiveTravelEvent(null);') && src.includes('setTargetedCarId(null);'));
 okSrc('travel: carrier/fuel expenses in daily stats and report', src.includes('carrierCosts: (prev.carrierCosts || 0) + quote.cost') && src.includes('fuelCosts: (prev.fuelCosts || 0) + result.fuelCost') && src.includes('dailyReportModal.stats.carrierCosts') && src.includes('dailyReportModal.stats.fuelCosts'));
 okSrc('travel: branch free slots use canonical helper', src.includes('const freeSlotsCount = getBranchFreeSlotsWithIncoming(branches, garage, deliveries, branch.id);'));
+okSrc('travel: road event pauses countdown and arrival leaves updater', src.includes('if (activeTravelEventRef.current) return;') && src.includes('completeTravelArrival(prev);') && src.includes('const prev = travelStateRef.current;'));
+okSrc('travel: self-drive blocks reserved/contract car', src.includes("reason: 'CAR_RESERVED'") && src.includes('car.reservedDeposit || car.reservedBuyer || car.reservedOffer || car.contractId || car.isReserved'));
+okSrc('travel: purchase blocked while in transit', src.includes('Покупка автомобиля доступна только после прибытия в город'));
 
 console.log(`\nSMOKE: ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

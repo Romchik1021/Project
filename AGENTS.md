@@ -131,7 +131,7 @@ F:\Project/
 
 ## Версионирование (КРИТИЧНО для RuStore)
 
-Текущая версия: **1.0.8, `versionCode 133`** (2026-12-15). Перед заливкой всегда пересобирать `bundleRelease`: APK может быть новее AAB.
+Текущая версия: **1.0.8, `versionCode 134`** (2026-12-15). Перед заливкой всегда пересобирать `bundleRelease`: APK может быть новее AAB.
 
 При любом изменении, требующем новой сборки `.aab` / `.apk`:
 
@@ -230,6 +230,7 @@ cd android
 - Терпение: `getPatienceStars(car)` — `patience=0` = 0 звёзд (не fallback на maxPatience), `>5` = 5★ + остаток; все карточки используют её.
 - Эндоскоп: `finishEndoscopeInspection` сохраняет `endoscopePhotos` (до 12), `endoscopePhotoCount`, `endoscopeSource: 'market'`; гаражная дефектовка/капремонт ставят `'workbench'`/`'repair'` и 0 фото. При смене `activeCarId` кадры восстанавливаются из `car.endoscopePhotos`; UI не показывает «0/12» как непроверенное, если проверка была без фото.
 - Поездки: риск перехвата UI = код (plane 2%, train 12%, poputka 38%); время plane/train от расстояния (800/90 км/ч), попутка от 75 км/ч; в `completeTravelArrival` закрывается дорожное событие, сбрасывается `targetedCarId`; билет с целью в другом городе не тащит старую цель.
+- Таймер рейса на паузе при открытом `activeTravelEvent`; `completeTravelArrival` вызывается вне updater `setTravelState`. Покупка авто при `travelState.inTransit` запрещена, перегон своим ходом — для авто с бронью/задатком/контрактом.
 - `dailyStats` содержит `carrierCosts` и `fuelCosts` (автовоз и самоход), они входят в `totalExpenses` и строки «Чека перекупа». «Сеть филиалов» считает свободные места через `getBranchFreeSlotsWithIncoming`.
 
 ### Компрессометр (мини-игра; только бюджетный класс)
