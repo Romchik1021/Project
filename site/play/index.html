@@ -5052,6 +5052,83 @@
       };
     }
 
+    function getSvhStorageDailyCost(storage) {
+      return (Array.isArray(storage) ? storage.length : 0) * 3000;
+    }
+
+    // Единый расчёт последствий отложенной претензии/штрафа покупателя.
+    function getScandalPenalty(scandal = {}) {
+      let fine = 0;
+      let repDrop = 0.5;
+      let msg = '';
+      const isSmsClaim = ['pledge', 'duplicate_title', 'rsa_claim', 'fake_seller', 'engine_swap', 'twisted_odo'].includes(scandal.problem);
+      if (scandal.problem === 'check_taped') {
+        fine = 25000;
+        repDrop = 0.5;
+        const gEnd = ((scandal.buyerName?.endsWith('а') || scandal.buyerName?.endsWith('я')) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || '')) ? 'а' : '';
+        msg = `⚠️ СКАНДАЛ И ВОЗВРАТ АВТО! ${scandal.buyerName} обнаружил${gEnd} синюю изоленту на приборке «${scandal.carName}»! Покупатель требует возврат денег. Выплачена компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === 'legal_ban') {
+        fine = 35000;
+        repDrop = 1.0;
+        const gEnd = ((scandal.buyerName?.endsWith('а') || scandal.buyerName?.endsWith('я')) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || '')) ? 'а' : '';
+        msg = `⚠️ СКАНДАЛ В ГИБДД! ${scandal.buyerName} получил${gEnd} отказ в регистрации «${scandal.carName}»: наложен арест ФССП! Списан штраф приставов -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === 'vin_cut') {
+        fine = 65000;
+        repDrop = 1.8;
+        const gEnd = ((scandal.buyerName?.endsWith('а') || scandal.buyerName?.endsWith('я')) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || '')) ? 'а' : '';
+        msg = `🚨 УГОЛОВНЫЙ РОЗЫСК! Экспертиза ГИБДД аннулировала учёт «${scandal.carName}»: вварена криминальная планка! ${scandal.buyerName} написал${gEnd} заявление в полицию. Убыток -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === 'pledge') {
+        fine = 30000;
+        repDrop = 0.8;
+        msg = `📩 СМС от нового владельца «${scandal.carName}»: «Машина в залоге банка, ГИБДД отказала в регистрации. Возвращайте деньги!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === 'duplicate_title') {
+        fine = 15000;
+        repDrop = 0.5;
+        msg = `📩 СМС от нового владельца «${scandal.carName}»: «ПТС оказался дубликатом, учёт не проходит. Забирайте машину обратно!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === 'rsa_claim') {
+        fine = 10000;
+        repDrop = 0.4;
+        msg = `📩 СМС от нового владельца «${scandal.carName}»: «По РСА всплыли выплаты после ДТП, страховая пересчитала полис. Скидывайте на разницу!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === 'fake_seller') {
+        fine = 20000;
+        repDrop = 0.6;
+        msg = `📩 СМС от нового владельца «${scandal.carName}»: «Машина на третье лицо, снять с учёта не могу. Верните часть денег!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === 'engine_swap') {
+        fine = 25000;
+        repDrop = 0.7;
+        msg = `📩 СМС от нового владельца «${scandal.carName}»: «Номер ДВС не сходится с ПТС, ГИБДД развернула. Компенсируйте экспертизу!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+      } else if (scandal.problem === 'twisted_odo') {
+        fine = 20000;
+        repDrop = 0.6;
+        msg = `📩 СМС от нового владельца «${scandal.carName}»: «Пробег скручен, нашёл в блоке реальные цифры. Либо скидка, либо суд!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+      } else {
+        fine = 15000;
+        repDrop = 0.6;
+        const gEnd = (scandal.buyerName?.endsWith('а') || scandal.buyerName?.endsWith('я')) ? 'а' : '';
+        msg = `⚠️ ПРЕТЕНЗИЯ ОТ ПОКУПАТЕЛЯ! У «${scandal.carName}» сгорел мотор. ${scandal.buyerName} нашёл${gEnd} обманку приборки и грозит судом. Выплачена компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
+      }
+      return { fine, repDrop, msg, isSmsClaim };
+    }
+
+    function splitDueScandals(scandals, nextDayNum) {
+      const snapshot = Array.isArray(scandals) ? scandals : [];
+      const remainingScandals = [];
+      const dueScandals = [];
+      const seenScandalKeys = new Set();
+      snapshot.forEach(scandal => {
+        if (scandal.dueDay <= nextDayNum) {
+          const claimKey = `${scandal.carName || ''}|${scandal.dueDay || ''}`;
+          if (!seenScandalKeys.has(claimKey)) {
+            seenScandalKeys.add(claimKey);
+            dueScandals.push(scandal);
+          }
+        } else {
+          remainingScandals.push(scandal);
+        }
+      });
+      return { dueScandals, remainingScandals };
+    }
+
     function formatCompactNumber(value) {
       return new Intl.NumberFormat('ru-RU', {
         notation: 'compact',
@@ -6015,6 +6092,27 @@
         for (let r = 1; r <= cur; r++) total += getSkillRankCost(r);
         return sum + total;
       }, 0);
+    }
+
+    // Бесплатный первый ранг специализации: его нельзя потерять при переобучении
+    // и нельзя вернуть как обычное очко навыка.
+    const STARTER_PERK_KEYS = ['mechanic', 'psychologist', 'it_diagnostic', 'bargain', 'eye'];
+    const STARTER_PERK_BY_SPEC = { mechanic: 'mechanic', trader: 'bargain', eye: 'eye', diagnostic: 'it_diagnostic', bargainer: 'psychologist' };
+
+    function getStarterPerkKey(perks = {}, specialization = '') {
+      const preferred = STARTER_PERK_BY_SPEC[specialization];
+      if (preferred && Number(perks?.[preferred]) > 0) return preferred;
+      return STARTER_PERK_KEYS.find(key => Number(perks?.[key]) > 0) || null;
+    }
+
+    function getStarterPerkAllocated(perks = {}, specialization = '') {
+      return getStarterPerkKey(perks, specialization) ? 1 : 0;
+    }
+
+    function getSkillResetRefund(player) {
+      const spent = getSpentSkillPoints(player?.perks || {});
+      const starter = getStarterPerkAllocated(player?.perks || {}, player?.specialization || '');
+      return Math.max(0, spent - starter);
     }
 
     const ENDGAME_GOALS_DB = [
@@ -11452,7 +11550,7 @@
             const v = Math.max(0, Math.min(s.maxLevel || 5, Number(parsedSave.player.perks[s.key]) || 0));
             parsedSave.player.perks[s.key] = v;
           });
-          const starterPerkAllocated = (parsedSave.player.perks.mechanic > 0 || parsedSave.player.perks.psychologist > 0 || parsedSave.player.perks.it_diagnostic > 0 || parsedSave.player.perks.bargain > 0 || parsedSave.player.perks.eye > 0) ? 1 : 0;
+          const starterPerkAllocated = getStarterPerkAllocated(parsedSave.player.perks, parsedSave.player.specialization);
           const netPerksSpent = Math.max(0, getSpentSkillPoints(parsedSave.player.perks) - starterPerkAllocated);
           const expSP = Math.max(0, calcEarnedSP - netPerksSpent);
           parsedSave.player.skillPoints = Math.max(0, Math.min(getMaxSkillPointsPool() - netPerksSpent, Math.max(Number(parsedSave.player.skillPoints) || 0, expSP)));
@@ -16456,7 +16554,7 @@
                 const v = Math.max(0, Math.min(s.maxLevel || 5, Number(loadedPerks[s.key]) || 0));
                 loadedPerks[s.key] = v;
               });
-              const starterPerkAllocated = (loadedPerks.mechanic > 0 || loadedPerks.psychologist > 0 || loadedPerks.it_diagnostic > 0 || loadedPerks.bargain > 0 || loadedPerks.eye > 0) ? 1 : 0;
+              const starterPerkAllocated = getStarterPerkAllocated(loadedPerks, loadedSpec);
               const netPerksSpent = Math.max(0, getSpentSkillPoints(loadedPerks) - starterPerkAllocated);
               const expSP = Math.max(0, calcEarnedSP - netPerksSpent);
               const finalSkillPoints = Math.max(0, Math.min(getMaxSkillPointsPool() - netPerksSpent, Math.max(Number(p.skillPoints) || 0, expSP)));
@@ -20728,16 +20826,40 @@
         }
         let cashNow = Number(lp.cash) || 0;
         let debtNow = Number(lp.debt) || 0;
+        let repNow = Number(lp.rep) || 5.0;
         let currentGarage = (garageRef.current || garage || []).map(car => ({ ...car }));
         let currentDeliveries = Array.isArray(deliveriesRef.current) ? deliveriesRef.current : (Array.isArray(deliveries) ? deliveries : []);
         const currentBranches = branchesRef.current || branches || {};
+        const svhStorageLive = Array.isArray(lp.svhStorage) ? lp.svhStorage : [];
+        const svhNightCost = getSvhStorageDailyCost(svhStorageLive);
+        let currentScandals = Array.isArray(pendingScandalsRef.current) ? pendingScandalsRef.current : (Array.isArray(pendingScandals) ? pendingScandals : []);
+        let reservedBestProfit = 0;
         const summary = {
           nights: 0, startDay, endDay: startDay + nights,
           rent: 0, remoteBranchesRent: 0, holdingFee: 0, loanInterest: 0, blogIncome: 0,
+          svhRent: 0, reservedSold: 0, reservedProceeds: 0, reservedProfit: 0, scandalFines: 0, scandalCount: 0,
           carrierCashDelta: 0, detailingCost: 0, incidents: [], arrived: [], detailingActions: []
         };
         for (let i = 1; i <= nights; i++) {
           const nightDay = startDay + i;
+          // Просроченные брони закрываются и в ночном переезде — до расчёта стоянки за эту ночь.
+          const dueReservedSales = getReservedSalesForNight(currentGarage, nightDay);
+          const dueReservedIds = new Set(dueReservedSales.map(sale => sale.car.id));
+          if (dueReservedIds.size > 0) currentGarage = currentGarage.filter(car => !dueReservedIds.has(car.id));
+          let nightReservedProceeds = 0;
+          dueReservedSales.forEach(sale => {
+            const reservedDeposit = Math.max(0, Number(sale.car.reservedDeposit) || 0);
+            const grossOffer = Math.max(0, Number(sale.car.reservedOffer) || Number(sale.car.currentValue) || 0);
+            addBankRecord('income', `Выкуп забронированного авто: ${sale.car.fullName} (${sale.car.reservedBuyer || 'покупатель'}, ночь в пути, день ${nightDay})`, roundPrice(Math.max(0, grossOffer - reservedDeposit)), 'car_sale');
+            if ((Number(sale.accounting.eggBonus) || 0) > 0) {
+              addBankRecord('income', `Продажа ништяка: ${sale.car.easterEgg?.title || 'ништяк'}`, sale.accounting.eggBonus, 'other');
+            }
+            summary.reservedSold += 1;
+            nightReservedProceeds += Number(sale.accounting.finalPayment) || 0;
+            summary.reservedProceeds += Number(sale.accounting.finalPayment) || 0;
+            summary.reservedProfit += Number(sale.accounting.profit) || 0;
+            reservedBestProfit = Math.max(reservedBestProfit, Number(sale.accounting.profit) || 0);
+          });
           const nightPlayer = { ...lp, cash: cashNow, debt: debtNow, bankLoan: debtNow, garageCars: currentGarage, branches: currentBranches };
           const overnight = BALANCE_CONFIG.calculateOvernightDeductions(nightPlayer);
           if (overnight.rent > 0) addBankRecord('expense', `Аренда гаража (ночь в пути, день ${nightDay})`, overnight.rent, 'other');
@@ -20745,8 +20867,10 @@
           if (overnight.holdingFee > 0) addBankRecord('expense', `Стоянка автопарка (ночь в пути, день ${nightDay})`, overnight.holdingFee, 'other');
           if (overnight.loanInterest > 0) addBankRecord('expense', `Проценты по кредиту (ночь в пути, день ${nightDay})`, overnight.loanInterest, 'other');
           if (overnight.blogIncome > 0) addBankRecord('income', `Доход от блога (ночь в пути, день ${nightDay})`, overnight.blogIncome, 'other');
+          if (svhNightCost > 0) addBankRecord('expense', `Аренда СВХ в порту (${svhStorageLive.length} авто, ночь в пути, день ${nightDay})`, svhNightCost, 'other');
           summary.rent += overnight.rent; summary.remoteBranchesRent += overnight.remoteBranchesRent;
           summary.holdingFee += overnight.holdingFee; summary.loanInterest += overnight.loanInterest; summary.blogIncome += overnight.blogIncome;
+          summary.svhRent += svhNightCost;
 
           const transit = processCarrierTransitNight(currentDeliveries, currentGarage, nightPlayer, nightDay);
           (transit.bankRecords || []).forEach(rec => addBankRecord(rec.type, rec.desc, rec.amount, rec.category || 'other'));
@@ -20762,12 +20886,37 @@
 
           currentGarage = detailing.updatedGarage || transit.finalGarage || currentGarage;
           currentDeliveries = transit.remainingDeliveries || currentDeliveries;
-          const cashAfterNight = cashAfterTransit - (Number(detailing.totalCost) || 0);
+          const cashAfterNight = cashAfterTransit - (Number(detailing.totalCost) || 0) - svhNightCost + nightReservedProceeds;
           if (cashAfterNight < 0) { debtNow += -cashAfterNight; cashNow = 0; } else { cashNow = cashAfterNight; }
+          // Претензии покупателей с наступившим сроком — такое же обязательное списание, как и при сне.
+          const dueSplit = splitDueScandals(currentScandals, nightDay);
+          currentScandals = dueSplit.remainingScandals;
+          dueSplit.dueScandals.forEach(scandal => {
+            const penalty = getScandalPenalty(scandal);
+            const charged = chargeCashOrDebt({ cash: cashNow, debt: debtNow }, penalty.fine);
+            cashNow = charged.cash;
+            debtNow = charged.debt;
+            repNow = Math.max(1.0, repNow - penalty.repDrop);
+            addBankRecord('expense', `Штраф / претензия: ${scandal.carName} (ночь в пути, день ${nightDay})`, penalty.fine, 'other');
+            summary.scandalFines += penalty.fine;
+            summary.scandalCount += 1;
+          });
           summary.nights += 1;
         }
         const dayMinutes = totalMinutes % (24 * 60);
-        setPlayer(p => ({ ...p, day: startDay + nights, hour: Math.floor(dayMinutes / 60), minute: dayMinutes % 60, cash: cashNow, debt: debtNow }));
+        setPlayer(p => ({
+          ...p,
+          day: startDay + nights,
+          hour: Math.floor(dayMinutes / 60),
+          minute: dayMinutes % 60,
+          cash: cashNow,
+          debt: debtNow,
+          rep: repNow,
+          totalProfit: (Number(p.totalProfit) || 0) + summary.reservedProfit,
+          soldCount: (Number(p.soldCount) || 0) + summary.reservedSold,
+          bestDealProfit: Math.max(Number(p.bestDealProfit) || 0, reservedBestProfit)
+        }));
+        setPendingScandals(currentScandals);
         setGarage(currentGarage);
         setDeliveries(currentDeliveries);
         return summary;
@@ -20816,18 +20965,20 @@
         const reservedBestProfit = dueReservedDeals.reduce((best, deal) => Math.max(best, deal.profit), 0);
         const reportStats = dueReservedDeals.reduce((stats, deal) => appendSaleToDailyStats(stats, deal), { ...dailyStats });
 
+        const svhStorageLive = Array.isArray(playerRef.current?.svhStorage) ? playerRef.current.svhStorage : (Array.isArray(player.svhStorage) ? player.svhStorage : []);
+        const svhNightCost = getSvhStorageDailyCost(svhStorageLive);
         const playerWithGarage = {
           ...player,
           garageCars: garageAfterReserved,
           branches: branchesRef.current || branches,
           bankLoan: player.debt || player.bankLoan || 0
         };
-        const overnight = BALANCE_CONFIG.calculateOvernightDeductions(playerWithGarage);
+        const overnight = { ...BALANCE_CONFIG.calculateOvernightDeductions(playerWithGarage), svhRent: svhNightCost };
 
         const totalIncome = (Number(reportStats.carSalesRevenue) || 0) + (Number(reportStats.freelanceEarnings) || 0) + (Number(overnight.blogIncome) || 0);
         const totalExpenses = (Number(reportStats.carPurchaseCosts) || 0) + (Number(reportStats.repairCosts) || 0) +
           (Number(reportStats.travelCosts) || 0) + (Number(reportStats.carrierCosts) || 0) + (Number(reportStats.fuelCosts) || 0) +
-          (Number(reportStats.coffeeCosts) || 0) + (Number(reportStats.fineCosts) || 0) + (Number(overnight.totalExpenses) || 0);
+          (Number(reportStats.coffeeCosts) || 0) + (Number(reportStats.fineCosts) || 0) + (Number(overnight.totalExpenses) || 0) + svhNightCost;
         const netDayProfit = totalIncome - totalExpenses;
 
         if (overnight.rent > 0) {
@@ -20844,6 +20995,10 @@
         }
         if (overnight.blogIncome > 0) {
           addBankRecord('income', `Доход от блога (${player.subscribers || 0} подписчиков)`, overnight.blogIncome, 'other');
+        }
+        if (svhNightCost > 0) {
+          addBankRecord('expense', `Аренда СВХ в порту (${svhStorageLive.length} авто)`, svhNightCost, 'other');
+          showPush('📦 Аренда СВХ в порту', `Списано -${svhNightCost.toLocaleString()} ₽ за хранение ${svhStorageLive.length} авто в порту.`);
         }
 
         // Обработка дорожных событий и прибытия автовозов (Этап 3A / 4)
@@ -20872,7 +21027,7 @@
         }
 
         // Обновление состояния игрока
-        const finalNetFlow = overnight.netFlow + (transitResult.cashDelta || 0) - (detailingResult.totalCost || 0);
+        const finalNetFlow = overnight.netFlow + (transitResult.cashDelta || 0) - (detailingResult.totalCost || 0) - svhNightCost;
         const cashAfterNight = (Number(playerRef.current?.cash ?? player.cash) || 0) + finalNetFlow + reservedSaleProceeds;
         const nightShortfall = Math.max(0, -cashAfterNight);
         if (nightShortfall > 0) {
@@ -21088,14 +21243,6 @@
         const nextDayNum = nextD;
 
 
-        // 2.7. Списание аренды СВХ в порту (3 000 ₽ / день за каждое авто на складе)
-        if (player.svhStorage && player.svhStorage.length > 0) {
-          const svhDailyCost = player.svhStorage.length * 3000;
-          setPlayer(p => chargeCashOrDebt(p, svhDailyCost));
-          addBankRecord('expense', `Аренда СВХ в порту (${player.svhStorage.length} авто)`, svhDailyCost, 'other');
-          showPush('📦 Аренда СВХ в порту', `Списано -${svhDailyCost.toLocaleString()} ₽ за хранение ${player.svhStorage.length} авто в порту.`);
-        }
-
         // 2.8 & 2.9. Морской контейнерный аукцион (доступен строго с 12-го уровня)
         if ((player.level || 1) >= 12) {
           // 2.8. Проверка срока стоянки контейнеровоза в порту (48 часов) и отплытия после лимита
@@ -21173,74 +21320,10 @@
 
         // 2.6. Разрешение отложенных скандалов и проверок ГИБДД
         // Побочные эффекты выполняем один раз вне setState: updater мог вызываться дважды.
-        const scandalsSnapshot = pendingScandalsRef.current || pendingScandals || [];
-        const remainingScandals = [];
-        const dueScandals = [];
-        const seenScandalKeys = new Set();
-        scandalsSnapshot.forEach(scandal => {
-          if (scandal.dueDay <= nextDayNum) {
-            const claimKey = `${scandal.carName || ''}|${scandal.dueDay || ''}`;
-            if (!seenScandalKeys.has(claimKey)) {
-              seenScandalKeys.add(claimKey);
-              dueScandals.push(scandal);
-            }
-          } else {
-            remainingScandals.push(scandal);
-          }
-        });
-
+        const { dueScandals, remainingScandals } = splitDueScandals(pendingScandalsRef.current || pendingScandals || [], nextDayNum);
         dueScandals.forEach(scandal => {
           sfx.playBuzzer?.();
-              let fine = 0;
-              let repDrop = 0.5;
-              let msg = '';
-              const isSmsClaim = ['pledge', 'duplicate_title', 'rsa_claim', 'fake_seller', 'engine_swap', 'twisted_odo'].includes(scandal.problem);
-              if (scandal.problem === 'check_taped') {
-                fine = 25000;
-                repDrop = 0.5;
-                const gEnd = ((scandal.buyerName?.endsWith('а') || scandal.buyerName?.endsWith('я')) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || '')) ? 'а' : '';
-                msg = `⚠️ СКАНДАЛ И ВОЗВРАТ АВТО! ${scandal.buyerName} обнаружил${gEnd} синюю изоленту на приборке «${scandal.carName}»! Покупатель требует возврат денег. Выплачена компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
-              } else if (scandal.problem === 'legal_ban') {
-                fine = 35000;
-                repDrop = 1.0;
-                const gEnd = ((scandal.buyerName?.endsWith('а') || scandal.buyerName?.endsWith('я')) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || '')) ? 'а' : '';
-                msg = `⚠️ СКАНДАЛ В ГИБДД! ${scandal.buyerName} получил${gEnd} отказ в регистрации «${scandal.carName}»: наложен арест ФССП! Списан штраф приставов -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
-              } else if (scandal.problem === 'vin_cut') {
-                fine = 65000;
-                repDrop = 1.8;
-                const gEnd = ((scandal.buyerName?.endsWith('а') || scandal.buyerName?.endsWith('я')) && !/^(Илья|Никита|Кузьма|Фома|Савва|Лёва|Миша|Паша|Дима|Гоша|Ваня|Петя|Коля|Толя|Вова|Серёжа|Лёша|Слава|Гена|Боря|Федя|Витя)(\s|$)/.test(scandal.buyerName || '')) ? 'а' : '';
-                msg = `🚨 УГОЛОВНЫЙ РОЗЫСК! Экспертиза ГИБДД аннулировала учёт «${scandal.carName}»: вварена криминальная планка! ${scandal.buyerName} написал${gEnd} заявление в полицию. Убыток -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
-              } else if (scandal.problem === 'pledge') {
-                fine = 30000;
-                repDrop = 0.8;
-                msg = `📩 СМС от нового владельца «${scandal.carName}»: «Машина в залоге банка, ГИБДД отказала в регистрации. Возвращайте деньги!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
-              } else if (scandal.problem === 'duplicate_title') {
-                fine = 15000;
-                repDrop = 0.5;
-                msg = `📩 СМС от нового владельца «${scandal.carName}»: «ПТС оказался дубликатом, учёт не проходит. Забирайте машину обратно!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
-              } else if (scandal.problem === 'rsa_claim') {
-                fine = 10000;
-                repDrop = 0.4;
-                msg = `📩 СМС от нового владельца «${scandal.carName}»: «По РСА всплыли выплаты после ДТП, страховая пересчитала полис. Скидывайте на разницу!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
-              } else if (scandal.problem === 'fake_seller') {
-                fine = 20000;
-                repDrop = 0.6;
-                msg = `📩 СМС от нового владельца «${scandal.carName}»: «Машина на третье лицо, снять с учёта не могу. Верните часть денег!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
-              } else if (scandal.problem === 'engine_swap') {
-                fine = 25000;
-                repDrop = 0.7;
-                msg = `📩 СМС от нового владельца «${scandal.carName}»: «Номер ДВС не сходится с ПТС, ГИБДД развернула. Компенсируйте экспертизу!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
-              } else if (scandal.problem === 'twisted_odo') {
-                fine = 20000;
-                repDrop = 0.6;
-                msg = `📩 СМС от нового владельца «${scandal.carName}»: «Пробег скручен, нашёл в блоке реальные цифры. Либо скидка, либо суд!» Компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
-              } else {
-                fine = 15000;
-                repDrop = 0.6;
-                const gEnd = (scandal.buyerName?.endsWith('а') || scandal.buyerName?.endsWith('я')) ? 'а' : '';
-                msg = `⚠️ ПРЕТЕНЗИЯ ОТ ПОКУПАТЕЛЯ! У «${scandal.carName}» сгорел мотор. ${scandal.buyerName} нашёл${gEnd} обманку приборки и грозит судом. Выплачена компенсация -${fine.toLocaleString()} ₽, репутация: -${repDrop.toFixed(1)}!`;
-              }
-
+          const { fine, repDrop, msg, isSmsClaim } = getScandalPenalty(scandal);
           setPlayer(p => ({
             ...chargeCashOrDebt(p, fine),
             rep: Math.max(1.0, p.rep - repDrop)
@@ -27339,33 +27422,31 @@
       };
 
       const resetPerks = () => {
-        const spent = getSpentSkillPoints(player.perks || {});
-        if (spent <= 0) {
-          showPush('Сброс не нужен', 'У вас нет изученных навыков.');
+        const livePlayer = playerRef.current || player;
+        const starterKey = getStarterPerkKey(livePlayer.perks || {}, livePlayer.specialization || '');
+        const refundSP = getSkillResetRefund(livePlayer);
+        if (refundSP <= 0) {
+          showPush('Сброс не нужен', 'У вас нет изученных навыков сверх стартового.');
           return;
         }
-        const totalAssets = (Number(player.cash) || 0) + (garage || []).reduce((sum, car) => sum + (Number(car?.currentValue) || 0), 0);
+        const totalAssets = (Number(livePlayer.cash) || 0) + (garage || []).reduce((sum, car) => sum + (Number(car?.currentValue) || 0), 0);
         const resetCost = roundPrice(50000 + totalAssets * 0.05);
-        if ((player.cash || 0) < resetCost) {
+        if ((Number(livePlayer.cash) || 0) < resetCost) {
           sfx.playBuzzer?.();
           showPush('Недостаточно средств', `Переобучение у наставника стоит ${resetCost.toLocaleString()} ₽.`);
           return;
         }
-        const starterPerkAllocated = (
-          (Number(player.perks?.mechanic) || 0) > 0 ||
-          (Number(player.perks?.psychologist) || 0) > 0 ||
-          (Number(player.perks?.it_diagnostic) || 0) > 0 ||
-          (Number(player.perks?.bargain) || 0) > 0 ||
-          (Number(player.perks?.eye) || 0) > 0
-        ) ? 1 : 0;
-        const refundSP = Math.max(0, spent - starterPerkAllocated);
         sfx.playCash();
-        setPlayer(p => ({
-          ...p,
-          cash: p.cash - resetCost,
-          skillPoints: (p.skillPoints || 0) + refundSP,
-          perks: Object.fromEntries(Object.keys(p.perks || {}).map(key => [key, 0]))
-        }));
+        setPlayer(p => {
+          const nextPerks = Object.fromEntries(Object.keys(p.perks || {}).map(key => [key, 0]));
+          if (starterKey && (Number(p.perks?.[starterKey]) || 0) > 0) nextPerks[starterKey] = 1;
+          return {
+            ...p,
+            cash: (Number(p.cash) || 0) - resetCost,
+            skillPoints: (Number(p.skillPoints) || 0) + refundSP,
+            perks: nextPerks
+          };
+        });
         addBankRecord('expense', 'Переобучение навыков (сброс перков)', resetCost, 'other');
         showPush('Навыки сброшены!', `Возвращено ${refundSP} очк. навыков за ${resetCost.toLocaleString()} ₽. Распределите их заново.`);
       };
@@ -28611,6 +28692,17 @@
                       <div className="leading-snug">
                         Аренда гаража {ns.rent.toLocaleString()} ₽ · филиалы {ns.remoteBranchesRent.toLocaleString()} ₽ · стоянка {ns.holdingFee.toLocaleString()} ₽ · проценты {ns.loanInterest.toLocaleString()} ₽ · блог +{ns.blogIncome.toLocaleString()} ₽
                       </div>
+                      {ns.svhRent > 0 && (
+                        <div>СВХ: −{ns.svhRent.toLocaleString()} ₽</div>
+                      )}
+                      {ns.reservedSold > 0 && (
+                        <div className={ns.reservedProfit >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
+                          Брони выкуплены: {ns.reservedSold} шт. · доплата +{ns.reservedProceeds.toLocaleString()} ₽ · {ns.reservedProfit >= 0 ? 'навар' : 'убыток'} {ns.reservedProfit.toLocaleString()} ₽
+                        </div>
+                      )}
+                      {ns.scandalFines > 0 && (
+                        <div className="text-rose-300">Штрафы/претензии: −{ns.scandalFines.toLocaleString()} ₽ ({ns.scandalCount})</div>
+                      )}
                       {ns.arrived && ns.arrived.length > 0 && (
                         <div className="text-emerald-300">Автовозы доставили: {ns.arrived.map(d => d.carSnapshot?.fullName || d.carName || 'авто').slice(0, 3).join(', ')}</div>
                       )}
@@ -36315,14 +36407,14 @@
                     </div>
 
                     {/* Переобучение: сброс всех навыков за деньги */}
-                    {getSpentSkillPoints(player.perks || {}) > 0 && (
+                    {getSkillResetRefund(player) > 0 && (
                       <button
                         type="button"
                         onClick={resetPerks}
                         className={`w-full p-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2 transition active:scale-95 ${settings.theme === 'light' ? 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100' : 'bg-rose-950/40 border-rose-500/30 text-rose-300 hover:bg-rose-900/40'}`}
                       >
                         <i className="fa-solid fa-rotate-left"></i>
-                        <span>Переобучение: вернуть {getSpentSkillPoints(player.perks || {})} очк. за {roundPrice(50000 + ((Number(player.cash) || 0) + (garage || []).reduce((sum, car) => sum + (Number(car?.currentValue) || 0), 0)) * 0.05).toLocaleString()} ₽</span>
+                        <span>Переобучение: вернуть {getSkillResetRefund(player)} очк. за {roundPrice(50000 + ((Number(player.cash) || 0) + (garage || []).reduce((sum, car) => sum + (Number(car?.currentValue) || 0), 0)) * 0.05).toLocaleString()} ₽</span>
                       </button>
                     )}
                   </div>
@@ -40889,6 +40981,14 @@
                           <span>Проценты по кредиту (0.8%):</span>
                           <span className="font-mono font-bold text-rose-400">
                             -{dailyReportModal.overnight.loanInterest.toLocaleString()} ₽
+                          </span>
+                        </div>
+                      )}
+                      {dailyReportModal.overnight?.svhRent > 0 && (
+                        <div className="flex justify-between text-slate-300 text-[11px]">
+                          <span>Хранение на СВХ:</span>
+                          <span className="font-mono font-bold text-rose-400">
+                            -{dailyReportModal.overnight.svhRent.toLocaleString()} ₽
                           </span>
                         </div>
                       )}

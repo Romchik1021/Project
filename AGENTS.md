@@ -249,6 +249,11 @@ cd android
 - P2: гаражный аукцион старт 140–180k, блиц +45k; `getBodyRepairQuote` без `ignoreCostCap`; фриланс ×1.75; стоянка 0.08%/сутки; капсула/VIP — `isCapsule/isAuctionCar`; ролик блога 5⚡.
 - Legacy-номера без `markup` считаются `getPlateScrapMarkup` по тексту; карбюраторный «оригинал» тоже +1% стоимости. Срез за снятые допы — у всех покупателей; `totalModsVal` и фриланс-UI используют фактические выплаты; `codingCost`/`fee` входят в `repairSpent`; отказ контракта проверяет `targetPrice`.
 
+### Время, ночные расходы и навыки (факты)
+
+- Ночные обязательства в сне (`handleNightTransition`) и в переезде через полночь (`advanceTravelTime`) используют одни и те же `BALANCE_CONFIG.calculateOvernightDeductions`, `processCarrierTransitNight`, `processBranchDetailingNight`, `getReservedSalesForNight` и `getSvhStorageDailyCost`; претензии покупателей считаются через `getScandalPenalty`/`splitDueScandals`. В `nextDay()` аренда СВХ больше не списывается повторно; она входит в отчёт/сводку ночи и общий cash/debt.
+- `getStarterPerkKey()`/`getStarterPerkAllocated()` определяют бесплатный стартовый ранг по `specialization` (с legacy-фоллбэком); `getSkillResetRefund(player)` = потраченные SP − 1 стартовый ранг. `resetPerks()` сохраняет этот ранг и возвращает ровно `getSkillResetRefund` очков; UI показывает то же число. Старые сейвы с уже открытыми навыками считают стартовый ранг через те же helper'ы.
+
 ### Компрессометр (мини-игра; только бюджетный класс)
 
 - Входы: `runCompressionTest` (осмотр) и `runWorkbenchDefectInspection(carId, 'compression')` (гараж) → `openCompressionGame` → `CompressionGameModal` (полноэкранная модалка, iframe `srcdoc` из `<template id="compression-game-template">`). Общение с мини-игрой — только `postMessage` (`COMPRESSION_INIT`, `COMPRESSION_DRAFT`, `COMPRESSION_JUMPSTART_REQUEST`, `COMPRESSION_RESULT`).
