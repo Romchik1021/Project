@@ -446,10 +446,17 @@ export default function App() {
                 `window.__onAdReward && window.__onAdReward(${JSON.stringify(requestId)});`
               );
             } catch (e: any) {
+              const errorCode = String(e?.code || '');
+              const errorMessage = String(e?.message || '');
+              // E_DISMISSED — это раннее закрытие ролика, а не сбой загрузки:
+              // приводим его к тому же reason, что и веб-ветка (reward_not_earned).
+              const reason = (errorCode === 'E_DISMISSED' || /dismissed without reward/i.test(errorMessage))
+                ? 'reward_not_earned'
+                : (errorCode || errorMessage || 'ad_error');
               injectToGame(
                 `window.__onAdFailed && window.__onAdFailed(${JSON.stringify(
                   requestId
-                )}, ${JSON.stringify(String(e?.message || 'ad_error'))});`
+                )}, ${JSON.stringify(reason)});`
               );
             }
           }

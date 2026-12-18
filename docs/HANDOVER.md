@@ -1,6 +1,6 @@
 # HANDOVER — «Барыга: Автоимперия»
 
-Дата снимка: **2026-12-19**. Ветка: `main`. Версия: **`versionCode 124`, `versionName 1.0.8`**. Свежий AAB — **00:33**, размер **51 583 983** байт, SHA-256 `F71D8812B2C5A903E14747880D25A7DDE7FD3D8D12FB3B2B267D8AD5C0A28336`. Свежий APK — **00:20**, размер **107 112 580** байт, SHA-256 `3643E33A1C190BF14DE9A793F09655A341EB8F2C028D877793C1706D9670F380`. В сборку включён AppMetrica SDK; залить AAB в RuStore, APK — для локального теста.
+Дата снимка: **2026-12-19**. Ветка: `main`. Версия: **`versionCode 124`, `versionName 1.0.8`**. Свежий AAB — **00:54**, размер **51 583 877** байт, SHA-256 `AE0579F482599A7E791E035627B90B308898195CF14D3EA01F2F216E5A8A67A0`. Свежий APK — **00:54**, размер **107 112 812** байт, SHA-256 `C12DA24F7A4D3432702D6CC05BF6C9A3BD08BFFFFC794F980551C5F9C84C8C96`. В сборку включён AppMetrica SDK + QA-фикс ошибок рекламы; залить AAB в RuStore, APK — для локального теста.
 
 ## Что это за проект
 
@@ -17,6 +17,7 @@
 - **Деньги:** единый `getSaleAccounting`, коридор +35% к вложениям для обычных лотов, актуальная наценка, `easterEgg` один раз; контрактный учёт; закрыт P0 «номер ГРЗ → перевес → распил» (`markup`, legacy/багажные через `getPlateScrapMarkup`), допы в оценке и 50% при распиле, скидка за снятые допы у всех покупателей; контракты 4% + общий cost-cap + платный лимит реролла; PROS-кодинг/легализация/оригинал — 1% стоимости; ELM sync; аукцион 140–180k/+45k; фриланс ×1.75; стоянка 0.08%/сутки; авторолик 5⚡; капсула/VIP — спец-лоты.
 - **Проверки:** `release_smoke` 323/323, `verify_all_fixes` 160/160, `check_undeclared` — 0 ошибок; APK `versionCode=124`, `versionName=1.0.8`, встроенный `assets/index.html` совпадает с ассетом.
 - **Аналитика:** AppMetrica (`@appmetrica/react-native-analytics` 4.2.0), инициализация в `App.tsx`, `app_started`; события из WebView через `TRACK_EVENT`: `game_loaded`, `tutorial_completed`, `day_started`, `day_completed`, `ad_requested`, `ad_rewarded`, `ad_failed`.
+- **QA AppMetrica:** `node scratch/appmetrica_qa_check.js` — 65/65; отчёт `APPMETRICA_QA_REPORT.md`. На эмуляторе Pixel_5 подтверждены активация SDK и локальная запись `app_started`, `game_loaded`, `ad_requested`, `ad_failed`; кабинет AppMetrica не проверялся.
 
 ## Что осталось / ручная проверка
 
@@ -30,6 +31,7 @@
 ```powershell
 node scratch/sync_assets.js       # пересобрать производные из корня
 node scratch/release_smoke.js     # 323 проверки
+node scratch/appmetrica_qa_check.js # 65 QA-проверок AppMetrica
 node scratch/verify_all_fixes.js  # 160 проверок
 cd android; .\gradlew.bat bundleRelease assembleRelease
 ```
