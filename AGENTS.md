@@ -265,6 +265,7 @@ cd android
 | `OPEN_REVIEW` | — | открывает страницу игры в RuStore системным интентом (App.tsx → `Linking`); веб-ветка открывает вкладку сама |
 | `OPEN_OAUTH` | `url` | В приложении открывает ссылку через `Linking.openURL`. Яндекс — внешний браузер + возврат `baryga://oauth/yandex#…`; Telegram — `https://t.me/Baryga_autoBot/app?startapp=<code>` (Mini App `tgapp.html`), без oauth/webhook. WebView не должен грузить OAuth-страницу. |
 | `CLOUD_FETCH` | `requestId`, `url`, `method`, `headers`, `body` | Нативный прокси облачных запросов (App.tsx → `fetch`): ответ `__onCloudFetchResponse(id, ok, status, body)`; большие тела — `__onCloudFetchStart`/`__onCloudFetchChunk`/`__onCloudFetchEnd`; ошибка — `__onCloudFetchError(id, msg)`. Разрешены только 3 URL функций (`CLOUD_ALLOWED_URLS`). |
+| `TRACK_EVENT` | `eventName`, `params` | Аналитика AppMetrica (только Android): `App.tsx` валидирует whitelist и вызывает `AppMetrica.reportEvent`. События: `game_loaded`, `tutorial_completed`, `day_started`, `day_completed`, `ad_requested`, `ad_rewarded`, `ad_failed`; `app_started` отправляется из `App.tsx` при инициализации. |
 
 - Ветка ошибки импорта обязана звать `__onSaveFileImported` (НЕ `__onSaveFileExported`); пустой `base64` = сигнал «импорт не удался», третий аргумент — текст ошибки.
 - Success-ветка импорта передаёт `(base64, filename)` как строки; base64 летит строкой, не объектом.

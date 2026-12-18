@@ -23,9 +23,32 @@ import { WebView } from 'react-native-webview';
 import * as SplashScreen from 'expo-splash-screen';
 import Svg, { Circle, Line, G } from 'react-native-svg';
 import { htmlContent } from './src/assets/htmlContent';
+import AppMetrica from '@appmetrica/react-native-analytics';
 
 const YandexAds = NativeModules.YandexAds;
 const SaveTransfer = NativeModules.SaveTransfer;
+
+// Аналитика: принимаем только зарегистрированные события и простые параметры.
+const ANALYTICS_EVENTS = new Set([
+  'game_loaded',
+  'tutorial_completed',
+  'day_started',
+  'day_completed',
+  'ad_requested',
+  'ad_rewarded',
+  'ad_failed',
+]);
+const sanitizeAnalyticsParams = (raw: any): Record<string, string | number | boolean> => {
+  const out: Record<string, string | number | boolean> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  Object.keys(raw).slice(0, 12).forEach((key) => {
+    const value = raw[key];
+    if (typeof value === 'string') out[String(key).slice(0, 32)] = value.slice(0, 120);
+    else if (typeof value === 'number' && Number.isFinite(value)) out[String(key).slice(0, 32)] = value;
+    else if (typeof value === 'boolean') out[String(key).slice(0, 32)] = value;
+  });
+  return out;
+};
 
 // OAuth возврат из внешнего браузера: baryga://oauth/<provider>#<данные>.
 // Игра при этом НЕ умирает (WebView не покидал страницу) — токен просто инжектим обратно.
@@ -156,6 +179,21 @@ export default function App() {
     webViewRef.current?.injectJavaScript(`${script}\ntrue;`);
   };
 
+  // AppMetrica: инициализация один раз за запуск приложения.
+  useEffect(() => {
+    try {
+      AppMetrica.activate({
+        apiKey: '3055ad86-fb3f-4ca7-b401-41f0f90024a4',
+        sessionTimeout: 120,
+        appVersion: '1.0.8',
+        appBuildNumber: 124,
+      });
+      AppMetrica.reportEvent('app_started');
+    } catch (error) {
+      console.error('AppMetrica initialization failed:', error);
+    }
+  }, []);
+
   // Скрытие системной шторки Android для немедленного показа кастомного сплэша
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
@@ -258,6 +296,16 @@ export default function App() {
             data = JSON.parse(event.nativeEvent.data);
           } catch (e) {
             return; // ignore non-json messages
+          }
+
+          if (data?.type === 'TRACK_EVENT') {
+            const eventName = String(data?.eventName || '');
+            if (ANALYTICS_EVENTS.has(eventName)) {
+              try {
+                AppMetrica.reportEvent(eventName, sanitizeAnalyticsParams(data?.params));
+              } catch (_) {}
+            }
+            return;
           }
 
           if (data?.type === 'EXIT_APP') {

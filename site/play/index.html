@@ -5219,6 +5219,23 @@
       return Math.max(2000, Math.min(300000, scaled || BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE || 5000));
     }
 
+    // Аналитика AppMetrica через нативный мост ReactNativeWebView (только Android-приложение).
+    // В браузере/веб-витрине вызов безопасно игнорируется.
+    function trackAnalyticsEvent(eventName, params = {}) {
+      try {
+        if (typeof window === 'undefined' || !window.ReactNativeWebView || typeof window.ReactNativeWebView.postMessage !== 'function') return;
+        if (typeof eventName !== 'string' || !/^[a-z][a-z0-9_]{1,39}$/.test(eventName)) return;
+        const safeParams = {};
+        Object.keys(params || {}).slice(0, 12).forEach((key) => {
+          const value = params[key];
+          if (typeof value === 'string') safeParams[key] = value.slice(0, 120);
+          else if (typeof value === 'number' && Number.isFinite(value)) safeParams[key] = value;
+          else if (typeof value === 'boolean') safeParams[key] = value ? 1 : 0;
+        });
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'TRACK_EVENT', eventName, params: safeParams }));
+      } catch (_) { }
+    }
+
     // Удалённый задаток за лот: базовые 5 000 ₽, специализация «Торгаш» снижает вдвое
     function getRemoteDepositAmount(player) {
       return Math.round(5000 * (1 - (Number(player?.depositDiscount) || 0)));
@@ -16498,6 +16515,7 @@
         setAdLoading('energy');
         try {
           await requestRewardedAd('energy');
+          trackAnalyticsEvent('ad_rewarded', { placement: 'energy', reward: 50 });
           lastAdAtRef.current = Date.now();
           const reward = getAdEnergyReward(energyDrinksTodayRef.current);
           energyDrinksTodayRef.current += 1;
@@ -16519,6 +16537,7 @@
           showPush('Энергетик!', `Бодрость восстановлена (+${reward}⚡)!`);
           if (sfx?.playSuccess) sfx.playSuccess();
         } catch (e) {
+          trackAnalyticsEvent('ad_failed', { placement: 'energy', reason: String(e?.message || 'ad_error').slice(0, 120) });
           if (e && e.message === 'reward_not_earned') {
             // Зритель закрыл ролик раньше таймера: реклама жива, награды просто нет
             showPush('Ролик закрыт раньше времени', 'Досмотрите рекламу до конца, чтобы получить энергетик.');
@@ -19087,6 +19106,10 @@
       }, [player.energyDrinksToday]);
 
       useEffect(() => {
+        trackAnalyticsEvent('game_loaded');
+      }, []);
+
+      useEffect(() => {
         window.__onAdReward = (requestId) => {
           const pending = adRequestsRef.current[requestId];
           if (pending) pending.resolve(true);
@@ -19102,6 +19125,7 @@
       }, []);
 
       const requestRewardedAd = (placement) => new Promise((resolve, reject) => {
+        trackAnalyticsEvent('ad_requested', { placement: String(placement) });
         if (!window.ReactNativeWebView) {
           // Веб-ветка (сайт/PWA на iPhone): rewarded-блоки РСЯ для сайтов
           if (!isWebAdsConfigured(placement)) {
@@ -20626,6 +20650,15 @@
         const transitExpense = transitDelta < 0 ? -transitDelta : 0;
         const transitIncome = transitDelta > 0 ? transitDelta : 0;
 
+        trackAnalyticsEvent('day_completed', {
+          day: Number(player.day) || 1,
+          income: Math.round(totalIncome + transitIncome),
+          expenses: Math.round(totalExpenses + detailingCost + transitExpense),
+          profit: Math.round(netDayProfit + transitDelta - detailingCost),
+          cars_sold: Number(dailyStats.carsSold) || 0,
+          cars_bought: Number(dailyStats.carsBought) || 0
+        });
+
         // Открытие подробного чека перекупа
         setDailyReportModal({
           isOpen: true,
@@ -20969,6 +21002,7 @@
         } else {
           showPush('Новый день!', `Наступил День ${player.day + 1}. Рынок автомобилей обновлён!`);
         }
+        trackAnalyticsEvent('day_started', { day: nextD, level: Number(player.level) || 1 });
       };
 
 
@@ -27948,6 +27982,7 @@
           localStorage.setItem('reseller_tutorial_completed', 'true');
           localStorage.setItem('auto_empire_tutorial_completed', 'true');
         } catch (e) { }
+        trackAnalyticsEvent('tutorial_completed', { skipped: skipped ? 1 : 0 });
 
         // Отложенный совет Михалыча: приходит уже в основной сессии, с актуальным временем
         setTimeout(() => {
@@ -29511,6 +29546,7 @@
                       setAdLoading('turbo');
                       try {
                         await requestRewardedAd('turbo');
+                        trackAnalyticsEvent('ad_rewarded', { placement: 'turbo', reward: 'buyer_call' });
                         lastAdAtRef.current = Date.now();
                         adPausedRef.current = false;
                         setTurboModalCar(null);
@@ -29519,6 +29555,7 @@
                         triggerBuyerCallForCar(target);
                         showPush('🔥 Покупатель на линии!', 'Ответьте на входящий звонок');
                       } catch (e) {
+                        trackAnalyticsEvent('ad_failed', { placement: 'turbo', reason: String(e?.message || 'ad_error').slice(0, 120) });
                         if (e && e.message === 'reward_not_earned') {
                           showPush('Ролик закрыт раньше времени', 'Досмотрите рекламу до конца, чтобы вызвать покупателя.');
                         } else {

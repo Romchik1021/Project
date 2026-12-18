@@ -5019,6 +5019,21 @@ function getTurboFallbackPrice(car) {
   const scaled = Math.round(value * 5e-3 / 500) * 500;
   return Math.max(2e3, Math.min(3e5, scaled || BALANCE_CONFIG.ENERGY.TURBO_FALLBACK_PRICE || 5e3));
 }
+function trackAnalyticsEvent(eventName, params = {}) {
+  try {
+    if (typeof window === "undefined" || !window.ReactNativeWebView || typeof window.ReactNativeWebView.postMessage !== "function") return;
+    if (typeof eventName !== "string" || !/^[a-z][a-z0-9_]{1,39}$/.test(eventName)) return;
+    const safeParams = {};
+    Object.keys(params || {}).slice(0, 12).forEach((key) => {
+      const value = params[key];
+      if (typeof value === "string") safeParams[key] = value.slice(0, 120);
+      else if (typeof value === "number" && Number.isFinite(value)) safeParams[key] = value;
+      else if (typeof value === "boolean") safeParams[key] = value ? 1 : 0;
+    });
+    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "TRACK_EVENT", eventName, params: safeParams }));
+  } catch (_) {
+  }
+}
 function getRemoteDepositAmount(player) {
   return Math.round(5e3 * (1 - (Number(player?.depositDiscount) || 0)));
 }
@@ -14147,6 +14162,7 @@ function App() {
     setAdLoading("energy");
     try {
       await requestRewardedAd("energy");
+      trackAnalyticsEvent("ad_rewarded", { placement: "energy", reward: 50 });
       lastAdAtRef.current = Date.now();
       const reward = getAdEnergyReward(energyDrinksTodayRef.current);
       energyDrinksTodayRef.current += 1;
@@ -14168,6 +14184,7 @@ function App() {
       showPush("\u042D\u043D\u0435\u0440\u0433\u0435\u0442\u0438\u043A!", `\u0411\u043E\u0434\u0440\u043E\u0441\u0442\u044C \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430 (+${reward}\u26A1)!`);
       if (sfx?.playSuccess) sfx.playSuccess();
     } catch (e) {
+      trackAnalyticsEvent("ad_failed", { placement: "energy", reason: String(e?.message || "ad_error").slice(0, 120) });
       if (e && e.message === "reward_not_earned") {
         showPush("\u0420\u043E\u043B\u0438\u043A \u0437\u0430\u043A\u0440\u044B\u0442 \u0440\u0430\u043D\u044C\u0448\u0435 \u0432\u0440\u0435\u043C\u0435\u043D\u0438", "\u0414\u043E\u0441\u043C\u043E\u0442\u0440\u0438\u0442\u0435 \u0440\u0435\u043A\u043B\u0430\u043C\u0443 \u0434\u043E \u043A\u043E\u043D\u0446\u0430, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u044D\u043D\u0435\u0440\u0433\u0435\u0442\u0438\u043A.");
       } else {
@@ -16394,6 +16411,9 @@ function App() {
     energyDrinksTodayRef.current = player.energyDrinksToday || 0;
   }, [player.energyDrinksToday]);
   useEffect(() => {
+    trackAnalyticsEvent("game_loaded");
+  }, []);
+  useEffect(() => {
     window.__onAdReward = (requestId) => {
       const pending = adRequestsRef.current[requestId];
       if (pending) pending.resolve(true);
@@ -16408,6 +16428,7 @@ function App() {
     };
   }, []);
   const requestRewardedAd = (placement) => new Promise((resolve, reject) => {
+    trackAnalyticsEvent("ad_requested", { placement: String(placement) });
     if (!window.ReactNativeWebView) {
       if (!isWebAdsConfigured(placement)) {
         reject(new Error("no_native_ads"));
@@ -17818,6 +17839,14 @@ function App() {
     const detailingCost = Number(detailingResult.totalCost || 0);
     const transitExpense = transitDelta < 0 ? -transitDelta : 0;
     const transitIncome = transitDelta > 0 ? transitDelta : 0;
+    trackAnalyticsEvent("day_completed", {
+      day: Number(player.day) || 1,
+      income: Math.round(totalIncome + transitIncome),
+      expenses: Math.round(totalExpenses + detailingCost + transitExpense),
+      profit: Math.round(netDayProfit + transitDelta - detailingCost),
+      cars_sold: Number(dailyStats.carsSold) || 0,
+      cars_bought: Number(dailyStats.carsBought) || 0
+    });
     setDailyReportModal({
       isOpen: true,
       day: player.day,
@@ -18102,6 +18131,7 @@ function App() {
     } else {
       showPush("\u041D\u043E\u0432\u044B\u0439 \u0434\u0435\u043D\u044C!", `\u041D\u0430\u0441\u0442\u0443\u043F\u0438\u043B \u0414\u0435\u043D\u044C ${player.day + 1}. \u0420\u044B\u043D\u043E\u043A \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u0435\u0439 \u043E\u0431\u043D\u043E\u0432\u043B\u0451\u043D!`);
     }
+    trackAnalyticsEvent("day_started", { day: nextD, level: Number(player.level) || 1 });
   };
   const isGarageCar = Boolean(garage && garage.some((g) => g.id === activeCar?.id));
   const activeCarSafeCity = activeCar?.city === "\u041F\u043E\u0434\u043C\u043E\u0441\u043A\u043E\u0432\u044C\u0435" ? "\u041F\u043E\u0434\u043E\u043B\u044C\u0441\u043A" : activeCar?.city || "\u041C\u043E\u0441\u043A\u0432\u0430";
@@ -24149,6 +24179,7 @@ function App() {
       localStorage.setItem("auto_empire_tutorial_completed", "true");
     } catch (e) {
     }
+    trackAnalyticsEvent("tutorial_completed", { skipped: skipped ? 1 : 0 });
     setTimeout(() => {
       try {
         const now = /* @__PURE__ */ new Date();
@@ -24878,6 +24909,7 @@ function App() {
           setAdLoading("turbo");
           try {
             await requestRewardedAd("turbo");
+            trackAnalyticsEvent("ad_rewarded", { placement: "turbo", reward: "buyer_call" });
             lastAdAtRef.current = Date.now();
             adPausedRef.current = false;
             setTurboModalCar(null);
@@ -24886,6 +24918,7 @@ function App() {
             triggerBuyerCallForCar(target);
             showPush("\u{1F525} \u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044C \u043D\u0430 \u043B\u0438\u043D\u0438\u0438!", "\u041E\u0442\u0432\u0435\u0442\u044C\u0442\u0435 \u043D\u0430 \u0432\u0445\u043E\u0434\u044F\u0449\u0438\u0439 \u0437\u0432\u043E\u043D\u043E\u043A");
           } catch (e) {
+            trackAnalyticsEvent("ad_failed", { placement: "turbo", reason: String(e?.message || "ad_error").slice(0, 120) });
             if (e && e.message === "reward_not_earned") {
               showPush("\u0420\u043E\u043B\u0438\u043A \u0437\u0430\u043A\u0440\u044B\u0442 \u0440\u0430\u043D\u044C\u0448\u0435 \u0432\u0440\u0435\u043C\u0435\u043D\u0438", "\u0414\u043E\u0441\u043C\u043E\u0442\u0440\u0438\u0442\u0435 \u0440\u0435\u043A\u043B\u0430\u043C\u0443 \u0434\u043E \u043A\u043E\u043D\u0446\u0430, \u0447\u0442\u043E\u0431\u044B \u0432\u044B\u0437\u0432\u0430\u0442\u044C \u043F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044F.");
             } else {
