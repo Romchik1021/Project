@@ -9172,6 +9172,197 @@ function ensureLogisticsSchema(inputSave) {
   }
   return { save, changed, warnings };
 }
+function isPlainSaveObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+function validateSaveRecord(save) {
+  if (!isPlainSaveObject(save)) return { ok: false, error: "save_not_object" };
+  if (!isPlainSaveObject(save.player)) return { ok: false, error: "player_invalid" };
+  if (typeof save.player.name !== "string" || !save.player.name.trim()) return { ok: false, error: "player_identity_missing" };
+  const arrayFields = ["garage", "marketCars", "contracts", "freelanceOrders", "pendingScandals", "bankHistory", "deliveries"];
+  for (const field of arrayFields) {
+    if (save[field] !== void 0 && !Array.isArray(save[field])) return { ok: false, error: field + "_not_array" };
+  }
+  const objectFields = ["settings", "branches", "dailyStats"];
+  for (const field of objectFields) {
+    if (save[field] !== void 0 && !isPlainSaveObject(save[field])) return { ok: false, error: field + "_not_object" };
+  }
+  return { ok: true, error: null };
+}
+function parseSaveRecord(raw) {
+  if (typeof raw !== "string" || !raw.trim()) return { ok: false, error: "empty" };
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (_) {
+    return { ok: false, error: "invalid_json" };
+  }
+  const check = validateSaveRecord(parsed);
+  if (!check.ok) return check;
+  return { ok: true, save: parsed, error: null };
+}
+function recoverMainSaveFromBackup(storage) {
+  if (!storage) return false;
+  let rawMain = null;
+  let rawBackup = null;
+  try {
+    rawMain = storage.getItem(SAVE_KEY);
+    rawBackup = storage.getItem(SAVE_BACKUP_KEY);
+  } catch (_) {
+    return false;
+  }
+  if (rawMain) {
+    try {
+      const parsedMain = JSON.parse(rawMain);
+      if (validateSaveRecord(parsedMain).ok) return false;
+    } catch (_) {
+    }
+  }
+  if (!rawBackup) return false;
+  let parsedBackup = null;
+  try {
+    parsedBackup = JSON.parse(rawBackup);
+  } catch (_) {
+    return false;
+  }
+  if (!validateSaveRecord(parsedBackup).ok) return false;
+  try {
+    storage.setItem(SAVE_KEY, rawBackup);
+    if (storage.getItem(SAVE_KEY) !== rawBackup) return false;
+    console.warn("[SaveEngine] \u041E\u0441\u043D\u043E\u0432\u043D\u043E\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E \u0438\u0437 \u0440\u0435\u0437\u0435\u0440\u0432\u043D\u043E\u0439 \u043A\u043E\u043F\u0438\u0438.");
+    return true;
+  } catch (_) {
+    console.warn("[SaveEngine] \u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u0438\u0437 \u0440\u0435\u0437\u0435\u0440\u0432\u043D\u043E\u0439 \u043A\u043E\u043F\u0438\u0438.");
+    return false;
+  }
+}
+function writeAutosavePayload(storage, mainKey, backupKey, nextSave, previousSave, nowMs, lastBackupWriteAt2, backupIntervalMs = 3e4) {
+  if (!storage) return { mainOk: false, mainWritten: false, backupAttempted: false, backupOk: false, backupTimestamp: lastBackupWriteAt2, error: "storage_unavailable" };
+  const changed = previousSave !== nextSave;
+  let mainWritten = false;
+  try {
+    if (changed || !previousSave) {
+      storage.setItem(mainKey, nextSave);
+      mainWritten = true;
+    }
+    if (storage.getItem(mainKey) !== nextSave) throw new Error("save_readback_mismatch");
+  } catch (error) {
+    console.warn("\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u043F\u0438\u0441\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F:", error);
+    return { mainOk: false, mainWritten: false, backupAttempted: false, backupOk: false, backupTimestamp: lastBackupWriteAt2, error };
+  }
+  let backupAttempted = false;
+  let backupOk = false;
+  let backupTimestamp = lastBackupWriteAt2;
+  if (changed && previousSave && Number(nowMs) - Number(lastBackupWriteAt2) > backupIntervalMs) {
+    backupAttempted = true;
+    try {
+      const previousParsed = JSON.parse(previousSave);
+      if (!isPlainSaveObject(previousParsed) || !isPlainSaveObject(previousParsed.player)) throw new Error("backup_source_invalid");
+      storage.setItem(backupKey, previousSave);
+      if (storage.getItem(backupKey) !== previousSave) throw new Error("backup_readback_mismatch");
+      backupOk = true;
+      backupTimestamp = nowMs;
+    } catch (backupError) {
+      console.warn("\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u043F\u0438\u0441\u0438 \u0440\u0435\u0437\u0435\u0440\u0432\u043D\u043E\u0439 \u043A\u043E\u043F\u0438\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F:", backupError);
+    }
+  }
+  return { mainOk: true, mainWritten, backupAttempted, backupOk, backupTimestamp, error: null };
+}
+function buildSaveExportMap(storage, flushSave) {
+  if (!storage) return { ok: false, error: "storage_unavailable" };
+  try {
+    if (typeof flushSave !== "function" || flushSave() !== true) return { ok: false, error: "save_not_flushed" };
+  } catch (_) {
+    return { ok: false, error: "save_flush_error" };
+  }
+  const rawMain = storage.getItem(SAVE_KEY);
+  const parsedMain = parseSaveRecord(rawMain);
+  if (!parsedMain.ok) return { ok: false, error: "main_" + parsedMain.error };
+  const map = {};
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i);
+    if (key && (key.startsWith("baryga_") || key.startsWith("reseller_") || key === "player")) {
+      const value = storage.getItem(key);
+      if (typeof value === "string") map[key] = value;
+    }
+  }
+  map[SAVE_KEY] = rawMain;
+  return { ok: true, map };
+}
+function prepareImportedSaveMap(input) {
+  if (!isPlainSaveObject(input)) return { ok: false, error: "map_not_object" };
+  if (!Object.prototype.hasOwnProperty.call(input, SAVE_KEY)) return { ok: false, error: "main_save_missing" };
+  const rawMain = input[SAVE_KEY];
+  let parsedMain = null;
+  if (typeof rawMain === "string") {
+    const parsed = parseSaveRecord(rawMain);
+    if (!parsed.ok) return { ok: false, error: "main_" + parsed.error };
+    parsedMain = parsed.save;
+  } else if (isPlainSaveObject(rawMain)) {
+    const check = validateSaveRecord(rawMain);
+    if (!check.ok) return { ok: false, error: "main_" + check.error };
+    parsedMain = rawMain;
+  } else {
+    return { ok: false, error: "main_invalid_type" };
+  }
+  let migrated = null;
+  try {
+    migrated = ensureLogisticsSchema(parsedMain);
+  } catch (_) {
+    return { ok: false, error: "migration_failed" };
+  }
+  if (!migrated || !validateSaveRecord(migrated.save).ok) return { ok: false, error: "migrated_invalid" };
+  const data = {};
+  Object.keys(input).forEach((key) => {
+    if (typeof input[key] === "string" && (key === SAVE_KEY || key.startsWith("baryga_") || key.startsWith("reseller_") || key === "player")) {
+      data[key] = input[key];
+    }
+  });
+  data[SAVE_KEY] = JSON.stringify(migrated.save);
+  return { ok: true, data, sanitizedSave: migrated.save };
+}
+function restoreImportedSaveKeys(storage, previous, written) {
+  let rollbackOk = true;
+  for (const key of written) {
+    try {
+      const prev = previous ? previous[key] : null;
+      if (prev === null || prev === void 0) storage.removeItem(key);
+      else storage.setItem(key, prev);
+      const after = storage.getItem(key);
+      if (prev === null || prev === void 0 ? after !== null : after !== prev) rollbackOk = false;
+    } catch (_) {
+      rollbackOk = false;
+    }
+  }
+  return rollbackOk;
+}
+function writeImportedSaveKeys(storage, data, mainKey) {
+  if (!storage || !isPlainSaveObject(data) || typeof data[mainKey] !== "string") {
+    return { ok: false, error: new Error("invalid_import_data"), previous: {}, written: [], rollbackOk: true };
+  }
+  const keys = Object.keys(data).filter((key) => key !== mainKey);
+  keys.push(mainKey);
+  const previous = {};
+  keys.forEach((key) => {
+    previous[key] = storage.getItem(key);
+  });
+  const written = [];
+  let failure = null;
+  try {
+    keys.forEach((key) => {
+      written.push(key);
+      storage.setItem(key, data[key]);
+    });
+    keys.forEach((key) => {
+      if (storage.getItem(key) !== data[key]) throw new Error("import_readback_mismatch");
+    });
+  } catch (error) {
+    failure = error;
+  }
+  if (!failure) return { ok: true, error: null, previous, written, rollbackOk: true };
+  const rollbackOk = restoreImportedSaveKeys(storage, previous, written);
+  return { ok: false, error: failure, previous, written, rollbackOk };
+}
 function validateLogisticsState(playerState, garageArray, branchesState, deliveriesArray) {
   const errors = [];
   const warnings = [];
@@ -10043,6 +10234,7 @@ try {
       }
     }
   }
+  recoverMainSaveFromBackup(localStorage);
   const rawSave = localStorage.getItem(SAVE_KEY);
   if (rawSave) {
     let parsedSave = JSON.parse(rawSave);
@@ -16325,6 +16517,7 @@ function App() {
   };
   const achievementClaimedRef = useRef(/* @__PURE__ */ new Set());
   const lastSavedPayloadRef = useRef("");
+  const saveWriteSuspendedRef = useRef(false);
   const bankRecordSeqRef = useRef(0);
   const [incomingCall, setIncomingCall] = useState(null);
   const [turboModalCar, setTurboModalCar] = useState(null);
@@ -17055,8 +17248,9 @@ function App() {
   }, []);
   const saveNow = useCallback(() => {
     const curPlayer = playerRef.current || player;
-    if (tutorialActiveRef.current) return;
-    if (!curPlayer?.hasCompletedIntro) return;
+    if (tutorialActiveRef.current) return false;
+    if (!curPlayer?.hasCompletedIntro) return false;
+    if (saveWriteSuspendedRef.current) return false;
     try {
       const trimmedHistory = (bankHistoryRef.current || bankHistory || []).slice(0, 60);
       const payload = {
@@ -17082,19 +17276,22 @@ function App() {
         dailyStats
       };
       const nextSave = JSON.stringify(payload);
-      if (lastSavedPayloadRef.current && lastSavedPayloadRef.current !== nextSave) {
-        const nowMs = Date.now();
-        if (nowMs - lastBackupWriteAt > 3e4) {
-          localStorage.setItem(SAVE_BACKUP_KEY, lastSavedPayloadRef.current);
-          lastBackupWriteAt = nowMs;
-        }
-      }
-      if (lastSavedPayloadRef.current !== nextSave) {
-        localStorage.setItem(SAVE_KEY, nextSave);
-        lastSavedPayloadRef.current = nextSave;
-      }
+      const writeResult = writeAutosavePayload(
+        typeof localStorage !== "undefined" ? localStorage : null,
+        SAVE_KEY,
+        SAVE_BACKUP_KEY,
+        nextSave,
+        lastSavedPayloadRef.current,
+        Date.now(),
+        lastBackupWriteAt
+      );
+      if (!writeResult.mainOk) return false;
+      lastSavedPayloadRef.current = nextSave;
+      if (writeResult.backupOk) lastBackupWriteAt = writeResult.backupTimestamp;
+      return true;
     } catch (e) {
       console.warn("\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u043F\u0438\u0441\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F:", e);
+      return false;
     }
   }, [player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries, containerAuction, containerReward, garageAuctionBox, garageAuctionStep, garageAuctionResult, garageAuctionDaily, dailyStats]);
   const saveNowRef = useRef(null);
@@ -23442,30 +23639,12 @@ function App() {
     return new TextDecoder().decode(buffer);
   };
   const collectSaveBackup = () => {
-    try {
-      const rawSave = localStorage.getItem(SAVE_KEY);
-      if (rawSave) {
-        const parsed = JSON.parse(rawSave);
-        parsed.branches = branchesRef.current || {};
-        parsed.deliveries = deliveriesRef.current || [];
-        localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
-      }
-    } catch (err) {
-      console.error("[SaveEngine] \u041A\u0440\u0438\u0442\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u043E\u0448\u0438\u0431\u043A\u0430 \u0447\u0442\u0435\u043D\u0438\u044F \u0444\u0430\u0439\u043B\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F:", err);
-      if (typeof window.showGameNotification === "function") {
-        window.showGameNotification("\u26A0\uFE0F \u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0434\u0430\u043D\u043D\u044B\u0445 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0446\u0435\u043B\u043E\u0441\u0442\u043D\u043E\u0441\u0442\u044C \u0444\u0430\u0439\u043B\u0430.", "error");
-      } else if (typeof showPush === "function") {
-        showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F", "\u26A0\uFE0F \u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0434\u0430\u043D\u043D\u044B\u0445 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0446\u0435\u043B\u043E\u0441\u0442\u043D\u043E\u0441\u0442\u044C \u0444\u0430\u0439\u043B\u0430.");
-      }
+    const exportResult = buildSaveExportMap(localStorage, () => saveNowRef.current?.());
+    if (!exportResult.ok) {
+      console.warn("[SaveEngine] \u042D\u043A\u0441\u043F\u043E\u0440\u0442 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D: \u0430\u043A\u0442\u0443\u0430\u043B\u044C\u043D\u043E\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u043D\u0435 \u0437\u0430\u043F\u0438\u0441\u0430\u043D\u043E:", exportResult.error);
+      throw new Error("save_export_unavailable");
     }
-    const backup = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && (key.startsWith("baryga_") || key.startsWith("reseller_") || key === "player")) {
-        backup[key] = localStorage.getItem(key);
-      }
-    }
-    return JSON.stringify(backup);
+    return JSON.stringify(exportResult.map);
   };
   const buildSaveCode = async () => {
     const jsonStr = collectSaveBackup();
@@ -23553,52 +23732,34 @@ function App() {
         code += "=";
       }
     }
+    let importWriteStarted = false;
+    let importWriteResult = null;
+    let importCommitted = false;
     try {
       const jsonStr = isCompressed ? await gunzipFromBase64(code) : new TextDecoder().decode(base64ToBytes(code));
       const data = JSON.parse(jsonStr);
-      if (!data || typeof data !== "object") throw new Error("Invalid structure");
-      let sanitizedSave = null;
-      if (data[SAVE_KEY]) {
-        try {
-          const imported = typeof data[SAVE_KEY] === "string" ? JSON.parse(data[SAVE_KEY]) : data[SAVE_KEY];
-          const migrationResult = ensureLogisticsSchema(imported);
-          sanitizedSave = migrationResult.save;
-          data[SAVE_KEY] = JSON.stringify(sanitizedSave);
-        } catch (schemaErr) {
-          console.error("[SaveEngine] \u041A\u0440\u0438\u0442\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u043E\u0448\u0438\u0431\u043A\u0430 \u0447\u0442\u0435\u043D\u0438\u044F \u0444\u0430\u0439\u043B\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F:", schemaErr);
-          if (typeof window.showGameNotification === "function") {
-            window.showGameNotification("\u26A0\uFE0F \u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0434\u0430\u043D\u043D\u044B\u0445 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0446\u0435\u043B\u043E\u0441\u0442\u043D\u043E\u0441\u0442\u044C \u0444\u0430\u0439\u043B\u0430.", "error");
-          } else if (typeof showPush === "function") {
-            showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0438\u043C\u043F\u043E\u0440\u0442\u0430", "\u26A0\uFE0F \u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0434\u0430\u043D\u043D\u044B\u0445 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0446\u0435\u043B\u043E\u0441\u0442\u043D\u043E\u0441\u0442\u044C \u0444\u0430\u0439\u043B\u0430.");
-          }
-          return;
-        }
+      const prepared = prepareImportedSaveMap(data);
+      if (!prepared.ok) {
+        console.warn("[SaveEngine] \u0418\u043C\u043F\u043E\u0440\u0442 \u043E\u0442\u043A\u043B\u043E\u043D\u0451\u043D \u0434\u043E \u0437\u0430\u043F\u0438\u0441\u0438:", prepared.error);
+        showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0438\u043C\u043F\u043E\u0440\u0442\u0430", sourceLabel === "file" ? "\u0424\u0430\u0439\u043B \u043F\u043E\u0432\u0440\u0435\u0436\u0434\u0451\u043D \u0438\u043B\u0438 \u043D\u0435 \u044F\u0432\u043B\u044F\u0435\u0442\u0441\u044F \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435\u043C \u0411\u0430\u0440\u044B\u0433\u0438. \u0420\u0430\u0431\u043E\u0447\u0438\u0439 \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0451\u043D." : "\u041A\u043E\u0434 \u043F\u043E\u0432\u0440\u0435\u0436\u0434\u0451\u043D \u0438\u043B\u0438 \u043D\u0435 \u044F\u0432\u043B\u044F\u0435\u0442\u0441\u044F \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435\u043C \u0411\u0430\u0440\u044B\u0433\u0438. \u0420\u0430\u0431\u043E\u0447\u0438\u0439 \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0451\u043D.");
+        return;
       }
-      const importableKeys = Object.keys(data).filter((k) => typeof data[k] === "string" && (k.startsWith("baryga_") || k.startsWith("reseller_") || k === "player"));
-      const backups = importableKeys.map((k) => ({ key: k, prev: localStorage.getItem(k) }));
-      const writtenKeys = [];
-      try {
-        importableKeys.forEach((k) => {
-          localStorage.setItem(k, data[k]);
-          writtenKeys.push(k);
-        });
-      } catch (storageErr) {
-        writtenKeys.forEach((k) => {
-          const backup = backups.find((b) => b.key === k);
-          try {
-            if (backup && backup.prev !== null) localStorage.setItem(k, backup.prev);
-            else localStorage.removeItem(k);
-          } catch (_) {
-          }
-        });
-        throw storageErr;
+      importWriteStarted = true;
+      saveWriteSuspendedRef.current = true;
+      importWriteResult = writeImportedSaveKeys(localStorage, prepared.data, SAVE_KEY);
+      if (!importWriteResult.ok) {
+        saveWriteSuspendedRef.current = false;
+        console.warn("[SaveEngine] \u0418\u043C\u043F\u043E\u0440\u0442 \u043E\u0442\u043C\u0435\u043D\u0451\u043D; \u0440\u0430\u0431\u043E\u0447\u0435\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E:", importWriteResult.error, "rollbackOk=", importWriteResult.rollbackOk);
+        showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0438\u043C\u043F\u043E\u0440\u0442\u0430", importWriteResult.rollbackOk ? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u043F\u0438\u0441\u0430\u0442\u044C \u0438\u043C\u043F\u043E\u0440\u0442. \u0420\u0430\u0431\u043E\u0447\u0435\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u043E." : "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u043F\u0438\u0441\u0430\u0442\u044C \u0438\u043C\u043F\u043E\u0440\u0442 \u0438 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0440\u0430\u0431\u043E\u0447\u0435\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435. \u041F\u0435\u0440\u0435\u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 \u0438\u0433\u0440\u0443.");
+        return;
       }
-      if (sanitizedSave) {
-        setBranches(sanitizedSave.branches && typeof sanitizedSave.branches === "object" ? sanitizedSave.branches : {});
-        setDeliveries(Array.isArray(sanitizedSave.deliveries) ? sanitizedSave.deliveries : []);
+      if (prepared.sanitizedSave) {
+        setBranches(prepared.sanitizedSave.branches && typeof prepared.sanitizedSave.branches === "object" ? prepared.sanitizedSave.branches : {});
+        setDeliveries(Array.isArray(prepared.sanitizedSave.deliveries) ? prepared.sanitizedSave.deliveries : []);
       }
       setImportSaveModalOpen(false);
       showPush("\u0423\u0441\u043F\u0435\u0445!", "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E! \u041F\u0435\u0440\u0435\u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0430...");
+      importCommitted = true;
       setTimeout(() => {
         if (typeof window.reloadGame === "function") {
           window.reloadGame();
@@ -23612,6 +23773,16 @@ function App() {
         }
       }, 400);
     } catch (err) {
+      if (importWriteStarted && !importCommitted) {
+        if (importWriteResult && importWriteResult.ok) {
+          const rollbackOk = restoreImportedSaveKeys(localStorage, importWriteResult.previous, importWriteResult.written);
+          saveWriteSuspendedRef.current = false;
+          console.warn("[SaveEngine] \u041E\u0448\u0438\u0431\u043A\u0430 \u043F\u043E\u0441\u043B\u0435 \u0437\u0430\u043F\u0438\u0441\u0438 \u0438\u043C\u043F\u043E\u0440\u0442\u0430; \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D \u043E\u0442\u043A\u0430\u0442:", rollbackOk, err);
+        } else if (!importWriteResult) {
+          saveWriteSuspendedRef.current = false;
+        }
+      }
+      console.warn("[SaveEngine] \u041E\u0448\u0438\u0431\u043A\u0430 \u0438\u043C\u043F\u043E\u0440\u0442\u0430:", err);
       showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0438\u043C\u043F\u043E\u0440\u0442\u0430", sourceLabel === "file" ? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0444\u0430\u0439\u043B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u0447\u0442\u043E \u044D\u0442\u043E \u0444\u0430\u0439\u043B \u0411\u0430\u0440\u044B\u0433\u0438." : "\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0439 \u043A\u043E\u0434 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F! \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C.");
     }
   };

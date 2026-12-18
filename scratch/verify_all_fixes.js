@@ -42,7 +42,7 @@ const countMatches = (re) => (html.match(re) || []).length;
 check('Туториал: изоляция банка', () => /addBankRecord = \(type[\s\S]{0,220}tutorialActiveRef\.current\) return;/.test(html));
 check('Туториал: изоляция опыта', () => /const addXP = \(amount\) => \{[\s\S]{0,180}tutorialActiveRef\.current\) return;/.test(html));
 check('Туториал: изоляция достижений', () => /checkAchievements = \(type[\s\S]{0,180}tutorialActiveRef\.current\) return;/.test(html));
-check('Туториал: сохранение заблокировано', () => /const curPlayer = playerRef\.current \|\| player;[\s\S]{0,220}tutorialActiveRef\.current\) return;/.test(html));
+check('Туториал: сохранение заблокировано', () => /const curPlayer = playerRef\.current \|\| player;[\s\S]{0,220}tutorialActiveRef\.current\) return(?: false)?;/.test(html));
 check('Туториал: покупка без списания', () => has('cash: tutorialActive ? p.cash : p.cash - finalPrice'));
 check('Туториал: история банка восстанавливается', () => has('if (tutorialHistoryRef.current) {'));
 check('Туториал: финальное сохранение', () => has('persistSoon(150);'));

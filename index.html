@@ -10116,6 +10116,207 @@
       return { save, changed, warnings };
     }
 
+    // === SAVE_INTEGRITY_HELPERS_BEGIN ===
+    // Проверки структуры сохранения и безопасные операции записи/отката.
+    // Формат не меняется: старые версии (version < SAVE_VERSION, без branches/deliveries) принимаются.
+    function isPlainSaveObject(value) {
+      return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    function validateSaveRecord(save) {
+      if (!isPlainSaveObject(save)) return { ok: false, error: 'save_not_object' };
+      if (!isPlainSaveObject(save.player)) return { ok: false, error: 'player_invalid' };
+      if (typeof save.player.name !== 'string' || !save.player.name.trim()) return { ok: false, error: 'player_identity_missing' };
+      const arrayFields = ['garage', 'marketCars', 'contracts', 'freelanceOrders', 'pendingScandals', 'bankHistory', 'deliveries'];
+      for (const field of arrayFields) {
+        if (save[field] !== undefined && !Array.isArray(save[field])) return { ok: false, error: field + '_not_array' };
+      }
+      const objectFields = ['settings', 'branches', 'dailyStats'];
+      for (const field of objectFields) {
+        if (save[field] !== undefined && !isPlainSaveObject(save[field])) return { ok: false, error: field + '_not_object' };
+      }
+      return { ok: true, error: null };
+    }
+
+    function parseSaveRecord(raw) {
+      if (typeof raw !== 'string' || !raw.trim()) return { ok: false, error: 'empty' };
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch (_) {
+        return { ok: false, error: 'invalid_json' };
+      }
+      const check = validateSaveRecord(parsed);
+      if (!check.ok) return check;
+      return { ok: true, save: parsed, error: null };
+    }
+
+    function recoverMainSaveFromBackup(storage) {
+      if (!storage) return false;
+      let rawMain = null;
+      let rawBackup = null;
+      try {
+        rawMain = storage.getItem(SAVE_KEY);
+        rawBackup = storage.getItem(SAVE_BACKUP_KEY);
+      } catch (_) {
+        return false;
+      }
+      if (rawMain) {
+        try {
+          const parsedMain = JSON.parse(rawMain);
+          if (validateSaveRecord(parsedMain).ok) return false;
+        } catch (_) {}
+      }
+      if (!rawBackup) return false;
+      let parsedBackup = null;
+      try {
+        parsedBackup = JSON.parse(rawBackup);
+      } catch (_) {
+        return false;
+      }
+      if (!validateSaveRecord(parsedBackup).ok) return false;
+      try {
+        storage.setItem(SAVE_KEY, rawBackup);
+        if (storage.getItem(SAVE_KEY) !== rawBackup) return false;
+        console.warn('[SaveEngine] Основное сохранение восстановлено из резервной копии.');
+        return true;
+      } catch (_) {
+        console.warn('[SaveEngine] Не удалось восстановить основное сохранение из резервной копии.');
+        return false;
+      }
+    }
+
+    function writeAutosavePayload(storage, mainKey, backupKey, nextSave, previousSave, nowMs, lastBackupWriteAt, backupIntervalMs = 30000) {
+      if (!storage) return { mainOk: false, mainWritten: false, backupAttempted: false, backupOk: false, backupTimestamp: lastBackupWriteAt, error: 'storage_unavailable' };
+      const changed = previousSave !== nextSave;
+      let mainWritten = false;
+      try {
+        if (changed || !previousSave) {
+          storage.setItem(mainKey, nextSave);
+          mainWritten = true;
+        }
+        if (storage.getItem(mainKey) !== nextSave) throw new Error('save_readback_mismatch');
+      } catch (error) {
+        console.warn('Ошибка записи сохранения:', error);
+        return { mainOk: false, mainWritten: false, backupAttempted: false, backupOk: false, backupTimestamp: lastBackupWriteAt, error };
+      }
+      let backupAttempted = false;
+      let backupOk = false;
+      let backupTimestamp = lastBackupWriteAt;
+      if (changed && previousSave && (Number(nowMs) - Number(lastBackupWriteAt) > backupIntervalMs)) {
+        backupAttempted = true;
+        try {
+          const previousParsed = JSON.parse(previousSave);
+          if (!isPlainSaveObject(previousParsed) || !isPlainSaveObject(previousParsed.player)) throw new Error('backup_source_invalid');
+          storage.setItem(backupKey, previousSave);
+          if (storage.getItem(backupKey) !== previousSave) throw new Error('backup_readback_mismatch');
+          backupOk = true;
+          backupTimestamp = nowMs;
+        } catch (backupError) {
+          console.warn('Ошибка записи резервной копии сохранения:', backupError);
+        }
+      }
+      return { mainOk: true, mainWritten, backupAttempted, backupOk, backupTimestamp, error: null };
+    }
+
+    function buildSaveExportMap(storage, flushSave) {
+      if (!storage) return { ok: false, error: 'storage_unavailable' };
+      try {
+        if (typeof flushSave !== 'function' || flushSave() !== true) return { ok: false, error: 'save_not_flushed' };
+      } catch (_) {
+        return { ok: false, error: 'save_flush_error' };
+      }
+      const rawMain = storage.getItem(SAVE_KEY);
+      const parsedMain = parseSaveRecord(rawMain);
+      if (!parsedMain.ok) return { ok: false, error: 'main_' + parsedMain.error };
+      const map = {};
+      for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i);
+        if (key && (key.startsWith('baryga_') || key.startsWith('reseller_') || key === 'player')) {
+          const value = storage.getItem(key);
+          if (typeof value === 'string') map[key] = value;
+        }
+      }
+      map[SAVE_KEY] = rawMain;
+      return { ok: true, map };
+    }
+
+    function prepareImportedSaveMap(input) {
+      if (!isPlainSaveObject(input)) return { ok: false, error: 'map_not_object' };
+      if (!Object.prototype.hasOwnProperty.call(input, SAVE_KEY)) return { ok: false, error: 'main_save_missing' };
+      const rawMain = input[SAVE_KEY];
+      let parsedMain = null;
+      if (typeof rawMain === 'string') {
+        const parsed = parseSaveRecord(rawMain);
+        if (!parsed.ok) return { ok: false, error: 'main_' + parsed.error };
+        parsedMain = parsed.save;
+      } else if (isPlainSaveObject(rawMain)) {
+        const check = validateSaveRecord(rawMain);
+        if (!check.ok) return { ok: false, error: 'main_' + check.error };
+        parsedMain = rawMain;
+      } else {
+        return { ok: false, error: 'main_invalid_type' };
+      }
+      let migrated = null;
+      try {
+        migrated = ensureLogisticsSchema(parsedMain);
+      } catch (_) {
+        return { ok: false, error: 'migration_failed' };
+      }
+      if (!migrated || !validateSaveRecord(migrated.save).ok) return { ok: false, error: 'migrated_invalid' };
+      const data = {};
+      Object.keys(input).forEach(key => {
+        if (typeof input[key] === 'string' && (key === SAVE_KEY || key.startsWith('baryga_') || key.startsWith('reseller_') || key === 'player')) {
+          data[key] = input[key];
+        }
+      });
+      data[SAVE_KEY] = JSON.stringify(migrated.save);
+      return { ok: true, data, sanitizedSave: migrated.save };
+    }
+
+    function restoreImportedSaveKeys(storage, previous, written) {
+      let rollbackOk = true;
+      for (const key of written) {
+        try {
+          const prev = previous ? previous[key] : null;
+          if (prev === null || prev === undefined) storage.removeItem(key);
+          else storage.setItem(key, prev);
+          const after = storage.getItem(key);
+          if ((prev === null || prev === undefined) ? after !== null : after !== prev) rollbackOk = false;
+        } catch (_) {
+          rollbackOk = false;
+        }
+      }
+      return rollbackOk;
+    }
+
+    function writeImportedSaveKeys(storage, data, mainKey) {
+      if (!storage || !isPlainSaveObject(data) || typeof data[mainKey] !== 'string') {
+        return { ok: false, error: new Error('invalid_import_data'), previous: {}, written: [], rollbackOk: true };
+      }
+      const keys = Object.keys(data).filter(key => key !== mainKey);
+      keys.push(mainKey);
+      const previous = {};
+      keys.forEach(key => { previous[key] = storage.getItem(key); });
+      const written = [];
+      let failure = null;
+      try {
+        keys.forEach(key => {
+          written.push(key);
+          storage.setItem(key, data[key]);
+        });
+        keys.forEach(key => {
+          if (storage.getItem(key) !== data[key]) throw new Error('import_readback_mismatch');
+        });
+      } catch (error) {
+        failure = error;
+      }
+      if (!failure) return { ok: true, error: null, previous, written, rollbackOk: true };
+      const rollbackOk = restoreImportedSaveKeys(storage, previous, written);
+      return { ok: false, error: failure, previous, written, rollbackOk };
+    }
+    // === SAVE_INTEGRITY_HELPERS_END ===
+
     function validateLogisticsState(playerState, garageArray, branchesState, deliveriesArray) {
       const errors = [];
       const warnings = [];
@@ -11150,6 +11351,8 @@
           }
         }
       }
+      // Если основное сохранение повреждено/отсутствует, пробуем восстановить последнюю проверенную копию.
+      recoverMainSaveFromBackup(localStorage);
       const rawSave = localStorage.getItem(SAVE_KEY);
       if (rawSave) {
         let parsedSave = JSON.parse(rawSave);
@@ -19014,6 +19217,8 @@
       const achievementClaimedRef = useRef(new Set());
       // Кэш последнего сохранённого состояния в RAM (без блокирующего чтения диска)
       const lastSavedPayloadRef = useRef('');
+      // На время импорта старые таймеры автосохранения не должны перезаписывать импортированный сейв
+      const saveWriteSuspendedRef = useRef(false);
       const bankRecordSeqRef = useRef(0);
 
 
@@ -19797,8 +20002,9 @@
       const saveNow = useCallback(() => {
         const curPlayer = playerRef.current || player;
         // Во время обучения не сохраняем: в хранилище должен остаться профиль с капиталом регистрации
-        if (tutorialActiveRef.current) return;
-        if (!curPlayer?.hasCompletedIntro) return;
+        if (tutorialActiveRef.current) return false;
+        if (!curPlayer?.hasCompletedIntro) return false;
+        if (saveWriteSuspendedRef.current) return false;
         try {
           // Ограничиваем срез истории в сохранении 60 записями для экономии квоты
           const trimmedHistory = (bankHistoryRef.current || bankHistory || []).slice(0, 60);
@@ -19828,21 +20034,23 @@
 
           const nextSave = JSON.stringify(payload);
 
-          // Сравниваем в оперативной памяти, избегая тяжелого синхронного чтения localStorage.getItem
-          if (lastSavedPayloadRef.current && lastSavedPayloadRef.current !== nextSave) {
-            const nowMs = Date.now();
-            if (nowMs - lastBackupWriteAt > 30000) {
-              localStorage.setItem(SAVE_BACKUP_KEY, lastSavedPayloadRef.current);
-              lastBackupWriteAt = nowMs;
-            }
-          }
-
-          if (lastSavedPayloadRef.current !== nextSave) {
-            localStorage.setItem(SAVE_KEY, nextSave);
-            lastSavedPayloadRef.current = nextSave;
-          }
+          // Сначала основное сохранение; резервная копия пишется отдельно и не может его заблокировать.
+          const writeResult = writeAutosavePayload(
+            typeof localStorage !== 'undefined' ? localStorage : null,
+            SAVE_KEY,
+            SAVE_BACKUP_KEY,
+            nextSave,
+            lastSavedPayloadRef.current,
+            Date.now(),
+            lastBackupWriteAt
+          );
+          if (!writeResult.mainOk) return false;
+          lastSavedPayloadRef.current = nextSave;
+          if (writeResult.backupOk) lastBackupWriteAt = writeResult.backupTimestamp;
+          return true;
         } catch (e) {
           console.warn('Ошибка записи сохранения:', e);
+          return false;
         }
       }, [player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries, containerAuction, containerReward, garageAuctionBox, garageAuctionStep, garageAuctionResult, garageAuctionDaily, dailyStats]);
 
@@ -27218,30 +27426,13 @@
       };
 
       const collectSaveBackup = () => {
-        try {
-          const rawSave = localStorage.getItem(SAVE_KEY);
-          if (rawSave) {
-            const parsed = JSON.parse(rawSave);
-            parsed.branches = branchesRef.current || {};
-            parsed.deliveries = deliveriesRef.current || [];
-            localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
-          }
-        } catch (err) {
-          console.error('[SaveEngine] Критическая ошибка чтения файла сохранения:', err);
-          if (typeof window.showGameNotification === 'function') {
-            window.showGameNotification('⚠️ Ошибка загрузки данных сохранения. Проверьте целостность файла.', 'error');
-          } else if (typeof showPush === 'function') {
-            showPush('Ошибка сохранения', '⚠️ Ошибка загрузки данных сохранения. Проверьте целостность файла.');
-          }
+        // Экспорт/облако: сначала принудительно фиксируем актуальное состояние из памяти.
+        const exportResult = buildSaveExportMap(localStorage, () => saveNowRef.current?.());
+        if (!exportResult.ok) {
+          console.warn('[SaveEngine] Экспорт недоступен: актуальное сохранение не записано:', exportResult.error);
+          throw new Error('save_export_unavailable');
         }
-        const backup = {};
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i);
-          if (key && (key.startsWith('baryga_') || key.startsWith('reseller_') || key === 'player')) {
-            backup[key] = localStorage.getItem(key);
-          }
-        }
-        return JSON.stringify(backup);
+        return JSON.stringify(exportResult.map);
       };
 
       const buildSaveCode = async () => {
@@ -27339,65 +27530,46 @@
           }
         }
 
+        let importWriteStarted = false;
+        let importWriteResult = null;
+        let importCommitted = false;
         try {
           const jsonStr = isCompressed
             ? await gunzipFromBase64(code)
             : new TextDecoder().decode(base64ToBytes(code));
           const data = JSON.parse(jsonStr);
-          if (!data || typeof data !== 'object') throw new Error('Invalid structure');
-
-          // Санитизация и миграция логистической схемы перед записью в localStorage
-          let sanitizedSave = null;
-          if (data[SAVE_KEY]) {
-            try {
-              const imported = typeof data[SAVE_KEY] === 'string' ? JSON.parse(data[SAVE_KEY]) : data[SAVE_KEY];
-              const migrationResult = ensureLogisticsSchema(imported);
-              sanitizedSave = migrationResult.save;
-              data[SAVE_KEY] = JSON.stringify(sanitizedSave);
-            } catch (schemaErr) {
-              console.error('[SaveEngine] Критическая ошибка чтения файла сохранения:', schemaErr);
-              if (typeof window.showGameNotification === 'function') {
-                window.showGameNotification('⚠️ Ошибка загрузки данных сохранения. Проверьте целостность файла.', 'error');
-              } else if (typeof showPush === 'function') {
-                showPush('Ошибка импорта', '⚠️ Ошибка загрузки данных сохранения. Проверьте целостность файла.');
-              }
-              // Не пишем поверх текущего прогресса повреждённый сейв.
-              return;
-            }
+          const prepared = prepareImportedSaveMap(data);
+          if (!prepared.ok) {
+            console.warn('[SaveEngine] Импорт отклонён до записи:', prepared.error);
+            showPush('Ошибка импорта', sourceLabel === 'file'
+              ? 'Файл повреждён или не является сохранением Барыги. Рабочий прогресс не изменён.'
+              : 'Код повреждён или не является сохранением Барыги. Рабочий прогресс не изменён.');
+            return;
           }
 
-          // Аудит B1: белый список ключей = как в collectSaveBackup (baryga_/reseller_/player);
-          // запись неатомарна — при ошибке (квота и т.п.) возвращаем прежние значения
-          // затронутых ключей (removeItem уничтожал старый прогресс).
-          const importableKeys = Object.keys(data).filter(k =>
-            typeof data[k] === 'string' &&
-            (k.startsWith('baryga_') || k.startsWith('reseller_') || k === 'player'));
-          const backups = importableKeys.map(k => ({ key: k, prev: localStorage.getItem(k) }));
-          const writtenKeys = [];
-          try {
-            importableKeys.forEach(k => {
-              localStorage.setItem(k, data[k]);
-              writtenKeys.push(k);
-            });
-          } catch (storageErr) {
-            writtenKeys.forEach(k => {
-              const backup = backups.find(b => b.key === k);
-              try {
-                if (backup && backup.prev !== null) localStorage.setItem(k, backup.prev);
-                else localStorage.removeItem(k);
-              } catch (_) {}
-            });
-            throw storageErr;
+          // Блокируем старые таймеры автосохранения на время записи импорта.
+          importWriteStarted = true;
+          saveWriteSuspendedRef.current = true;
+          importWriteResult = writeImportedSaveKeys(localStorage, prepared.data, SAVE_KEY);
+          if (!importWriteResult.ok) {
+            // Возвращаем автосохранение: даже если откат не удался, старый сейв из памяти
+            // должен получить шанс восстановить основной ключ.
+            saveWriteSuspendedRef.current = false;
+            console.warn('[SaveEngine] Импорт отменён; рабочее сохранение восстановлено:', importWriteResult.error, 'rollbackOk=', importWriteResult.rollbackOk);
+            showPush('Ошибка импорта', importWriteResult.rollbackOk
+              ? 'Не удалось записать импорт. Рабочее сохранение не изменено.'
+              : 'Не удалось записать импорт и восстановить рабочее сохранение. Перезапустите игру.');
+            return;
           }
 
           // Обновление React-стейтов логистики при импорте строго с фоллбэками
-          if (sanitizedSave) {
-            setBranches(sanitizedSave.branches && typeof sanitizedSave.branches === 'object' ? sanitizedSave.branches : {});
-            setDeliveries(Array.isArray(sanitizedSave.deliveries) ? sanitizedSave.deliveries : []);
+          if (prepared.sanitizedSave) {
+            setBranches(prepared.sanitizedSave.branches && typeof prepared.sanitizedSave.branches === 'object' ? prepared.sanitizedSave.branches : {});
+            setDeliveries(Array.isArray(prepared.sanitizedSave.deliveries) ? prepared.sanitizedSave.deliveries : []);
           }
-
           setImportSaveModalOpen(false);
           showPush('Успех!', 'Сохранение восстановлено! Перезагрузка...');
+          importCommitted = true;
           setTimeout(() => {
             if (typeof window.reloadGame === 'function') {
               window.reloadGame();
@@ -27408,6 +27580,16 @@
             }
           }, 400);
         } catch (err) {
+          if (importWriteStarted && !importCommitted) {
+            if (importWriteResult && importWriteResult.ok) {
+              const rollbackOk = restoreImportedSaveKeys(localStorage, importWriteResult.previous, importWriteResult.written);
+              saveWriteSuspendedRef.current = false;
+              console.warn('[SaveEngine] Ошибка после записи импорта; выполнен откат:', rollbackOk, err);
+            } else if (!importWriteResult) {
+              saveWriteSuspendedRef.current = false;
+            }
+          }
+          console.warn('[SaveEngine] Ошибка импорта:', err);
           showPush('Ошибка импорта', sourceLabel === 'file' ? 'Не удалось прочитать файл сохранения. Проверьте, что это файл Барыги.' : 'Некорректный код сохранения! Проверьте точность.');
         }
       };

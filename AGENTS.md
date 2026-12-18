@@ -187,7 +187,10 @@ cd android
 - Реестр: `branches` (домашний `branch_home_<cityId>`, приоритет `homeCity → city → currentCity → «Москва»`, `capacity` из `garageCapacity/garageSlots`, единственный `isHome`), `deliveries[]`.
 - У машин: `logisticsStatus ∈ {at_branch, legacy_remote, at_seller_lot}` + `branchId`, `legacyAmnestyEligible`; чистка `obdErrors/knownDefects/mechanicalDefect/deliveryId/lockedReason`.
 - Легаси-правки на загрузке: «Подмосковье»→«Подольск» в машинах, `freelanceOrders`, `travelState`, `marketFilter`; пересчёт `currentValue` / `customSellingPrice` по маркапу.
-- Импорт: base64 или gzip (`SAVE_CODE_GZIP_PREFIX`) → JSON → `ensureLogisticsSchema` → в localStorage пишутся только строковые значения → `setBranches`/`setDeliveries` → reload.
+- Автосохранение: `saveNow()` сначала пишет основной сейв через `writeAutosavePayload()` (с readback-проверкой), затем отдельно и безопасно обновляет `baryga_ultimate_v18_backup` предыдущим валидным снимком (не чаще раза в 30 с). Ошибка/квота backup не отменяет основное сохранение.
+- При старте `recoverMainSaveFromBackup()` заменяет отсутствующий/повреждённый основной сейв проверенной резервной копией; валидные старые сейвы (version 1) не перезаписываются.
+- Импорт: base64 или gzip (`SAVE_CODE_GZIP_PREFIX`) → JSON-карта → обязательный `SAVE_KEY` → `validateSaveRecord()` + `ensureLogisticsSchema()` → проверка всех записываемых строк → `writeImportedSaveKeys()` (основной ключ пишется последним, при сбое `restoreImportedSaveKeys()` откатывает все затронутые ключи) → `setBranches`/`setDeliveries` → reload. На время записи импорта старые таймеры автосохранения приостанавливаются (`saveWriteSuspendedRef`).
+- Экспорт/облако: `collectSaveBackup()` вызывает `buildSaveExportMap(storage, () => saveNowRef.current?.())` — принудительный `saveNow()` до чтения; при неудаче экспорт/отправка не выполняются (старые данные не отдаются).
 - `SAVE_KEY` и `settings.*` не переименовывать без миграции.
 - Любое изменение схемы сейва — с миграцией; старые сейвы открываются без потерь.
 - Сейвы никуда не отправляются в сеть автоматически (приватность, 152-ФЗ, оффлайн-режим). Облачная синхронизация — только по явной кнопке игрока и только при подключённом аккаунте.
