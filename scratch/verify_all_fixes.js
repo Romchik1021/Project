@@ -129,7 +129,7 @@ check('Dev: названия перков из SKILLS_DB', () => has('SKILLS_DB.
 check('OBD: безопасный доступ к hidden', () => has('activeCar.hidden?.hasErasedErrors') && lacks('activeCar.hidden.hasErasedErrors'));
 check('Ремонт: цена привязана к приросту оценки', () => has('function getBodyRepairQuote') && has('valueGain * 0.9') && has('getBodyRepairQuote(targetCar'));
 check('Карты: ставка списывается и при выигрыше', () => has('p.cash - 5000 + prize'));
-check('Брони: выплата вне setGarage-апдейтера', () => has('const reservedToSell') && lacks('setGarage(prev => {\r\n          const remainingGarage'));
+check('Брони: выплата вне setGarage-апдейтера', () => has('getReservedSalesForNight(closingGarage, nextD)') && lacks('const reservedToSell = (garageRef.current || garage || []).filter'));
 check('Деньги: обработчики защищены локом', () => has('const acquirePlateLock') && countMatches(/tryAcquireActionLock/g) >= 25);
 check('Фриланс: выплата в UI совпадает с начислением', () => has('function getFreelancePayout') && countMatches(/getFreelancePayout\(order, player\)/g) >= 3);
 check('Стетоскоп: вердикт фиксируется один раз', () => has('if (engineInspection.completed) return;') && has('const verdictCorrect'));

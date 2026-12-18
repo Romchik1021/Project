@@ -8949,9 +8949,61 @@
       const reservedDeposit = Math.max(0, Number(car?.reservedDeposit) || 0);
       const grossSale = offer + eggBonus;
       const finalPayment = roundPrice(Math.max(0, offer - reservedDeposit) + eggBonus);
-      const profit = Math.max(0, offer - baseCost) + eggBonus;
+      // Убыточные сделки тоже учитываются: profit = полная выручка минус себестоимость.
+      const profit = offer - baseCost + eggBonus;
       const marginPct = Math.round((profit / Math.max(1, baseCost)) * 100);
       return { marketInfo, buyBase, repairSpent, baseCost, eggBonus, reservedDeposit, grossSale, finalPayment, profit, marginPct };
+    }
+
+    // Условия покупки с удалённым задатком.
+    // Новый формат: depositPaid хранится отдельно, agreedPrice — полная цена сделки.
+    // Старый формат: isDepositPaid без depositPaid, agreedPrice уже уменьшен на задаток.
+    function getCarPurchaseTerms(car, player) {
+      const agreed = Math.max(0, Number(car?.agreedPrice) || Number(car?.askingPrice) || 0);
+      const explicitDeposit = car?.isDepositPaid && Number(car?.depositPaid) > 0 ? Number(car.depositPaid) : 0;
+      const fallbackDeposit = car?.isDepositPaid && !explicitDeposit
+        ? Math.max(0, Number(getRemoteDepositAmount(player)) || 0)
+        : 0;
+      const depositPaid = explicitDeposit || fallbackDeposit;
+      const finalPrice = explicitDeposit ? Math.max(0, agreed - explicitDeposit) : agreed;
+      const totalCost = explicitDeposit ? agreed : Math.max(0, agreed + fallbackDeposit);
+      return { agreedPrice: agreed, explicitDeposit, depositPaid, finalPrice, totalCost, isLegacyDeposit: Boolean(fallbackDeposit) };
+    }
+
+    // Сделки по брони, которые закрываются в конце дня: покупатель доплачивает остаток.
+    function getReservedSalesForNight(garageCars, nextDayNum) {
+      return (Array.isArray(garageCars) ? garageCars : [])
+        .filter(car => car && Number(car.reservedDeposit) > 0 && Number(car.reservedDay) > 0 && Number(car.reservedDay) < Number(nextDayNum))
+        .map(car => {
+          const grossOffer = Math.max(0, Number(car.reservedOffer) || Number(car.currentValue) || 0);
+          const accounting = getSaleAccounting(car, grossOffer);
+          const reservedDeposit = Math.max(0, Number(car.reservedDeposit) || 0);
+          const saleBankPart = roundPrice(Math.max(0, grossOffer - reservedDeposit));
+          return { car, grossOffer, accounting, saleBankPart };
+        });
+    }
+
+    function makeSaleDealRecord(car, accounting, salePrice) {
+      return {
+        carName: car?.fullName || car?.name || 'Автомобиль',
+        profit: Number(accounting?.profit) || 0,
+        salePrice: Number(salePrice !== undefined ? salePrice : accounting?.grossSale) || 0,
+        buyPrice: Number(accounting?.baseCost) || 0,
+        marginPct: Number(accounting?.marginPct) || 0
+      };
+    }
+
+    function appendSaleToDailyStats(stats, deal) {
+      const prev = stats || {};
+      const currentBest = prev.bestDeal || null;
+      const dealProfit = Number(deal?.profit) || 0;
+      return {
+        ...prev,
+        carsSold: (Number(prev.carsSold) || 0) + 1,
+        carSalesRevenue: (Number(prev.carSalesRevenue) || 0) + (Number(deal?.salePrice) || 0),
+        dealProfit: (Number(prev.dealProfit) || 0) + dealProfit,
+        bestDeal: (!currentBest || dealProfit > (Number(currentBest.profit) || 0)) ? deal : currentBest
+      };
     }
 
     function syncCarPriceAfterRepair(car, playerLevel = 1) {
@@ -17831,7 +17883,16 @@
         if (choice === 'sell') {
           // Вариант А: Сдать перекупам в порту за 75%
           const instantCash = roundPrice(car.marketValue * 0.75);
-          setPlayer(p => ({ ...p, cash: p.cash + instantCash }));
+          const portAccounting = getSaleAccounting(car, instantCash, { eggBonus: 0 });
+          const portDeal = makeSaleDealRecord(car, portAccounting, instantCash);
+          setPlayer(p => ({
+            ...p,
+            cash: (Number(p.cash) || 0) + instantCash,
+            soldCount: (Number(p.soldCount) || 0) + 1,
+            totalProfit: (Number(p.totalProfit) || 0) + portDeal.profit,
+            bestDealProfit: Math.max(Number(p.bestDealProfit) || 0, portDeal.profit)
+          }));
+          setDailyStats(prev => appendSaleToDailyStats(prev, portDeal));
           addBankRecord('income', `Экспресс-сдача в порту: ${car.fullName}`, instantCash, 'car_sale');
           showPush('Продано перекупам!', `Автомобиль сдан за ${instantCash.toLocaleString()} ₽ наличными!`);
           sfx.playCash?.();
@@ -17910,11 +17971,17 @@
         const svhEstimate = getCarMarketEstimate(svhCar, { onlyKnownDefects: true }).estimate
           || Number(svhCar.marketValue) || Number(svhCar.currentValue) || 0;
         const instantCash = roundPrice(svhEstimate * 0.75);
+        const svhAccounting = getSaleAccounting(svhCar, instantCash, { eggBonus: 0 });
+        const svhDeal = makeSaleDealRecord(svhCar, svhAccounting, instantCash);
         setPlayer(p => ({
           ...p,
-          cash: p.cash + instantCash,
+          cash: (Number(p.cash) || 0) + instantCash,
+          soldCount: (Number(p.soldCount) || 0) + 1,
+          totalProfit: (Number(p.totalProfit) || 0) + svhDeal.profit,
+          bestDealProfit: Math.max(Number(p.bestDealProfit) || 0, svhDeal.profit),
           svhStorage: (p.svhStorage || []).filter(c => c.id !== carId)
         }));
+        setDailyStats(prev => appendSaleToDailyStats(prev, svhDeal));
         addBankRecord('income', `Продажа с СВХ: ${svhCar.fullName}`, instantCash, 'car_sale');
         sfx.playCash?.();
         showPush('Продано с СВХ!', `Автомобиль продан портовым перекупам за ${instantCash.toLocaleString()} ₽!`);
@@ -18249,7 +18316,8 @@
           ...prev,
           cash: (prev.cash || 0) + payout,
           soldCount: (prev.soldCount || 0) + 1,
-          totalProfit: (prev.totalProfit || 0) + dealProfit
+          totalProfit: (prev.totalProfit || 0) + dealProfit,
+          bestDealProfit: Math.max(Number(prev.bestDealProfit) || 0, dealProfit)
         }));
         setGarage(prev => (prev || []).filter(c => c.id !== car.id));
         setDailyStats(prev => ({
@@ -20736,18 +20804,30 @@
         nightTransitionLockRef.current = nowMs;
         setExhaustionModal(prev => ({ ...prev, isOpen: false }));
 
+        // Закрываем брони, срок которых истёк к наступающему дню, ДО расчёта отчёта за сутки.
+        const nextD = (playerRef.current?.day || player.day || 1) + 1;
+        const closingGarage = garageRef.current || garage || [];
+        const dueReservedSales = getReservedSalesForNight(closingGarage, nextD);
+        const dueReservedIds = new Set(dueReservedSales.map(sale => sale.car.id));
+        const garageAfterReserved = closingGarage.filter(car => !dueReservedIds.has(car.id));
+        const dueReservedDeals = dueReservedSales.map(sale => makeSaleDealRecord(sale.car, sale.accounting, sale.accounting.grossSale));
+        const reservedSaleProceeds = dueReservedSales.reduce((sum, sale) => sum + (Number(sale.accounting.finalPayment) || 0), 0);
+        const reservedSaleProfit = dueReservedSales.reduce((sum, sale) => sum + (Number(sale.accounting.profit) || 0), 0);
+        const reservedBestProfit = dueReservedDeals.reduce((best, deal) => Math.max(best, deal.profit), 0);
+        const reportStats = dueReservedDeals.reduce((stats, deal) => appendSaleToDailyStats(stats, deal), { ...dailyStats });
+
         const playerWithGarage = {
           ...player,
-          garageCars: garage,
+          garageCars: garageAfterReserved,
           branches: branchesRef.current || branches,
           bankLoan: player.debt || player.bankLoan || 0
         };
         const overnight = BALANCE_CONFIG.calculateOvernightDeductions(playerWithGarage);
 
-        const totalIncome = dailyStats.carSalesRevenue + dailyStats.freelanceEarnings + overnight.blogIncome;
-        const totalExpenses = dailyStats.carPurchaseCosts + dailyStats.repairCosts +
-          dailyStats.travelCosts + (dailyStats.carrierCosts || 0) + (dailyStats.fuelCosts || 0) +
-          dailyStats.coffeeCosts + (dailyStats.fineCosts || 0) + overnight.totalExpenses;
+        const totalIncome = (Number(reportStats.carSalesRevenue) || 0) + (Number(reportStats.freelanceEarnings) || 0) + (Number(overnight.blogIncome) || 0);
+        const totalExpenses = (Number(reportStats.carPurchaseCosts) || 0) + (Number(reportStats.repairCosts) || 0) +
+          (Number(reportStats.travelCosts) || 0) + (Number(reportStats.carrierCosts) || 0) + (Number(reportStats.fuelCosts) || 0) +
+          (Number(reportStats.coffeeCosts) || 0) + (Number(reportStats.fineCosts) || 0) + (Number(overnight.totalExpenses) || 0);
         const netDayProfit = totalIncome - totalExpenses;
 
         if (overnight.rent > 0) {
@@ -20767,10 +20847,8 @@
         }
 
         // Обработка дорожных событий и прибытия автовозов (Этап 3A / 4)
-        const nextD = (playerRef.current?.day || player.day || 1) + 1;
         const currentDeliveries = deliveriesRef.current || deliveries || [];
-        const currentGarage = garageRef.current || garage || [];
-        const transitResult = processCarrierTransitNight(currentDeliveries, currentGarage, player, nextD);
+        const transitResult = processCarrierTransitNight(currentDeliveries, garageAfterReserved, player, nextD);
 
         // Запись транзитных финансовых операций (выплаты КАСКО / штрафы ДПС)
         if (Array.isArray(transitResult.bankRecords) && transitResult.bankRecords.length > 0) {
@@ -20795,7 +20873,7 @@
 
         // Обновление состояния игрока
         const finalNetFlow = overnight.netFlow + (transitResult.cashDelta || 0) - (detailingResult.totalCost || 0);
-        const cashAfterNight = (Number(playerRef.current?.cash ?? player.cash) || 0) + finalNetFlow;
+        const cashAfterNight = (Number(playerRef.current?.cash ?? player.cash) || 0) + finalNetFlow + reservedSaleProceeds;
         const nightShortfall = Math.max(0, -cashAfterNight);
         if (nightShortfall > 0) {
           showPush(
@@ -20805,17 +20883,28 @@
         }
         setPlayer(prev => {
           const prevCash = Number(prev.cash) || 0;
-          const cashAfter = prevCash + finalNetFlow;
+          const cashAfter = prevCash + finalNetFlow + reservedSaleProceeds;
           const shortfall = Math.max(0, -cashAfter);
           return {
             ...prev,
             cash: Math.max(0, cashAfter),
             debt: (Number(prev.debt) || 0) + shortfall,
             rentDebtDays: shortfall > 0 ? (Number(prev.rentDebtDays) || 0) + 1 : 0,
+            totalProfit: (Number(prev.totalProfit) || 0) + reservedSaleProfit,
+            soldCount: (Number(prev.soldCount) || 0) + dueReservedSales.length,
+            bestDealProfit: Math.max(Number(prev.bestDealProfit) || 0, reservedBestProfit),
+            rep: Math.min(5.0, (Number(prev.rep) || 5.0) + 0.1 * dueReservedSales.length),
             energy: BALANCE_CONFIG.ENERGY.BASE_MAX,
             coffeeCountToday: 0,
             energyDrinksToday: 0
           };
+        });
+        dueReservedSales.forEach(sale => {
+          addBankRecord('income', `Выкуп забронированного авто: ${sale.car.fullName} (${sale.car.reservedBuyer || 'покупатель'})`, sale.saleBankPart, 'car_sale');
+          if ((Number(sale.accounting.eggBonus) || 0) > 0) {
+            addBankRecord('income', `Продажа ништяка: ${sale.car.easterEgg?.title || 'ништяк'}`, sale.accounting.eggBonus, 'other');
+          }
+          showPush('🎉 БРОНЬ ЗАКРЫТА!', `${sale.car.reservedBuyer || 'Покупатель'} забрал «${sale.car.fullName}», доплатив остаток ${(Number(sale.accounting.finalPayment) || 0).toLocaleString('ru-RU')} ₽!`);
         });
 
         // 1. Обновление гаража (разгрузка прибывших авто, повреждения ЛКП, ночной детейлинг и переоценка)
@@ -20866,8 +20955,8 @@
           income: Math.round(totalIncome + transitIncome),
           expenses: Math.round(totalExpenses + detailingCost + transitExpense),
           profit: Math.round(netDayProfit + transitDelta - detailingCost),
-          cars_sold: Number(dailyStats.carsSold) || 0,
-          cars_bought: Number(dailyStats.carsBought) || 0
+          cars_sold: Number(reportStats.carsSold) || 0,
+          cars_bought: Number(reportStats.carsBought) || 0
         });
 
         // Открытие подробного чека перекупа
@@ -20875,7 +20964,7 @@
           isOpen: true,
           day: player.day,
           overnight,
-          stats: { ...dailyStats },
+          stats: { ...reportStats },
           summary: {
             totalIncome: totalIncome + transitIncome,
             totalExpenses: totalExpenses + detailingCost + transitExpense,
@@ -20994,24 +21083,9 @@
           }
         }, 60);
 
-        // 2.5. Разрешение броней: покупатель забирает авто за вычетом задатка
+        // 2.5. Брони закрываются в handleNightTransition до расчёта отчёта за сутки;
+        // здесь повторно деньги/статистику не начисляем.
         const nextDayNum = nextD;
-        const reservedToSell = (garageRef.current || garage || []).filter(car => car.reservedDeposit && car.reservedDay && car.reservedDay < nextDayNum);
-        if (reservedToSell.length > 0) {
-          const totalFinal = reservedToSell.reduce((sum, car) => sum + Math.max(0, (car.reservedOffer || car.currentValue) - car.reservedDeposit), 0);
-          setGarage(prev => (prev || []).filter(car => !reservedToSell.some(sold => sold.id === car.id)));
-          setPlayer(p => ({
-            ...p,
-            cash: p.cash + totalFinal,
-            soldCount: (p.soldCount || 0) + reservedToSell.length,
-            rep: Math.min(5.0, p.rep + 0.1 * reservedToSell.length)
-          }));
-          reservedToSell.forEach(car => {
-            const finalPayment = roundPrice(Math.max(0, (car.reservedOffer || car.currentValue) - car.reservedDeposit));
-            addBankRecord('income', `Выкуп забронированного авто: ${car.fullName} (${car.reservedBuyer})`, finalPayment, 'car_sale');
-            showPush('🎉 БРОНЬ ЗАКРЫТА!', `${car.reservedBuyer} забрал «${car.fullName}», доплатив остаток ${finalPayment.toLocaleString('ru-RU')} ₽!`);
-          });
-        }
 
 
         // 2.7. Списание аренды СВХ в порту (3 000 ₽ / день за каждое авто на складе)
@@ -24893,12 +24967,18 @@
           return;
         }
         const scrapPrice = Math.max(8000, Math.round(car.currentValue * 0.30));
+        const scrapAccounting = getSaleAccounting(car, scrapPrice, { eggBonus: 0 });
+        const scrapDeal = makeSaleDealRecord(car, scrapAccounting, scrapPrice);
 
         sfx.playCash();
         setPlayer(p => ({
           ...p,
-          cash: p.cash + scrapPrice
+          cash: (Number(p.cash) || 0) + scrapPrice,
+          soldCount: (Number(p.soldCount) || 0) + 1,
+          totalProfit: (Number(p.totalProfit) || 0) + scrapDeal.profit,
+          bestDealProfit: Math.max(Number(p.bestDealProfit) || 0, scrapDeal.profit)
         }));
+        setDailyStats(prev => appendSaleToDailyStats(prev, scrapDeal));
         addBankRecord('income', `Сдача на авторазборку: ${car.fullName}`, scrapPrice, 'car_sale');
         car.isSold = true;
         setDeliveries(prev => prev.filter(d => d.carId !== car.id));
@@ -24953,6 +25033,30 @@
 
         dismissIncomingCall();
         showPush('🤝 ЗАДАТОК ПРИНЯТ!', `Получено ${depositAmount.toLocaleString('ru-RU')} ₽! Машина снята с продажи и забронирована за ${buyer.name} до завтра.`);
+      };
+
+      const cancelBuyerReservation = (carId) => {
+        if (!tryAcquireActionLock(300)) return;
+        const targetCar = (garageRef.current || garage || []).find(c => c.id === carId);
+        const deposit = Math.max(0, Number(targetCar?.reservedDeposit) || 0);
+        if (!targetCar || deposit <= 0) return;
+        setPlayer(p => {
+          const charged = chargeCashOrDebt(p, deposit);
+          return { ...charged, rep: Math.max(1.0, (Number(charged.rep) || 5.0) - 0.05) };
+        });
+        addBankRecord('expense', `Возврат задатка покупателю за «${targetCar.fullName || targetCar.name || 'автомобиль'}»`, deposit, 'car_sale');
+        setGarage(prev => (prev || []).map(c => c.id === carId ? {
+          ...c,
+          reservedDeposit: 0,
+          reservedBuyer: null,
+          reservedBuyerType: null,
+          reservedOffer: null,
+          reservedDay: null,
+          isListed: false
+        } : c));
+        setIncomingCall(prev => (prev && prev.car?.id === carId ? null : prev));
+        showPush('Бронь отменена', `Задаток ${deposit.toLocaleString()} ₽ возвращён ${targetCar.reservedBuyer || 'покупателю'}. Автомобиль остался в гараже.`);
+        persistSoon(0);
       };
 
       const toggleListing = (carId) => {
@@ -25208,7 +25312,8 @@
 
       const payCarDeposit = (carId) => {
         if (!tryAcquireActionLock(350)) return;
-        const targetCar = marketCars.find(c => c.id === carId);
+        const livePlayer = playerRef.current || player;
+        const targetCar = (marketCarsRef.current || marketCars).find(c => c.id === carId);
         if (!targetCar) {
           showPush('Ошибка', 'Автомобиль не найден на рынке!');
           return;
@@ -25217,8 +25322,8 @@
           showPush('Уже забронирован', 'Задаток за этот автомобиль уже внесён!');
           return;
         }
-        const depositAmount = getRemoteDepositAmount(player);
-        if (player.cash < depositAmount) {
+        const depositAmount = getRemoteDepositAmount(livePlayer);
+        if ((Number(livePlayer.cash) || 0) < depositAmount) {
           showPush('Недостаточно средств', `На балансе нужно минимум ${depositAmount.toLocaleString()} ₽ для задатка.`);
           return;
         }
@@ -25230,7 +25335,8 @@
         setMarketCars(prev => prev.map(c => c.id === carId ? {
           ...c,
           isDepositPaid: true,
-          agreedPrice: Math.max(0, (c.agreedPrice || c.askingPrice) - depositAmount)
+          depositPaid: depositAmount,
+          agreedPrice: c.agreedPrice || c.askingPrice
         } : c));
 
         if (travelState?.inTransit) {
@@ -25238,6 +25344,34 @@
         }
         setTargetedCarId(carId);
         showPush(`Задаток ${depositAmount.toLocaleString()} ₽ внесён!`, `Бронь на ${targetCar.fullName} закреплена в П-Банке. Авто гарантированно защищено от перехвата перекупами!`);
+      };
+
+      const cancelCarDeposit = (carId) => {
+        if (!tryAcquireActionLock(300)) return;
+        const livePlayer = playerRef.current || player;
+        const targetCar = (marketCarsRef.current || marketCars).find(c => c.id === carId);
+        if (!targetCar || !targetCar.isDepositPaid) return;
+        const explicitDeposit = Number(targetCar.depositPaid) > 0 ? Number(targetCar.depositPaid) : 0;
+        const refund = explicitDeposit || getRemoteDepositAmount(livePlayer);
+        if (refund <= 0) return;
+        setPlayer(p => ({ ...p, cash: (Number(p.cash) || 0) + refund }));
+        addBankRecord('income', `Возврат удалённого задатка за авто: ${targetCar.fullName}`, refund, 'car_buy');
+        setMarketCars(prev => prev.map(c => {
+          if (c.id !== carId) return c;
+          const next = { ...c, isDepositPaid: false, depositPaid: 0 };
+          if (!explicitDeposit) {
+            // Старый формат: задаток уже был вычтен из agreedPrice — возвращаем прежнюю цену.
+            const restored = (Number(c.agreedPrice) || Number(c.askingPrice) || 0) + refund;
+            next.agreedPrice = Math.min(Number(c.askingPrice) || restored, restored);
+          }
+          return next;
+        }));
+        setTravelState(prev => {
+          if (!prev || !prev.isDepositPaid) return prev;
+          if (prev.targetedCarId === carId || !prev.targetedCarId) return { ...prev, isDepositPaid: false };
+          return prev;
+        });
+        showPush('Бронь отменена', `Удалённый задаток ${refund.toLocaleString()} ₽ возвращён. Автомобиль снова доступен для покупки.`);
       };
 
       const handleRemoteInspection = (car) => {
@@ -26566,7 +26700,9 @@
           showPush('Машина уже продана!', 'Это объявление больше не актуально.');
           return;
         }
-        const finalPrice = activeCar.agreedPrice || activeCar.askingPrice;
+        const purchaseTerms = getCarPurchaseTerms(activeCar, playerRef.current || player);
+        const finalPrice = purchaseTerms.finalPrice;
+        const totalPurchaseCost = purchaseTerms.totalCost;
         const dealEnergyCost = BALANCE_CONFIG.getActionEnergyCost('MAKE_DEAL', player.mastery);
         if ((player.energy || 0) < dealEnergyCost) {
           if (sfx?.playBuzzer) sfx.playBuzzer();
@@ -26606,7 +26742,7 @@
         sfx.playCash();
         const defaultCustomPrice = (activeCar?.id === 'car_tutorial_cheburek' && Number(activeCar?.askingPrice) > 0)
           ? roundPrice(Number(activeCar.askingPrice))
-          : roundPrice(finalPrice * (1 + getMaxMarkupForTier(activeCar.tier, player.level, 2) / 100));
+          : roundPrice(totalPurchaseCost * (1 + getMaxMarkupForTier(activeCar.tier, player.level, 2) / 100));
 
         const { homeBranchId } = getHomeBranchInfo(player);
         const bought = withLogisticsDefaults({
@@ -26614,7 +26750,7 @@
           pricingModel: 2,
           isOwned: true,
           boughtDay: player.day,
-          buyPrice: finalPrice,
+          buyPrice: totalPurchaseCost,
           currentValue: activeCar.marketValue,
           customSellingPrice: defaultCustomPrice,
           currentCity: activeCar.city,
@@ -26653,7 +26789,7 @@
           ...prev,
           energySpent: prev.energySpent + dealEnergyCost,
           carsBought: prev.carsBought + 1,
-          carPurchaseCosts: prev.carPurchaseCosts + (tutorialActive ? 0 : finalPrice)
+          carPurchaseCosts: prev.carPurchaseCosts + (tutorialActive ? 0 : totalPurchaseCost)
         }));
         if (dealEnergyCost > 0) {
           logEnergyTransaction({
@@ -26869,24 +27005,9 @@
         setDeliveries(prev => prev.filter(d => d.carId !== targetCarId));
         setGarage(prev => prev.filter(c => c.id !== targetCarId));
         setIncomingCall(null);
-
-        try {
-          const raw = localStorage.getItem(SAVE_KEY);
-          if (raw) {
-            const data = JSON.parse(raw);
-            if (data && data.player) {
-              data.player.cash = (Number(data.player.cash) || 0) + finalPrice;
-              data.player.totalProfit = (Number(data.player.totalProfit) || 0) + totalDealProfit;
-              data.player.soldCount = (Number(data.player.soldCount) || 0) + 1;
-              if (Array.isArray(data.garage)) {
-                data.garage = data.garage.filter(c => c.id !== targetCarId);
-              }
-              localStorage.setItem(SAVE_KEY, JSON.stringify(data));
-            }
-          }
-        } catch (e) {
-          console.warn('Ошибка сохранения сделки в localStorage:', e);
-        }
+        // Сохраняем через штатный безопасный механизм после коммита React-состояний;
+        // прямой доступ к SAVE_KEY в обход backup/readback не используется.
+        persistSoon(0);
 
         checkAchievements('first_deal');
         if (car.mods?.checkTaped) checkAchievements('blue_tape_master');
@@ -26936,7 +27057,11 @@
           });
         }
 
-        showPush('🎉 МАШИНА ПРОДАНА!', `Сделка закрыта! Получено ${finalPrice.toLocaleString()} ₽ (Навар: +${totalDealProfit.toLocaleString()} ₽)!`);
+        if (totalDealProfit >= 0) {
+          showPush('🎉 МАШИНА ПРОДАНА!', `Сделка закрыта! Получено ${finalPrice.toLocaleString()} ₽ (Навар: +${totalDealProfit.toLocaleString()} ₽)!`);
+        } else {
+          showPush('🎉 МАШИНА ПРОДАНА!', `Сделка закрыта! Получено ${finalPrice.toLocaleString()} ₽ (Убыток: ${totalDealProfit.toLocaleString()} ₽)!`);
+        }
       };
 
       const filteredBankHistory = useMemo(() => {
@@ -27111,7 +27236,7 @@
         const offer = Math.max(1000, Math.min(contract.budget, targetPrice));
         const profit = offer - baseCost;
         const totalIncome = offer + contractReward;
-        const contractProfit = Math.max(0, profit) + contractReward;
+        const contractProfit = profit + contractReward;
         const contractDeal = {
           carName: car.fullName,
           profit: contractProfit,
@@ -27127,6 +27252,7 @@
           totalProfit: p.totalProfit + contractProfit,
           soldCount: (p.soldCount || 0) + 1,
           contractsCompleted: (p.contractsCompleted || 0) + 1,
+          bestDealProfit: Math.max(Number(p.bestDealProfit) || 0, contractProfit),
           rep: Math.min(5.0, p.rep + (profit >= 0 ? 0.12 : 0.03))
         }));
         car.isSold = true;
@@ -30529,7 +30655,7 @@
                           <div className="text-[9px] text-slate-500">Продано</div>
                         </div>
                         <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 min-w-0">
-                          <div className="text-sm font-black text-emerald-400 mono whitespace-nowrap" title={`+${player.totalProfit.toLocaleString('ru-RU')} ₽`}>+{settings.compactNumbers ? formatCompactNumber(player.totalProfit) : player.totalProfit.toLocaleString('ru-RU')}</div>
+                          <div className={`text-sm font-black mono whitespace-nowrap ${(Number(player.totalProfit) || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`} title={`${(Number(player.totalProfit) || 0) > 0 ? '+' : ''}${(Number(player.totalProfit) || 0).toLocaleString('ru-RU')} ₽`}>{(Number(player.totalProfit) || 0) > 0 ? '+' : ''}{settings.compactNumbers ? formatCompactNumber(Number(player.totalProfit) || 0) : (Number(player.totalProfit) || 0).toLocaleString('ru-RU')}</div>
                           <div className="text-[9px] text-slate-500">Прибыль ₽</div>
                         </div>
                         <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800">
@@ -31078,9 +31204,19 @@
                                           <span className="text-[10px]">Задаток</span>
                                         </button>
                                       ) : (
-                                        <span className="px-2 py-1 bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 rounded-lg text-[10px] font-bold flex items-center gap-1">
-                                          <i className="fa-solid fa-shield-halved text-emerald-400"></i> Бронь
-                                        </span>
+                                        <>
+                                          <span className="px-2 py-1 bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 rounded-lg text-[10px] font-bold flex items-center gap-1">
+                                            <i className="fa-solid fa-shield-halved text-emerald-400"></i> Бронь
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() => cancelCarDeposit(car.id)}
+                                            title="Отменить бронь и вернуть удалённый задаток"
+                                            className="px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 rounded-lg text-[10px] font-bold active:scale-95 transition"
+                                          >
+                                            Отменить
+                                          </button>
+                                        </>
                                       )}
                                       <button
                                         onClick={() => {
@@ -31627,6 +31763,14 @@
                               <div className="px-3 py-2 bg-emerald-950/90 border border-emerald-500/60 text-emerald-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shrink-0">
                                 <i className="fa-solid fa-shield-halved text-emerald-400"></i>
                                 <span>🛡️ Задаток {getRemoteDepositAmount(player).toLocaleString()} ₽ внесён</span>
+                                <button
+                                  type="button"
+                                  onClick={() => cancelCarDeposit(activeCar.id)}
+                                  title="Отменить бронь и вернуть удалённый задаток"
+                                  className="ml-1 px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 text-[10px] font-bold active:scale-95 transition"
+                                >
+                                  Отменить
+                                </button>
                               </div>
                             ) : (
                               <button
@@ -33117,9 +33261,19 @@
                             </div>
                           )}
                           {targetCar.reservedDeposit && (
-                            <div className="bg-sky-500 text-white text-[9px] font-black uppercase px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
-                              <i className="fa-solid fa-lock"></i> Бронь: {targetCar.reservedBuyer} ({targetCar.reservedDeposit.toLocaleString()} ₽)
-                            </div>
+                            <>
+                              <div className="bg-sky-500 text-white text-[9px] font-black uppercase px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
+                                <i className="fa-solid fa-lock"></i> Бронь: {targetCar.reservedBuyer} ({targetCar.reservedDeposit.toLocaleString()} ₽)
+                              </div>
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); cancelBuyerReservation(targetCar.id); }}
+                                title="Отменить бронь и вернуть задаток покупателю"
+                                className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 text-[9px] font-bold active:scale-95 transition"
+                              >
+                                Вернуть задаток
+                              </button>
+                            </>
                           )}
                           {(targetCar.mods?.hasWheels || targetCar.mods?.hasSub || targetCar.mods?.hasCoolPlate) && (
                             <div className="bg-amber-500 text-slate-950 text-[9px] font-black uppercase px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
@@ -36199,7 +36353,7 @@
                       <div className="text-2xl font-black text-white font-mono bank-balance">{player.cash.toLocaleString()} ₽</div>
                       <div className="text-[10px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-800">
                         <span>Прибыль со сделок и ремонта:</span>
-                        <strong className="text-sky-400 font-mono bank-profit">+{(Number(player.totalProfit) || 0).toLocaleString()} ₽</strong>
+                        <strong className={`font-mono bank-profit ${(Number(player.totalProfit) || 0) >= 0 ? 'text-sky-400' : 'text-rose-400'}`}>{(Number(player.totalProfit) || 0) > 0 ? '+' : ''}{(Number(player.totalProfit) || 0).toLocaleString()} ₽</strong>
                       </div>
                     </div>
 
@@ -39660,14 +39814,20 @@
                           onClick={() => {
                             if (isActionLocked) return;
                             setIsActionLocked(true);
+                            const portAccounting = getSaleAccounting(wonCar, sellPrice, { eggBonus: 0 });
+                            const portDeal = makeSaleDealRecord(wonCar, portAccounting, sellPrice);
                             setPlayer(prevPlayer => {
                               const currentCash = prevPlayer.cash ?? prevPlayer.balance ?? 0;
                               return {
                                 ...prevPlayer,
                                 cash: currentCash + sellPrice,
-                                balance: currentCash + sellPrice
+                                balance: currentCash + sellPrice,
+                                soldCount: (Number(prevPlayer.soldCount) || 0) + 1,
+                                totalProfit: (Number(prevPlayer.totalProfit) || 0) + portDeal.profit,
+                                bestDealProfit: Math.max(Number(prevPlayer.bestDealProfit) || 0, portDeal.profit)
                               };
                             });
+                            setDailyStats(prev => appendSaleToDailyStats(prev, portDeal));
                             addBankRecord('income', `Сдача в порту: ${wonCar.fullName || wonCar.name}`, sellPrice, 'car_sale');
                             sfx.playCash?.();
                             showPush('Продано перекупам!', `Машина сдана перекупам в порту за ${sellPrice.toLocaleString()} ₽ наличными!`);
@@ -40239,11 +40399,11 @@
                           <span className="font-mono text-white font-bold">{dealShareModal.sellPrice.toLocaleString()} ₽</span>
                         </div>
                         <div className="pt-2 border-t border-slate-800 flex justify-between items-center">
-                          <span className="text-xs font-bold text-amber-300 uppercase tracking-wider">Чистый навар:</span>
-                          <span className="font-mono text-base font-black text-emerald-400">+{dealShareModal.profit.toLocaleString()} ₽</span>
+                          <span className="text-xs font-bold text-amber-300 uppercase tracking-wider">{dealShareModal.profit >= 0 ? 'Чистый навар:' : 'Убыток:'}</span>
+                          <span className={`font-mono text-base font-black ${dealShareModal.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{dealShareModal.profit > 0 ? '+' : ''}{dealShareModal.profit.toLocaleString()} ₽</span>
                         </div>
-                        <div className="text-[10px] font-mono text-emerald-400/90 text-right">
-                          Маржа: +{dealShareModal.marginPct}%
+                        <div className={`text-[10px] font-mono text-right ${dealShareModal.marginPct >= 0 ? 'text-emerald-400/90' : 'text-rose-400/90'}`}>
+                          Маржа: {dealShareModal.marginPct > 0 ? '+' : ''}{dealShareModal.marginPct}%
                         </div>
                         {dealShareModal.eggBonus > 0 && (
                           <div className="text-[10px] font-mono text-emerald-400/70 text-right">
@@ -40585,8 +40745,8 @@
                         <span className="font-black text-amber-400 uppercase tracking-wider flex items-center gap-1">
                           <i className="fa-solid fa-trophy"></i> Сделка дня
                         </span>
-                        <span className="font-mono font-bold text-emerald-400">
-                          +{dailyReportModal.stats.bestDeal.profit.toLocaleString()} ₽
+                        <span className={`font-mono font-bold ${dailyReportModal.stats.bestDeal.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                          {dailyReportModal.stats.bestDeal.profit > 0 ? '+' : ''}{dailyReportModal.stats.bestDeal.profit.toLocaleString()} ₽
                         </span>
                       </div>
                       <div className="text-xs font-bold text-white truncate">
