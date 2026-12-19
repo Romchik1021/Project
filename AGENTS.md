@@ -254,6 +254,14 @@ cd android
 - Ночные обязательства в сне (`handleNightTransition`) и в переезде через полночь (`advanceTravelTime`) используют одни и те же `BALANCE_CONFIG.calculateOvernightDeductions`, `processCarrierTransitNight`, `processBranchDetailingNight`, `getReservedSalesForNight` и `getSvhStorageDailyCost`; претензии покупателей считаются через `getScandalPenalty`/`splitDueScandals`. В `nextDay()` аренда СВХ больше не списывается повторно; она входит в отчёт/сводку ночи и общий cash/debt.
 - `getStarterPerkKey()`/`getStarterPerkAllocated()` определяют бесплатный стартовый ранг по `specialization` (с legacy-фоллбэком); `getSkillResetRefund(player)` = потраченные SP − 1 стартовый ранг. `resetPerks()` сохраняет этот ранг и возвращает ровно `getSkillResetRefund` очков; UI показывает то же число. Старые сейвы с уже открытыми навыками считают стартовый ранг через те же helper'ы.
 
+### Аудит этапа 5 (факты)
+
+- Бронь: `canPerformCarAction` запрещает `listing`/`buyer_call` при `reservedDeposit`; `triggerBuyerCallForCar` перечитывает авто из живого гаража, `acceptIncomingCallFinal` считает по `targetCar`, `acceptBuyerDeposit` проверяет `offersDeposit` и живой объект. Заблокированный лот не принимает задаток и не выпадает из ротации, если задаток уже внесён.
+- Гаражный аукцион: в гараж копируется `isSold:false`; результат с неполученным авто не стирается крестиком и переоткрывается через `openGarageAuction`. Ночной детейлинг учитывает `equipment.garageTier`, пишет `repairSpent` и синхронизирует цену, полирует только `scratch` с толщиной <180 мкм.
+- `media_star` больше не удаляется из `unlockedAchievements` при падении подписчиков; `phoenix_car` проверяет `car.mods.elmCleared/checkTaped`. `splitDueScandals` дедуплицирует по `scandal.id` (fallback — carName+dueDay+problem+buyer). Выкуп брони в ночном переезде даёт +0.1 репутации.
+- Контейнеры: второй бокс не продлевает кулдаун на 8-й день; активный `sequential_turns` возобновляется при повторном открытии терминала; завершение награды не теряется через ✕ или полный гараж. `sendChatMessage` принимает число без контекста только как всю сумму сообщения, проценты — только с триггером скидки, «не согласен» не считается согласием.
+- Завершённая, но не забранная награда стартового квеста не скрывается при уровне ≥3; кнопка «Скрыть» для неё не показывается.
+
 ### Компрессометр (мини-игра; только бюджетный класс)
 
 - Входы: `runCompressionTest` (осмотр) и `runWorkbenchDefectInspection(carId, 'compression')` (гараж) → `openCompressionGame` → `CompressionGameModal` (полноэкранная модалка, iframe `srcdoc` из `<template id="compression-game-template">`). Общение с мини-игрой — только `postMessage` (`COMPRESSION_INIT`, `COMPRESSION_DRAFT`, `COMPRESSION_JUMPSTART_REQUEST`, `COMPRESSION_RESULT`).

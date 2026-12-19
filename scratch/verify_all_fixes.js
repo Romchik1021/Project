@@ -163,7 +163,7 @@ check('Логистика: амнистия учитывает входящие'
 // ─────────────────────────── Экономика ───────────────────────────
 check('Рынок: порог заморозки по уровню', () => has('function calculateDealExposure(car, sellingPrice, baseCost, playerLevel = 1)') && has('function getListingLeadDays(car, playerLevel = 1, homeCluster = \'\', deterministic = false)') && has('exposure.isFrozen'));
 check('Гараж: нижняя граница цены', () => has('Math.max(parsed, analysis.minSellFloor)'));
-check('Рынок: брони не выпадают из ротации', () => has('!c.isBlocked && !c.isDepositPaid'));
+check('Рынок: брони не выпадают из ротации', () => has('c.isDepositPaid || (!c.isBlocked && Math.random() > 0.20)'));
 check('Опыт: начисление от актуального состояния', () => has('(Number(p.xp) || 0) + amount'));
 check('Достижения: опыт через addXP', () => has('if (xpBonus > 0) addXP(xpBonus);'));
 

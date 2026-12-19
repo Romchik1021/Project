@@ -4944,7 +4944,7 @@ function splitDueScandals(scandals, nextDayNum) {
   const seenScandalKeys = /* @__PURE__ */ new Set();
   snapshot.forEach((scandal) => {
     if (scandal.dueDay <= nextDayNum) {
-      const claimKey = `${scandal.carName || ""}|${scandal.dueDay || ""}`;
+      const claimKey = scandal.id !== void 0 && scandal.id !== null ? `id:${scandal.id}` : `${scandal.carName || ""}|${scandal.dueDay || ""}|${scandal.problem || ""}|${scandal.buyerName || ""}`;
       if (!seenScandalKeys.has(claimKey)) {
         seenScandalKeys.add(claimKey);
         dueScandals.push(scandal);
@@ -9606,7 +9606,7 @@ function canPerformCarAction(car, player, actionType, travelState = null) {
   if (actionType === "view") {
     return { allowed: true, reason: null };
   }
-  if (car.reservedDeposit && ["contract_deal", "part_out", "scrap"].includes(actionType)) {
+  if (car.reservedDeposit && ["contract_deal", "part_out", "scrap", "listing", "buyer_call"].includes(actionType)) {
     return {
       allowed: false,
       reason: "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0437\u0430\u0431\u0440\u043E\u043D\u0438\u0440\u043E\u0432\u0430\u043D \u0437\u0430\u0434\u0430\u0442\u043A\u043E\u043C. \u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u0432\u044B\u043A\u0443\u043F\u0430, \u043E\u0442\u043C\u0435\u043D\u0438\u0442\u0435 \u0431\u0440\u043E\u043D\u044C \u0438\u043B\u0438 \u0432\u0435\u0440\u043D\u0438\u0442\u0435 \u0437\u0430\u0434\u0430\u0442\u043E\u043A."
@@ -10063,7 +10063,7 @@ function processBranchDetailingNight(branches, garage, player) {
     if (branchCars.length === 0) return;
     for (const car of branchCars) {
       const parts = car.bodyParts || (typeof getCarBodyParts === "function" ? getCarBodyParts(car) : {});
-      const scratchedPartKey = Object.keys(parts).find((k) => parts[k]?.status === "scratch");
+      const scratchedPartKey = Object.keys(parts).find((k) => parts[k]?.status === "scratch" && (Number(parts[k]?.thickness) || 0) < 180);
       if (scratchedPartKey) {
         const carValue = Math.max(
           1e4,
@@ -10104,6 +10104,11 @@ function processBranchDetailingNight(branches, garage, player) {
           car.knownDefects = (car.knownDefects || []).filter((d) => d !== scratchedPartKey);
           car.condition = Math.min(100, (car.condition || 80) + 8);
           car.isDetailed = true;
+          car.repairSpent = (Number(car.repairSpent) || 0) + jobCost;
+          if (typeof syncCarPriceAfterRepair === "function") {
+            const syncedCar = syncCarPriceAfterRepair(car, Number(player?.level) || 1);
+            if (syncedCar && typeof syncedCar === "object") Object.assign(car, syncedCar);
+          }
           if (typeof getCarMarketEstimate === "function") {
             car.currentValue = getCarMarketEstimate(car).estimate;
           }
@@ -15153,6 +15158,11 @@ function App() {
       return;
     }
     setShowExtraIncomeModal(false), typeof setIncomeTab === "function" && setIncomeTab("freelance");
+    if (!canStartNewVoyage && containerAuction.phase === "sequential_turns" && Array.isArray(containerAuction.queue) && containerAuction.queue.length > 0 && Array.isArray(containerAuction.containers) && containerAuction.containers.length > 0) {
+      setContainerAuction((prev) => ({ ...prev, isOpen: true, travelPromptModal: false }));
+      sfx.playTap?.();
+      return;
+    }
     initContainerAuctionRound(targetManifest, canStartNewVoyage);
     sfx.playTap?.();
   }
@@ -15556,6 +15566,13 @@ function App() {
       showPush("\u0423\u0440\u043E\u0432\u0435\u043D\u044C \u0437\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D \u{1F512}", "\u0410\u0443\u043A\u0446\u0438\u043E\u043D \u0431\u0440\u043E\u0448\u0435\u043D\u043D\u044B\u0445 \u0433\u0430\u0440\u0430\u0436\u0435\u0439 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u0441 5-\u0433\u043E \u0443\u0440\u043E\u0432\u043D\u044F, \u043A\u043E\u0433\u0434\u0430 \u0443 \u0432\u0430\u0441 \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u044B\u0439 \u043A\u0430\u043F\u0438\u0442\u0430\u043B \u0438 \u043E\u043F\u044B\u0442 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430!");
       return;
     }
+    if (garageAuctionResult?.car) {
+      setShowExtraIncomeModal(false), typeof setIncomeTab === "function" && setIncomeTab("freelance");
+      setGarageAuctionModal(true);
+      setGarageAuctionStep("result");
+      setIsActionLocked(false);
+      return;
+    }
     const todayCount = garageAuctionDaily.day === player.day ? garageAuctionDaily.count || 0 : 0;
     if (todayCount >= 1) {
       showPush("\u{1F6AB} \u0414\u043D\u0435\u0432\u043D\u043E\u0439 \u043B\u0438\u043C\u0438\u0442", "\u0421\u0435\u0433\u043E\u0434\u043D\u044F \u0432\u044B \u0443\u0436\u0435 \u0432\u0441\u043A\u0440\u044B\u043B\u0438 \u0437\u0430\u0431\u0440\u043E\u0448\u0435\u043D\u043D\u044B\u0439 \u0433\u0430\u0440\u0430\u0436. \u0412\u043E\u0437\u0432\u0440\u0430\u0449\u0430\u0439\u0442\u0435\u0441\u044C \u0437\u0430\u0432\u0442\u0440\u0430!");
@@ -15813,7 +15830,7 @@ function App() {
       showPush("\u{1F381} \u0411\u043E\u043D\u0443\u0441 \u0438\u0437 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0430!", `\u0412 \u0431\u0430\u0433\u0430\u0436\u043D\u0438\u043A\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \xAB${car.trunkLoot.name}\xBB \u0441\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C\u044E +${car.trunkLoot.value.toLocaleString()} \u20BD!`);
     }
     const { homeBranchId } = getHomeBranchInfo(player);
-    const ownedCar = withLogisticsDefaults({ ...car, isOwned: true, pricingModel: car.pricingModel ?? 2, boughtDay: player.day, buyPrice: Number(car.buyPrice || car.price || car.askingPrice || 0) }, player, homeBranchId, branches);
+    const ownedCar = withLogisticsDefaults({ ...car, isSold: false, isOwned: true, pricingModel: car.pricingModel ?? 2, boughtDay: player.day, buyPrice: Number(car.buyPrice || car.price || car.askingPrice || 0) }, player, homeBranchId, branches);
     setSelectedGarageCarId(ownedCar.id);
     setGarage((prev) => [...prev, ownedCar]);
     registerCollectedCar(ownedCar);
@@ -17171,10 +17188,7 @@ function App() {
         const p = JSON.parse(saved);
         if (p.player) {
           const isRegistered = Boolean(p.player.name && p.player.name.trim().length > 0 && p.player.hasCompletedIntro);
-          let sanitizedAchievements = p.player.unlockedAchievements || [];
-          if ((p.player.subscribers || 0) < 1e3) {
-            sanitizedAchievements = sanitizedAchievements.filter((id) => id !== "media_star");
-          }
+          const sanitizedAchievements = p.player.unlockedAchievements || [];
           setPlayer((prev) => ({
             ...prev,
             ...p.player,
@@ -17494,8 +17508,8 @@ function App() {
     const currentGarage = garageRef.current;
     if (!currentGarage || currentGarage.length === 0) return;
     const currentPlayer = playerRef.current || player;
-    const rawListed = specificCar ? [specificCar] : currentGarage.filter((c) => c.isListed);
-    const listed = rawListed.filter((c) => c && canPerformCarAction(c, currentPlayer, "buyer_call").allowed);
+    const rawListed = specificCar ? currentGarage.filter((c) => c && c.id === specificCar.id) : currentGarage.filter((c) => c.isListed);
+    const listed = rawListed.filter((c) => c && c.isListed && !c.isSold && !c.reservedDeposit && canPerformCarAction(c, currentPlayer, "buyer_call").allowed);
     if (!listed || listed.length === 0) return;
     const targetList = listed;
     if (!targetList || targetList.length === 0) return;
@@ -18064,7 +18078,7 @@ function App() {
       summary.incidents.push(...transit.incidents || []);
       summary.arrived.push(...transit.arrivingDeliveries || []);
       const cashAfterTransit = cashNow + overnight.netFlow + (Number(transit.cashDelta) || 0);
-      const detailing = processBranchDetailingNight(currentBranches, transit.finalGarage || currentGarage, { cash: cashAfterTransit });
+      const detailing = processBranchDetailingNight(currentBranches, transit.finalGarage || currentGarage, { cash: cashAfterTransit, equipment: lp.equipment || {}, level: Number(lp.level) || 1 });
       (detailing.bankRecords || []).forEach((rec) => addBankRecord(rec.type, rec.desc, rec.amount, rec.category || "repairs"));
       summary.detailingCost += Number(detailing.totalCost) || 0;
       summary.detailingActions.push(...detailing.detailingActions || []);
@@ -18099,7 +18113,7 @@ function App() {
       minute: dayMinutes % 60,
       cash: cashNow,
       debt: debtNow,
-      rep: repNow,
+      rep: Math.min(5, repNow + 0.1 * summary.reservedSold),
       totalProfit: (Number(p.totalProfit) || 0) + summary.reservedProfit,
       soldCount: (Number(p.soldCount) || 0) + summary.reservedSold,
       bestDealProfit: Math.max(Number(p.bestDealProfit) || 0, reservedBestProfit)
@@ -18186,7 +18200,7 @@ function App() {
     const detailingResult = processBranchDetailingNight(
       branchesRef.current || branches,
       transitResult.finalGarage,
-      { cash: postTransitCash }
+      { cash: postTransitCash, equipment: (playerRef.current || player).equipment || {}, level: Number((playerRef.current || player).level) || 1 }
     );
     if (Array.isArray(detailingResult.bankRecords) && detailingResult.bankRecords.length > 0) {
       detailingResult.bankRecords.forEach((rec) => {
@@ -18374,11 +18388,15 @@ function App() {
       if (containerAuction.eventActive && (isExpired || isLimitReached)) {
         activeNow = false;
         if (isLimitReached) {
-          setPlayer((p) => ({
-            ...p,
-            containerCooldownUntilDay: Math.max(p.containerCooldownUntilDay || 0, nextD + 7),
-            lastContainerAuctionDay: nextD
-          }));
+          setPlayer((p) => {
+            const existingUntil = Number(p.containerCooldownUntilDay) || 0;
+            if (existingUntil >= nextD + 6) return p;
+            return {
+              ...p,
+              containerCooldownUntilDay: Math.max(existingUntil, nextD + 7),
+              lastContainerAuctionDay: nextD
+            };
+          });
         }
         setContainerAuction((prev) => ({
           ...prev,
@@ -18444,7 +18462,7 @@ function App() {
     });
     setPendingScandals(remainingScandals);
     setMarketCars((prev) => {
-      let remaining = prev.filter((c) => !c.isBlocked && !c.isDepositPaid && Math.random() > 0.2);
+      let remaining = prev.filter((c) => c.isDepositPaid || !c.isBlocked && Math.random() > 0.2);
       const localBudgetCars = remaining.filter((c) => c.city === player.currentCity && c.tier === "budget");
       const needBudget = Math.max(0, 3 - localBudgetCars.length);
       for (let i = 0; i < needBudget; i++) {
@@ -21555,15 +21573,16 @@ function App() {
   const acceptBuyerDeposit = () => {
     if (!tryAcquireActionLock(400)) return;
     if (!incomingCall || incomingCall.isEnded) return;
-    const currentCarPrice = incomingCall.car ? Number(incomingCall.car.customSellingPrice || incomingCall.car.askingPrice || incomingCall.car.currentValue) || 1e5 : 1e5;
-    const fallbackDeposit = Math.max(1e4, Math.round(currentCarPrice * 0.05 / 1e3) * 1e3);
-    const depositAmount = incomingCall.depositAmount || fallbackDeposit;
-    const { car, buyer, currentOffer } = incomingCall;
-    const targetCar = garageRef.current.find((c) => c.id === car.id);
-    if (!targetCar) {
+    if (incomingCall.offersDeposit !== true) return;
+    const { buyer, currentOffer } = incomingCall;
+    const targetCar = (garageRef.current || garage || []).find((c) => c.id === incomingCall.car?.id);
+    if (!targetCar || targetCar.isSold) {
       setIncomingCall(null);
       return;
     }
+    const currentCarPrice = Number(targetCar.customSellingPrice || targetCar.askingPrice || targetCar.currentValue) || 1e5;
+    const fallbackDeposit = Math.max(1e4, Math.round(currentCarPrice * 0.05 / 1e3) * 1e3);
+    const depositAmount = incomingCall.depositAmount || fallbackDeposit;
     const actionCheck = canPerformCarAction(targetCar, playerRef.current || player, "buyer_call");
     if (!actionCheck.allowed) {
       showPush("\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E", actionCheck.reason || "\u041C\u0430\u0448\u0438\u043D\u0430 \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u0441\u044F \u0432 \u043F\u0443\u0442\u0438, \u043F\u0440\u043E\u0434\u0430\u0436\u0430 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430");
@@ -21576,9 +21595,9 @@ function App() {
       cash: p.cash + depositAmount,
       rep: Math.min(5, p.rep + 0.05)
     }));
-    addBankRecord("income", `\u0417\u0430\u0434\u0430\u0442\u043E\u043A \u0437\u0430 \u0431\u0440\u043E\u043D\u044C \xAB${car.fullName}\xBB \u043E\u0442 ${buyer.name}`, depositAmount, "car_sale");
+    addBankRecord("income", `\u0417\u0430\u0434\u0430\u0442\u043E\u043A \u0437\u0430 \u0431\u0440\u043E\u043D\u044C \xAB${targetCar.fullName}\xBB \u043E\u0442 ${buyer.name}`, depositAmount, "car_sale");
     setGarage((prev) => prev.map((c) => {
-      if (c.id === car.id) {
+      if (c.id === targetCar.id) {
         return {
           ...c,
           isListed: false,
@@ -21862,6 +21881,10 @@ function App() {
     const targetCar = (marketCarsRef.current || marketCars).find((c) => c.id === carId);
     if (!targetCar) {
       showPush("\u041E\u0448\u0438\u0431\u043A\u0430", "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \u043D\u0430 \u0440\u044B\u043D\u043A\u0435!");
+      return;
+    }
+    if (targetCar.isBlocked) {
+      showPush("\u041F\u0440\u043E\u0434\u0430\u0432\u0435\u0446 \u0437\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043B \u043B\u043E\u0442", "\u042D\u0442\u043E\u0442 \u043F\u0440\u043E\u0434\u0430\u0432\u0435\u0446 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0432\u0435\u0434\u0451\u0442 \u0434\u0438\u0430\u043B\u043E\u0433 \u2014 \u0437\u0430\u0434\u0430\u0442\u043E\u043A \u043F\u043E \u043B\u043E\u0442\u0443 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D.");
       return;
     }
     if (targetCar.isDepositPaid) {
@@ -22674,15 +22697,17 @@ function App() {
       const isDefectArgSend = Boolean(defectArgKey) && activeCar?.id !== "car_tutorial_cheburek";
       if (isDefectArgSend) newPatience -= 1;
       const lowerText = text.toLowerCase();
-      const isDealAgree = lowerText.includes("\u043F\u043E \u0440\u0443\u043A\u0430\u043C") || lowerText.includes("\u043E\u0444\u043E\u0440\u043C\u043B\u044F\u0435\u043C") || lowerText.includes("\u0434\u043E\u0433\u043E\u0432\u043E\u0440\u0438\u043B\u0438\u0441\u044C") || lowerText.includes("\u0441\u043E\u0433\u043B\u0430\u0441\u0435\u043D") || lowerText.includes("\u0437\u0430\u0431\u0438\u0440\u0430\u044E \u0437\u0430 \u043F\u043E\u043B\u043D\u0443\u044E");
+      const isDealAgree = lowerText.includes("\u043F\u043E \u0440\u0443\u043A\u0430\u043C") || lowerText.includes("\u043E\u0444\u043E\u0440\u043C\u043B\u044F\u0435\u043C") || lowerText.includes("\u0434\u043E\u0433\u043E\u0432\u043E\u0440\u0438\u043B\u0438\u0441\u044C") || lowerText.includes("\u0441\u043E\u0433\u043B\u0430\u0441\u0435\u043D") && !/не\s+согласен/.test(lowerText) || lowerText.includes("\u0437\u0430\u0431\u0438\u0440\u0430\u044E \u0437\u0430 \u043F\u043E\u043B\u043D\u0443\u044E");
       const discountMatch = text.match(/(?:скинь|скинуть|скидка|уступи|сбрось|минус|-)\s*(\d[\d\s]*\d|\d+)/i);
       const parsedDiscount = discountMatch ? parseInt(discountMatch[1].replace(/\s+/g, ""), 10) : null;
       const offerMatch = text.match(/(?:заберу за|дам|предлагаю|цена|за)\s*(\d[\d\s]*\d|\d+)/i);
       const parsedOffer = offerMatch ? parseInt(offerMatch[1].replace(/\s+/g, ""), 10) : null;
-      const generalNumMatch = text.match(/(\d[\d\s]{2,}\d|\d{4,})/);
+      const numericOnlyOffer = /^\s*\d[\d\s]*(?:₽|руб\.?|тыс\.?)?\s*[!?.]*\s*$/i.test(text);
+      const generalNumMatch = numericOnlyOffer ? text.match(/(\d[\d\s]*\d|\d+)/) : null;
       const parsedGeneralNum = generalNumMatch ? parseInt(generalNumMatch[0].replace(/\s+/g, ""), 10) : null;
       const pctMatch = text.match(/(\d+)%/);
       const parsedPct = pctMatch ? parseInt(pctMatch[1], 10) : null;
+      const pctIntent = /(?:скид|скинь|скинуть|уступ|минус|сброс|сбрось|дешевле)/i.test(lowerText);
       if (activeCar?.id === "car_tutorial_cheburek") {
         if (tutorialStep === "STEP_4_ARGUMENT") {
           if (!defectArgKey) {
@@ -22947,7 +22972,7 @@ function App() {
             reply = `\u041C\u0430\u0448\u0438\u043D\u0430 \u043D\u0435 \u0438\u0437 \u0441\u0430\u043B\u043E\u043D\u0430, \u043F\u043E \u043A\u0443\u0437\u043E\u0432\u0443 \u043A\u043E\u0441\u044F\u043A\u0438 \u0443\u0436\u0435 \u0443\u0447\u0442\u0435\u043D\u044B \u0432 \u0446\u0435\u043D\u0435! \u041C\u043E\u0439 \u043A\u0440\u0430\u0439: ${displayFloor.toLocaleString()} \u20BD.`;
           }
         }
-      } else if (parsedPct && parsedPct > 0) {
+      } else if (parsedPct && parsedPct > 0 && pctIntent) {
         const discountAmount = Math.round(updatedAgreedPrice * (parsedPct / 100));
         if (updatedAgreedPrice - discountAmount >= currentFloor) {
           updatedAgreedPrice = roundPrice(updatedAgreedPrice - discountAmount);
@@ -23194,13 +23219,14 @@ function App() {
   const acceptIncomingCallFinal = () => {
     if (!tryAcquireActionLock(400)) return;
     if (!incomingCall || incomingCall.isEnded) return;
-    const { car, buyer, currentOffer } = incomingCall;
-    const targetCarId = car.id;
+    const { buyer, currentOffer } = incomingCall;
+    const targetCarId = incomingCall.car?.id;
     const targetCar = garageRef.current.find((c) => c.id === targetCarId);
     if (!targetCar) {
       setIncomingCall(null);
       return;
     }
+    const car = targetCar;
     const actionCheck = canPerformCarAction(targetCar, playerRef.current || player, "buyer_call");
     if (!actionCheck.allowed) {
       showPush("\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E", actionCheck.reason || "\u041C\u0430\u0448\u0438\u043D\u0430 \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u0441\u044F \u0432 \u043F\u0443\u0442\u0438, \u043F\u0440\u043E\u0434\u0430\u0436\u0430 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430");
@@ -23351,7 +23377,7 @@ function App() {
     if (Object.values(car.paint || {}).some((microns) => microns > 800)) checkAchievements("not_beaten_not_painted");
     if (analysis.pct >= 15) completeStarterQuestStep(3);
     if (analysis.pct >= 25) checkAchievements("profit_max", analysis.pct);
-    if (analysis.pct >= 35 && car.hasRealRepair === true && !car.elmResetUsed && !car.checkTaped) checkAchievements("phoenix_car");
+    if (analysis.pct >= 35 && car.hasRealRepair === true && !car.mods?.elmCleared && !car.mods?.checkTaped) checkAchievements("phoenix_car");
     const isRareCar = Boolean(
       car.type === "jackpot" || car.type === "capsule" || car.isCapsule || car.isJackpot || car.rarity || car.specialTag || car.tier === "luxury" || car.tier === "sport" || car.category === "luxury" || car.category === "sport" || car.id && String(car.id).startsWith("capsule_") || ["Cheburek 2101", "AE86 Brueno", "5-line E34", "S-series W140", "Superia A80", "P40"].some((m) => car.fullName && car.fullName.includes(m))
     );
@@ -27525,7 +27551,7 @@ function App() {
           className: "fixed inset-0 z-30 bg-transparent",
           onClick: () => setActiveGarageDropdown(null)
         }
-      ), /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between px-1 mb-2.5 mt-1" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-sky-400" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-car" }), /* @__PURE__ */ React.createElement("span", null, "\u0410\u0412\u0422\u041E\u041F\u0410\u0420\u041A (", filtered.length, ")"))), !(player.hideStarterQuest || player.starterQuestCompleted || player.starterQuests?.rewardClaimed || (player.level || 1) >= 3) && /* @__PURE__ */ React.createElement("div", { className: `rounded-2xl p-3.5 space-y-3 shadow-lg border ${settings.theme === "light" ? "bg-amber-50 border-amber-200" : "bg-gradient-to-br from-amber-950/40 via-slate-900 to-slate-950 border-amber-500/50"}` }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-500 text-xs" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-graduation-cap" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: `text-xs font-black ${settings.theme === "light" ? "text-amber-950" : "text-amber-200"}` }, "\u041A\u0443\u0440\u0441 \u043C\u043E\u043B\u043E\u0434\u043E\u0433\u043E \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430"), /* @__PURE__ */ React.createElement("div", { className: `text-[10px] font-medium ${settings.theme === "light" ? "text-amber-800/80" : "text-amber-400/80"}` }, "\u0421\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0435 \u0448\u0430\u0433\u0438 \u0434\u043B\u044F \u043D\u043E\u0432\u0438\u0447\u043A\u0430"))), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement("span", { className: "px-2.5 py-1 rounded-xl bg-amber-500/20 text-amber-400 font-mono font-bold text-xs" }, "+5 000 \u20BD"), /* @__PURE__ */ React.createElement(
+      ), /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between px-1 mb-2.5 mt-1" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-sky-400" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-car" }), /* @__PURE__ */ React.createElement("span", null, "\u0410\u0412\u0422\u041E\u041F\u0410\u0420\u041A (", filtered.length, ")"))), !(player.hideStarterQuest || player.starterQuestCompleted || player.starterQuests?.rewardClaimed || (player.level || 1) >= 3 && !(player.starterQuests?.isCompleted || player.starterQuests?.step1Completed && player.starterQuests?.step2Completed && player.starterQuests?.step3Completed)) && /* @__PURE__ */ React.createElement("div", { className: `rounded-2xl p-3.5 space-y-3 shadow-lg border ${settings.theme === "light" ? "bg-amber-50 border-amber-200" : "bg-gradient-to-br from-amber-950/40 via-slate-900 to-slate-950 border-amber-500/50"}` }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-500 text-xs" }, /* @__PURE__ */ React.createElement("i", { className: "fa-solid fa-graduation-cap" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: `text-xs font-black ${settings.theme === "light" ? "text-amber-950" : "text-amber-200"}` }, "\u041A\u0443\u0440\u0441 \u043C\u043E\u043B\u043E\u0434\u043E\u0433\u043E \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430"), /* @__PURE__ */ React.createElement("div", { className: `text-[10px] font-medium ${settings.theme === "light" ? "text-amber-800/80" : "text-amber-400/80"}` }, "\u0421\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0435 \u0448\u0430\u0433\u0438 \u0434\u043B\u044F \u043D\u043E\u0432\u0438\u0447\u043A\u0430"))), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement("span", { className: "px-2.5 py-1 rounded-xl bg-amber-500/20 text-amber-400 font-mono font-bold text-xs" }, "+5 000 \u20BD"), !(player.starterQuests?.isCompleted || player.starterQuests?.step1Completed && player.starterQuests?.step2Completed && player.starterQuests?.step3Completed) && /* @__PURE__ */ React.createElement(
         "button",
         {
           type: "button",
@@ -29229,7 +29255,13 @@ function App() {
         "button",
         {
           type: "button",
-          onClick: () => setContainerReward(null),
+          onClick: () => {
+            if (isSold || isAlreadyInGarage) {
+              setContainerReward(null);
+              return;
+            }
+            showPush("\u041A\u043E\u043D\u0442\u0435\u0439\u043D\u0435\u0440 \u043D\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D", "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0437\u0430\u0431\u0435\u0440\u0438\u0442\u0435 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0432 \u0433\u0430\u0440\u0430\u0436 \u0438\u043B\u0438 \u043F\u0440\u043E\u0434\u0430\u0439\u0442\u0435 \u0435\u0433\u043E \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430\u043C \u0432 \u043F\u043E\u0440\u0442\u0443.");
+          },
           className: "w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-xs font-bold transition"
         },
         "\u2715"
@@ -29302,6 +29334,10 @@ function App() {
         {
           type: "button",
           onClick: () => {
+            if (!isSold && !isAlreadyInGarage && isGarageFull) {
+              showPush("\u0413\u0430\u0440\u0430\u0436 \u043F\u043E\u043B\u043E\u043D!", "\u041E\u0441\u0432\u043E\u0431\u043E\u0434\u0438\u0442\u0435 \u043C\u0435\u0441\u0442\u043E \u0438\u043B\u0438 \u0441\u0434\u0430\u0439\u0442\u0435 \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430\u043C \u0432 \u043F\u043E\u0440\u0442\u0443.");
+              return;
+            }
             if (!isSold && !isAlreadyInGarage && !isGarageFull) {
               const carWithLogistics = withLogisticsDefaults({ ...wonCar, isOwned: true }, player, claimBranchId);
               setGarage((g) => {
@@ -29375,7 +29411,7 @@ function App() {
       {
         onClick: () => {
           setGarageAuctionModal(false);
-          setGarageAuctionResult(null);
+          if (!garageAuctionResult?.car) setGarageAuctionResult(null);
           setIsActionLocked(false);
         },
         className: "w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-xs active:scale-95 transition"

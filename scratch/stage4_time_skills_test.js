@@ -242,7 +242,7 @@ function ok(name, cond, extra = '') {
   ok('travel handler: бонусы и штрафы списаны из банка', state.bank.some(r => r.desc.includes('Аренда СВХ')) && state.bank.some(r => r.category === 'car_sale' && r.amount === 190000) && state.bank.some(r => r.desc.includes('Штраф / претензия') && r.amount === 30000), JSON.stringify(state.bank));
   ok('travel handler: забронированная машина выкуплена и удалена из гаража', state.garage.length === 1 && state.garage[0].id === 'normal-1', JSON.stringify(state.garage.map(c => c.id)));
   ok('travel handler: summary заполнен для UI', summary.nights === 1 && summary.startDay === 1 && summary.endDay === 2 && summary.svhRent === 3000 && summary.reservedSold === 1 && summary.reservedProceeds === 190000 && summary.reservedProfit === 50000 && summary.scandalFines === 30000 && summary.scandalCount === 1, JSON.stringify(summary));
-  ok('travel handler: player totals обновлены', state.player.totalProfit === 50000 && state.player.soldCount === 1 && state.player.bestDealProfit === 50000 && Math.abs(state.player.rep - 3.2) < 1e-9, JSON.stringify({ totalProfit: state.player.totalProfit, soldCount: state.player.soldCount, rep: state.player.rep }));
+  ok('travel handler: player totals обновлены', state.player.totalProfit === 50000 && state.player.soldCount === 1 && state.player.bestDealProfit === 50000 && Math.abs(state.player.rep - 3.3) < 1e-9, JSON.stringify({ totalProfit: state.player.totalProfit, soldCount: state.player.soldCount, rep: state.player.rep }));
   ok('travel handler: претензия удалена из очереди', state.pendingScandals.length === 0, JSON.stringify(state.pendingScandals));
 }
 
