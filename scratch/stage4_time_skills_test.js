@@ -180,14 +180,14 @@ function ok(name, cond, extra = '') {
   const resetEnd = html.indexOf('      const currentTheme =', resetStart);
   const reset = html.slice(resetStart, resetEnd);
   ok('skills handler: сброс использует getStarterPerkKey/getSkillResetRefund', reset.includes('getStarterPerkKey(') && reset.includes('getSkillResetRefund('));
-  ok('skills handler: сохраняет бесплатный стартовый ранг и очищает остальные', reset.includes('nextPerks[starterKey] = 1') && reset.includes('Object.fromEntries(Object.keys(p.perks || {}).map(key => [key, 0]))'));
+  ok('skills handler: сохраняет бесплатный стартовый ранг и очищает остальные', reset.includes('nextPerks[pStarterKey] = 1') && reset.includes('Object.fromEntries(Object.keys(p.perks || {}).map(key => [key, 0]))'));
   ok('skills handler: стоимость сброса подтверждается до списания', reset.includes('if ((Number(livePlayer.cash) || 0) < resetCost)') && reset.includes('cash: (Number(p.cash) || 0) - resetCost'));
   ok('skills UI: кнопка показывает фактический возврат, а не полный spent', html.includes('getSkillResetRefund(player) > 0') && html.includes('вернуть {getSkillResetRefund(player)} очк.'));
   ok('skills loader: старые сейвы считают стартовый ранг через общий helper', html.includes('getStarterPerkAllocated(loadedPerks, loadedSpec)') && html.includes('getStarterPerkAllocated(parsedSave.player.perks, parsedSave.player.specialization)'));
   const buyStart = html.indexOf('      const upgradePerk = (perkKey) => {');
   const buyEnd = html.indexOf('      const resetPerks = () => {', buyStart);
   const buy = html.slice(buyStart, buyEnd);
-  ok('skills purchase: ранг проверяется/стоимость списывается/уровень сохраняется в perks', buy.includes('getSkillRankCost(cur + 1)') && buy.includes('skillPoints: p.skillPoints - rankCost') && buy.includes('perks: { ...p.perks, [perkKey]: nextLevel }'));
+  ok('skills purchase: ранг проверяется/стоимость списывается/уровень сохраняется в perks', buy.includes('getSkillRankCost(cur + 1)') && buy.includes('pSp < rankCost') && buy.includes('skillPoints: pSp - rankCost') && buy.includes('perks: { ...p.perks, [perkKey]: nextLevel }'));
 }
 
 // 8. Динамический изолированный прогон реального advanceTravelTime с заглушками React/транзита.

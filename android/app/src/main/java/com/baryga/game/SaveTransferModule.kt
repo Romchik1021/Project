@@ -24,6 +24,8 @@ class SaveTransferModule(private val appContext: ReactApplicationContext) :
     private var exportPromise: Promise? = null
     private var exportText: String? = null
     private var importPromise: Promise? = null
+    private val isBusy: Boolean
+        get() = exportPromise != null || importPromise != null
 
     init {
         appContext.addActivityEventListener(this)
@@ -38,8 +40,8 @@ class SaveTransferModule(private val appContext: ReactApplicationContext) :
             promise.reject("no_activity", "Нет активного экрана приложения")
             return
         }
-        if (exportPromise != null) {
-            promise.reject("busy", "Сохранение уже открыто")
+        if (isBusy) {
+            promise.reject("busy", "Другая операция с файлом уже выполняется.")
             return
         }
 
@@ -74,8 +76,8 @@ class SaveTransferModule(private val appContext: ReactApplicationContext) :
             promise.reject("no_activity", "Нет активного экрана приложения")
             return
         }
-        if (importPromise != null) {
-            promise.reject("busy", "Выбор файла уже открыт")
+        if (isBusy) {
+            promise.reject("busy", "Другая операция с файлом уже выполняется.")
             return
         }
 

@@ -262,6 +262,13 @@ cd android
 - Контейнеры: второй бокс не продлевает кулдаун на 8-й день; активный `sequential_turns` возобновляется при повторном открытии терминала; завершение награды не теряется через ✕ или полный гараж. `sendChatMessage` принимает число без контекста только как всю сумму сообщения, проценты — только с триггером скидки, «не согласен» не считается согласием.
 - Завершённая, но не забранная награда стартового квеста не скрывается при уровне ≥3; кнопка «Скрыть» для неё не показывается.
 
+### Критические исправления этапа 5.1 (факты)
+
+- `buyEquipment`, `upgradePerk`, `resetPerks`, `refreshContracts`, `handleRepayLoan`, `claimCarFromSvh` держат `tryAcquireActionLock` и повторно проверяют инвариант в функциональном updater; побочные эффекты (банк/XP/награды) вынесены за updater. Подтверждение утилизации дополнительно защищено `car.isSold` и живым гаражом.
+- Звонки имеют `callId`; `incomingCallRef`, `incomingCallTimerRef`, `incomingCallCloseTimerRef`, `incomingCallSeqRef`, `nextCallScheduleTimerRef` синхронизируют один активный звонок. Активный звонок и турбо-вызов не перезаписываются; старый таймер 28с/2.5с проверяет `callId`; пропущенный таймер идёт через `dismissIncomingCall` и пишет `rejectedBuyers`; fallback исключает отклонённых; турбо-списание происходит только после успешного `triggerBuyerCallForCar`.
+- `claimCarFromSvh` проверяет домашний филиал и принудительно помещает авто в `homeBranchId/homeCityName` с `at_branch`, чистит дубликат и не добавляет авто дважды. `garageAuctionBox.isBotThinking` сбрасывается при инициализации; таймер ботов в ref; повторный старт/результат аукциона и повторный расчёт `resolveGarageOverflowChoice` заблокированы. Ветка `overflow_lock` остаётся недостижимой в текущем UI и намеренно не подключена.
+- Файловый мост: `saveFileTransferRef` в HTML и `saveTransferInFlightRef` в `App.tsx` не дают запустить второй SAF-диалог; отмена/ошибка/успех освобождают lock и возвращают понятный статус; нативный `SaveTransferModule.isBusy` общий для экспорта и импорта. Формат `.baryga` и схема сохранений не менялись.
+
 ### Компрессометр (мини-игра; только бюджетный класс)
 
 - Входы: `runCompressionTest` (осмотр) и `runWorkbenchDefectInspection(carId, 'compression')` (гараж) → `openCompressionGame` → `CompressionGameModal` (полноэкранная модалка, iframe `srcdoc` из `<template id="compression-game-template">`). Общение с мини-игрой — только `postMessage` (`COMPRESSION_INIT`, `COMPRESSION_DRAFT`, `COMPRESSION_JUMPSTART_REQUEST`, `COMPRESSION_RESULT`).

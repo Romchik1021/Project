@@ -319,11 +319,11 @@ check('Схема кузова не раскрывает незамеренны�
 check('Сводка кузова не врёт без замеров', () => lacks('probedCount > 0 || (car?.paint'));
 check('Гараж: нижние действия не в 3 колонки', () => has('grid grid-cols-2 gap-2') && has('col-span-2 h-12 px-3'));
 
-check('Реклама: звонки не идут во время ролика', () => has('adPausedRef.current') && has('if (adPausedRef.current) return;'));
+check('Реклама: звонки не идут во время ролика', () => has('adPausedRef.current') && has('if (adPausedRef.current) return false;'));
 check('Реклама: турбо закрывается после ролика', () => has("await requestRewardedAd('turbo')") && has('setTurboModalCar(null)'));
 
 check('Энергетик: дневной лимит в ref', () => has('energyDrinksTodayRef.current >= limit') && has('energyDrinksTodayRef.current += 1'));
-check('Реклама: звонки блокируются до закрытия', () => has('if (adPausedRef.current) return;'));
+check('Реклама: звонки блокируются до закрытия', () => has('if (adPausedRef.current) return false;'));
 
 check('Реклама: таймаут не 15 секунд', () => lacks("ad_timeout')), 15000") && has('300000'));
 

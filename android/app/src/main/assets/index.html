@@ -14446,23 +14446,34 @@ function App() {
   const handleTurboFallback = () => {
     if (!turboModalCar) return;
     const price = getTurboFallbackPrice(turboModalCar);
-    const actionCheck = canPerformCarAction(turboModalCar, playerRef.current || player, "buyer_call");
+    const livePlayer = playerRef.current || player;
+    const actionCheck = canPerformCarAction(turboModalCar, livePlayer, "buyer_call");
     if (!actionCheck.allowed) {
       showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E", actionCheck.reason || "\u041C\u0430\u0448\u0438\u043D\u0430 \u0441\u0435\u0439\u0447\u0430\u0441 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0434\u043B\u044F \u0437\u0432\u043E\u043D\u043A\u0430");
       return;
     }
-    if ((player.cash || 0) < price) {
+    if ((Number(livePlayer.cash) || 0) < price) {
       showPush("\u041D\u0435\u0442 \u0434\u0435\u043D\u0435\u0433", `\u0422\u0443\u0440\u0431\u043E-\u0437\u0432\u043E\u043D\u043E\u043A \u0431\u0435\u0437 \u0440\u0435\u043A\u043B\u0430\u043C\u044B \u0441\u0442\u043E\u0438\u0442 ${price.toLocaleString()} \u20BD.`);
       return;
     }
     if (!tryAcquireActionLock(700)) return;
     const target = turboModalCar;
-    setPlayer((prev) => ({ ...prev, cash: prev.cash - price }));
+    if (nextCallScheduleTimerRef.current) {
+      clearTimeout(nextCallScheduleTimerRef.current);
+      nextCallScheduleTimerRef.current = null;
+    }
     adPausedRef.current = false;
+    if (!triggerBuyerCallForCar(target)) {
+      showPush("\u041B\u0438\u043D\u0438\u044F \u0437\u0430\u043D\u044F\u0442\u0430", "\u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F \u0442\u0435\u043A\u0443\u0449\u0435\u0433\u043E \u0437\u0432\u043E\u043D\u043A\u0430 \u0438\u043B\u0438 \u0437\u0430\u043A\u0440\u043E\u0439\u0442\u0435 \u043E\u043A\u043D\u043E.");
+      return;
+    }
+    setPlayer((prev) => {
+      const cashNow = Number(prev.cash) || 0;
+      if (cashNow < price) return prev;
+      return { ...prev, cash: cashNow - price };
+    });
     setTurboModalCar(null);
     setTurboAdFailed(false);
-    sfx?.playPhoneRing?.();
-    triggerBuyerCallForCar(target);
     showPush("\u{1F525} \u0422\u0443\u0440\u0431\u043E-\u0437\u0432\u043E\u043D\u043E\u043A", `\u2212${price.toLocaleString()} \u20BD. \u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044C \u043D\u0430 \u043B\u0438\u043D\u0438\u0438!`);
   };
   const handleWatchAdForEnergy = async () => {
@@ -14637,7 +14648,7 @@ function App() {
   });
   const [garageAuctionBox, setGarageAuctionBox] = useState(() => {
     const box = readSaveSnapshotSafe()?.garageAuctionBox;
-    return box && typeof box === "object" ? box : null;
+    return box && typeof box === "object" ? { ...box, isBotThinking: false } : null;
   });
   const [garageAuctionResult, setGarageAuctionResult] = useState(() => {
     const result = readSaveSnapshotSafe()?.garageAuctionResult;
@@ -14844,7 +14855,7 @@ function App() {
     };
   }
   function handlePlayerAuctionBid(raiseAmount) {
-    if (!garageAuctionBox) return;
+    if (!garageAuctionBox || garageAuctionBox.isBotThinking) return;
     const newBid = garageAuctionBox.currentBid + raiseAmount;
     if (player.cash < newBid) {
       showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0434\u0435\u043D\u0435\u0433!", `\u0414\u043B\u044F \u0441\u0442\u0430\u0432\u043A\u0438 \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F ${newBid.toLocaleString()} \u20BD.`);
@@ -14863,7 +14874,9 @@ function App() {
       biddingLog: updatedLog,
       isBotThinking: true
     }));
-    setTimeout(() => {
+    if (garageAuctionBotTimerRef.current) clearTimeout(garageAuctionBotTimerRef.current);
+    garageAuctionBotTimerRef.current = setTimeout(() => {
+      garageAuctionBotTimerRef.current = null;
       setGarageAuctionBox((current) => {
         if (!current) return current;
         if (newBid >= current.buyoutPrice) {
@@ -14923,7 +14936,7 @@ function App() {
     }, 750);
   }
   function handlePassAuction() {
-    if (!garageAuctionBox) return;
+    if (!garageAuctionBox || garageAuctionBox.isBotThinking || garageAuctionStep !== "bid") return;
     sfx.playTap?.();
     if (garageAuctionBox.isPlayerLeading) {
       handleBuyAuctionBox(garageAuctionBox.currentBid);
@@ -15462,7 +15475,7 @@ function App() {
   const handleOpenAllRemaining = handleAutoRevealAllRemaining;
   function resolveGarageOverflowChoice(choice) {
     if (!tryAcquireActionLock(400)) return;
-    if (!containerAuction.wonCar) return;
+    if (containerAuction.phase !== "overflow_lock" || !containerAuction.wonCar) return;
     const car = containerAuction.wonCar;
     if (choice === "sell") {
       const instantCash = roundPrice(car.marketValue * 0.75);
@@ -15509,16 +15522,27 @@ function App() {
     }
   }
   function claimCarFromSvh(carId) {
+    if (!tryAcquireActionLock(400)) return;
     const curBranches = branchesRef.current || branches || {};
     const curGarage = garageRef.current || garage || [];
     const curDeliveries = deliveriesRef.current || deliveries || [];
     const curPlayer = playerRef.current || player;
-    const targetCity = curPlayer.homeCity || curPlayer.city || "\u041C\u043E\u0441\u043A\u0432\u0430";
-    if (!hasFreeGarageSlotForPurchase(curPlayer, curGarage, curBranches, targetCity, curDeliveries)) {
+    const { homeBranchId, homeCityName } = getHomeBranchInfo(curPlayer);
+    const svhCar = (curPlayer.svhStorage || []).find((c) => c.id === carId);
+    if (!svhCar) {
+      showPush("\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D", "\u041D\u0430 \u0441\u043A\u043B\u0430\u0434\u0435 \u0421\u0412\u0425 \u043D\u0435\u0442 \u044D\u0442\u043E\u0433\u043E \u0430\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044F.");
+      return;
+    }
+    if (curGarage.some((c) => c.id === carId)) {
+      setPlayer((p) => ({ ...p, svhStorage: (p.svhStorage || []).filter((c) => c.id !== carId) }));
+      showPush("\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u0443\u0436\u0435 \u0432 \u0433\u0430\u0440\u0430\u0436\u0435", `${svhCar.fullName || "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C"} \u0443\u0436\u0435 \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u0441\u044F \u0432 \u0432\u0430\u0448\u0435\u043C \u0433\u0430\u0440\u0430\u0436\u0435.`);
+      return;
+    }
+    if (!hasFreeGarageSlotForPurchase(curPlayer, curGarage, curBranches, homeCityName, curDeliveries)) {
       sfx.playBuzzer?.();
-      const targetBranchId = getBranchIdForCity(curBranches, targetCity) || getHomeBranchInfo(curPlayer).homeBranchId;
+      const targetBranchId = homeBranchId;
       const targetBranch = curBranches[targetBranchId];
-      const bCityName = targetBranch?.cityName || targetCity;
+      const bCityName = targetBranch?.cityName || homeCityName;
       const cap = targetBranch?.capacity || curPlayer?.garageCapacity || 2;
       const occ = getBranchOccupancy(curGarage, targetBranchId, curBranches);
       const incomingCount = (curDeliveries || []).filter((d) => d.toBranchId === targetBranchId && d.status === "in_carrier_delivery").length;
@@ -15526,15 +15550,21 @@ function App() {
       showPush("\u0413\u0430\u0440\u0430\u0436 \u043F\u043E\u043B\u043E\u043D!", `\u0412 \u0444\u0438\u043B\u0438\u0430\u043B\u0435 \u0433. ${bCityName} \u0437\u0430\u043D\u044F\u0442\u043E ${occText} \u043C\u0435\u0441\u0442. \u041E\u0441\u0432\u043E\u0431\u043E\u0434\u0438\u0442\u0435 \u0441\u043B\u043E\u0442 \u0438\u043B\u0438 \u0440\u0430\u0441\u0448\u0438\u0440\u044C\u0442\u0435 \u0444\u0438\u043B\u0438\u0430\u043B.`);
       return;
     }
-    const svhCar = (player.svhStorage || []).find((c) => c.id === carId);
-    if (!svhCar) return;
-    setPlayer((p) => ({
-      ...p,
-      svhStorage: (p.svhStorage || []).filter((c) => c.id !== carId)
-    }));
-    const { homeBranchId } = getHomeBranchInfo(player);
-    const carWithLogistics = withLogisticsDefaults({ ...svhCar, pricingModel: svhCar.pricingModel ?? 2 }, player, homeBranchId, branches);
-    setGarage((g) => [...g, carWithLogistics]);
+    const carWithLogistics = withLogisticsDefaults({
+      ...svhCar,
+      currentCity: homeCityName,
+      city: homeCityName,
+      branchId: homeBranchId,
+      logisticsStatus: "at_branch",
+      isOwned: true,
+      isSold: false,
+      pricingModel: svhCar.pricingModel ?? 2
+    }, curPlayer, homeBranchId, curBranches);
+    setPlayer((p) => {
+      if (!(p.svhStorage || []).some((c) => c.id === carId)) return p;
+      return { ...p, svhStorage: (p.svhStorage || []).filter((c) => c.id !== carId) };
+    });
+    setGarage((g) => g.some((c) => c.id === carId) ? g : [...g, carWithLogistics]);
     setSelectedGarageCarId(svhCar.id);
     sfx.playCash?.();
     showPush("\u0414\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E \u0441 \u0421\u0412\u0425!", `${svhCar.fullName} \u0443\u0441\u043F\u0435\u0448\u043D\u043E \u043F\u0435\u0440\u0435\u0432\u0435\u0437\u0435\u043D \u0441 \u043F\u043E\u0440\u0442\u043E\u0432\u043E\u0433\u043E \u0441\u043A\u043B\u0430\u0434\u0430 \u0432 \u0432\u0430\u0448 \u0433\u0430\u0440\u0430\u0436!`);
@@ -15589,6 +15619,7 @@ function App() {
     setGarageAuctionModal(true);
   }
   function handleBuyAuctionBox(price) {
+    if (!garageAuctionBox || garageAuctionStep !== "bid" || garageAuctionBox.isBotThinking) return;
     const auctioneerRank = player.perks?.auctioneer || 0;
     const discountPct = auctioneerRank * 0.05;
     const finalPrice = Math.max(1e4, roundPrice(price * (1 - discountPct)));
@@ -15597,8 +15628,13 @@ function App() {
       return;
     }
     if (!tryAcquireActionLock(400)) return;
-    const auctionEnergy = BALANCE_CONFIG.getActionEnergyCost("AUCTION_BOX", player.mastery);
-    if ((player.energy || 0) < auctionEnergy) {
+    const livePlayer = playerRef.current || player;
+    if ((Number(livePlayer.cash) || 0) < finalPrice) {
+      showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0434\u0435\u043D\u0435\u0433!", `\u041D\u0430 \u0432\u044B\u043A\u0443\u043F \u0431\u043E\u043A\u0441\u0430 \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F ${finalPrice.toLocaleString()} \u20BD.`);
+      return;
+    }
+    const auctionEnergy = BALANCE_CONFIG.getActionEnergyCost("AUCTION_BOX", livePlayer.mastery);
+    if ((livePlayer.energy || 0) < auctionEnergy) {
       if (sfx?.playBuzzer) sfx.playBuzzer();
       setExhaustionModal({
         isOpen: true,
@@ -16678,6 +16714,7 @@ function App() {
   const achievementClaimedRef = useRef(/* @__PURE__ */ new Set());
   const lastSavedPayloadRef = useRef("");
   const saveWriteSuspendedRef = useRef(false);
+  const saveFileTransferRef = useRef(false);
   const bankRecordSeqRef = useRef(0);
   const [incomingCall, setIncomingCall] = useState(null);
   const [turboModalCar, setTurboModalCar] = useState(null);
@@ -16852,28 +16889,40 @@ function App() {
     }
   }, [garage, canUseAd]);
   const incomingCallTimerRef = useRef(null);
+  const incomingCallCloseTimerRef = useRef(null);
   const nextCallScheduleTimerRef = useRef(null);
-  const dismissIncomingCall = useCallback(() => {
+  const incomingCallRef = useRef(null);
+  const incomingCallSeqRef = useRef(0);
+  const garageAuctionBotTimerRef = useRef(null);
+  incomingCallRef.current = incomingCall;
+  const dismissIncomingCall = useCallback((expectedCallId = null) => {
+    const current = incomingCallRef.current;
+    if (expectedCallId !== null && current && current.callId !== expectedCallId) return false;
     sfx.stopRev?.();
     sfx.stopRingtone?.();
     if (incomingCallTimerRef.current) {
       clearTimeout(incomingCallTimerRef.current);
       incomingCallTimerRef.current = null;
     }
-    setIncomingCall((prev) => {
-      if (prev && !prev.isAnswered) {
-        const carName = prev.car?.fullName || "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C";
-        const buyerName = prev.buyer?.name || "\u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044C";
-        const offerStr = prev.currentOffer ? `${prev.currentOffer.toLocaleString()} \u20BD` : "\u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0446\u0435\u043D\u044B";
-        if (prev.car?.id && prev.buyer?.name) {
-          const remember = (c) => c.id === prev.car.id ? { ...c, rejectedBuyers: [...(Array.isArray(c.rejectedBuyers) ? c.rejectedBuyers : []).filter((n) => n !== prev.buyer.name), prev.buyer.name].slice(-5) } : c;
-          setMarketCars((prevCars) => (prevCars || []).map(remember));
-          setGarage((prevGarage) => (prevGarage || []).map(remember));
-        }
-        showPush("\u{1F4DE} \u041F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u043D\u044B\u0439 \u0432\u044B\u0437\u043E\u0432", `${buyerName} \u0437\u0432\u043E\u043D\u0438\u043B \u043F\u043E \u0430\u0432\u0442\u043E \xAB${carName}\xBB. \u041F\u0440\u0435\u0434\u043B\u0430\u0433\u0430\u043B: ${offerStr}.`, true);
+    if (incomingCallCloseTimerRef.current) {
+      clearTimeout(incomingCallCloseTimerRef.current);
+      incomingCallCloseTimerRef.current = null;
+    }
+    if (expectedCallId !== null && current && current.callId !== expectedCallId) return false;
+    if (current && !current.isAnswered) {
+      const carName = current.car?.fullName || "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C";
+      const buyerName = current.buyer?.name || "\u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044C";
+      const offerStr = current.currentOffer ? `${current.currentOffer.toLocaleString()} \u20BD` : "\u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0446\u0435\u043D\u044B";
+      if (current.car?.id && current.buyer?.name) {
+        const remember = (c) => c.id === current.car.id ? { ...c, rejectedBuyers: [...(Array.isArray(c.rejectedBuyers) ? c.rejectedBuyers : []).filter((n) => n !== current.buyer.name), current.buyer.name].slice(-5) } : c;
+        setMarketCars((prevCars) => (prevCars || []).map(remember));
+        setGarage((prevGarage) => (prevGarage || []).map(remember));
       }
-      return null;
-    });
+      showPush("\u{1F4DE} \u041F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u043D\u044B\u0439 \u0432\u044B\u0437\u043E\u0432", `${buyerName} \u0437\u0432\u043E\u043D\u0438\u043B \u043F\u043E \u0430\u0432\u0442\u043E \xAB${carName}\xBB. \u041F\u0440\u0435\u0434\u043B\u0430\u0433\u0430\u043B: ${offerStr}.`, true);
+    }
+    incomingCallRef.current = null;
+    setIncomingCall(null);
+    return true;
   }, []);
   const handleAnswerIncomingCall = useCallback(() => {
     if (!incomingCall) return;
@@ -16998,7 +17047,9 @@ function App() {
   }, [paintGame?.running, paintGame?.step]);
   useEffect(() => () => {
     if (incomingCallTimerRef.current) clearTimeout(incomingCallTimerRef.current);
+    if (incomingCallCloseTimerRef.current) clearTimeout(incomingCallCloseTimerRef.current);
     if (nextCallScheduleTimerRef.current) clearTimeout(nextCallScheduleTimerRef.current);
+    if (garageAuctionBotTimerRef.current) clearTimeout(garageAuctionBotTimerRef.current);
   }, []);
   const selectEndgameGoal = (id) => {
     if (player.level < 10) {
@@ -17502,17 +17553,18 @@ function App() {
     };
   }, [saveNow, player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries, containerAuction, containerReward, garageAuctionBox, garageAuctionStep, garageAuctionResult, garageAuctionDaily, dailyStats]);
   const triggerBuyerCallForCar = (specificCar = null) => {
-    if (adPausedRef.current) return;
+    if (adPausedRef.current) return false;
+    if (incomingCallRef.current) return false;
     const isBusyScreen = activeApp === "settings" || activeApp === "inspect" || Boolean(activeInspectingPart || paintGame || diagnosticGame) || Boolean(tutorialActive) || adPausedRef.current || !playerRef.current?.hasCompletedIntro;
-    if (isBusyScreen) return;
+    if (isBusyScreen) return false;
     const currentGarage = garageRef.current;
-    if (!currentGarage || currentGarage.length === 0) return;
+    if (!currentGarage || currentGarage.length === 0) return false;
     const currentPlayer = playerRef.current || player;
     const rawListed = specificCar ? currentGarage.filter((c) => c && c.id === specificCar.id) : currentGarage.filter((c) => c.isListed);
     const listed = rawListed.filter((c) => c && c.isListed && !c.isSold && !c.reservedDeposit && canPerformCarAction(c, currentPlayer, "buyer_call").allowed);
-    if (!listed || listed.length === 0) return;
+    if (!listed || listed.length === 0) return false;
     const targetList = listed;
-    if (!targetList || targetList.length === 0) return;
+    if (!targetList || targetList.length === 0) return false;
     const car = targetList[Math.floor(Math.random() * targetList.length)];
     const marketInfo = getCarMarketEstimate(car);
     const asking = car.customSellingPrice !== void 0 && car.customSellingPrice !== "" ? Number(car.customSellingPrice) : marketInfo.estimate;
@@ -17678,7 +17730,9 @@ function App() {
       if (b.requiresRwdOrAwd && car.drive !== "RWD" && car.drive !== "AWD") return false;
       return true;
     });
-    const pool = eligibleBuyers.length > 0 ? eligibleBuyers : buyerArchetypes.filter((b) => b.type === "reseller" || b.type === "pro");
+    const rejectedBuyers = Array.isArray(car.rejectedBuyers) ? car.rejectedBuyers : [];
+    const pool = eligibleBuyers.length > 0 ? eligibleBuyers : buyerArchetypes.filter((b) => (b.type === "reseller" || b.type === "pro") && !rejectedBuyers.includes(b.name));
+    if (pool.length === 0) return false;
     const selected = { ...pool[Math.floor(Math.random() * pool.length)] };
     const carConditionFactor = car.repairSpent > 0 || car.isOriginalServiced ? 1.04 : 0.98;
     const repFactor = 1 + (playerRef.current.reputation || 0) * 2e-3;
@@ -17713,7 +17767,9 @@ function App() {
     const depositAmount = Math.max(1e4, Math.round(currentCarPrice * 0.05 / 1e3) * 1e3);
     const offersDeposit = Math.random() < 0.35 && !car.reservedDeposit;
     sfx.playPhoneRing();
-    setIncomingCall({
+    const newCallId = `call_${Date.now()}_${++incomingCallSeqRef.current}`;
+    const newIncomingCall = {
+      callId: newCallId,
       car,
       buyer: selected,
       currentOffer: buyerOffer,
@@ -17726,20 +17782,25 @@ function App() {
         selected.greeting,
         ...offersDeposit ? [`\u{1F4AC} \xAB\u041A\u0441\u0442\u0430\u0442\u0438, \u0442\u0430\u0447\u043A\u0430 \u043E\u0447\u0435\u043D\u044C \u043D\u0440\u0430\u0432\u0438\u0442\u0441\u044F! \u0413\u043E\u0442\u043E\u0432 \u043F\u0435\u0440\u0435\u0432\u0435\u0441\u0442\u0438 ${depositAmount.toLocaleString()} \u20BD \u0437\u0430\u0434\u0430\u0442\u043A\u0430 \u043F\u0440\u044F\u043C\u043E \u0441\u0435\u0439\u0447\u0430\u0441 \u043D\u0430 \u041F-\u0411\u0430\u043D\u043A, \u0435\u0441\u043B\u0438 \u043F\u0440\u0438\u0434\u0435\u0440\u0436\u0438\u0448\u044C \u0434\u043E \u0437\u0430\u0432\u0442\u0440\u0430!\xBB`] : []
       ]
-    });
+    };
+    if (nextCallScheduleTimerRef.current) {
+      clearTimeout(nextCallScheduleTimerRef.current);
+      nextCallScheduleTimerRef.current = null;
+    }
+    if (incomingCallCloseTimerRef.current) {
+      clearTimeout(incomingCallCloseTimerRef.current);
+      incomingCallCloseTimerRef.current = null;
+    }
     if (incomingCallTimerRef.current) clearTimeout(incomingCallTimerRef.current);
+    incomingCallRef.current = newIncomingCall;
+    setIncomingCall(newIncomingCall);
     incomingCallTimerRef.current = setTimeout(() => {
-      setIncomingCall((prev) => {
-        if (prev && !prev.isAnswered) {
-          const carName = prev.car?.fullName || "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C";
-          const buyerName = prev.buyer?.name || "\u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044C";
-          const offerStr = prev.currentOffer ? `${prev.currentOffer.toLocaleString()} \u20BD` : "\u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0446\u0435\u043D\u044B";
-          showPush("\u{1F4DE} \u041F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u043D\u044B\u0439 \u0432\u044B\u0437\u043E\u0432", `${buyerName} \u0437\u0432\u043E\u043D\u0438\u043B \u043F\u043E \u0430\u0432\u0442\u043E \xAB${carName}\xBB. \u041F\u0440\u0435\u0434\u043B\u0430\u0433\u0430\u043B: ${offerStr}.`, true);
-          return null;
-        }
-        return prev;
-      });
+      incomingCallTimerRef.current = null;
+      const current = incomingCallRef.current;
+      if (!current || current.callId !== newCallId || current.isAnswered) return;
+      dismissIncomingCall(newCallId);
     }, 28e3);
+    return true;
   };
   const addBankRecord = (type, title, amount, category = "other") => {
     if (tutorialActiveRef.current) return;
@@ -18308,10 +18369,15 @@ function App() {
       clearTimeout(incomingCallTimerRef.current);
       incomingCallTimerRef.current = null;
     }
+    if (incomingCallCloseTimerRef.current) {
+      clearTimeout(incomingCallCloseTimerRef.current);
+      incomingCallCloseTimerRef.current = null;
+    }
     if (nextCallScheduleTimerRef.current) {
       clearTimeout(nextCallScheduleTimerRef.current);
       nextCallScheduleTimerRef.current = null;
     }
+    incomingCallRef.current = null;
     setIncomingCall(null);
     let emergencyGrant = 0;
     const emergencyGrantsUsed = Number(player.emergencyGrantsUsed) || 0;
@@ -18361,7 +18427,9 @@ function App() {
         farmCity: nextFarmCity
       };
     });
-    setTimeout(() => {
+    if (nextCallScheduleTimerRef.current) clearTimeout(nextCallScheduleTimerRef.current);
+    nextCallScheduleTimerRef.current = setTimeout(() => {
+      nextCallScheduleTimerRef.current = null;
       const callPlayer = playerRef.current || player;
       const liveGarage = garageRef.current || garage || [];
       const listedForCall = liveGarage.filter((car) => car && car.isListed && !car.isSold && !car.reservedDeposit);
@@ -18376,7 +18444,10 @@ function App() {
         const baseChance = Math.min(0.85, 0.35 + Math.max(0, pick.daysListed - pick.liveLeadDays) * 0.15);
         const callChance = Math.min(0.9, baseChance * pick.demandMod);
         if (Math.random() < callChance) {
-          setTimeout(() => triggerBuyerCallForCar(pick.car), 1200);
+          nextCallScheduleTimerRef.current = setTimeout(() => {
+            nextCallScheduleTimerRef.current = null;
+            triggerBuyerCallForCar(pick.car);
+          }, 1200);
         }
       }
     }, 60);
@@ -18672,10 +18743,25 @@ function App() {
     window.navHistory = navHistory;
     window.__gameToast = (message, type) => showPush(type === "warning" ? "\u041D\u0443\u0436\u0435\u043D \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442" : "\u0421\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A", message);
     window.__onSaveFileExported = (ok, message) => {
+      if (message === "\u0414\u0440\u0443\u0433\u0430\u044F \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u044F \u0441 \u0444\u0430\u0439\u043B\u043E\u043C \u0443\u0436\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u044F\u0435\u0442\u0441\u044F.") {
+        showPush("\u0424\u0430\u0439\u043B \u0443\u0436\u0435 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F", message);
+        return;
+      }
+      saveFileTransferRef.current = false;
       if (ok) showPush("\u0424\u0430\u0439\u043B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F", message || "\u0424\u0430\u0439\u043B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u0441\u043E\u0437\u0434\u0430\u043D.");
+      else if (message === "\u042D\u043A\u0441\u043F\u043E\u0440\u0442 \u043E\u0442\u043C\u0435\u043D\u0451\u043D.") showPush("\u042D\u043A\u0441\u043F\u043E\u0440\u0442 \u043E\u0442\u043C\u0435\u043D\u0451\u043D", "\u0424\u0430\u0439\u043B \u043D\u0435 \u0432\u044B\u0431\u0440\u0430\u043D \u2014 \u0442\u0435\u043A\u0443\u0449\u0435\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u043E.");
       else showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0444\u0430\u0439\u043B\u0430", message || "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0444\u0430\u0439\u043B.");
     };
     window.__onSaveFileImported = (contentBase64, filename, errorMessage) => {
+      if (errorMessage === "\u0414\u0440\u0443\u0433\u0430\u044F \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u044F \u0441 \u0444\u0430\u0439\u043B\u043E\u043C \u0443\u0436\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u044F\u0435\u0442\u0441\u044F.") {
+        showPush("\u0424\u0430\u0439\u043B \u0443\u0436\u0435 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F", errorMessage);
+        return;
+      }
+      saveFileTransferRef.current = false;
+      if (errorMessage === "\u0418\u043C\u043F\u043E\u0440\u0442 \u043E\u0442\u043C\u0435\u043D\u0451\u043D.") {
+        showPush("\u0418\u043C\u043F\u043E\u0440\u0442 \u043E\u0442\u043C\u0435\u043D\u0451\u043D", "\u0422\u0435\u043A\u0443\u0449\u0435\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u043E.");
+        return;
+      }
       if (!contentBase64) {
         showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0438\u043C\u043F\u043E\u0440\u0442\u0430", errorMessage || "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u044B\u0439 \u0444\u0430\u0439\u043B.");
         return;
@@ -18961,11 +19047,13 @@ function App() {
     );
   };
   const buyEquipment = (lineKey, targetTier, cost, minLvl, equipTitle) => {
-    if (player.level < minLvl) {
+    if (!tryAcquireActionLock(400)) return;
+    const livePlayer = playerRef.current || player;
+    if ((livePlayer.level || 1) < minLvl) {
       showPush("\u0423\u0440\u043E\u0432\u0435\u043D\u044C \u0437\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D", `\u0422\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F \u0434\u043E\u0441\u0442\u0438\u0447\u044C ${minLvl} \u0443\u0440\u043E\u0432\u043D\u044F!`);
       return;
     }
-    const currentTier = player.equipment?.[lineKey] || 0;
+    const currentTier = Number(livePlayer.equipment?.[lineKey]) || 0;
     if (targetTier <= currentTier) {
       showPush("\u0423\u0436\u0435 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E", "\u041D\u0435\u043B\u044C\u0437\u044F \u043A\u0443\u043F\u0438\u0442\u044C \u0442\u043E\u0442 \u0436\u0435 \u0438\u043B\u0438 \u0431\u043E\u043B\u0435\u0435 \u043D\u0438\u0437\u043A\u0438\u0439 \u0442\u0438\u0440 \u043E\u0431\u043E\u0440\u0443\u0434\u043E\u0432\u0430\u043D\u0438\u044F \u2014 \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C.");
       return;
@@ -18973,15 +19061,16 @@ function App() {
     const currentPrice = currentTier > 0 ? EQUIP_PRICES[lineKey]?.[currentTier] || 0 : 0;
     const tradeInCredit = Math.round(currentPrice * 0.5);
     const finalCost = Math.max(0, cost - tradeInCredit);
-    if (player.cash < finalCost) {
+    if ((Number(livePlayer.cash) || 0) < finalCost) {
       showPush("\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0434\u0435\u043D\u0435\u0433", `\u041D\u0443\u0436\u043D\u043E ${finalCost.toLocaleString()} \u20BD (\u0421 \u0443\u0447\u0435\u0442\u043E\u043C Trade-In)!`);
       return;
     }
     sfx.playCash();
-    const updatedEquip = { ...player.equipment || {}, [lineKey]: targetTier };
+    const updatedEquip = { ...livePlayer.equipment || {}, [lineKey]: targetTier };
     setPlayer((prevPlayer) => {
-      const currentCash = prevPlayer.cash ?? prevPlayer.balance ?? 0;
-      if (currentCash < finalCost) return prevPlayer;
+      const currentCash = Number(prevPlayer.cash ?? prevPlayer.balance ?? 0);
+      const prevTier = Number(prevPlayer.equipment?.[lineKey]) || 0;
+      if (prevTier !== currentTier || targetTier <= prevTier || currentCash < finalCost || (Number(prevPlayer.level) || 1) < minLvl) return prevPlayer;
       return {
         ...prevPlayer,
         cash: currentCash - finalCost,
@@ -21544,12 +21633,14 @@ function App() {
   };
   const confirmScrapCar = () => {
     const car = scrapTargetCar;
-    if (!car) return;
+    if (!car || car.isSold) return;
+    if (!(garageRef.current || garage || []).some((c) => c.id === car.id)) return;
     if (car.reservedDeposit) {
       setScrapTargetCar(null);
       showPush("\u0411\u0440\u043E\u043D\u044C", "\u0410\u0432\u0442\u043E\u043C\u043E\u0431\u0438\u043B\u044C \u043F\u043E\u0434 \u0437\u0430\u0434\u0430\u0442\u043A\u043E\u043C \u043D\u0435\u043B\u044C\u0437\u044F \u0441\u0434\u0430\u0442\u044C \u043D\u0430 \u0440\u0430\u0437\u0431\u043E\u0440\u043A\u0443: \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u043A\u0443\u043F\u0438\u0442\u0435 \u0431\u0440\u043E\u043D\u044C \u0438\u043B\u0438 \u043E\u0442\u043C\u0435\u043D\u0438\u0442\u0435 \u0435\u0451.");
       return;
     }
+    car.isSold = true;
     const scrapPrice = Math.max(8e3, Math.round(car.currentValue * 0.3));
     const scrapAccounting = getSaleAccounting(car, scrapPrice, { eggBonus: 0 });
     const scrapDeal = makeSaleDealRecord(car, scrapAccounting, scrapPrice);
@@ -21563,7 +21654,6 @@ function App() {
     }));
     setDailyStats((prev) => appendSaleToDailyStats(prev, scrapDeal));
     addBankRecord("income", `\u0421\u0434\u0430\u0447\u0430 \u043D\u0430 \u0430\u0432\u0442\u043E\u0440\u0430\u0437\u0431\u043E\u0440\u043A\u0443: ${car.fullName}`, scrapPrice, "car_sale");
-    car.isSold = true;
     setDeliveries((prev) => prev.filter((d) => d.carId !== car.id));
     setGarage((prev) => prev.filter((c) => c.id !== car.id));
     setGarageModalCarId(null);
@@ -21844,13 +21934,26 @@ function App() {
         setMarketCars((prevCars) => (prevCars || []).map(remember));
         setGarage((prevGarage) => (prevGarage || []).map(remember));
       }
-      setIncomingCall((prev) => ({
-        ...prev,
-        isEnded: true,
-        buyer: { ...prev.buyer, patience: 0 },
-        logs: [...prev.logs || [], reply, "\u274C \u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044C \u043F\u043E\u0442\u0435\u0440\u044F\u043B \u0438\u043D\u0442\u0435\u0440\u0435\u0441 \u0438 \u043F\u043E\u043B\u043E\u0436\u0438\u043B \u0442\u0440\u0443\u0431\u043A\u0443."]
-      }));
-      setTimeout(() => setIncomingCall(null), 2500);
+      const endedCallId = incomingCall.callId;
+      if (incomingCallTimerRef.current) {
+        clearTimeout(incomingCallTimerRef.current);
+        incomingCallTimerRef.current = null;
+      }
+      if (incomingCallCloseTimerRef.current) clearTimeout(incomingCallCloseTimerRef.current);
+      setIncomingCall((prev) => {
+        if (!prev || prev.callId !== endedCallId) return prev;
+        return {
+          ...prev,
+          isEnded: true,
+          buyer: { ...prev.buyer, patience: 0 },
+          logs: [...prev.logs || [], reply, "\u274C \u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044C \u043F\u043E\u0442\u0435\u0440\u044F\u043B \u0438\u043D\u0442\u0435\u0440\u0435\u0441 \u0438 \u043F\u043E\u043B\u043E\u0436\u0438\u043B \u0442\u0440\u0443\u0431\u043A\u0443."]
+        };
+      });
+      incomingCallCloseTimerRef.current = setTimeout(() => {
+        incomingCallCloseTimerRef.current = null;
+        if (incomingCallRef.current?.callId === endedCallId) incomingCallRef.current = null;
+        setIncomingCall((prev) => !prev || prev.callId !== endedCallId ? prev : null);
+      }, 2500);
       return;
     }
     let finalReply = reply;
@@ -23604,6 +23707,7 @@ function App() {
     showPush("\u041A\u043B\u0438\u0435\u043D\u0442 \u0437\u0430\u0431\u0440\u0430\u043B \u0430\u0432\u0442\u043E!", `${car.fullName}: ${offer.toLocaleString()} \u20BD + \u0433\u043E\u043D\u043E\u0440\u0430\u0440 ${contract.reward.toLocaleString()} \u20BD.`);
   };
   const refreshContracts = () => {
+    if (!tryAcquireActionLock(400)) return;
     const livePlayer = playerRef.current || player;
     const today = Number(livePlayer?.day) || 1;
     const usedToday = Number(livePlayer?.contractRerollDay) === today ? Number(livePlayer?.contractRerollCount) || 0 : 0;
@@ -23617,12 +23721,17 @@ function App() {
       return;
     }
     sfx.playTap();
-    setPlayer((p) => ({
-      ...p,
-      cash: Math.max(0, (Number(p.cash) || 0) - refreshCost),
-      contractRerollDay: today,
-      contractRerollCount: usedToday + 1
-    }));
+    setPlayer((p) => {
+      const pToday = Number(p.day) || 1;
+      const pUsed = Number(p.contractRerollDay) === pToday ? Number(p.contractRerollCount) || 0 : 0;
+      if (pToday !== today || pUsed !== usedToday || pUsed >= 2 || (Number(p.cash) || 0) < refreshCost) return p;
+      return {
+        ...p,
+        cash: Math.max(0, (Number(p.cash) || 0) - refreshCost),
+        contractRerollDay: pToday,
+        contractRerollCount: pUsed + 1
+      };
+    });
     addBankRecord("expense", "\u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u0437\u0430\u043A\u0430\u0437\u043E\u0432 \u0430\u0432\u0442\u043E\u043F\u043E\u0434\u0431\u043E\u0440\u0430", refreshCost, "other");
     setContracts([
       generateContractData("c1", 0, typeof player !== "undefined" && player?.level ? player.level : 1),
@@ -23638,7 +23747,9 @@ function App() {
     showPush("\u041F\u043E\u0438\u0441\u043A \u043B\u043E\u0442\u0430", `\u0424\u0438\u043B\u044C\u0442\u0440 \u0440\u044B\u043D\u043A\u0430 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D \u043D\u0430 \xAB${searchTarget}\xBB`);
   };
   const upgradePerk = (perkKey) => {
-    const cur = player.perks[perkKey] || 0;
+    if (!tryAcquireActionLock(400)) return;
+    const livePlayer = playerRef.current || player;
+    const cur = Number(livePlayer.perks?.[perkKey]) || 0;
     const skillDef = SKILLS_DB.find((s) => s.key === perkKey);
     const maxRank = skillDef?.maxLevel || 5;
     if (cur >= maxRank) {
@@ -23646,7 +23757,7 @@ function App() {
       return;
     }
     const rankCost = getSkillRankCost(cur + 1);
-    if ((player.skillPoints || 0) < rankCost) {
+    if ((Number(livePlayer.skillPoints) || 0) < rankCost) {
       showPush("\u041D\u0435\u0442 \u043E\u0447\u043A\u043E\u0432 \u043D\u0430\u0432\u044B\u043A\u043E\u0432", `\u0414\u043B\u044F \u0440\u0430\u043D\u0433\u0430 ${cur + 1} \u043D\u0443\u0436\u043D\u043E ${rankCost} \u043E\u0447\u043A. \u043D\u0430\u0432\u044B\u043A\u043E\u0432. \u041F\u043E\u0432\u044B\u0448\u0430\u0439\u0442\u0435 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u0436\u0430 \u0438 \u0441\u0442\u0430\u0442\u0443\u0441 \u043F\u0435\u0440\u0435\u043A\u0443\u043F\u0430.`);
       return;
     }
@@ -23655,14 +23766,20 @@ function App() {
     if (perkKey === "auctioneer" && nextLevel >= 5) {
       checkAchievements("auction_master");
     }
-    setPlayer((p) => ({
-      ...p,
-      skillPoints: p.skillPoints - rankCost,
-      perks: { ...p.perks, [perkKey]: nextLevel }
-    }));
+    setPlayer((p) => {
+      const pCur = Number(p.perks?.[perkKey]) || 0;
+      const pSp = Number(p.skillPoints) || 0;
+      if (pCur !== cur || nextLevel > maxRank || pSp < rankCost) return p;
+      return {
+        ...p,
+        skillPoints: pSp - rankCost,
+        perks: { ...p.perks, [perkKey]: nextLevel }
+      };
+    });
     showPush("\u041D\u0430\u0432\u044B\u043A \u0443\u043B\u0443\u0447\u0448\u0435\u043D!", `\u0423\u0440\u043E\u0432\u0435\u043D\u044C \u043F\u043E\u0432\u044B\u0448\u0435\u043D \u0434\u043E ${nextLevel}/${maxRank}!`);
   };
   const resetPerks = () => {
+    if (!tryAcquireActionLock(400)) return;
     const livePlayer = playerRef.current || player;
     const starterKey = getStarterPerkKey(livePlayer.perks || {}, livePlayer.specialization || "");
     const refundSP = getSkillResetRefund(livePlayer);
@@ -23670,7 +23787,8 @@ function App() {
       showPush("\u0421\u0431\u0440\u043E\u0441 \u043D\u0435 \u043D\u0443\u0436\u0435\u043D", "\u0423 \u0432\u0430\u0441 \u043D\u0435\u0442 \u0438\u0437\u0443\u0447\u0435\u043D\u043D\u044B\u0445 \u043D\u0430\u0432\u044B\u043A\u043E\u0432 \u0441\u0432\u0435\u0440\u0445 \u0441\u0442\u0430\u0440\u0442\u043E\u0432\u043E\u0433\u043E.");
       return;
     }
-    const totalAssets = (Number(livePlayer.cash) || 0) + (garage || []).reduce((sum, car) => sum + (Number(car?.currentValue) || 0), 0);
+    const liveGarage = garageRef.current || garage || [];
+    const totalAssets = (Number(livePlayer.cash) || 0) + liveGarage.reduce((sum, car) => sum + (Number(car?.currentValue) || 0), 0);
     const resetCost = roundPrice(5e4 + totalAssets * 0.05);
     if ((Number(livePlayer.cash) || 0) < resetCost) {
       sfx.playBuzzer?.();
@@ -23679,8 +23797,11 @@ function App() {
     }
     sfx.playCash();
     setPlayer((p) => {
+      const pRefund = getSkillResetRefund(p);
+      const pStarterKey = getStarterPerkKey(p.perks || {}, p.specialization || "");
+      if (pRefund !== refundSP || pStarterKey !== starterKey || pRefund <= 0 || (Number(p.cash) || 0) < resetCost) return p;
       const nextPerks = Object.fromEntries(Object.keys(p.perks || {}).map((key) => [key, 0]));
-      if (starterKey && (Number(p.perks?.[starterKey]) || 0) > 0) nextPerks[starterKey] = 1;
+      if (pStarterKey && (Number(p.perks?.[pStarterKey]) || 0) > 0) nextPerks[pStarterKey] = 1;
       return {
         ...p,
         cash: (Number(p.cash) || 0) - resetCost,
@@ -24009,6 +24130,11 @@ function App() {
       showPush("\u0424\u0430\u0439\u043B \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D", "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u0432 \u0444\u0430\u0439\u043B \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 Android.");
       return;
     }
+    if (saveFileTransferRef.current) {
+      showPush("\u0424\u0430\u0439\u043B \u0443\u0436\u0435 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F", "\u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u0438 \u0441 \u0444\u0430\u0439\u043B\u043E\u043C.");
+      return;
+    }
+    saveFileTransferRef.current = true;
     try {
       const code = await buildSaveCode();
       const d = /* @__PURE__ */ new Date();
@@ -24020,6 +24146,7 @@ function App() {
       }));
       showPush("\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u0444\u0430\u0439\u043B\u0430", "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043F\u0430\u043F\u043A\u0443 \u0438\u043B\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435, \u043A\u0443\u0434\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0444\u0430\u0439\u043B.");
     } catch (_) {
+      saveFileTransferRef.current = false;
       showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u044D\u043A\u0441\u043F\u043E\u0440\u0442\u0430", "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u0444\u043E\u0440\u043C\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0444\u0430\u0439\u043B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F.");
     }
   };
@@ -24028,8 +24155,18 @@ function App() {
       showPush("\u0424\u0430\u0439\u043B \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D", "\u0418\u043C\u043F\u043E\u0440\u0442 \u0438\u0437 \u0444\u0430\u0439\u043B\u0430 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 Android.");
       return;
     }
-    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "SAVE_FILE_IMPORT" }));
-    showPush("\u0418\u043C\u043F\u043E\u0440\u0442 \u0438\u0437 \u0444\u0430\u0439\u043B\u0430", "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0444\u0430\u0439\u043B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u0411\u0430\u0440\u044B\u0433\u0438.");
+    if (saveFileTransferRef.current) {
+      showPush("\u0424\u0430\u0439\u043B \u0443\u0436\u0435 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F", "\u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u0438 \u0441 \u0444\u0430\u0439\u043B\u043E\u043C.");
+      return;
+    }
+    saveFileTransferRef.current = true;
+    try {
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: "SAVE_FILE_IMPORT" }));
+      showPush("\u0418\u043C\u043F\u043E\u0440\u0442 \u0438\u0437 \u0444\u0430\u0439\u043B\u0430", "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0444\u0430\u0439\u043B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u0411\u0430\u0440\u044B\u0433\u0438.");
+    } catch (_) {
+      saveFileTransferRef.current = false;
+      showPush("\u041E\u0448\u0438\u0431\u043A\u0430 \u0438\u043C\u043F\u043E\u0440\u0442\u0430", "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0432\u044B\u0431\u043E\u0440 \u0444\u0430\u0439\u043B\u0430.");
+    }
   };
   const CLOUD_SAVE = {
     saveUrl: "https://functions.yandexcloud.net/d4etoecmad2llsgscqa8",
@@ -24502,6 +24639,7 @@ function App() {
     showPush("\u041E\u0431\u043B\u0430\u043A\u043E \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u043E", "\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441 \u043D\u0435 \u0437\u0430\u0442\u0440\u043E\u043D\u0443\u0442. \u0421\u0435\u0439\u0432 \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u0432 \u043E\u0431\u043B\u0430\u043A\u0435 \u0434\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0439 \u0437\u0430\u043F\u0438\u0441\u0438.");
   };
   const handleRepayLoan = () => {
+    if (!tryAcquireActionLock(400)) return;
     const current = playerRef.current || player;
     const debtNow = Math.max(0, Number(current.debt || current.bankLoan || 0));
     if (debtNow <= 0) {
@@ -24513,12 +24651,17 @@ function App() {
       return;
     }
     if (sfx && sfx.playCash) sfx.playCash();
-    setPlayer((p) => ({
-      ...p,
-      cash: Math.max(0, (p.cash || 0) - debtNow),
-      debt: 0,
-      bankLoan: 0
-    }));
+    setPlayer((p) => {
+      const pDebt = Math.max(0, Number(p.debt || p.bankLoan || 0));
+      const pCash = Number(p.cash) || 0;
+      if (pDebt <= 0 || pDebt !== debtNow || pCash < debtNow) return p;
+      return {
+        ...p,
+        cash: Math.max(0, pCash - debtNow),
+        debt: 0,
+        bankLoan: 0
+      };
+    });
     addBankRecord("expense", "\u041F\u043E\u0433\u0430\u0448\u0435\u043D\u0438\u0435 \u043A\u0440\u0435\u0434\u0438\u0442\u0430 \u0438\u043D\u0432\u0435\u0441\u0442\u043E\u0440\u0430", debtNow, "other");
     showPush("\u041A\u0440\u0435\u0434\u0438\u0442 \u043F\u043E\u0433\u0430\u0448\u0435\u043D!", `\u0412\u044B \u0432\u0435\u0440\u043D\u0443\u043B\u0438 \u0438\u043D\u0432\u0435\u0441\u0442\u043E\u0440\u0443 ${debtNow.toLocaleString()} \u20BD. \u041F\u0440\u043E\u0446\u0435\u043D\u0442\u044B \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u044E\u0442\u0441\u044F.`);
     persistSoon();
@@ -25303,8 +25446,11 @@ function App() {
             setTurboModalCar(null);
             setTurboAdFailed(false);
             sfx?.playPhoneRing?.();
-            triggerBuyerCallForCar(target);
-            showPush("\u{1F525} \u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044C \u043D\u0430 \u043B\u0438\u043D\u0438\u0438!", "\u041E\u0442\u0432\u0435\u0442\u044C\u0442\u0435 \u043D\u0430 \u0432\u0445\u043E\u0434\u044F\u0449\u0438\u0439 \u0437\u0432\u043E\u043D\u043E\u043A");
+            if (triggerBuyerCallForCar(target)) {
+              showPush("\u{1F525} \u041F\u043E\u043A\u0443\u043F\u0430\u0442\u0435\u043B\u044C \u043D\u0430 \u043B\u0438\u043D\u0438\u0438!", "\u041E\u0442\u0432\u0435\u0442\u044C\u0442\u0435 \u043D\u0430 \u0432\u0445\u043E\u0434\u044F\u0449\u0438\u0439 \u0437\u0432\u043E\u043D\u043E\u043A");
+            } else {
+              showPush("\u041B\u0438\u043D\u0438\u044F \u0437\u0430\u043D\u044F\u0442\u0430", "\u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F \u0442\u0435\u043A\u0443\u0449\u0435\u0433\u043E \u0437\u0432\u043E\u043D\u043A\u0430 \u0438\u043B\u0438 \u0437\u0430\u043A\u0440\u043E\u0439\u0442\u0435 \u043E\u043A\u043D\u043E.");
+            }
           } catch (e) {
             trackAnalyticsEvent("ad_failed", { placement: "turbo", reason: String(e?.message || "ad_error").slice(0, 120) });
             if (e && e.message === "reward_not_earned") {

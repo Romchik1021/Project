@@ -170,6 +170,7 @@ function NativeWheelLoader() {
 
 export default function App() {
   const webViewRef = useRef<any>(null);
+  const saveTransferInFlightRef = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
   // Telegram-вход держим во встроенном WebView: внешний браузер на части телефонов
   // открывается на секунду и сразу возвращает в игру, не давая войти.
@@ -320,6 +321,13 @@ export default function App() {
           }
 
           if (data?.type === 'SAVE_FILE_EXPORT' && data.text) {
+            if (saveTransferInFlightRef.current) {
+              injectToGame(
+                `window.__onSaveFileExported && window.__onSaveFileExported(false, "Другая операция с файлом уже выполняется.");`
+              );
+              return;
+            }
+            saveTransferInFlightRef.current = true;
             try {
               if (!SaveTransfer?.exportText) {
                 throw new Error('save_transfer_unavailable');
@@ -332,18 +340,32 @@ export default function App() {
                 `window.__onSaveFileExported && window.__onSaveFileExported(true, "Файл сохранения создан.");`
               );
             } catch (e: any) {
-              if (String(e?.code || '') !== 'cancelled') {
+              if (String(e?.code || '') === 'cancelled') {
                 injectToGame(
-                  `window.__onSaveFileExported && window.__onSaveFileExported(false, ${JSON.stringify(
-                    String(e?.message || 'Не удалось сохранить файл.')
-                  )});`
+                  `window.__onSaveFileExported && window.__onSaveFileExported(false, "Экспорт отменён.");`
+                );
+              } else {
+                const errorMessage = String(e?.code || '') === 'busy'
+                  ? 'Файл уже открывается в другом диалоге.'
+                  : String(e?.message || 'Не удалось сохранить файл.');
+                injectToGame(
+                  `window.__onSaveFileExported && window.__onSaveFileExported(false, ${JSON.stringify(errorMessage)});`
                 );
               }
+            } finally {
+              saveTransferInFlightRef.current = false;
             }
             return;
           }
 
           if (data?.type === 'SAVE_FILE_IMPORT') {
+            if (saveTransferInFlightRef.current) {
+              injectToGame(
+                `window.__onSaveFileImported && window.__onSaveFileImported('', 'baryga-save.baryga', "Другая операция с файлом уже выполняется.");`
+              );
+              return;
+            }
+            saveTransferInFlightRef.current = true;
             try {
               if (!SaveTransfer?.importText) {
                 throw new Error('save_transfer_unavailable');
@@ -355,13 +377,20 @@ export default function App() {
                 )}, ${JSON.stringify(String(result?.filename || 'baryga-save.baryga'))});`
               );
             } catch (e: any) {
-              if (String(e?.code || '') !== 'cancelled') {
+              if (String(e?.code || '') === 'cancelled') {
                 injectToGame(
-                  `window.__onSaveFileImported && window.__onSaveFileImported('', 'baryga-save.baryga', ${JSON.stringify(
-                    String(e?.message || 'Не удалось прочитать файл.')
-                  )});`
+                  `window.__onSaveFileImported && window.__onSaveFileImported('', 'baryga-save.baryga', "Импорт отменён.");`
+                );
+              } else {
+                const errorMessage = String(e?.code || '') === 'busy'
+                  ? 'Файл уже открывается в другом диалоге.'
+                  : String(e?.message || 'Не удалось прочитать файл.');
+                injectToGame(
+                  `window.__onSaveFileImported && window.__onSaveFileImported('', 'baryga-save.baryga', ${JSON.stringify(errorMessage)});`
                 );
               }
+            } finally {
+              saveTransferInFlightRef.current = false;
             }
             return;
           }

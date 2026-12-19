@@ -16834,24 +16834,35 @@
       const handleTurboFallback = () => {
         if (!turboModalCar) return;
         const price = getTurboFallbackPrice(turboModalCar);
-        const actionCheck = canPerformCarAction(turboModalCar, playerRef.current || player, 'buyer_call');
+        const livePlayer = playerRef.current || player;
+        const actionCheck = canPerformCarAction(turboModalCar, livePlayer, 'buyer_call');
         if (!actionCheck.allowed) {
           showPush('Недоступно', actionCheck.reason || 'Машина сейчас недоступна для звонка');
           return;
         }
-        if ((player.cash || 0) < price) {
+        if ((Number(livePlayer.cash) || 0) < price) {
           showPush('Нет денег', `Турбо-звонок без рекламы стоит ${price.toLocaleString()} ₽.`);
           return;
         }
         if (!tryAcquireActionLock(700)) return;
 
         const target = turboModalCar;
-        setPlayer(prev => ({ ...prev, cash: prev.cash - price }));
+        if (nextCallScheduleTimerRef.current) {
+          clearTimeout(nextCallScheduleTimerRef.current);
+          nextCallScheduleTimerRef.current = null;
+        }
         adPausedRef.current = false;
+        if (!triggerBuyerCallForCar(target)) {
+          showPush('Линия занята', 'Дождитесь завершения текущего звонка или закройте окно.');
+          return;
+        }
+        setPlayer(prev => {
+          const cashNow = Number(prev.cash) || 0;
+          if (cashNow < price) return prev;
+          return { ...prev, cash: cashNow - price };
+        });
         setTurboModalCar(null);
         setTurboAdFailed(false);
-        sfx?.playPhoneRing?.();
-        triggerBuyerCallForCar(target);
         showPush('🔥 Турбо-звонок', `−${price.toLocaleString()} ₽. Покупатель на линии!`);
       };
 
@@ -17042,7 +17053,8 @@
       }); // 'bid' | 'opening' | 'result'
       const [garageAuctionBox, setGarageAuctionBox] = useState(() => {
         const box = readSaveSnapshotSafe()?.garageAuctionBox;
-        return box && typeof box === 'object' ? box : null;
+        // Процесс ставок живёт только в памяти; после reload незавершённый таймер ботов уже не существует.
+        return box && typeof box === 'object' ? { ...box, isBotThinking: false } : null;
       });
       const [garageAuctionResult, setGarageAuctionResult] = useState(() => {
         const result = readSaveSnapshotSafe()?.garageAuctionResult;
@@ -17256,7 +17268,7 @@
       }
 
       function handlePlayerAuctionBid(raiseAmount) {
-        if (!garageAuctionBox) return;
+        if (!garageAuctionBox || garageAuctionBox.isBotThinking) return;
         const newBid = garageAuctionBox.currentBid + raiseAmount;
         if (player.cash < newBid) {
           showPush('Недостаточно денег!', `Для ставки требуется ${newBid.toLocaleString()} ₽.`);
@@ -17278,8 +17290,10 @@
           isBotThinking: true
         }));
 
-        // Реакция соперников с задержкой 750 мс
-        setTimeout(() => {
+        // Реакция соперников с задержкой 750 мс; таймер принадлежит только этому шагу.
+        if (garageAuctionBotTimerRef.current) clearTimeout(garageAuctionBotTimerRef.current);
+        garageAuctionBotTimerRef.current = setTimeout(() => {
+          garageAuctionBotTimerRef.current = null;
           setGarageAuctionBox(current => {
             if (!current) return current;
 
@@ -17346,7 +17360,7 @@
       }
 
       function handlePassAuction() {
-        if (!garageAuctionBox) return;
+        if (!garageAuctionBox || garageAuctionBox.isBotThinking || garageAuctionStep !== 'bid') return;
         sfx.playTap?.();
 
         if (garageAuctionBox.isPlayerLeading) {
@@ -17991,7 +18005,7 @@
 
       function resolveGarageOverflowChoice(choice) {
         if (!tryAcquireActionLock(400)) return;
-        if (!containerAuction.wonCar) return;
+        if (containerAuction.phase !== 'overflow_lock' || !containerAuction.wonCar) return;
         const car = containerAuction.wonCar;
 
         if (choice === 'sell') {
@@ -18043,17 +18057,28 @@
       }
 
       function claimCarFromSvh(carId) {
+        if (!tryAcquireActionLock(400)) return;
         const curBranches = branchesRef.current || branches || {};
         const curGarage = garageRef.current || garage || [];
         const curDeliveries = deliveriesRef.current || deliveries || [];
         const curPlayer = playerRef.current || player;
-        const targetCity = curPlayer.homeCity || curPlayer.city || 'Москва';
+        const { homeBranchId, homeCityName } = getHomeBranchInfo(curPlayer);
+        const svhCar = (curPlayer.svhStorage || []).find(c => c.id === carId);
+        if (!svhCar) {
+          showPush('Автомобиль не найден', 'На складе СВХ нет этого автомобиля.');
+          return;
+        }
+        if (curGarage.some(c => c.id === carId)) {
+          setPlayer(p => ({ ...p, svhStorage: (p.svhStorage || []).filter(c => c.id !== carId) }));
+          showPush('Автомобиль уже в гараже', `${svhCar.fullName || 'Автомобиль'} уже находится в вашем гараже.`);
+          return;
+        }
 
-        if (!hasFreeGarageSlotForPurchase(curPlayer, curGarage, curBranches, targetCity, curDeliveries)) {
+        if (!hasFreeGarageSlotForPurchase(curPlayer, curGarage, curBranches, homeCityName, curDeliveries)) {
           sfx.playBuzzer?.();
-          const targetBranchId = getBranchIdForCity(curBranches, targetCity) || getHomeBranchInfo(curPlayer).homeBranchId;
+          const targetBranchId = homeBranchId;
           const targetBranch = curBranches[targetBranchId];
-          const bCityName = targetBranch?.cityName || targetCity;
+          const bCityName = targetBranch?.cityName || homeCityName;
           const cap = targetBranch?.capacity || curPlayer?.garageCapacity || 2;
           const occ = getBranchOccupancy(curGarage, targetBranchId, curBranches);
           const incomingCount = (curDeliveries || []).filter(d => d.toBranchId === targetBranchId && d.status === 'in_carrier_delivery').length;
@@ -18061,16 +18086,24 @@
           showPush('Гараж полон!', `В филиале г. ${bCityName} занято ${occText} мест. Освободите слот или расширьте филиал.`);
           return;
         }
-        const svhCar = (player.svhStorage || []).find(c => c.id === carId);
-        if (!svhCar) return;
 
-        setPlayer(p => ({
-          ...p,
-          svhStorage: (p.svhStorage || []).filter(c => c.id !== carId)
-        }));
-        const { homeBranchId } = getHomeBranchInfo(player);
-        const carWithLogistics = withLogisticsDefaults({ ...svhCar, pricingModel: svhCar.pricingModel ?? 2 }, player, homeBranchId, branches);
-        setGarage(g => [...g, carWithLogistics]);
+        // СВХ всегда возвращает авто в домашний гараж; не позволяем withLogisticsDefaults
+        // привязать его к портовому филиалу по старому currentCity.
+        const carWithLogistics = withLogisticsDefaults({
+          ...svhCar,
+          currentCity: homeCityName,
+          city: homeCityName,
+          branchId: homeBranchId,
+          logisticsStatus: 'at_branch',
+          isOwned: true,
+          isSold: false,
+          pricingModel: svhCar.pricingModel ?? 2
+        }, curPlayer, homeBranchId, curBranches);
+        setPlayer(p => {
+          if (!(p.svhStorage || []).some(c => c.id === carId)) return p;
+          return { ...p, svhStorage: (p.svhStorage || []).filter(c => c.id !== carId) };
+        });
+        setGarage(g => g.some(c => c.id === carId) ? g : [...g, carWithLogistics]);
         setSelectedGarageCarId(svhCar.id);
         sfx.playCash?.();
         showPush('Доставлено с СВХ!', `${svhCar.fullName} успешно перевезен с портового склада в ваш гараж!`);
@@ -18134,6 +18167,7 @@
       }
 
       function handleBuyAuctionBox(price) {
+        if (!garageAuctionBox || garageAuctionStep !== 'bid' || garageAuctionBox.isBotThinking) return;
         const auctioneerRank = player.perks?.auctioneer || 0;
         const discountPct = auctioneerRank * 0.05; // 5% за каждый уровень
         const finalPrice = Math.max(10000, roundPrice(price * (1 - discountPct)));
@@ -18143,8 +18177,13 @@
           return;
         }
         if (!tryAcquireActionLock(400)) return;
-        const auctionEnergy = BALANCE_CONFIG.getActionEnergyCost('AUCTION_BOX', player.mastery);
-        if ((player.energy || 0) < auctionEnergy) {
+        const livePlayer = playerRef.current || player;
+        if ((Number(livePlayer.cash) || 0) < finalPrice) {
+          showPush('Недостаточно денег!', `На выкуп бокса требуется ${finalPrice.toLocaleString()} ₽.`);
+          return;
+        }
+        const auctionEnergy = BALANCE_CONFIG.getActionEnergyCost('AUCTION_BOX', livePlayer.mastery);
+        if ((livePlayer.energy || 0) < auctionEnergy) {
           if (sfx?.playBuzzer) sfx.playBuzzer();
           setExhaustionModal({
             isOpen: true,
@@ -19409,6 +19448,7 @@
       const lastSavedPayloadRef = useRef('');
       // На время импорта старые таймеры автосохранения не должны перезаписывать импортированный сейв
       const saveWriteSuspendedRef = useRef(false);
+      const saveFileTransferRef = useRef(false);
       const bankRecordSeqRef = useRef(0);
 
 
@@ -19593,32 +19633,44 @@
       }, [garage, canUseAd]);
 
       const incomingCallTimerRef = useRef(null);
+      const incomingCallCloseTimerRef = useRef(null);
       const nextCallScheduleTimerRef = useRef(null);
+      const incomingCallRef = useRef(null);
+      const incomingCallSeqRef = useRef(0);
+      const garageAuctionBotTimerRef = useRef(null);
+      incomingCallRef.current = incomingCall;
 
-      const dismissIncomingCall = useCallback(() => {
+      const dismissIncomingCall = useCallback((expectedCallId = null) => {
+        const current = incomingCallRef.current;
+        if (expectedCallId !== null && current && current.callId !== expectedCallId) return false;
         sfx.stopRev?.();
         sfx.stopRingtone?.();
         if (incomingCallTimerRef.current) {
           clearTimeout(incomingCallTimerRef.current);
           incomingCallTimerRef.current = null;
         }
-        setIncomingCall(prev => {
-          if (prev && !prev.isAnswered) {
-            const carName = prev.car?.fullName || 'Автомобиль';
-            const buyerName = prev.buyer?.name || 'Покупатель';
-            const offerStr = prev.currentOffer ? `${prev.currentOffer.toLocaleString()} ₽` : 'предложение цены';
+        if (incomingCallCloseTimerRef.current) {
+          clearTimeout(incomingCallCloseTimerRef.current);
+          incomingCallCloseTimerRef.current = null;
+        }
+        if (expectedCallId !== null && current && current.callId !== expectedCallId) return false;
+        if (current && !current.isAnswered) {
+            const carName = current.car?.fullName || 'Автомобиль';
+            const buyerName = current.buyer?.name || 'Покупатель';
+            const offerStr = current.currentOffer ? `${current.currentOffer.toLocaleString()} ₽` : 'предложение цены';
             // Не даём одному и тому же покупателю звонить по этому авто сразу после отказа
-            if (prev.car?.id && prev.buyer?.name) {
-              const remember = (c) => c.id === prev.car.id
-                ? { ...c, rejectedBuyers: [...(Array.isArray(c.rejectedBuyers) ? c.rejectedBuyers : []).filter(n => n !== prev.buyer.name), prev.buyer.name].slice(-5) }
+            if (current.car?.id && current.buyer?.name) {
+              const remember = (c) => c.id === current.car.id
+                ? { ...c, rejectedBuyers: [...(Array.isArray(c.rejectedBuyers) ? c.rejectedBuyers : []).filter(n => n !== current.buyer.name), current.buyer.name].slice(-5) }
                 : c;
               setMarketCars(prevCars => (prevCars || []).map(remember));
               setGarage(prevGarage => (prevGarage || []).map(remember));
             }
             showPush('📞 Пропущенный вызов', `${buyerName} звонил по авто «${carName}». Предлагал: ${offerStr}.`, true);
-          }
-          return null;
-        });
+        }
+        incomingCallRef.current = null;
+        setIncomingCall(null);
+        return true;
       }, []);
 
       const handleAnswerIncomingCall = useCallback(() => {
@@ -19770,7 +19822,9 @@
 
       useEffect(() => () => {
         if (incomingCallTimerRef.current) clearTimeout(incomingCallTimerRef.current);
+        if (incomingCallCloseTimerRef.current) clearTimeout(incomingCallCloseTimerRef.current);
         if (nextCallScheduleTimerRef.current) clearTimeout(nextCallScheduleTimerRef.current);
+        if (garageAuctionBotTimerRef.current) clearTimeout(garageAuctionBotTimerRef.current);
       }, []);
 
       const selectEndgameGoal = (id) => {
@@ -20288,17 +20342,18 @@
       }, [saveNow, player, settings, garage, marketCars, contracts, bankHistory, freelanceOrders, pendingScandals, branches, deliveries, containerAuction, containerReward, garageAuctionBox, garageAuctionStep, garageAuctionResult, garageAuctionDaily, dailyStats]);
 
       const triggerBuyerCallForCar = (specificCar = null) => {
-        if (adPausedRef.current) return;
+        if (adPausedRef.current) return false;
+        if (incomingCallRef.current) return false;
         const isBusyScreen = activeApp === 'settings' ||
           activeApp === 'inspect' ||
           Boolean(activeInspectingPart || paintGame || diagnosticGame) ||
           Boolean(tutorialActive) ||
           adPausedRef.current ||
           !playerRef.current?.hasCompletedIntro;
-        if (isBusyScreen) return;
+        if (isBusyScreen) return false;
 
         const currentGarage = garageRef.current;
-        if (!currentGarage || currentGarage.length === 0) return;
+        if (!currentGarage || currentGarage.length === 0) return false;
 
         const currentPlayer = playerRef.current || player;
         // Звонят ТОЛЬКО по выставленным на продажу машинам, доступным для действий покупателя
@@ -20307,11 +20362,11 @@
           ? currentGarage.filter(c => c && c.id === specificCar.id)
           : currentGarage.filter(c => c.isListed);
         const listed = rawListed.filter(c => c && c.isListed && !c.isSold && !c.reservedDeposit && canPerformCarAction(c, currentPlayer, 'buyer_call').allowed);
-        if (!listed || listed.length === 0) return;
+        if (!listed || listed.length === 0) return false;
 
         // Турбо-звонок всегда должен попадать в выбранную машину, а не в случайную.
         const targetList = listed;
-        if (!targetList || targetList.length === 0) return;
+        if (!targetList || targetList.length === 0) return false;
 
         const car = targetList[Math.floor(Math.random() * targetList.length)];
         const marketInfo = getCarMarketEstimate(car);
@@ -20483,7 +20538,11 @@
           return true;
         });
 
-        const pool = eligibleBuyers.length > 0 ? eligibleBuyers : buyerArchetypes.filter(b => b.type === 'reseller' || b.type === 'pro');
+        const rejectedBuyers = Array.isArray(car.rejectedBuyers) ? car.rejectedBuyers : [];
+        const pool = eligibleBuyers.length > 0
+          ? eligibleBuyers
+          : buyerArchetypes.filter(b => (b.type === 'reseller' || b.type === 'pro') && !rejectedBuyers.includes(b.name));
+        if (pool.length === 0) return false;
         const selected = { ...pool[Math.floor(Math.random() * pool.length)] };
 
         // Расчет настроения покупателя с учетом репутации и состояния авто (защита от падения)
@@ -20533,7 +20592,9 @@
         const depositAmount = Math.max(10000, Math.round((currentCarPrice * 0.05) / 1000) * 1000);
         const offersDeposit = Math.random() < 0.35 && !car.reservedDeposit;
         sfx.playPhoneRing();
-        setIncomingCall({
+        const newCallId = `call_${Date.now()}_${++incomingCallSeqRef.current}`;
+        const newIncomingCall = {
+          callId: newCallId,
           car,
           buyer: selected,
           currentOffer: buyerOffer,
@@ -20544,23 +20605,28 @@
           depositAmount: depositAmount,
           logs: [
             selected.greeting,
-            ...(offersDeposit ? [`💬 «Кстати, тачка очень нравится! Готов перевести ${depositAmount.toLocaleString()} ₽ задатка прямо сейчас на П-Банк, если придержишь до завтра!»`] : [])
-          ]
-        });
-
+              ...(offersDeposit ? [`💬 «Кстати, тачка очень нравится! Готов перевести ${depositAmount.toLocaleString()} ₽ задатка прямо сейчас на П-Банк, если придержишь до завтра!»`] : [])
+            ]
+        };
+        if (nextCallScheduleTimerRef.current) {
+          clearTimeout(nextCallScheduleTimerRef.current);
+          nextCallScheduleTimerRef.current = null;
+        }
+        if (incomingCallCloseTimerRef.current) {
+          clearTimeout(incomingCallCloseTimerRef.current);
+          incomingCallCloseTimerRef.current = null;
+        }
         if (incomingCallTimerRef.current) clearTimeout(incomingCallTimerRef.current);
+        incomingCallRef.current = newIncomingCall;
+        setIncomingCall(newIncomingCall);
+
         incomingCallTimerRef.current = setTimeout(() => {
-          setIncomingCall(prev => {
-            if (prev && !prev.isAnswered) {
-              const carName = prev.car?.fullName || 'Автомобиль';
-              const buyerName = prev.buyer?.name || 'Покупатель';
-              const offerStr = prev.currentOffer ? `${prev.currentOffer.toLocaleString()} ₽` : 'предложение цены';
-              showPush('📞 Пропущенный вызов', `${buyerName} звонил по авто «${carName}». Предлагал: ${offerStr}.`, true);
-              return null;
-            }
-            return prev;
-          });
+          incomingCallTimerRef.current = null;
+          const current = incomingCallRef.current;
+          if (!current || current.callId !== newCallId || current.isAnswered) return;
+          dismissIncomingCall(newCallId);
         }, 28000);
+        return true;
       };
 
       const addBankRecord = (type, title, amount, category = 'other') => {
@@ -21174,10 +21240,15 @@
           clearTimeout(incomingCallTimerRef.current);
           incomingCallTimerRef.current = null;
         }
+        if (incomingCallCloseTimerRef.current) {
+          clearTimeout(incomingCallCloseTimerRef.current);
+          incomingCallCloseTimerRef.current = null;
+        }
         if (nextCallScheduleTimerRef.current) {
           clearTimeout(nextCallScheduleTimerRef.current);
           nextCallScheduleTimerRef.current = null;
         }
+        incomingCallRef.current = null;
         setIncomingCall(null);
 
         // 2. Антикризисная подушка (защита от софт-лока):
@@ -21241,7 +21312,9 @@
         // В первый же день после публикации звонка может не быть — машина имеет право повисеть.
         // Лид-дни и шанс звонка считаем по актуальному спросу (город/горячая точка/вычерпанность),
         // а не по снимку listingLeadDays на момент выставления.
-        setTimeout(() => {
+        if (nextCallScheduleTimerRef.current) clearTimeout(nextCallScheduleTimerRef.current);
+        nextCallScheduleTimerRef.current = setTimeout(() => {
+          nextCallScheduleTimerRef.current = null;
           const callPlayer = playerRef.current || player;
           const liveGarage = garageRef.current || garage || [];
           const listedForCall = liveGarage.filter(car => car && car.isListed && !car.isSold && !car.reservedDeposit);
@@ -21257,7 +21330,10 @@
             const baseChance = Math.min(0.85, 0.35 + Math.max(0, pick.daysListed - pick.liveLeadDays) * 0.15);
             const callChance = Math.min(0.9, baseChance * pick.demandMod);
             if (Math.random() < callChance) {
-              setTimeout(() => triggerBuyerCallForCar(pick.car), 1200);
+              nextCallScheduleTimerRef.current = setTimeout(() => {
+                nextCallScheduleTimerRef.current = null;
+                triggerBuyerCallForCar(pick.car);
+              }, 1200);
             }
           }
         }, 60);
@@ -21619,10 +21695,25 @@
         window.navHistory = navHistory;
         window.__gameToast = (message, type) => showPush(type === 'warning' ? 'Нужен интернет' : 'Справочник', message);
         window.__onSaveFileExported = (ok, message) => {
+          if (message === 'Другая операция с файлом уже выполняется.') {
+            showPush('Файл уже открывается', message);
+            return;
+          }
+          saveFileTransferRef.current = false;
           if (ok) showPush('Файл сохранения', message || 'Файл сохранения создан.');
+          else if (message === 'Экспорт отменён.') showPush('Экспорт отменён', 'Файл не выбран — текущее сохранение не изменено.');
           else showPush('Ошибка файла', message || 'Не удалось сохранить файл.');
         };
         window.__onSaveFileImported = (contentBase64, filename, errorMessage) => {
+          if (errorMessage === 'Другая операция с файлом уже выполняется.') {
+            showPush('Файл уже открывается', errorMessage);
+            return;
+          }
+          saveFileTransferRef.current = false;
+          if (errorMessage === 'Импорт отменён.') {
+            showPush('Импорт отменён', 'Текущее сохранение не изменено.');
+            return;
+          }
           // Пустой base64 — сигнал от RN: импорт не удался, показываем причину без применения сейва.
           if (!contentBase64) {
             showPush('Ошибка импорта', errorMessage || 'Не удалось прочитать выбранный файл.');
@@ -21936,11 +22027,13 @@
       };
 
       const buyEquipment = (lineKey, targetTier, cost, minLvl, equipTitle) => {
-        if (player.level < minLvl) {
+        if (!tryAcquireActionLock(400)) return;
+        const livePlayer = playerRef.current || player;
+        if ((livePlayer.level || 1) < minLvl) {
           showPush('Уровень заблокирован', `Требуется достичь ${minLvl} уровня!`);
           return;
         }
-        const currentTier = player.equipment?.[lineKey] || 0;
+        const currentTier = Number(livePlayer.equipment?.[lineKey]) || 0;
         if (targetTier <= currentTier) {
           showPush('Уже установлено', 'Нельзя купить тот же или более низкий тир оборудования — выберите следующий уровень.');
           return;
@@ -21949,16 +22042,17 @@
         const tradeInCredit = Math.round(currentPrice * 0.5);
         const finalCost = Math.max(0, cost - tradeInCredit);
 
-        if (player.cash < finalCost) {
+        if ((Number(livePlayer.cash) || 0) < finalCost) {
           showPush('Недостаточно денег', `Нужно ${finalCost.toLocaleString()} ₽ (С учетом Trade-In)!`);
           return;
         }
 
         sfx.playCash();
-        const updatedEquip = { ...(player.equipment || {}), [lineKey]: targetTier };
+        const updatedEquip = { ...(livePlayer.equipment || {}), [lineKey]: targetTier };
         setPlayer(prevPlayer => {
-          const currentCash = prevPlayer.cash ?? prevPlayer.balance ?? 0;
-          if (currentCash < finalCost) return prevPlayer; // Защита от ухода в минус
+          const currentCash = Number(prevPlayer.cash ?? prevPlayer.balance ?? 0);
+          const prevTier = Number(prevPlayer.equipment?.[lineKey]) || 0;
+          if (prevTier !== currentTier || targetTier <= prevTier || currentCash < finalCost || (Number(prevPlayer.level) || 1) < minLvl) return prevPlayer;
           return {
             ...prevPlayer,
             cash: currentCash - finalCost,
@@ -25072,12 +25166,14 @@
 
       const confirmScrapCar = () => {
         const car = scrapTargetCar;
-        if (!car) return;
+        if (!car || car.isSold) return;
+        if (!(garageRef.current || garage || []).some(c => c.id === car.id)) return;
         if (car.reservedDeposit) {
           setScrapTargetCar(null);
           showPush('Бронь', 'Автомобиль под задатком нельзя сдать на разборку: сначала выкупите бронь или отмените её.');
           return;
         }
+        car.isSold = true;
         const scrapPrice = Math.max(8000, Math.round(car.currentValue * 0.30));
         const scrapAccounting = getSaleAccounting(car, scrapPrice, { eggBonus: 0 });
         const scrapDeal = makeSaleDealRecord(car, scrapAccounting, scrapPrice);
@@ -25092,7 +25188,6 @@
         }));
         setDailyStats(prev => appendSaleToDailyStats(prev, scrapDeal));
         addBankRecord('income', `Сдача на авторазборку: ${car.fullName}`, scrapPrice, 'car_sale');
-        car.isSold = true;
         setDeliveries(prev => prev.filter(d => d.carId !== car.id));
         setGarage(prev => prev.filter(c => c.id !== car.id));
         setGarageModalCarId(null);
@@ -25389,13 +25484,26 @@
             setMarketCars(prevCars => (prevCars || []).map(remember));
             setGarage(prevGarage => (prevGarage || []).map(remember));
           }
-          setIncomingCall(prev => ({
-            ...prev,
-            isEnded: true,
-            buyer: { ...prev.buyer, patience: 0 },
-            logs: [...(prev.logs || []), reply, '❌ Покупатель потерял интерес и положил трубку.']
-          }));
-          setTimeout(() => setIncomingCall(null), 2500);
+          const endedCallId = incomingCall.callId;
+          if (incomingCallTimerRef.current) {
+            clearTimeout(incomingCallTimerRef.current);
+            incomingCallTimerRef.current = null;
+          }
+          if (incomingCallCloseTimerRef.current) clearTimeout(incomingCallCloseTimerRef.current);
+          setIncomingCall(prev => {
+            if (!prev || prev.callId !== endedCallId) return prev;
+            return {
+              ...prev,
+              isEnded: true,
+              buyer: { ...prev.buyer, patience: 0 },
+              logs: [...(prev.logs || []), reply, '❌ Покупатель потерял интерес и положил трубку.']
+            };
+          });
+          incomingCallCloseTimerRef.current = setTimeout(() => {
+            incomingCallCloseTimerRef.current = null;
+            if (incomingCallRef.current?.callId === endedCallId) incomingCallRef.current = null;
+            setIncomingCall(prev => (!prev || prev.callId !== endedCallId ? prev : null));
+          }, 2500);
           return;
         }
 
@@ -27400,6 +27508,7 @@
 
       const refreshContracts = () => {
         // P1 F3: бесплатный безлимитный реролл закрыт — 3 000 ₽ и не более 2 раз в день.
+        if (!tryAcquireActionLock(400)) return;
         const livePlayer = playerRef.current || player;
         const today = Number(livePlayer?.day) || 1;
         const usedToday = Number(livePlayer?.contractRerollDay) === today ? (Number(livePlayer?.contractRerollCount) || 0) : 0;
@@ -27413,12 +27522,17 @@
           return;
         }
         sfx.playTap();
-        setPlayer(p => ({
-          ...p,
-          cash: Math.max(0, (Number(p.cash) || 0) - refreshCost),
-          contractRerollDay: today,
-          contractRerollCount: usedToday + 1
-        }));
+        setPlayer(p => {
+          const pToday = Number(p.day) || 1;
+          const pUsed = Number(p.contractRerollDay) === pToday ? (Number(p.contractRerollCount) || 0) : 0;
+          if (pToday !== today || pUsed !== usedToday || pUsed >= 2 || (Number(p.cash) || 0) < refreshCost) return p;
+          return {
+            ...p,
+            cash: Math.max(0, (Number(p.cash) || 0) - refreshCost),
+            contractRerollDay: pToday,
+            contractRerollCount: pUsed + 1
+          };
+        });
         addBankRecord('expense', 'Обновление заказов автоподбора', refreshCost, 'other');
         setContracts([
           generateContractData('c1', 0, (typeof player !== 'undefined' && player?.level) ? player.level : 1),
@@ -27436,7 +27550,9 @@
       };
 
       const upgradePerk = (perkKey) => {
-        const cur = player.perks[perkKey] || 0;
+        if (!tryAcquireActionLock(400)) return;
+        const livePlayer = playerRef.current || player;
+        const cur = Number(livePlayer.perks?.[perkKey]) || 0;
         const skillDef = SKILLS_DB.find(s => s.key === perkKey);
         const maxRank = skillDef?.maxLevel || 5;
         if (cur >= maxRank) {
@@ -27444,7 +27560,7 @@
           return;
         }
         const rankCost = getSkillRankCost(cur + 1);
-        if ((player.skillPoints || 0) < rankCost) {
+        if ((Number(livePlayer.skillPoints) || 0) < rankCost) {
           showPush('Нет очков навыков', `Для ранга ${cur + 1} нужно ${rankCost} очк. навыков. Повышайте уровень персонажа и статус перекупа.`);
           return;
         }
@@ -27453,15 +27569,21 @@
         if (perkKey === 'auctioneer' && nextLevel >= 5) {
           checkAchievements('auction_master');
         }
-        setPlayer(p => ({
-          ...p,
-          skillPoints: p.skillPoints - rankCost,
-          perks: { ...p.perks, [perkKey]: nextLevel }
-        }));
+        setPlayer(p => {
+          const pCur = Number(p.perks?.[perkKey]) || 0;
+          const pSp = Number(p.skillPoints) || 0;
+          if (pCur !== cur || nextLevel > maxRank || pSp < rankCost) return p;
+          return {
+            ...p,
+            skillPoints: pSp - rankCost,
+            perks: { ...p.perks, [perkKey]: nextLevel }
+          };
+        });
         showPush('Навык улучшен!', `Уровень повышен до ${nextLevel}/${maxRank}!`);
       };
 
       const resetPerks = () => {
+        if (!tryAcquireActionLock(400)) return;
         const livePlayer = playerRef.current || player;
         const starterKey = getStarterPerkKey(livePlayer.perks || {}, livePlayer.specialization || '');
         const refundSP = getSkillResetRefund(livePlayer);
@@ -27469,7 +27591,8 @@
           showPush('Сброс не нужен', 'У вас нет изученных навыков сверх стартового.');
           return;
         }
-        const totalAssets = (Number(livePlayer.cash) || 0) + (garage || []).reduce((sum, car) => sum + (Number(car?.currentValue) || 0), 0);
+        const liveGarage = garageRef.current || garage || [];
+        const totalAssets = (Number(livePlayer.cash) || 0) + liveGarage.reduce((sum, car) => sum + (Number(car?.currentValue) || 0), 0);
         const resetCost = roundPrice(50000 + totalAssets * 0.05);
         if ((Number(livePlayer.cash) || 0) < resetCost) {
           sfx.playBuzzer?.();
@@ -27478,8 +27601,11 @@
         }
         sfx.playCash();
         setPlayer(p => {
+          const pRefund = getSkillResetRefund(p);
+          const pStarterKey = getStarterPerkKey(p.perks || {}, p.specialization || '');
+          if (pRefund !== refundSP || pStarterKey !== starterKey || pRefund <= 0 || (Number(p.cash) || 0) < resetCost) return p;
           const nextPerks = Object.fromEntries(Object.keys(p.perks || {}).map(key => [key, 0]));
-          if (starterKey && (Number(p.perks?.[starterKey]) || 0) > 0) nextPerks[starterKey] = 1;
+          if (pStarterKey && (Number(p.perks?.[pStarterKey]) || 0) > 0) nextPerks[pStarterKey] = 1;
           return {
             ...p,
             cash: (Number(p.cash) || 0) - resetCost,
@@ -27850,6 +27976,11 @@
           showPush('Файл недоступен', 'Сохранение в файл работает в приложении на Android.');
           return;
         }
+        if (saveFileTransferRef.current) {
+          showPush('Файл уже открывается', 'Дождитесь завершения текущей операции с файлом.');
+          return;
+        }
+        saveFileTransferRef.current = true;
         try {
           const code = await buildSaveCode();
           const d = new Date();
@@ -27861,6 +27992,7 @@
           }));
           showPush('Сохранение файла', 'Выберите папку или приложение, куда сохранить файл.');
         } catch (_) {
+          saveFileTransferRef.current = false;
           showPush('Ошибка экспорта', 'Не удалось сформировать файл сохранения.');
         }
       };
@@ -27870,8 +28002,18 @@
           showPush('Файл недоступен', 'Импорт из файла работает в приложении на Android.');
           return;
         }
-        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SAVE_FILE_IMPORT' }));
-        showPush('Импорт из файла', 'Выберите файл сохранения Барыги.');
+        if (saveFileTransferRef.current) {
+          showPush('Файл уже открывается', 'Дождитесь завершения текущей операции с файлом.');
+          return;
+        }
+        saveFileTransferRef.current = true;
+        try {
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SAVE_FILE_IMPORT' }));
+          showPush('Импорт из файла', 'Выберите файл сохранения Барыги.');
+        } catch (_) {
+          saveFileTransferRef.current = false;
+          showPush('Ошибка импорта', 'Не удалось открыть выбор файла.');
+        }
       };
 
       // ── Облачные сейвы (опциональный синк; MVP: Telegram + Яндекс) ──
@@ -28348,6 +28490,7 @@
 
       // Погашение кредита инвестора: закрывает тело долга, проценты перестают начисляться
       const handleRepayLoan = () => {
+        if (!tryAcquireActionLock(400)) return;
         const current = playerRef.current || player;
         const debtNow = Math.max(0, Number(current.debt || current.bankLoan || 0));
         if (debtNow <= 0) {
@@ -28359,12 +28502,17 @@
           return;
         }
         if (sfx && sfx.playCash) sfx.playCash();
-        setPlayer(p => ({
-          ...p,
-          cash: Math.max(0, (p.cash || 0) - debtNow),
-          debt: 0,
-          bankLoan: 0
-        }));
+        setPlayer(p => {
+          const pDebt = Math.max(0, Number(p.debt || p.bankLoan || 0));
+          const pCash = Number(p.cash) || 0;
+          if (pDebt <= 0 || pDebt !== debtNow || pCash < debtNow) return p;
+          return {
+            ...p,
+            cash: Math.max(0, pCash - debtNow),
+            debt: 0,
+            bankLoan: 0
+          };
+        });
         addBankRecord('expense', 'Погашение кредита инвестора', debtNow, 'other');
         showPush('Кредит погашен!', `Вы вернули инвестору ${debtNow.toLocaleString()} ₽. Проценты больше не начисляются.`);
         persistSoon();
@@ -29995,8 +30143,11 @@
                         setTurboModalCar(null);
                         setTurboAdFailed(false);
                         sfx?.playPhoneRing?.();
-                        triggerBuyerCallForCar(target);
-                        showPush('🔥 Покупатель на линии!', 'Ответьте на входящий звонок');
+                        if (triggerBuyerCallForCar(target)) {
+                          showPush('🔥 Покупатель на линии!', 'Ответьте на входящий звонок');
+                        } else {
+                          showPush('Линия занята', 'Дождитесь завершения текущего звонка или закройте окно.');
+                        }
                       } catch (e) {
                         trackAnalyticsEvent('ad_failed', { placement: 'turbo', reason: String(e?.message || 'ad_error').slice(0, 120) });
                         if (e && e.message === 'reward_not_earned') {
