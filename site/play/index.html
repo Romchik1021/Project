@@ -26919,7 +26919,6 @@
       };
 
       const buyCarFinal = (skipConfirm = false) => {
-        if (!tryAcquireActionLock(400)) return;
         if (!activeCar || activeCar.isBlocked) return;
         if ((travelStateRef.current || travelState)?.inTransit) {
           showPush('Вы в пути', 'Покупка автомобиля доступна только после прибытия в город. Дождитесь окончания рейса.');
@@ -26946,6 +26945,9 @@
           setPurchaseConfirmModal({ car: activeCar, price: finalPrice });
           return;
         }
+        // Сначала показываем подтверждение, и только затем занимаем общий action-lock:
+        // иначе быстрый клик «Подтвердить» в течение 400 мс молча терял покупку.
+        if (!tryAcquireActionLock(400)) return;
 
         const buyCity = activeCar?.city || playerRef.current?.currentCity || playerRef.current?.homeCity || playerRef.current?.city;
         const curDeliveries = deliveriesRef.current || deliveries || [];

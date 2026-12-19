@@ -269,6 +269,11 @@ cd android
 - `claimCarFromSvh` проверяет домашний филиал и принудительно помещает авто в `homeBranchId/homeCityName` с `at_branch`, чистит дубликат и не добавляет авто дважды. `garageAuctionBox.isBotThinking` сбрасывается при инициализации; таймер ботов в ref; повторный старт/результат аукциона и повторный расчёт `resolveGarageOverflowChoice` заблокированы. Ветка `overflow_lock` остаётся недостижимой в текущем UI и намеренно не подключена.
 - Файловый мост: `saveFileTransferRef` в HTML и `saveTransferInFlightRef` в `App.tsx` не дают запустить второй SAF-диалог; отмена/ошибка/успех освобождают lock и возвращают понятный статус; нативный `SaveTransferModule.isBusy` общий для экспорта и импорта. Формат `.baryga` и схема сохранений не менялись.
 
+### Тестирование этапа 6 (факты)
+
+- `buyCarFinal(skipConfirm)` сначала проверяет подтверждение (`settings.confirmPurchases && finalPrice >= 100000`), и только затем берёт `tryAcquireActionLock(400)`; быстрый клик в модалке подтверждения больше не проваливается из-за lock, а двойное подтверждение по-прежнему защищено.
+- Headless Edge-прогон `scratch/stage6_browser_e2e_test.js` проверяет реальные клики онбординга/выбора локального хранения/пропуска обучения, сохранение и reload, а также два перехода суток через «След. день» + «Встретить рассвет» с сохранением после reload. Это браузерный тест, не Android.
+
 ### Компрессометр (мини-игра; только бюджетный класс)
 
 - Входы: `runCompressionTest` (осмотр) и `runWorkbenchDefectInspection(carId, 'compression')` (гараж) → `openCompressionGame` → `CompressionGameModal` (полноэкранная модалка, iframe `srcdoc` из `<template id="compression-game-template">`). Общение с мини-игрой — только `postMessage` (`COMPRESSION_INIT`, `COMPRESSION_DRAFT`, `COMPRESSION_JUMPSTART_REQUEST`, `COMPRESSION_RESULT`).
